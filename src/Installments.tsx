@@ -15,6 +15,8 @@ import { linkedShop } from './lib/sync';
 import { createInstallment, deferPart, listInstallments, payInstallment } from './lib/installmentsApi';
 import type { PlansRead } from './lib/installmentsApi';
 import { arabicError } from './instErrors';
+import { ReportBar } from './ReportBar';
+import { installmentsDoc } from './lib/docs';
 import type { InstallmentPart, InstallmentPayment, InstallmentPlan, PartStatus } from './lib/installments';
 import type { Store } from './store';
 
@@ -321,6 +323,7 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
             {!source.session && !plansProp ? (
                 <p className="nq-fine">{sw('inst.server_only', 'الأقساط بتتسجل على سيرفر المحل. ادخل بحساب السيرفر عشان تشوفها وتحصّلها.')}</p>
             ) : null}
+            <ReportBar doc={installmentsDoc(store, plans, parts, payments, today)} note={sw('inst.reportbar', 'كل العقود وأقساطها والباقي على كل عميل، ملف أو ورقة.')} />
             <div className="nq-kpis">
                 <Kpi value={egp(totals.remaining)} label={sw('inst.kpi.remaining', 'الباقي (ج.م)')} />
                 <Kpi value={egp(totals.late)} label={sw('inst.kpi.late', 'المتأخر (ج.م)')} />
