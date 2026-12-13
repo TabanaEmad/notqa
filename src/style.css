@@ -721,7 +721,10 @@ body { background: var(--ds-page); }
 }
 
 .nq-print-doc {
-    direction: rtl;
+    /* The sheet follows the language: the print root carries the direction, and
+       every rule inside uses logical sides (start/end), so English and Italian
+       paper is not laid out mirrored. */
+    direction: inherit;
     color: #000;
     font-family: var(--kit-font);
     font-size: 11pt;

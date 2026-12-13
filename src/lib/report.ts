@@ -5,6 +5,8 @@
 // The document is plain data. Each screen builds it from the rows it already
 // counts; nothing here reads the store or does its own arithmetic.
 
+import { activeLang, dirOf, formatDay as langDay, formatTime as langTime } from './i18n';
+import { storeWord } from '../i18n/store';
 import { xlsxBlob } from './xlsx';
 import { LOGO_SVG } from '../Logo';
 import type { XCell, XRow, XSheet } from './xlsx';
@@ -218,7 +220,10 @@ export function docToHtml(doc: ReportDoc): string {
         parts.push('</ul>');
     }
     if (doc.foot) parts.push(`<p class="nq-print-foot">${esc(doc.foot)}</p>`);
-    parts.push(`<p class="nq-print-foot">اتطبع من نقطة · ${esc(new Date().toLocaleString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo' }))}</p>`);
+    // The sheet is in the shop's language, so the line at the bottom is too.
+    const at = Date.now();
+    const stamp = `${langDay(activeLang(), at)} · ${langTime(activeLang(), at)}`;
+    parts.push(`<p class="nq-print-foot">${esc(storeWord(activeLang(), 'doc.printed_from', 'اتطبع من نقطة · {stamp}', { stamp }))}</p>`);
     parts.push('</div>');
     return parts.join('');
 }
@@ -229,7 +234,7 @@ export function docToHtml(doc: ReportDoc): string {
 export function printReport(doc: ReportDoc): void {
     const node = document.createElement('div');
     node.className = 'nq-print-root';
-    node.setAttribute('dir', 'rtl');
+    node.setAttribute('dir', dirOf(activeLang()));
     node.innerHTML = docToHtml(doc);
     document.body.appendChild(node);
     document.body.classList.add('nq-printing');
