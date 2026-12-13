@@ -605,7 +605,7 @@
   "dash.kpi.open_stamps": "Timbri aperti",
   "dash.kpi.visits_today": "Visite oggi",
   "dash.last.empty": "Ancora nessun movimento.",
-  "dash.last.invoice": "Fattura {amount} EGP",
+  "dash.last.invoice": "Fattura {amount}",
   "dash.last.note": "L'annullamento scrive un movimento inverso nel libro invece di cancellare l'originale, e per una fattura riporta insieme punti, soldi e merce. Saldo attuale: {points} e {stamps} aperti presso i clienti.",
   "dash.last.redeem": "Riscatto {reward}",
   "dash.last.sub": "Gli ultimi 6 movimenti del negozio. Ogni movimento di meno di un quarto d'ora si può annullare.",

@@ -605,7 +605,7 @@
   "dash.kpi.open_stamps": "Open stamps",
   "dash.kpi.visits_today": "Visits today",
   "dash.last.empty": "No movements yet.",
-  "dash.last.invoice": "Invoice {amount} EGP",
+  "dash.last.invoice": "Invoice {amount}",
   "dash.last.note": "Undo writes a reversing entry in the book instead of deleting the original, and for an invoice it brings back the points, the money and the goods together. Current balance: {points} and {stamps} open with customers.",
   "dash.last.redeem": "Redeemed {reward}",
   "dash.last.sub": "The last 6 movements on the shop. Any movement less than fifteen minutes old can be undone.",
