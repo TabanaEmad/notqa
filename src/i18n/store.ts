@@ -209,6 +209,25 @@ export const STORE_EN: Record<string, string> = {
     'backup.count.suppliers': 'Suppliers',
     'backup.count.staff': 'Staff',
     'backup.count.items': 'Items',
+
+    // The server-branch screen: the words the dictionary has no key for.
+    'servershop.branch': 'Branch',
+    'servershop.queue.title': 'Invoices on this device that have not reached the server',
+    'servershop.queue.sub': 'Every sale is written on the device first, then sent to the server with a number saved before sending, so a retry does not make a second invoice.',
+    'servershop.queue.waiting': 'Waiting to be sent',
+    'servershop.queue.last_try': 'Last attempt',
+    'servershop.queue.none': 'None',
+    'servershop.queue.empty': 'Nothing is waiting: every invoice on the device reached the server.',
+    'servershop.queue.send': 'Send what is waiting',
+    'servershop.queue.sending': 'Sending…',
+    'servershop.queue.sent': 'Sent {sent} invoices.',
+    'servershop.queue.sent_some': 'Sent {sent}, and {failed} left{error}',
+    'servershop.invoices.lines': '{count} lines',
+    'servershop.move.title': 'Move the device data once',
+    'servershop.move.sub': 'Not available yet.',
+    'servershop.move.body': 'A shop with invoices on the device from before the server needs one step that moves the old ones across as an opening balance, instead of leaving them behind. The place is reserved here, and the step itself is not built yet.',
+    'servershop.move.why_title': 'Why not now?',
+    'servershop.move.why_body': 'The move has to be counted on the server once only, refuse to run twice, and be written into the shop log. That is the function\'s job, not the screen\'s.',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -403,6 +422,24 @@ export const STORE_IT: Record<string, string> = {
     'backup.count.suppliers': 'Fornitori',
     'backup.count.staff': 'Dipendenti',
     'backup.count.items': 'Articoli',
+
+    'servershop.branch': 'Filiale',
+    'servershop.queue.title': 'Fatture su questo dispositivo che non sono arrivate al server',
+    'servershop.queue.sub': 'Ogni vendita viene scritta prima sul dispositivo, poi inviata al server con un numero salvato prima dell\'invio, così un nuovo tentativo non crea una seconda fattura.',
+    'servershop.queue.waiting': 'In attesa di invio',
+    'servershop.queue.last_try': 'Ultimo tentativo',
+    'servershop.queue.none': 'Nessuno',
+    'servershop.queue.empty': 'Non c\'è niente in attesa: tutte le fatture sul dispositivo sono arrivate al server.',
+    'servershop.queue.send': 'Invia quello che aspetta',
+    'servershop.queue.sending': 'Invio…',
+    'servershop.queue.sent': 'Inviate {sent} fatture.',
+    'servershop.queue.sent_some': 'Inviate {sent}, e ne restano {failed}{error}',
+    'servershop.invoices.lines': '{count} righe',
+    'servershop.move.title': 'Sposta i dati del dispositivo una volta',
+    'servershop.move.sub': 'Non ancora disponibile.',
+    'servershop.move.body': 'Un negozio con fatture sul dispositivo da prima del server ha bisogno di un passo che porti le vecchie come saldo di apertura, invece di lasciarle indietro. Il posto è riservato qui, e il passo stesso non è ancora fatto.',
+    'servershop.move.why_title': 'Perché non adesso?',
+    'servershop.move.why_body': 'Lo spostamento va contato sul server una volta sola, deve rifiutarsi di girare due volte, e va scritto nel registro del negozio. È il lavoro della funzione, non della schermata.',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows
