@@ -6,6 +6,7 @@ import { Callout, CopyButton } from './kit';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Stamp, Table } from './ui';
 import type { Result } from './ui';
 import { CustomerCard, WhatsAppPreview } from './Card';
+import { InstallmentsSection } from './Installments';
 import { ageOf, balanceOf, birthdayDays, birthdayLabel, daysSince, lifetimeOf, shopInfo, tagList, tierOf, tierProgress } from './lib/model';
 import type { Customer } from './lib/model';
 import { PAY_LABEL, invoiceLabel } from './lib/ops';
@@ -235,6 +236,8 @@ export function CustomerFile({ store, customer, onBack }: { store: Store; custom
                 </ul>
                 {invoices.length === 0 ? <p className="nq-sub">{t('customerFile.invoices.empty', 'مفيش فواتير محفوظة للعميل ده على الجهاز. الحركات القديمة بتتشال من القايمة لما العدد يكبر.')}</p> : null}
             </Panel>
+
+            <InstallmentsSection customerId={customer.id} />
 
             <Panel title={t('customerFile.book.title', 'دفتر النقاط')} sub={t('customerFile.book.sub', 'كل حركة بتتكتب مرة واحدة ومش بتتعدّل. الرصيد اللي فوق هو مجموع الحركات دي.')}>
                 {carried ? (

@@ -1,0 +1,468 @@
+import React, { useMemo, useState } from 'react';
+import { activeLang, num, translate } from './lib/i18n';
+import { storeWord } from './i18n/store';
+import { Btn, Empty, Field, Kpi, Note, Panel, Sheet, Tabs, Table } from './ui';
+import type { Result } from './ui';
+import { CopyButton } from './kit';
+import { PAY_KINDS, PAY_LABEL, egp } from './lib/ops';
+import type { PayMethod } from './lib/ops';
+import { addDays, daysBetween, installmentLink, partStatus, planStatusOf, scheduleOf, standingOf } from './lib/installments';
+import { todayKey } from './lib/model';
+import type { InstallmentPart, InstallmentPayment, InstallmentPlan, PartStatus } from './lib/installments';
+import type { Store } from './store';
+
+// التقسيط: العميل بياخد الحاجة دلوقتي ويدفع على شهور.
+//
+// الحساب كله من lib/installments.ts — الشاشة دي مابتحسبش حاجة بنفسها. المتبقي
+// والمتأخر والمستحق والجدول وحالة القسط كلهم دوال هناك، عشان الرقم اللي بيتطبع
+// هنا يبقى نفسه اللي في التذكير واللي في ملف العميل.
+//
+// البيانات بتوصل كـ props: الخطط وأجزاؤها والمدفوعات. أول ما دوال السيرفر تجهز،
+// Workspace بيبعتها زي ما هي، والشاشة مابتتغيرش.
+
+const tr = (key: string, arabic: string, values?: Record<string, string | number>) => translate(activeLang(), key, arabic, values);
+const sw = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(activeLang(), key, arabic, values);
+
+const LOCALE: Record<string, string> = { ar: 'ar-EG', en: 'en-GB', it: 'it-IT' };
+const dayLabel = (day: string) => new Intl.DateTimeFormat(LOCALE[activeLang()] || 'ar-EG', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date(`${day}T12:00:00Z`));
+
+const statusWord = (status: PartStatus) =>
+    status === 'paid'
+        ? sw('inst.part.paid', 'مدفوع')
+        : status === 'late'
+          ? sw('inst.part.late', 'متأخر')
+          : status === 'due'
+            ? sw('inst.part.due', 'مستحق النهاردة')
+            : sw('inst.part.upcoming', 'لسه');
+
+// الأيام اللي بين الميعاد والنهاردة، بكلام مفيهوش أرقام لاتيني.
+function whenText(dueOn: string, today: string): string {
+    const days = daysBetween(today, dueOn);
+    if (days === 0) return sw('inst.when.today', 'النهاردة');
+    if (days === 1) return sw('inst.when.tomorrow', 'بكرة');
+    if (days === 2) return sw('inst.when.after2', 'بعد يومين');
+    if (days > 0) return sw('inst.when.in_days', `بعد ${num(days)} يوم`, { days: num(days) });
+    const late = Math.abs(days);
+    return sw('inst.when.late_days', `متأخر ${num(late)} يوم`, { days: num(late) });
+}
+
+export type InstallmentsProps = {
+    store: Store;
+    plans?: InstallmentPlan[];
+    parts?: InstallmentPart[];
+    payments?: InstallmentPayment[];
+    // A fixed day makes the screen testable; the app passes today's day key.
+    today?: string;
+    // The server's write functions, once they exist. Without them the buttons
+    // stay visible and say what is still missing instead of pretending to save.
+    onCollect?: (input: { plan: InstallmentPlan; part: InstallmentPart; amount: number; method: PayMethod; note: string }) => Result;
+    onPostpone?: (input: { part: InstallmentPart; dueOn: string }) => Result;
+};
+
+type Row = { plan: InstallmentPlan; parts: InstallmentPart[]; standing: ReturnType<typeof standingOf>; done: boolean };
+
+export function Installments({ store, plans = [], parts = [], payments = [], today = todayKey(), onCollect, onPostpone }: InstallmentsProps) {
+    const [query, setQuery] = useState('');
+    const [filter, setFilter] = useState<'all' | 'late' | 'today' | 'done'>('all');
+    const [openId, setOpenId] = useState<string | null>(null);
+    const [collecting, setCollecting] = useState<{ planId: string; partId: string } | null>(null);
+    const [amount, setAmount] = useState('');
+    const [method, setMethod] = useState<PayMethod>('cash');
+    const [payNote, setPayNote] = useState('');
+    const [postponing, setPostponing] = useState<{ planId: string; partId: string } | null>(null);
+    const [newDay, setNewDay] = useState('');
+    const [result, setResult] = useState<Result | null>(null);
+    const [receiptId, setReceiptId] = useState<string | null>(null);
+
+    const rows = useMemo<Row[]>(
+        () =>
+            plans.map((plan) => {
+                const mine = parts.filter((part) => part.planId === plan.id).sort((a, b) => a.seq - b.seq);
+                const standing = standingOf(plan, mine, payments, today);
+                return { plan, parts: mine, standing, done: planStatusOf(plan, payments) === 'done' };
+            }),
+        [plans, parts, payments, today],
+    );
+
+    const live = rows.filter((row) => planStatusOf(row.plan, payments) !== 'cancelled');
+    const totals = live.reduce(
+        (sum, row) => ({
+            remaining: sum.remaining + row.standing.remaining,
+            late: sum.late + row.standing.late,
+            month: sum.month + row.standing.dueThisMonth,
+        }),
+        { remaining: 0, late: 0, month: 0 },
+    );
+    const openCount = live.filter((row) => !row.done).length;
+
+    // «النهاردة»: اللي عليه قسط النهاردة، واللي فات، واللي جاي في يومين.
+    const todayRows = live
+        .flatMap((row) => row.parts.map((part) => ({ row, part, status: partStatus(part, payments, today) })))
+        .filter((item) => item.status !== 'paid' && daysBetween(today, item.part.dueOn) <= 2)
+        .sort((a, b) => a.part.dueOn.localeCompare(b.part.dueOn));
+
+    const needle = query.trim().toLowerCase();
+    const listed = live.filter((row) => {
+        if (needle) {
+            const customer = store.data.customers.find((item) => item.id === row.plan.customerId);
+            const hay = `${row.plan.customerName} ${customer?.phone || ''} ${customer?.code || ''}`.toLowerCase();
+            if (!hay.includes(needle)) return false;
+        }
+        if (filter === 'late') return row.standing.late > 0;
+        if (filter === 'today') return row.standing.nextDueOn !== null && daysBetween(today, row.standing.nextDueOn) <= 2;
+        if (filter === 'done') return row.done;
+        return true;
+    });
+
+    const open = openId ? rows.find((row) => row.plan.id === openId) || null : null;
+    const collectRow = collecting ? rows.find((row) => row.plan.id === collecting.planId) || null : null;
+    const collectPart = collectRow && collecting ? collectRow.parts.find((part) => part.id === collecting.partId) || null : null;
+    const collectLeft = collectPart ? Math.round((collectPart.amount - paidOn(collectPart.id)) * 100) / 100 : 0;
+    const postponeRow = postponing ? rows.find((row) => row.plan.id === postponing.planId) || null : null;
+    const postponePart = postponeRow && postponing ? postponeRow.parts.find((part) => part.id === postponing.partId) || null : null;
+    const receiptRow = receiptId ? rows.find((row) => row.plan.id === receiptId) || null : null;
+
+    function paidOn(partId: string): number {
+        const sum = payments.filter((payment) => payment.partId === partId).reduce((total, payment) => total + payment.amount, 0);
+        return Math.round(sum * 100) / 100;
+    }
+
+    function openCollect(planId: string, partId: string, left: number) {
+        setCollecting({ planId, partId });
+        setAmount(String(left));
+        setMethod('cash');
+        setPayNote('');
+        setResult(null);
+    }
+
+    function submitCollect() {
+        if (!collectRow || !collectPart) return;
+        const value = Number(amount.replace(/,/g, ''));
+        if (!Number.isFinite(value) || value <= 0) {
+            setResult({ ok: false, text: sw('inst.collect.err_amount', 'اكتب مبلغ أكبر من صفر.') });
+            return;
+        }
+        if (!onCollect) {
+            setResult({ ok: false, text: sw('inst.collect.not_wired', 'الحفظ على السيرفر لسه مش موصول، فالإيصال مش هيتكتب. الكلام ده بيقفل أول ما جداول التقسيط تنزل.') });
+            return;
+        }
+        const out = onCollect({ plan: collectRow.plan, part: collectPart, amount: value, method, note: payNote.trim() });
+        setResult(out);
+        if (out.ok) {
+            setCollecting(null);
+            setReceiptId(collectRow.plan.id);
+        }
+    }
+
+    function submitPostpone() {
+        if (!postponeRow || !postponePart) return;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(newDay)) {
+            setResult({ ok: false, text: sw('inst.postpone.err_day', 'اكتب التاريخ بالشكل 2026-12-28.') });
+            return;
+        }
+        if (newDay <= postponePart.dueOn) {
+            setResult({ ok: false, text: sw('inst.postpone.err_after', 'التأجيل لازم يكون بعد الميعاد الحالي.') });
+            return;
+        }
+        if (!onPostpone) {
+            setResult({ ok: false, text: sw('inst.postpone.not_wired', 'التأجيل بيتحفظ على السيرفر، والجداول لسه بتنزل.') });
+            return;
+        }
+        const out = onPostpone({ part: postponePart, dueOn: newDay });
+        setResult(out);
+        if (out.ok) setPostponing(null);
+    }
+
+    return (
+        <>
+            <div className="nq-kpis">
+                <Kpi value={egp(totals.remaining)} label={sw('inst.kpi.remaining', 'الباقي (ج.م)')} />
+                <Kpi value={egp(totals.late)} label={sw('inst.kpi.late', 'المتأخر (ج.م)')} />
+                <Kpi value={egp(totals.month)} label={sw('inst.kpi.month', 'المستحق الشهر ده (ج.م)')} />
+                <Kpi value={openCount} label={sw('inst.kpi.count', 'عقد مفتوح')} />
+            </div>
+
+            <Panel
+                title={sw('inst.today.title', 'النهاردة')}
+                sub={sw('inst.today.sub', 'مين عليه قسط النهاردة، ومين فات عليه، ومين بعد يومين. من هنا بتحصّل على طول.')}
+            >
+                {todayRows.length === 0 ? (
+                    <p className="nq-sub">{sw('inst.today.empty', 'مفيش قسط مستحق النهاردة ولا في اليومين الجايين.')}</p>
+                ) : (
+                    <ul className="nq-pick">
+                        {todayRows.map((item) => {
+                            const left = Math.round((item.part.amount - paidOn(item.part.id)) * 100) / 100;
+                            return (
+                                <li key={item.part.id}>
+                                    <button type="button" className="nq-pick-row" onClick={() => openCollect(item.row.plan.id, item.part.id, left)}>
+                                        <span>
+                                            <b>{item.row.plan.customerName}</b>
+                                            <i>
+                                                {whenText(item.part.dueOn, today)} · {statusWord(item.status)} · {sw('inst.part.n', `القسط ${num(item.part.seq)}`, { seq: num(item.part.seq) })}
+                                            </i>
+                                        </span>
+                                        <span className={item.status === 'late' ? 'nq-pick-bal' : 'nq-pick-bal is-clear'}>
+                                            {sw('inst.today.left', `${egp(left)}`, { amount: egp(left) })}
+                                        </span>
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+                <p className="nq-fine">{sw('inst.today.note', 'التحصيل بيكتب حركة في الخزينة مربوطة بالقسط، فالحسابين مابيتفصلوش.')}</p>
+            </Panel>
+
+            <Panel title={sw('inst.list.title', 'العقود')} sub={sw('inst.list.sub', 'كل عقد وباقيه وأقرب ميعاد. اضغط على العقد تشوف جدوله وتحصّل وتأجّل وتطبع إيصال.')}>
+                <Field label={sw('inst.list.search', 'دوّر بالاسم أو الموبايل أو كود الكارت')} value={query} onChange={setQuery} placeholder={sw('inst.list.search_placeholder', 'اسم العميل أو رقم الموبايل')} />
+                <Tabs
+                    label={sw('inst.list.filter_label', 'فلتر العقود')}
+                    value={filter}
+                    onChange={(id) => setFilter(id as typeof filter)}
+                    items={[
+                        { id: 'all', label: sw('inst.filter.all', 'الكل') },
+                        { id: 'late', label: sw('inst.filter.late', 'متأخر') },
+                        { id: 'today', label: sw('inst.filter.today', 'النهاردة') },
+                        { id: 'done', label: sw('inst.filter.done', 'خلصت') },
+                    ]}
+                />
+                {listed.length === 0 ? (
+                    <Empty
+                        title={plans.length === 0 ? sw('inst.empty.title', 'مفيش عقود تقسيط لسه') : sw('inst.empty.none', 'مفيش عقد بالفلتر ده')}
+                        sub={plans.length === 0 ? sw('inst.empty.sub', 'العقد بيتفتح من فاتورة العميل: بتختار كام قسط وأول ميعاد، والجدول بيتكتب مرة واحدة.') : undefined}
+                    />
+                ) : (
+                    <Table
+                        head={[
+                            sw('inst.list.head_customer', 'العميل'),
+                            sw('inst.list.head_left', 'الباقي'),
+                            sw('inst.list.head_next', 'أقرب ميعاد'),
+                            sw('inst.list.head_state', 'الحالة'),
+                        ]}
+                        rows={listed.map((row) => [
+                            row.plan.customerName,
+                            egp(row.standing.remaining),
+                            row.standing.nextDueOn ? dayLabel(row.standing.nextDueOn) : sw('inst.list.settled', 'خلص'),
+                            row.done ? sw('inst.state.done', 'مقفول') : row.standing.late > 0 ? sw('inst.state.late', 'متأخر') : sw('inst.state.open', 'ماشي'),
+                        ])}
+                    />
+                )}
+                {listed.length > 0 ? (
+                    <ul className="nq-pick">
+                        {listed.map((row) => (
+                            <li key={row.plan.id}>
+                                <button type="button" className="nq-pick-row" onClick={() => { setOpenId(row.plan.id); setResult(null); }}>
+                                    <span>
+                                        <b>{row.plan.customerName}</b>
+                                        <i>
+                                            {sw('inst.list.row_parts', `${num(row.plan.parts)} قسط · بدأ ${dayLabel(row.plan.startsOn)}`, { parts: num(row.plan.parts), day: dayLabel(row.plan.startsOn) })}
+                                        </i>
+                                    </span>
+                                    <span className={row.standing.late > 0 ? 'nq-pick-bal' : 'nq-pick-bal is-clear'}>
+                                        {row.done ? sw('inst.list.settled', 'خلص') : sw('inst.list.row_left', `فاضل ${egp(row.standing.remaining)}`, { amount: egp(row.standing.remaining) })}
+                                    </span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                ) : null}
+            </Panel>
+
+            {open ? <ContractCard row={open} today={today} payments={payments} onClose={() => setOpenId(null)} onCollect={openCollect} onPostpone={(part) => { setPostponing({ planId: open.plan.id, partId: part.id }); setNewDay(addDays(part.dueOn, open.plan.everyDays)); setResult(null); }} onReceipt={() => setReceiptId(open.plan.id)} store={store} /> : null}
+
+            {collectRow && collectPart ? (
+                <Panel
+                    title={sw('inst.collect.title', 'تحصيل قسط')}
+                    sub={sw('inst.collect.sub', `${collectRow.plan.customerName} · القسط ${num(collectPart.seq)} · فاضل ${egp(collectLeft)}`, { name: collectRow.plan.customerName, seq: num(collectPart.seq), left: egp(collectLeft) })}
+                >
+                    <Field label={sw('inst.collect.amount', 'المبلغ (ج.م)')} value={amount} onChange={setAmount} inputMode="decimal" hint={sw('inst.collect.amount_hint', 'ممكن تحصّل أقل من القسط، والباقي بيفضل على نفس القسط.')} />
+                    <div className="nq-switch" role="tablist" aria-label={sw('inst.collect.method', 'طريقة الدفع')}>
+                        {PAY_KINDS.map((kind) => (
+                            <button key={kind} type="button" role="tab" aria-selected={method === kind} className={method === kind ? 'is-on' : ''} onClick={() => setMethod(kind)}>
+                                {PAY_LABEL[kind]}
+                            </button>
+                        ))}
+                    </div>
+                    <Field label={sw('inst.collect.note', 'ملاحظة (اختياري)')} value={payNote} onChange={setPayNote} />
+                    <div className="nq-row">
+                        <Btn onClick={submitCollect}>{sw('inst.collect.save', 'سجّل التحصيل')}</Btn>
+                        <Btn kind="ghost" onClick={() => { setCollecting(null); setResult(null); }}>{sw('inst.cancel', 'إلغاء')}</Btn>
+                    </div>
+                    <Note result={result} />
+                </Panel>
+            ) : null}
+
+            {postponeRow && postponePart ? (
+                <Panel
+                    title={sw('inst.postpone.title', 'تأجيل القسط')}
+                    sub={sw('inst.postpone.sub', `${postponeRow.plan.customerName} · القسط ${num(postponePart.seq)} · الميعاد الحالي ${dayLabel(postponePart.dueOn)}`, { name: postponeRow.plan.customerName, seq: num(postponePart.seq), day: dayLabel(postponePart.dueOn) })}
+                >
+                    <Field label={sw('inst.postpone.day', 'الميعاد الجديد')} value={newDay} onChange={setNewDay} placeholder="2026-12-28" hint={sw('inst.postpone.hint', 'بالشكل 2026-12-28. التأجيل بيتكتب على القسط، ومش بيرجّع اللي فات.')} />
+                    <div className="nq-row">
+                        <Btn onClick={submitPostpone}>{sw('inst.postpone.save', 'أجّل القسط')}</Btn>
+                        <Btn kind="ghost" onClick={() => { setPostponing(null); setResult(null); }}>{sw('inst.cancel', 'إلغاء')}</Btn>
+                    </div>
+                    <Note result={result} />
+                </Panel>
+            ) : null}
+
+            {receiptRow ? (
+                <Panel title={sw('inst.receipt.title', 'إيصال التحصيل')} sub={sw('inst.receipt.sub', 'ورقة للعميل: اللي دفعه النهاردة والباقي عليه.')}>
+                    <Sheet
+                        title={sw('inst.receipt.sheet_title', 'إيصال قسط')}
+                        meta={`${receiptRow.plan.customerName} · ${dayLabel(today)}`}
+                        foot={sw('inst.receipt.foot', 'الإيصال بيطلع من الجهاز اللي سجّل التحصيل، ونفس الحركة موجودة في الخزينة.')}
+                    >
+                        <Table
+                            head={[sw('inst.receipt.head_part', 'القسط'), sw('inst.receipt.head_due', 'الميعاد'), sw('inst.receipt.head_amount', 'المطلوب'), sw('inst.receipt.head_paid', 'المدفوع')]}
+                            rows={receiptRow.parts.map((part) => [num(part.seq), dayLabel(part.dueOn), egp(part.amount), egp(paidOn(part.id))])}
+                        />
+                        <p className="nq-sheet-foot">
+                            {sw('inst.receipt.left', `الباقي على العميل: ${egp(receiptRow.standing.remaining)}`, { amount: egp(receiptRow.standing.remaining) })}
+                        </p>
+                    </Sheet>
+                    <Btn kind="ghost" onClick={() => setReceiptId(null)}>{sw('inst.receipt.close', 'اقفل الإيصال')}</Btn>
+                </Panel>
+            ) : null}
+
+            <Panel title={sw('inst.soon.title', 'تذكير واتساب')} sub={sw('inst.soon.sub', 'تذكير تلقائي قبل الميعاد بيوم، وبعد فواته بيوم.')}>
+                <p className="nq-sub">{sw('inst.soon.missing', 'ناقص: واتساب API مربوط بالمحل. أول ما يتوصل، التذكير بيتبعت من هنا بنفس الجدول اللي فوق.')}</p>
+                <Btn kind="ghost" disabled>
+                    {tr('common.soon', 'قريبًا')}
+                </Btn>
+            </Panel>
+        </>
+    );
+}
+
+function ContractCard({
+    row,
+    today,
+    payments,
+    store,
+    onClose,
+    onCollect,
+    onPostpone,
+    onReceipt,
+}: {
+    row: Row;
+    today: string;
+    payments: InstallmentPayment[];
+    store: Store;
+    onClose: () => void;
+    onCollect: (planId: string, partId: string, left: number) => void;
+    onPostpone: (part: InstallmentPart) => void;
+    onReceipt: () => void;
+}) {
+    const { plan, standing } = row;
+    const customer = store.data.customers.find((item) => item.id === plan.customerId);
+    const code = customer?.code || '';
+    const nextPart = row.parts.find((part) => partStatus(part, payments, today) !== 'paid') || null;
+    const link = code && nextPart ? installmentLink(window.location.origin, plan.shopId, code, nextPart.id) : '';
+
+    return (
+        <Panel title={sw('inst.card.title', 'كارت العقد')} sub={sw('inst.card.sub', `${plan.customerName} · ${num(plan.parts)} قسط · بدأ ${dayLabel(plan.startsOn)}`, { name: plan.customerName, parts: num(plan.parts), day: dayLabel(plan.startsOn) })}>
+            <div className="nq-kpis">
+                <Kpi value={egp(plan.total)} label={sw('inst.card.total', 'إجمالي العقد')} />
+                <Kpi value={egp(standing.paid)} label={sw('inst.card.paid', 'اتدفع')} />
+                <Kpi value={egp(standing.remaining)} label={sw('inst.card.left', 'الباقي')} />
+                <Kpi value={standing.lateParts} label={sw('inst.card.late_parts', 'أقساط متأخرة')} />
+            </div>
+            <Table
+                head={[
+                    sw('inst.card.head_seq', 'القسط'),
+                    sw('inst.card.head_due', 'الميعاد'),
+                    sw('inst.card.head_amount', 'المطلوب'),
+                    sw('inst.card.head_paid', 'المدفوع'),
+                ]}
+                rows={row.parts.map((part) => {
+                    const paid = Math.round(payments.filter((payment) => payment.partId === part.id).reduce((total, payment) => total + payment.amount, 0) * 100) / 100;
+                    return [
+                        num(part.seq),
+                        dayLabel(part.dueOn),
+                        egp(part.amount),
+                        egp(paid),
+                    ];
+                })}
+            />
+            <ul className="nq-pick">
+                {row.parts.filter((part) => partStatus(part, payments, today) !== 'paid').map((part) => (
+                    <li key={part.id}>
+                        <div className="nq-pick-row">
+                            <span>
+                                <b>{sw('inst.card.part_n', `القسط ${num(part.seq)}`, { seq: num(part.seq) })}</b>
+                                <i>
+                                    {dayLabel(part.dueOn)} · {whenText(part.dueOn, today)} · {statusWord(partStatus(part, payments, today))}
+                                </i>
+                            </span>
+                            <span className="nq-row">
+                                <Btn small onClick={() => onCollect(plan.id, part.id, Math.round((part.amount - payments.filter((payment) => payment.partId === part.id).reduce((total, payment) => total + payment.amount, 0)) * 100) / 100)}>
+                                    {sw('inst.card.collect', 'تحصيل')}
+                                </Btn>
+                                <Btn small kind="ghost" onClick={() => onPostpone(part)}>
+                                    {sw('inst.card.postpone', 'تأجيل')}
+                                </Btn>
+                            </span>
+                        </div>
+                    </li>
+                ))}
+            </ul>
+            <div className="nq-row">
+                <Btn kind="ghost" onClick={onReceipt}>{sw('inst.card.receipt', 'إيصال')}</Btn>
+                {code ? <CopyButton text={code} label={sw('inst.card.code', `كود العميل: ${code}`, { code })} /> : null}
+                {link ? <CopyButton text={link} label={sw('inst.card.link', 'لينك القسط')} /> : null}
+                <Btn kind="ghost" onClick={onClose}>{sw('inst.card.close', 'اقفل الكارت')}</Btn>
+            </div>
+            {plan.note ? <p className="nq-fine">{plan.note}</p> : null}
+            {schedulePreview(plan)}
+        </Panel>
+    );
+}
+
+// الجدول بيتحسب مرة واحدة وقت فتح العقد، والسطور دي بتوريك إن المجموع مضبوط
+// بالظبط (آخر قسط بيشيل فرق التقريب).
+function schedulePreview(plan: InstallmentPlan) {
+    const schedule = scheduleOf(plan);
+    const sum = schedule.reduce((total, part) => total + part.amount, 0);
+    return (
+        <p className="nq-fine">
+            {sw('inst.card.schedule_note', `${num(schedule.length)} قسط، مجموعهم ${egp(sum)}، والفرق كله في آخر قسط عشان المجموع ما يقلّش مليم.`, { count: num(schedule.length), total: egp(sum) })}
+        </p>
+    );
+}
+
+// قسم الأقساط في ملف العميل: عقوده وباقيه وأقرب ميعاد، بنفس دوال العقد.
+export function InstallmentsSection({ plans = [], parts = [], payments = [], customerId, today = todayKey() }: { plans?: InstallmentPlan[]; parts?: InstallmentPart[]; payments?: InstallmentPayment[]; customerId: string; today?: string }) {
+    const mine = plans.filter((plan) => plan.customerId === customerId);
+    if (mine.length === 0) {
+        return (
+            <Panel title={sw('inst.file.title', 'الأقساط')} sub={sw('inst.file.sub', 'عقود التقسيط اللي على العميل ده.')}>
+                <p className="nq-sub">{sw('inst.file.empty', 'مفيش عقود تقسيط على العميل ده.')}</p>
+            </Panel>
+        );
+    }
+    const rows = mine.map((plan) => ({
+        plan,
+        standing: standingOf(plan, parts.filter((part) => part.planId === plan.id), payments, today),
+    }));
+    const left = rows.reduce((total, row) => total + row.standing.remaining, 0);
+    const next = rows.filter((row) => row.standing.nextDueOn).sort((a, b) => (a.standing.nextDueOn || '').localeCompare(b.standing.nextDueOn || ''))[0] || null;
+    return (
+        <Panel title={sw('inst.file.title', 'الأقساط')} sub={sw('inst.file.sub', 'عقود التقسيط اللي على العميل ده.')}>
+            <div className="nq-kpis">
+                <Kpi value={rows.length} label={sw('inst.file.count', 'عقد')} />
+                <Kpi value={egp(left)} label={sw('inst.file.left', 'الباقي (ج.م)')} />
+                <Kpi value={next && next.standing.nextDueOn ? dayLabel(next.standing.nextDueOn) : sw('inst.file.no_next', 'مفيش')} label={sw('inst.file.next', 'أقرب ميعاد')} />
+            </div>
+            <Table
+                head={[sw('inst.file.head_plan', 'العقد'), sw('inst.file.head_left', 'الباقي'), sw('inst.file.head_next', 'أقرب ميعاد'), sw('inst.file.head_state', 'الحالة')]}
+                rows={rows.map((row) => [
+                    sw('inst.file.plan_n', `${num(row.plan.parts)} قسط من ${egp(row.plan.total)}`, { parts: num(row.plan.parts), total: egp(row.plan.total) }),
+                    egp(row.standing.remaining),
+                    row.standing.nextDueOn ? `${dayLabel(row.standing.nextDueOn)} · ${egp(row.standing.nextDueAmount)}` : sw('inst.list.settled', 'خلص'),
+                    row.standing.late > 0 ? sw('inst.state.late', 'متأخر') : row.standing.remaining <= 0.005 ? sw('inst.state.done', 'مقفول') : sw('inst.state.open', 'ماشي'),
+                ])}
+            />
+        </Panel>
+    );
+}

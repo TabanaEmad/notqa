@@ -26,6 +26,8 @@ import { Products } from './Products';
 import { Reservations } from './Reservations';
 import { useLang } from './lib/lang';
 import { Ads } from './Ads';
+import { Installments } from './Installments';
+import { Posts } from './Posts';
 import { storedSession } from './lib/supabase';
 import { Permissions } from './Permissions';
 import { Invoices } from './Invoices';
@@ -87,6 +89,7 @@ const OWNER_GROUPS: Group[] = [
             { id: 'treasury', label: 'الخزينة' },
             { id: 'shifts', label: 'الورديات' },
             { id: 'suppliers', label: 'الموردين' },
+            { id: 'installments', label: 'التقسيط' },
         ],
     },
     {
@@ -101,6 +104,7 @@ const OWNER_GROUPS: Group[] = [
     { id: 'marketing', label: 'الرسايل', subs: [] },
     { id: 'offers', label: 'العروض', subs: [] },
     { id: 'ads', label: 'الإعلانات', subs: [] },
+    { id: 'posts', label: 'البوستات', subs: [] },
     // The shop's window on the web: what it sells, and the reservations that
     // come in from customer cards. The till's own stock stays in المخزون.
     {
@@ -300,12 +304,14 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'money' && activeSub === 'treasury' ? <Treasury store={store} /> : null}
             {active.id === 'money' && activeSub === 'shifts' ? <Shifts store={store} /> : null}
             {active.id === 'money' && activeSub === 'suppliers' ? <Suppliers store={store} /> : null}
+            {active.id === 'money' && activeSub === 'installments' ? <Installments store={store} /> : null}
             {active.id === 'people' && activeSub === 'staff' ? <StaffPanel store={store} /> : null}
             {active.id === 'people' && activeSub === 'attendance' ? <Attendance store={store} /> : null}
             {active.id === 'stock' ? <Inventory store={store} /> : null}
             {active.id === 'marketing' ? <Messages store={store} /> : null}
             {active.id === 'offers' ? <Offers store={store} /> : null}
             {active.id === 'ads' ? <Ads store={store} /> : null}
+            {active.id === 'posts' ? <Posts store={store} /> : null}
             {active.id === 'store' && activeSub === 'products' ? <Products store={store} /> : null}
             {active.id === 'store' && activeSub === 'reservations' ? <Reservations store={store} /> : null}
             {active.id === 'reports' ? <Reports store={store} /> : null}
