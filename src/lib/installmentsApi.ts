@@ -1,0 +1,368 @@
+// Talking to the server about instalments: reading the plans, opening one, taking
+// a payment, moving a due date, and the shop's posts.
+//
+// The shapes are the ones in lib/installments.ts, and the server side is the SQL
+// in supabase/installments-2-tables.sql. Two rules run through the whole file:
+// every call carries the signed-in account's token, and every write sends an id
+// chosen once on the device, so a dropped connection can be retried without
+// making a second plan or a second payment.
+
+import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
+import type { ServerSession } from './supabase';
+import { num, say } from './i18n';
+import type { InstallmentPart, InstallmentPayment, InstallmentPlan, ShopPost } from './installments';
+
+type ErrorBody = { message?: string; error?: string; hint?: string; details?: string };
+
+function headers(session: ServerSession | null): Record<string, string> {
+    const base: Record<string, string> = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' };
+    if (session) base.Authorization = `Bearer ${session.accessToken}`;
+    return base;
+}
+
+async function readError(response: Response): Promise<string> {
+    const text = await response.text();
+    try {
+        const body = JSON.parse(text) as ErrorBody;
+        const message = body.message || body.error;
+        // The database's own sentences about our own rules are already Arabic and
+        // already mean something to a shopkeeper; a transport error is not.
+        if (message && /[\u0600-\u06FF]/.test(message)) return message;
+        return message || say('lib.err.code', 'كود {code}', { code: num(response.status) });
+    } catch {
+        return text.slice(0, 160) || say('lib.err.code', 'كود {code}', { code: num(response.status) });
+    }
+}
+
+const NO_NET = () => say('lib.err.no_net', 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.');
+
+// ---------- reading ----------
+
+export type ServerPlan = InstallmentPlan & { serverId: string };
+
+type PlanRow = {
+    id: string;
+    shop_id: string;
+    customer_id: string;
+    invoice_id: string | null;
+    total: number | string;
+    down_payment: number | string;
+    parts: number;
+    starts_on: string;
+    every_months: number;
+    note: string | null;
+    status: 'open' | 'done' | 'cancelled';
+    created_at: string;
+    created_by: string;
+    customers?: { name?: string } | null;
+};
+
+export type PlansRead = { plans: ServerPlan[]; parts: InstallmentPart[]; payments: InstallmentPayment[] };
+
+export async function listInstallments(session: ServerSession, shopId: string): Promise<PlansRead | { error: string }> {
+    try {
+        const planRes = await fetch(`${SUPABASE_URL}/rest/v1/installment_plans?select=*,customers(name)&shop_id=eq.${shopId}&order=created_at.desc`, { headers: headers(session) });
+        if (!planRes.ok) return { error: await readError(planRes) };
+        const rows = (await planRes.json()) as PlanRow[];
+        const ids = rows.map((row) => row.id);
+        if (ids.length === 0) return { plans: [], parts: [], payments: [] };
+        const inList = `(${ids.map((id) => `"${id}"`).join(',')})`;
+
+        const partsRes = await fetch(`${SUPABASE_URL}/rest/v1/installment_parts?select=id,plan_id,seq,due_on,amount&plan_id=in.${inList}&order=seq.asc`, { headers: headers(session) });
+        if (!partsRes.ok) return { error: await readError(partsRes) };
+        const parts = (await partsRes.json()) as { id: string; plan_id: string; seq: number; due_on: string; amount: number | string }[];
+
+        const payRes = await fetch(`${SUPABASE_URL}/rest/v1/installment_payments?select=id,plan_id,part_id,amount,method,cash_ref,note,created_at,created_by&plan_id=in.${inList}&order=created_at.asc`, { headers: headers(session) });
+        if (!payRes.ok) return { error: await readError(payRes) };
+        const payments = (await payRes.json()) as { id: string; plan_id: string; part_id: string; amount: number | string; method: string; cash_ref: string | null; note: string | null; created_at: string; created_by: string }[];
+
+        return {
+            plans: rows.map((row) => ({
+                id: row.id,
+                serverId: row.id,
+                shopId: row.shop_id,
+                customerId: row.customer_id,
+                customerName: row.customers?.name || '',
+                invoiceId: row.invoice_id || undefined,
+                total: Number(row.total),
+                downPayment: Number(row.down_payment),
+                parts: row.parts,
+                startsOn: row.starts_on,
+                everyMonths: row.every_months,
+                note: row.note || undefined,
+                status: row.status,
+                createdAt: new Date(row.created_at).getTime(),
+                createdBy: row.created_by,
+            })),
+            parts: parts.map((row) => ({ id: row.id, planId: row.plan_id, seq: row.seq, dueOn: row.due_on, amount: Number(row.amount) })),
+            payments: payments.map((row) => ({
+                id: row.id,
+                planId: row.plan_id,
+                partId: row.part_id,
+                at: new Date(row.created_at).getTime(),
+                amount: Number(row.amount),
+                method: row.method as InstallmentPayment['method'],
+                cashRef: row.cash_ref || undefined,
+                by: row.created_by,
+                note: row.note || undefined,
+            })),
+        };
+    } catch {
+        return { error: NO_NET() };
+    }
+}
+
+export type DueRow = {
+    planId: string;
+    partId: string;
+    customerId: string;
+    customerName: string;
+    customerPhone: string | null;
+    dueOn: string;
+    amount: number;
+    paid: number;
+    late: boolean;
+};
+
+export async function dueInstallments(session: ServerSession, shopId: string, from: string, to: string): Promise<DueRow[] | { error: string }> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/installments_due`, {
+            method: 'POST',
+            headers: headers(session),
+            body: JSON.stringify({ p_shop: shopId, p_from: from, p_to: to }),
+        });
+        if (!response.ok) return { error: await readError(response) };
+        const rows = (await response.json()) as {
+            plan_id: string; part_id: string; customer_id: string; customer_name: string; customer_phone: string | null;
+            due_on: string; amount: number | string; paid: number | string; late: boolean;
+        }[];
+        return rows.map((row) => ({
+            planId: row.plan_id,
+            partId: row.part_id,
+            customerId: row.customer_id,
+            customerName: row.customer_name,
+            customerPhone: row.customer_phone,
+            dueOn: row.due_on,
+            amount: Number(row.amount),
+            paid: Number(row.paid),
+            late: row.late,
+        }));
+    } catch {
+        return { error: NO_NET() };
+    }
+}
+
+// ---------- writing ----------
+
+export type NewPlan = {
+    id: string;
+    shopId: string;
+    customerId: string;
+    total: number;
+    downPayment: number;
+    parts: number;
+    startsOn: string;
+    everyMonths: number;
+    invoiceId?: string | null;
+    note?: string | null;
+    localId?: string | null;
+};
+
+export async function createInstallment(session: ServerSession, input: NewPlan): Promise<{ ok: true; planId: string } | { ok: false; error: string }> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/create_installment`, {
+            method: 'POST',
+            headers: headers(session),
+            body: JSON.stringify({
+                p_id: input.id,
+                p_shop: input.shopId,
+                p_customer: input.customerId,
+                p_total: input.total,
+                p_down: input.downPayment,
+                p_parts: input.parts,
+                p_starts_on: input.startsOn,
+                p_every_months: input.everyMonths,
+                p_invoice: input.invoiceId || null,
+                p_note: input.note || null,
+                p_local_id: input.localId || null,
+            }),
+        });
+        if (!response.ok) return { ok: false, error: await readError(response) };
+        const planId = (await response.json()) as string;
+        if (typeof planId !== 'string' || !planId) return { ok: false, error: say('inst.err.no_plan', 'السيرفر مرجّعش رقم العقد.') };
+        return { ok: true, planId };
+    } catch {
+        return { ok: false, error: NO_NET() };
+    }
+}
+
+export type NewPayment = {
+    id: string;
+    partId: string;
+    amount: number;
+    method: InstallmentPayment['method'];
+    note?: string | null;
+    localId?: string | null;
+};
+
+export async function payInstallment(session: ServerSession, input: NewPayment): Promise<{ ok: true; paymentId: string } | { ok: false; error: string }> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/pay_installment`, {
+            method: 'POST',
+            headers: headers(session),
+            body: JSON.stringify({
+                p_part: input.partId,
+                p_amount: input.amount,
+                p_method: input.method,
+                p_note: input.note || null,
+                p_id: input.id,
+                p_local_id: input.localId || null,
+            }),
+        });
+        if (!response.ok) return { ok: false, error: await readError(response) };
+        const paymentId = (await response.json()) as string;
+        if (typeof paymentId !== 'string' || !paymentId) return { ok: false, error: say('inst.err.no_payment', 'السيرفر مرجّعش رقم الدفعة.') };
+        return { ok: true, paymentId };
+    } catch {
+        return { ok: false, error: NO_NET() };
+    }
+}
+
+export async function deferPart(session: ServerSession, partId: string, dueOn: string, note?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/defer_installment_part`, {
+            method: 'POST',
+            headers: headers(session),
+            body: JSON.stringify({ p_part: partId, p_due_on: dueOn, p_note: note || null }),
+        });
+        if (!response.ok) return { ok: false, error: await readError(response) };
+        return { ok: true };
+    } catch {
+        return { ok: false, error: NO_NET() };
+    }
+}
+
+// ---------- the queue, for a payment taken without a connection ----------
+
+const QUEUE_KEY = 'notqa.inst.queue.v1';
+
+export type QueuedPayment = NewPayment & { at: number; tries: number };
+
+function readQueue(): QueuedPayment[] {
+    try {
+        const raw = window.localStorage.getItem(QUEUE_KEY);
+        const parsed = raw ? (JSON.parse(raw) as QueuedPayment[]) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function writeQueue(rows: QueuedPayment[]) {
+    try {
+        window.localStorage.setItem(QUEUE_KEY, JSON.stringify(rows));
+    } catch {
+        // storage blocked: the queue lives for this visit only
+    }
+}
+
+export function queuedPayments(): QueuedPayment[] {
+    return readQueue();
+}
+
+// A payment the counter took is written here first, with its own id. The server
+// sees the same id when it finally arrives, so a retry cannot charge twice.
+export function queuePayment(input: NewPayment): QueuedPayment {
+    const row: QueuedPayment = { ...input, at: Date.now(), tries: 0 };
+    const queue = readQueue().filter((item) => item.id !== input.id);
+    writeQueue([...queue, row]);
+    return row;
+}
+
+export async function flushPayments(session: ServerSession): Promise<{ sent: number; left: number; lastError: string }> {
+    const queue = readQueue();
+    if (queue.length === 0) return { sent: 0, left: 0, lastError: '' };
+    const left: QueuedPayment[] = [];
+    let sent = 0;
+    let lastError = '';
+    for (const row of queue) {
+        const answer = await payInstallment(session, row);
+        if (answer.ok) {
+            sent += 1;
+            continue;
+        }
+        lastError = answer.ok ? '' : answer.error;
+        left.push({ ...row, tries: row.tries + 1 });
+    }
+    writeQueue(left);
+    return { sent, left: left.length, lastError };
+}
+
+// ---------- posts ----------
+
+type PostRow = {
+    id: string; shop_id: string; title: string; body: string; image_path: string | null;
+    state: ShopPost['state']; created_by: string; created_at: string; approved_by: string | null; approved_at: string | null;
+};
+
+export async function listPosts(session: ServerSession, shopId: string): Promise<ShopPost[] | { error: string }> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/shop_posts?select=*&shop_id=eq.${shopId}&order=created_at.desc`, { headers: headers(session) });
+        if (!response.ok) return { error: await readError(response) };
+        const rows = (await response.json()) as PostRow[];
+        return rows.map((row) => ({
+            id: row.id,
+            shopId: row.shop_id,
+            title: row.title,
+            body: row.body,
+            imagePath: row.image_path,
+            state: row.state,
+            createdBy: row.created_by,
+            createdAt: new Date(row.created_at).getTime(),
+            approvedBy: row.approved_by,
+            approvedAt: row.approved_at ? new Date(row.approved_at).getTime() : null,
+        }));
+    } catch {
+        return { error: NO_NET() };
+    }
+}
+
+// The owner's decision, in one call. 'published' stamps who approved it, 'removed'
+// stamps when it came down, and the row itself is never deleted.
+export async function setPostState(session: ServerSession, postId: string, state: ShopPost['state']): Promise<{ ok: true } | { ok: false; error: string }> {
+    const patch: Record<string, unknown> = { state };
+    if (state === 'published') {
+        patch.approved_by = session.user.id;
+        patch.approved_at = new Date().toISOString();
+    }
+    if (state === 'removed') patch.removed_at = new Date().toISOString();
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/shop_posts?id=eq.${postId}`, {
+            method: 'PATCH',
+            headers: { ...headers(session), Prefer: 'return=representation' },
+            body: JSON.stringify(patch),
+        });
+        if (!response.ok) return { ok: false, error: await readError(response) };
+        const rows = (await response.json()) as PostRow[];
+        if (rows.length === 0) return { ok: false, error: say('inst.err.post_missing', 'المنشور مش موجود، أو مش من صلاحيتك.') };
+        return { ok: true };
+    } catch {
+        return { ok: false, error: NO_NET() };
+    }
+}
+
+export async function createPost(session: ServerSession, input: { shopId: string; title: string; body: string; imagePath?: string | null; state: ShopPost['state'] }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/shop_posts`, {
+            method: 'POST',
+            headers: { ...headers(session), Prefer: 'return=representation' },
+            body: JSON.stringify({ shop_id: input.shopId, title: input.title, body: input.body, image_path: input.imagePath || null, state: input.state }),
+        });
+        if (!response.ok) return { ok: false, error: await readError(response) };
+        const rows = (await response.json()) as PostRow[];
+        if (!rows[0]) return { ok: false, error: say('inst.err.post_missing', 'المنشور مش موجود، أو مش من صلاحيتك.') };
+        return { ok: true, id: rows[0].id };
+    } catch {
+        return { ok: false, error: NO_NET() };
+    }
+}
