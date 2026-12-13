@@ -12,6 +12,7 @@
 // throws it away and revokes it on the server.
 
 import { num, say } from './i18n';
+import { clearSignedOut } from './sync';
 export const SUPABASE_URL = 'https://tgduunwipsiqzkpgiqba.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable__trNksfS7sHHooCOvpdUgw_lfAFOulO';
 
@@ -155,6 +156,8 @@ export async function signIn(email: string, password: string): Promise<AuthResul
     if (status >= 400) return { ok: false, text: explain(status, body) };
     const session = sessionFromBody(body);
     if (!session) return { ok: false, text: say('auth.err.no_session', 'السيرفر قبل البيانات بس مرجّعش جلسة. جرّب تاني.') };
+    // Signing in on purpose is what reopens the shop a sign-out closed.
+    clearSignedOut();
     saveSession(session);
     return { ok: true, session };
 }

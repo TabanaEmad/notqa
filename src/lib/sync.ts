@@ -95,6 +95,29 @@ const OPENED_KEY = 'notqa.autoopen.v1';
 // sign-in land back in the same book instead of opening a second empty one.
 export type AutoOpened = { server: string; local: string };
 
+// A sign-out the person meant. The auto-open below exists so a fresh device does
+// not stop on the sign-in screen; without this mark it would also undo a real
+// sign-out, because the server session is still valid and the shop is still
+// remembered. Cleared only by signing in to the server again on purpose.
+const SIGNED_OUT_KEY = 'notqa.signedout.v1';
+
+export function signedOutShop(): string | null {
+    const value = read<string | null>(SIGNED_OUT_KEY, null);
+    return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+export function markSignedOut(serverShopId: string) {
+    write(SIGNED_OUT_KEY, serverShopId);
+}
+
+export function clearSignedOut() {
+    try {
+        window.localStorage.removeItem(SIGNED_OUT_KEY);
+    } catch {
+        // storage blocked: nothing to clear
+    }
+}
+
 export function autoOpenedShop(): AutoOpened | null {
     const value = read<AutoOpened | null>(OPENED_KEY, null);
     if (!value || typeof value !== 'object') return null;

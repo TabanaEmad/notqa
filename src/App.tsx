@@ -18,7 +18,7 @@ import { CustomerPage } from './Customer';
 import { LangProvider, useLang } from './lib/lang';
 import { ScreenBoundary } from './ErrorBoundary';
 import { SESSION_EVENT, liveSession, loadProfile } from './lib/supabase';
-import { autoOpenedShop, linkShop, markAutoOpened } from './lib/sync';
+import { autoOpenedShop, linkedShop, linkShop, markAutoOpened, markSignedOut, signedOutShop } from './lib/sync';
 import type { Result } from './ui';
 
 type Saved = { ready?: boolean; message?: string };
@@ -437,6 +437,9 @@ export function App() {
     }, []);
     useEffect(() => {
         if (session || branches.length > 0 || card || openingRef.current) return;
+        // A sign-out the person meant stays signed out, even though the server
+        // session is still good and this device still remembers the shop.
+        if (signedOutShop()) return;
         let alive = true;
         void (async () => {
             const live = await liveSession();
@@ -571,7 +574,14 @@ export function App() {
                     onSaveOps={saveOps}
                     onChangePassword={() => setChangePass(true)}
                     onExitSupport={leaveBranch}
-                    onLogout={() => { setSession(null); setShopLogin(true); }}
+                    onLogout={() => {
+                        // Out means out: the shop is forgotten as an automatic door
+                        // until somebody signs in to the server again on purpose.
+                        const open = linkedShop();
+                        if (open) markSignedOut(open);
+                        setSession(null);
+                        setShopLogin(true);
+                    }}
                     onDeleteShop={handleDeleteShop}
                 />
             )}

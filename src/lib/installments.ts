@@ -30,9 +30,10 @@ export type InstallmentPlan = {
     // What the customer paid at the counter the day the plan opened.
     downPayment: number;
     parts: number;
-    // The first due date, and how far apart the parts are. 30 days is monthly.
+    // The first due date, and how many months apart the parts are. 1 is monthly,
+    // and the due day stays the same day of the month for the whole plan.
     startsOn: string;
-    everyDays: number;
+    everyMonths: number;
     note?: string;
     status: PlanStatus;
     createdAt: number;
@@ -79,15 +80,32 @@ export type ShopPost = {
 };
 
 const DAY = 86400000;
+const CAIRO = 'Africa/Cairo';
 
 // ---------- days ----------
 
+// The day a payment happened, on the shop's clock. A payment at 00:30 in Cairo is
+// still the 14th, not the 13th because the machine thinks in UTC: the same rule
+// the rest of the books use.
 export function dayText(at: number): string {
-    return new Date(at).toISOString().slice(0, 10);
+    return new Date(at).toLocaleDateString('en-CA', { timeZone: CAIRO });
+}
+
+function parts(day: string): { year: number; month: number; day: number } {
+    return { year: Number(day.slice(0, 4)), month: Number(day.slice(5, 7)), day: Number(day.slice(8, 10)) };
+}
+
+function stamp(year: number, month: number, day: number): string {
+    return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function lastDayOf(year: number, month: number): number {
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
 function parseDay(day: string): number {
-    return Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+    const at = parts(day);
+    return Date.UTC(at.year, at.month - 1, at.day);
 }
 
 export function addDays(day: string, days: number): string {
@@ -96,6 +114,30 @@ export function addDays(day: string, days: number): string {
 
 export function daysBetween(from: string, to: string): number {
     return Math.round((parseDay(to) - parseDay(from)) / DAY);
+}
+
+// The same day of the month, that many months later. The shop keeps a due day of
+// its own (the 5th, the 31st), and a short month takes the last day it has: the
+// 31st becomes the 30th in a 30-day month and the 28th or 29th in February. The
+// due day itself never changes, so March goes back to the 31st.
+export function addMonths(day: string, months: number): string {
+    const at = parts(day);
+    const monthIndex = at.month - 1 + months;
+    const year = at.year + Math.floor(monthIndex / 12);
+    const month = ((monthIndex % 12) + 12) % 12 + 1;
+    return stamp(year, month, Math.min(at.day, lastDayOf(year, month)));
+}
+
+// Where a due day lands in a given month, clamped the same way. This is what a
+// reminder asks: the part due in March for a customer whose day is the 31st.
+export function dueDayIn(monthKey: string, dueDay: number): string {
+    const year = Number(monthKey.slice(0, 4));
+    const month = Number(monthKey.slice(5, 7));
+    return stamp(year, month, Math.min(dueDay, lastDayOf(year, month)));
+}
+
+export function dueDayOf(day: string): number {
+    return parts(day).day;
 }
 
 // ---------- the split ----------
@@ -125,7 +167,7 @@ export function scheduleOf(plan: InstallmentPlan): InstallmentPart[] {
         id: `${plan.id}-p${index + 1}`,
         planId: plan.id,
         seq: index + 1,
-        dueOn: addDays(plan.startsOn, index * Math.max(1, plan.everyDays)),
+        dueOn: addMonths(plan.startsOn, index * Math.max(1, plan.everyMonths)),
         amount,
     }));
 }
