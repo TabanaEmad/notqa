@@ -3,8 +3,10 @@ import { activeLang, num, translate } from './lib/i18n';
 import { storeWord } from './i18n/store';
 import { Btn, Field, Note, Panel, Tabs } from './ui';
 import type { Result } from './ui';
-import { editReview, myReview, shopRating, shopReviews, submitReview } from './lib/reviewsApi';
-import type { MyReview, Rating, Review } from './lib/reviewsApi';
+import { editReview, moderateReview, myReview, ownerReviews, shopRating, shopReviews, submitReview } from './lib/reviewsApi';
+import type { ModerationReview, MyReview, Rating, Review } from './lib/reviewsApi';
+import { storedSession } from './lib/supabase';
+import { linkedShop } from './lib/sync';
 
 // تقييمات العملاء.
 //
@@ -32,10 +34,8 @@ const LEVELS: { stars: number; key: string; ar: string }[] = [
 
 const starsText = (stars: number) => '★'.repeat(Math.max(0, Math.min(5, Math.round(stars)))) + '☆'.repeat(5 - Math.max(0, Math.min(5, Math.round(stars))));
 
-export type OwnerReview = Review & {
-    customerName: string;
-    state: 'pending' | 'published' | 'removed';
-};
+// القايمة اللي صاحب المحل بيشوفها: بالاسم الكامل، وكل الحالات.
+type OwnerReview = ModerationReview;
 
 const dayText = (at: number) => new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date(at));
 
@@ -254,13 +254,49 @@ export function ReviewForm({
 // ---------- the owner's moderation tab ----------
 
 export function ReviewsTab({
-    reviews = [],
-    onModerate,
+    reviews: given,
+    onModerate: givenModerate,
 }: {
     reviews?: OwnerReview[];
-    // Approve or remove, with an optional reason. Nothing else can change.
+    // Approve, take down or put back, with an optional reason. Nothing else can change.
     onModerate?: (review: OwnerReview, action: 'approve' | 'remove' | 'restore', reason: string) => Promise<Result> | Result;
 }) {
+    const session = React.useMemo(() => storedSession(), []);
+    const shopId = React.useMemo(() => linkedShop(), []);
+    const [mine, setMine] = useState<OwnerReview[]>([]);
+    const [problem, setProblem] = useState<string | null>(null);
+    const reload = React.useCallback(async () => {
+        if (!session || !shopId) return;
+        const answer = await ownerReviews(session, shopId);
+        if ('error' in answer) {
+            setProblem(answer.error);
+            return;
+        }
+        setProblem(null);
+        setMine(answer.reviews);
+    }, [session, shopId]);
+    React.useEffect(() => {
+        void reload();
+    }, [reload]);
+    const reviews = given ?? mine;
+    const moderate =
+        givenModerate ||
+        (session
+            ? async (review: OwnerReview, action: 'approve' | 'remove' | 'restore', reason: string): Promise<Result> => {
+                  const answer = await moderateReview(session, review.id, action, reason || null);
+                  if ('error' in answer) return { ok: false, text: answer.error };
+                  await reload();
+                  return {
+                      ok: true,
+                      text:
+                          action === 'approve'
+                              ? sw('reviews.done_approve', 'التقييم اتنشر.')
+                              : action === 'remove'
+                                ? sw('reviews.done_remove', 'التقييم اتشال.')
+                                : sw('reviews.done_restore', 'التقييم رجع مستني موافقة.'),
+                  };
+              }
+            : undefined);
     const [tab, setTab] = useState<'pending' | 'published' | 'removed'>('pending');
     const [reason, setReason] = useState<Record<string, string>>({});
     const [result, setResult] = useState<Result | null>(null);
@@ -270,11 +306,11 @@ export function ReviewsTab({
     const shown = tab === 'pending' ? pending : tab === 'published' ? published : removed;
 
     function act(review: OwnerReview, action: 'approve' | 'remove' | 'restore') {
-        if (!onModerate) {
+        if (!moderate) {
             setResult({ ok: false, text: sw('reviews.not_wired', 'الموافقة على التقييمات لسه مش موصولة بطبقة السيرفر.') });
             return;
         }
-        void Promise.resolve(onModerate(review, action, (reason[review.id] || '').trim())).then(setResult);
+        void Promise.resolve(moderate(review, action, (reason[review.id] || '').trim())).then(setResult);
     }
 
     return (
@@ -308,9 +344,9 @@ export function ReviewsTab({
                                 <div className="nq-pick-row">
                                     <span>
                                         <b>
-                                            <span aria-hidden="true">{starsText(review.stars)}</span> {review.customerName}
+                                            <span aria-hidden="true">{starsText(review.stars)}</span> {review.author}
                                         </b>
-                                        <i>{dayText(review.shownAt)}{review.verifiedPurchase ? ` · ${sw('reviews.bought', 'اشترى من المحل')}` : ''}</i>
+                                        <i>{dayText(review.submittedAt)}{review.verifiedPurchase ? ` · ${sw('reviews.bought', 'اشترى من المحل')}` : ''}</i>
                                     </span>
                                 </div>
                                 {review.body ? <p className="nq-sub">{review.body}</p> : null}
@@ -346,9 +382,7 @@ export function ReviewsTab({
                         ))}
                     </ul>
                 )}
-                {reviews.length === 0 ? (
-                    <p className="nq-fine">{sw('reviews.list_not_wired', 'قايمة التقييمات (المستنية والمنشورة والمشالة) محتاجة دالة قراءة لصاحب المحل من طبقة السيرفر. الموافقة والإزالة موصولين وجاهزين.')}</p>
-                ) : null}
+                {problem ? <p className="nq-note is-err" role="status">{problem}</p> : null}
                 <Note result={result} />
             </Panel>
         </>

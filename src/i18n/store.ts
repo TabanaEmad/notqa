@@ -616,6 +616,10 @@ export const STORE_EN: Record<string, string> = {
     'reviews.not_wired': 'Approving reviews is not connected to the server layer yet.',
     // The reviews list still needs its reader.
     'reviews.list_not_wired': 'The review list (waiting, published, taken down) needs a read function for the owner from the server layer. Approve and take down are wired and ready.',
+    // What the moderation buttons say after they work.
+    'reviews.done_approve': 'The review is published.',
+    'reviews.done_remove': 'The review is taken down.',
+    'reviews.done_restore': 'The review is back, waiting for approval.',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -1214,6 +1218,10 @@ export const STORE_IT: Record<string, string> = {
     'reviews.not_wired': 'L\'approvazione delle recensioni non è ancora collegata al livello server.',
     // The reviews list still needs its reader.
     'reviews.list_not_wired': 'L\'elenco delle recensioni (in attesa, pubblicate, rimosse) richiede una funzione di lettura per il titolare dal livello server. Approva e rimuovi sono collegate e pronte.',
+    // What the moderation buttons say after they work.
+    'reviews.done_approve': 'La recensione è pubblicata.',
+    'reviews.done_remove': 'La recensione è rimossa.',
+    'reviews.done_restore': 'La recensione è tornata, in attesa di approvazione.',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows
