@@ -318,7 +318,7 @@ export function Reports({ store }: { store: Store }) {
                                 ])}
                         />
                         {customers.filter((row) => row.lastDays !== null && row.lastDays >= 30).length === 0 ? (
-                            <p className="nq-sub">{t('reports.lapsed.empty', 'مفيش عميل غايب 30 يوم.')}</p>
+                            <p className="nq-sub">{t('reports.lapsed.empty', 'مفيش عميل غايب {days} يوم.', { days: num(30) })}</p>
                         ) : null}
                     </Panel>
                 </>

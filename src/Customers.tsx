@@ -1,41 +1,35 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { num } from './lib/i18n';
+import { useLang } from './lib/lang';
+import { storeWord } from './i18n/store';
+import { birthdayDate, birthdayWord, countWord, tierWord, visitWord } from './i18n/counts';
 import { Btn, Field, Kpi, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { CustomerFile } from './CustomerFile';
 import { CustomerSheet } from './CustomerSheet';
-import { lastVisitText } from './Card';
-import {
-    balanceOf,
-    birthdayDays,
-    birthdayLabel,
-    birthdayText,
-    customersLabel,
-    daysSince,
-    findCustomers,
-    lifetimeOf,
-    pointsLabel,
-    stampsLabel,
-    tagList,
-    tierLabel,
-    tierOf,
-} from './lib/model';
+import { balanceOf, birthdayDays, birthdayLabel, daysSince, findCustomers, lifetimeOf, tagList, tierOf } from './lib/model';
 import type { Customer } from './lib/model';
 import type { Store } from './store';
 import { toast } from './motion';
 
 type Segment = 'all' | 'near' | 'lapsed' | 'birthday' | 'fresh' | 'top';
 
-const SEGMENTS: { id: Segment; label: string; rule: string }[] = [
-    { id: 'all', label: 'الكل', rule: 'كل عميل على الجهاز' },
-    { id: 'near', label: 'قريب من مكافأة', rule: 'عنده نقاط كفاية لمكافأة، أو فاضل ختم أو اتنين' },
-    { id: 'lapsed', label: 'غايبين', rule: 'آخر زيارة من 30 يوم أو أكتر' },
-    { id: 'birthday', label: 'أعياد ميلاد', rule: 'عيد ميلاده خلال 30 يوم' },
-    { id: 'fresh', label: 'جداد', rule: 'زيارتين أو أقل' },
-    { id: 'top', label: 'أعلى قيمة', rule: 'أكبر 10 عملاء بقيمة الشراء المسجلة' },
+const SEGMENTS: { id: Segment; arabic: string; rule: string }[] = [
+    { id: 'all', arabic: 'الكل', rule: 'كل عميل على الجهاز' },
+    { id: 'near', arabic: 'قريب من مكافأة', rule: 'عنده نقاط كفاية لمكافأة، أو فاضل ختم أو اتنين' },
+    { id: 'lapsed', arabic: 'غايبين', rule: 'آخر زيارة من {days} يوم أو أكتر' },
+    { id: 'birthday', arabic: 'أعياد ميلاد', rule: 'عيد ميلاده خلال {days} يوم' },
+    { id: 'fresh', arabic: 'جداد', rule: 'زيارتين أو أقل' },
+    { id: 'top', arabic: 'أعلى قيمة', rule: 'أكبر {count} عملاء بقيمة الشراء المسجلة' },
 ];
 
+// The two rules that carry a number in their sentence.
+const RULE_NUMBER: Record<string, number> = { lapsed: 30, birthday: 30, top: 10 };
+
 export function Customers({ store, openId, onOpen, onStartSale }: { store: Store; openId: string | null; onOpen: (id: string | null) => void; onStartSale: (id: string) => void }) {
+    const { t, lang, num, money } = useLang();
+    // The words this screen needed that the app's dictionary does not carry yet
+    // live in the shop's own file, so they are read through storeWord.
+    const w = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
     const { shop, customers, ledger } = store.data;
     const [query, setQuery] = useState('');
     // What the list actually filters on: the query, 120ms after the last key, so
@@ -98,6 +92,12 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
 
     const spendTotal = Math.round(rows.reduce((sum, row) => sum + row.life.spend, 0) * 100) / 100;
     const openPoints = rows.reduce((sum, row) => sum + row.balance.points, 0);
+    const ruleOf = (id: Segment) => {
+        const item = SEGMENTS.find((row) => row.id === id);
+        if (!item) return '';
+        const value = RULE_NUMBER[id];
+        return value === undefined ? t(`customers.seg.${id}_rule`, item.rule) : t(`customers.seg.${id}_rule`, item.rule, { days: num(value), count: num(value) });
+    };
 
     function add() {
         const outcome = store.addCustomer(name, phone, consent, { birthday, notes });
@@ -107,7 +107,7 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
             toast(outcome.text, {
                 action: customerId
                     ? {
-                          label: 'تراجع',
+                          label: t('customers.undo', 'تراجع'),
                           run: () => {
                               const back = storeRef.current.removeCustomer(customerId);
                               setResult(back);
@@ -127,13 +127,16 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
     return (
         <>
             <div className="nq-kpis">
-                <Kpi value={customers.length} label="عميل مسجل" />
-                <Kpi value={`${spendTotal}`} label="قيمة الشراء المسجلة (ج.م)" />
-                <Kpi value={openPoints} label="نقاط مفتوحة" />
-                <Kpi value={rows.filter((row) => row.birth !== null && row.birth <= 30).length} label="عيد ميلاد قريب" />
+                <Kpi value={num(customers.length)} label={t('customers.kpi.customers', 'عميل مسجل')} />
+                <Kpi value={num(spendTotal)} label={t('customers.kpi.spend', 'قيمة الشراء المسجلة (ج.م)')} />
+                <Kpi value={num(openPoints)} label={t('customers.kpi.points', 'نقاط مفتوحة')} />
+                <Kpi value={num(rows.filter((row) => row.birth !== null && row.birth <= 30).length)} label={t('customers.kpi.birthday', 'عيد ميلاد قريب')} />
             </div>
 
-            <Panel title="العملاء" sub={`${customersLabel(customers.length)} على الجهاز ده. كل واحد ليه ملف كامل: قيمة شرائه، زياراته، أعياده، وملاحظاته.`}>
+            <Panel
+                title={t('customers.title', 'العملاء')}
+                sub={t('customers.sub', '{count} على الجهاز ده. كل واحد ليه ملف كامل: قيمة شرائه، زياراته، أعياده، وملاحظاته.', { count: countWord('customers', customers.length, t, num) })}
+            >
                 <div
                     ref={searchRef}
                     onKeyDown={(event) => {
@@ -151,60 +154,66 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                     }}
                 >
                     <Field
-                        label="بحث"
+                        label={t('customers.search', 'بحث')}
                         value={query}
                         onChange={setQuery}
-                        placeholder="اسم، آخر 4 أرقام، أو كود"
-                        hint={query ? 'Enter يفتح أول نتيجة · Esc يمسح البحث' : 'بيدوّر لوحده وإنت بتكتب.'}
+                        placeholder={t('customers.search_placeholder', 'اسم، آخر {digits} أرقام، أو كود', { digits: num(4) })}
+                        hint={query ? t('customers.search_hint_typed', 'Enter يفتح أول نتيجة · Esc يمسح البحث') : t('customers.search_hint_idle', 'بيدوّر لوحده وإنت بتكتب.')}
                     />
                 </div>
-                <div className="nq-chips" role="tablist" aria-label="تصفية العملاء">
+                <div className="nq-chips" role="tablist" aria-label={t('customers.filter_label', 'تصفية العملاء')}>
                     {SEGMENTS.map((item) => (
                         <button key={item.id} type="button" role="tab" aria-selected={segment === item.id} className={segment === item.id ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setSegment(item.id)}>
-                            {item.label}
+                            {t(`customers.seg.${item.id}`, item.arabic)}
                         </button>
                     ))}
                 </div>
-                <p className="nq-fine">{SEGMENTS.find((item) => item.id === segment)?.rule} — {list.length} عميل في القايمة دي.</p>
+                <p className="nq-fine">{t('customers.segment_fine', '{rule} — {count} عميل في القايمة دي.', { rule: ruleOf(segment), count: num(list.length) })}</p>
                 <ul className="nq-pick">
                     {list.map((row) => (
                         <li key={row.customer.id}>
                             <button type="button" className="nq-pick-row" onClick={() => { setSheetId(row.customer.id); setResult(null); }}>
                                 <span>
                                     <b>
-                                        {row.customer.name} <em className={`nq-tier is-${row.tier}`}>{tierLabel(row.tier)}</em>
+                                        {row.customer.name} <em className={`nq-tier is-${row.tier}`}>{tierWord(row.tier, t)}</em>
                                     </b>
                                     <i>
-                                        {row.customer.phone.slice(-4)} · {row.customer.code} · {lastVisitText(store, row.customer)} · {row.life.visits} زيارة
-                                        {row.birth !== null && row.birth <= 30 ? ` · ${birthdayText(row.birth)}` : ''}
+                                        {row.customer.phone.slice(-4)} · {row.customer.code} · {visitWord(row.lastDays, t, num)} · {t('customers.row_visits', '{count} زيارة', { count: num(row.life.visits) })}
+                                        {row.birth !== null && row.birth <= 30 ? ` · ${birthdayWord(row.birth, t, num)}` : ''}
                                     </i>
                                 </span>
                                 <span className="nq-pick-bal">
-                                    {pointsLabel(row.balance.points)} · {stampsLabel(row.balance.stamps)}
+                                    {countWord('points', row.balance.points, t, num)} · {countWord('stamps', row.balance.stamps, t, num)}
                                 </span>
                             </button>
                         </li>
                     ))}
                 </ul>
-                {list.length === 0 ? <p className="nq-sub">مفيش عميل في القايمة دي.</p> : null}
+                {list.length === 0 ? <p className="nq-sub">{t('customers.empty', 'مفيش عميل في القايمة دي.')}</p> : null}
             </Panel>
 
-            <Panel title="عميل جديد" sub="الاسم والموبايل والموافقة. تاريخ الميلاد والملاحظات اختياريين، وبيظهروا في ملف العميل.">
-                <Field label="الاسم" value={name} onChange={setName} placeholder="مثال: منى حسن" />
-                <Field label="الموبايل" value={phone} onChange={setPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" />
-                <Field label="تاريخ الميلاد (اختياري)" value={birthday} onChange={setBirthday} placeholder="14-03" hint="يوم-شهر، أو 1997-03-14 لو عايز السن." />
-                <Field label="ملاحظة (اختياري)" value={notes} onChange={setNotes} placeholder="بيحب الشاشات الأصلية" />
+            <Panel title={t('customers.new.title', 'عميل جديد')} sub={t('customers.new.sub', 'الاسم والموبايل والموافقة. تاريخ الميلاد والملاحظات اختياريين، وبيظهروا في ملف العميل.')}>
+                <Field label={w('customers.new.name', 'الاسم')} value={name} onChange={setName} placeholder={t('customers.new.name_placeholder', 'مثال: منى حسن')} />
+                <Field label={w('customers.new.phone', 'الموبايل')} value={phone} onChange={setPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" />
+                <Field
+                    label={w('customers.new.birthday', 'تاريخ الميلاد (اختياري)')}
+                    value={birthday}
+                    onChange={setBirthday}
+                    placeholder={w('customers.new.birthday_placeholder', '١٤-٠٣')}
+                    hint={w('customers.new.birthday_hint', 'يوم-شهر، أو ١٩٩٧-٠٣-١٤ لو عايز السن.')}
+                />
+                <Field label={t('customers.new.note', 'ملاحظة (اختياري)')} value={notes} onChange={setNotes} placeholder={t('customers.new.note_placeholder', 'بيحب الشاشات الأصلية')} />
                 <label className="nq-check">
                     <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-                    <span>العميل موافق إننا نحفظ رقمه ونبعتله رسايل واتساب عن نقاطه ومكافآته، ويقدر يلغي في أي وقت.</span>
+                    <span>{t('customers.new.consent', 'العميل موافق إننا نحفظ رقمه ونبعتله رسايل واتساب عن نقاطه ومكافآته، ويقدر يلغي في أي وقت.')}</span>
                 </label>
                 <div className="nq-act">
-                    <Btn onClick={add} disabled={!name.trim() || !phone.trim()}>ضيف العميل</Btn>
+                    <Btn onClick={add} disabled={!name.trim() || !phone.trim()}>{t('customers.new.add', 'ضيف العميل')}</Btn>
                 </div>
                 <Note result={result} />
             </Panel>
 
-            <Panel title="أعياد الميلاد القريبة" sub="اللي عيد ميلاده خلال 30 يوم، من التاريخ المسجل في ملفه.">
+            <Panel title={t('customers.birthdays.title', 'أعياد الميلاد القريبة')} sub={t('customers.birthdays.sub', 'اللي عيد ميلاده خلال {days} يوم، من التاريخ المسجل في ملفه.', { days: num(30) })}>
                 <ul className="nq-list">
                     {rows
                         .filter((row) => row.birth !== null && row.birth <= 30)
@@ -214,18 +223,18 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                                 <span>
                                     {row.customer.name}
                                     <br />
-                                    <i>{birthdayLabel(row.customer)} · {birthdayText(row.birth)}</i>
+                                    <i>{birthdayDate(birthdayLabel(row.customer), num)} · {birthdayWord(row.birth, t, num)}</i>
                                 </span>
-                                <b>{row.balance.points} نقطة</b>
+                                <b>{countWord('points', row.balance.points, t, num)}</b>
                             </li>
                         ))}
                 </ul>
                 {rows.filter((row) => row.birth !== null && row.birth <= 30).length === 0 ? (
-                    <p className="nq-sub">مفيش أعياد ميلاد مسجلة في الشهر الجاي. سجّل تاريخ الميلاد من ملف العميل.</p>
+                    <p className="nq-sub">{t('customers.birthdays.empty', 'مفيش أعياد ميلاد مسجلة في الشهر الجاي. سجّل تاريخ الميلاد من ملف العميل.')}</p>
                 ) : null}
             </Panel>
 
-            <Panel title="أعلى 5 عملاء" sub="بقيمة الشراء المسجلة على الجهاز. الرقم ده من الحركات، مش رقم مكتوب.">
+            <Panel title={t('customers.top.title', 'أعلى {count} عملاء', { count: num(5) })} sub={t('customers.top.sub', 'بقيمة الشراء المسجلة على الجهاز. الرقم ده من الحركات، مش رقم مكتوب.')}>
                 <ul className="nq-list">
                     {rows
                         .slice()
@@ -236,13 +245,19 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                                 <span>
                                     {row.customer.name}
                                     <br />
-                                    <i>{row.life.visits} زيارة · متوسط {row.life.average} ج.م · {tagList(row.customer).join(' · ') || 'من غير وسوم'}</i>
+                                    <i>
+                                        {t('customers.top.row', '{visits} زيارة · متوسط {average} ج.م · {tags}', {
+                                            visits: num(row.life.visits),
+                                            average: num(row.life.average),
+                                            tags: tagList(row.customer).join(' · ') || t('customers.top.no_tags', 'من غير وسوم'),
+                                        })}
+                                    </i>
                                 </span>
-                                <b>{row.life.spend} ج.م</b>
+                                <b>{money(row.life.spend)}</b>
                             </li>
                         ))}
                 </ul>
-                <p className="nq-fine">الوسوم (زي «موبايلات» أو «جملة») بتتكتب في ملف العميل، وبتخليك تلاقي الفئة اللي عايزها بسرعة.</p>
+                <p className="nq-fine">{t('customers.top.note', 'الوسوم (زي «موبايلات» أو «جملة») بتتكتب في ملف العميل، وبتخليك تلاقي الفئة اللي عايزها بسرعة.')}</p>
             </Panel>
             {sheetId ? (
                 <CustomerSheet

@@ -113,6 +113,17 @@ export const STORE_EN: Record<string, string> = {
     'res.hiddenOlder': '{count} finished or cancelled reservations are not hidden and not deleted — tap All to see them.',
     'res.noLive': 'Nothing live right now. Finished ones are under All.',
 
+    'customerFile.birthday_placeholder': '14-03',
+    'customerFile.field.birthday_recorded': 'Recorded: {date}',
+    'customerFile.age_years': '{age} years',
+    'customerFile.invoice_voided': 'cancelled',
+    'customerFile.sheet.code': 'code {code}',
+    'customerFile.sheet.range': 'from {from} to {to}',
+    'customers.new.name': 'Name',
+    'customers.new.phone': 'Mobile',
+    'customers.new.birthday': 'Birthday (optional)',
+    'customers.new.birthday_placeholder': '14-03',
+    'customers.new.birthday_hint': 'Day-month, or 1997-03-14 if you want the age.',
     // The reports screen: one cell the dictionary has no word for.
     'reports.percent': '{value}%',
 };
@@ -218,6 +229,17 @@ export const STORE_IT: Record<string, string> = {
     'res.hiddenOlder': '{count} prenotazioni chiuse o annullate non sono nascoste né cancellate — tocca Tutte per vederle.',
     'res.noLive': 'Nessuna prenotazione in corso. Quelle chiuse sono sotto Tutte.',
 
+    'customerFile.birthday_placeholder': '14-03',
+    'customerFile.field.birthday_recorded': 'Registrato: {date}',
+    'customerFile.age_years': '{age} anni',
+    'customerFile.invoice_voided': 'annullata',
+    'customerFile.sheet.code': 'codice {code}',
+    'customerFile.sheet.range': 'dal {from} al {to}',
+    'customers.new.name': 'Nome',
+    'customers.new.phone': 'Cellulare',
+    'customers.new.birthday': 'Compleanno (facoltativo)',
+    'customers.new.birthday_placeholder': '14-03',
+    'customers.new.birthday_hint': 'Giorno-mese, oppure 1997-03-14 se vuoi l\'età.',
     'reports.percent': '{value}%',
 };
 
