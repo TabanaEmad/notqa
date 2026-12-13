@@ -39,7 +39,7 @@ function whenText(at: string, day: (value: number) => string, time: (value: numb
 }
 
 export function Reservations({ store }: { store: Store }) {
-    const { lang, day, time } = useLang();
+    const { lang, day, time, money, num } = useLang();
     const t = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
 
     const [session, setSession] = useState<ServerSession | null>(null);
@@ -219,7 +219,7 @@ export function Reservations({ store }: { store: Store }) {
                                 <li key={order.id} className={`nq-res is-${order.status}`}>
                                     <div className="nq-res-head">
                                         <span className={`nq-res-chip is-${order.status}`}>{statusWord(lang, order.status)}</span>
-                                        <b>{order.total} ج.م</b>
+                                        <b>{money(order.total)}</b>
                                     </div>
                                     <p className="nq-res-who">
                                         <b>{order.customer_name}</b>
@@ -228,7 +228,7 @@ export function Reservations({ store }: { store: Store }) {
                                     <p className="nq-res-line">
                                         {(order.lines || []).map((line) => (
                                             <span key={`${order.id}-${line.product_id}`}>
-                                                {line.title} × {line.qty} · {line.unit_price} ج.م
+                                                {line.title} × {num(line.qty)} · {money(line.unit_price)}
                                             </span>
                                         ))}
                                     </p>

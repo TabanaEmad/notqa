@@ -21,7 +21,7 @@ import type { Store } from './store';
 // knows nothing about it, and that is on purpose: a product published on one
 // device has to be the product a customer sees on their phone.
 export function Products({ store }: { store: Store }) {
-    const { lang } = useLang();
+    const { lang, money, num } = useLang();
     const t = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
 
     const [session, setSession] = useState<ServerSession | null>(null);
@@ -307,10 +307,10 @@ export function Products({ store }: { store: Store }) {
                                         <b>{product.title}</b>
                                         {product.description ? <p>{product.description}</p> : null}
                                         <i>
-                                            <span className="nq-shop-price">{product.price} ج.م</span>
+                                            <span className="nq-shop-price">{money(product.price)}</span>
                                             {' · '}
                                             {product.available ? t('products.visible', 'ظاهر للعميل') : t('products.hidden', 'متخبّي')}
-                                            {product.stock === null || product.stock === undefined ? '' : ` · ${t('products.stockLeft', 'فاضل {count}', { count: product.stock })}`}
+                                            {product.stock === null || product.stock === undefined ? '' : ` · ${t('products.stockLeft', 'فاضل {count}', { count: num(product.stock) })}`}
                                         </i>
                                         {owner && session ? (
                                             <div className="nq-shop-act">
