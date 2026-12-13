@@ -220,7 +220,7 @@ export function Inventory({ store }: { store: Store }) {
                 <Field label="بحث" value={query} onChange={setQuery} placeholder="اسم الصنف، الكود، أو الباركود" />
                 <div className="nq-chips" role="tablist" aria-label="تصفية المخزون">
                     <button type="button" role="tab" aria-selected={!onlyLow} className={!onlyLow ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setOnlyLow(false)}>كل الأصناف</button>
-                    <button type="button" role="tab" aria-selected={onlyLow} className={onlyLow ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setOnlyLow(true)}>تحت الحد ({low.length})</button>
+                    <button type="button" role="tab" aria-selected={onlyLow} className={onlyLow ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setOnlyLow(true)}>تحت الحد ({num(low.length)})</button>
                 </div>
                 <ul className="nq-pick">
                     {list.map((row) => (
@@ -233,7 +233,7 @@ export function Inventory({ store }: { store: Store }) {
                                         {row.shelf ? ` · رف ${row.shelf}` : ''}
                                     </i>
                                 </span>
-                                <span className={row.qty <= row.minQty ? 'nq-pick-bal is-low' : 'nq-pick-bal'}>{row.qty} متاح</span>
+                                <span className={row.qty <= row.minQty ? 'nq-pick-bal is-low' : 'nq-pick-bal'}>{num(row.qty)} متاح</span>
                             </button>
                         </li>
                     ))}
