@@ -255,7 +255,11 @@ export function Products({ store }: { store: Store }) {
                             const src = productImageUrl(product.image_path);
                             return (
                                 <li key={product.id} className={product.available ? 'nq-shop-item is-on' : 'nq-shop-item'}>
-                                    {src ? <img className="nq-shop-thumb" src={src} alt="" loading="lazy" /> : <span className="nq-shop-thumb is-empty" aria-hidden="true">▢</span>}
+                                    {src ? (
+                                        <img className="nq-shop-thumb" src={src} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                                    ) : (
+                                        <span className="nq-shop-thumb is-empty" aria-hidden="true">▢</span>
+                                    )}
                                     <div className="nq-shop-body">
                                         <b>{product.title}</b>
                                         {product.description ? <p>{product.description}</p> : null}

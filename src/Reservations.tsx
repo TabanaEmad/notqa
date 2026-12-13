@@ -150,9 +150,6 @@ export function Reservations({ store }: { store: Store }) {
                     </button>
                 </div>
                 <p className="nq-fine">{t('res.autoNote', 'اللستة بتتحدث لوحدها كل ٤٥ ثانية طول ما الشاشة دي مفتوحة.')}</p>
-            </Panel>
-
-            <Panel title={t('res.title', 'الحجوزات')} sub={orders === null ? t('res.loading', 'بيقرا الحجوزات…') : `${list.length}`}>
                 {orders === null ? (
                     <p className="nq-sub">{t('res.loading', 'بيقرا الحجوزات…')}</p>
                 ) : list.length === 0 ? (

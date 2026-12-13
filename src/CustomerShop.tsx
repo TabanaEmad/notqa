@@ -153,7 +153,11 @@ export function CustomerShop({ code, shopId, customerName }: { code: string; sho
                             const src = productImageUrl(product.image_path);
                             return (
                                 <li key={product.id} className="nq-shop-card">
-                                    {src ? <img src={src} alt="" loading="lazy" /> : <span className="nq-shop-card-empty" aria-hidden="true">▢</span>}
+                                    {src ? (
+                                        <img src={src} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                                    ) : (
+                                        <span className="nq-shop-card-empty" aria-hidden="true">▢</span>
+                                    )}
                                     <b>{product.title}</b>
                                     {product.description ? <p>{product.description}</p> : null}
                                     <span className="nq-shop-card-price">{money(product.price)}</span>
@@ -182,7 +186,9 @@ export function CustomerShop({ code, shopId, customerName }: { code: string; sho
                 {chosen ? (
                     <div className="nq-shop-reserve">
                         <div className="nq-shop-reserve-head">
-                            {productImageUrl(chosen.image_path) ? <img src={productImageUrl(chosen.image_path) as string} alt="" /> : null}
+                            {productImageUrl(chosen.image_path) ? (
+                                <img src={productImageUrl(chosen.image_path) as string} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                            ) : null}
                             <div>
                                 <b>{chosen.title}</b>
                                 <p>{money(chosen.price)} للواحدة</p>
