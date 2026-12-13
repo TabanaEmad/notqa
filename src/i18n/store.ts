@@ -184,6 +184,15 @@ export const STORE_EN: Record<string, string> = {
     'customers.new.birthday_hint': 'Day-month, or 1997-03-14 if you want the age.',
     // The reports screen: one cell the dictionary has no word for.
     'reports.percent': '{value}%',
+
+    // The reason written on a stock movement. The record keeps the Arabic
+    // value; the screen shows these words in the page's language.
+    'stock.move.sale': 'Sale',
+    'stock.move.purchase': 'Purchase',
+    'stock.move.damaged': 'Damaged',
+    'stock.move.gift': 'Gift',
+    'stock.move.internal': 'Internal use',
+    'stock.move.adjust': 'Adjustment',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -357,6 +366,13 @@ export const STORE_IT: Record<string, string> = {
     'customers.new.birthday_placeholder': '14-03',
     'customers.new.birthday_hint': 'Giorno-mese, oppure 1997-03-14 se vuoi l\'età.',
     'reports.percent': '{value}%',
+
+    'stock.move.sale': 'Vendita',
+    'stock.move.purchase': 'Acquisto',
+    'stock.move.damaged': 'Danneggiato',
+    'stock.move.gift': 'Omaggio',
+    'stock.move.internal': 'Uso interno',
+    'stock.move.adjust': 'Rettifica',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows

@@ -4,11 +4,39 @@ import { Callout } from './kit';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
 import { egp, itemStats, lowStock, movesOf, retailValue, stockValue } from './lib/ops';
-import { formatDay, formatTime } from './lib/model';
+import { storeWord } from './i18n/store';
 import type { Item } from './lib/ops';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { stockDoc } from './lib/docs';
+
+// The screen speaks the page's language. The Arabic below is the fallback,
+// exactly like t() on the other screens: English and Italian come from the
+// dictionary, and a missing key falls back to the Arabic sentence.
+const tr = (key: string, arabic: string, values?: Record<string, string | number>) => translate(activeLang(), key, arabic, values);
+
+// The dates on this screen follow the page's language and print the page's
+// numerals. formatDay/formatTime in lib/model are Arabic-only, so a stock
+// movement read «11 ديسمبر» in English.
+const LOCALE: Record<string, string> = { ar: 'ar-EG', en: 'en-GB', it: 'it-IT' };
+const dayText = (at: number) => new Intl.DateTimeFormat(LOCALE[activeLang()] || 'ar-EG', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date(at));
+const timeText = (at: number) => new Intl.DateTimeFormat(LOCALE[activeLang()] || 'ar-EG', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(at));
+
+// The reason on a movement is written into the record in Arabic. These are the
+// values the app itself writes; anything else was typed by a person and shows
+// exactly as it was typed.
+const MOVE_REASON: Record<string, [string, string]> = {
+    'بيع': ['stock.move.sale', 'Sale'],
+    'شراء': ['stock.move.purchase', 'Purchase'],
+    'تالف': ['stock.move.damaged', 'Damaged'],
+    'هدية': ['stock.move.gift', 'Gift'],
+    'استخدام داخلي': ['stock.move.internal', 'Internal use'],
+    'تسوية': ['stock.move.adjust', 'Adjustment'],
+};
+const reasonText = (value: string): string => {
+    const entry = MOVE_REASON[value];
+    return entry ? storeWord(activeLang(), entry[0], value) : value;
+};
 
 export function Inventory({ store }: { store: Store }) {
     const stock = store.ops.stock;
@@ -56,7 +84,7 @@ export function Inventory({ store }: { store: Store }) {
         return pool.slice().sort((a, b) => (a.qty <= a.minQty ? -1 : 0) - (b.qty <= b.minQty ? -1 : 0) || a.name.localeCompare(b.name, 'ar'));
     }, [onlyLow, query, stock.items]);
 
-    const supplierName = (id?: string) => (id ? store.ops.partners.suppliers.find((row) => row.id === id)?.name || 'مورد محذوف' : 'من غير مورد');
+    const supplierName = (id?: string) => (id ? store.ops.partners.suppliers.find((row) => row.id === id)?.name || tr('stock.supplier.deleted', 'مورد محذوف') : tr('stock.supplier.none', 'من غير مورد'));
 
     if (item) {
         const moves = movesOf(stock, item.id);
@@ -70,47 +98,56 @@ export function Inventory({ store }: { store: Store }) {
                     <div>
                         <p className="nq-name">{num(item.name)}</p>
                         <p className="nq-sub">
-                            {item.sku || 'من غير كود'} · المتاح {num(item.qty)} · سعر البيع {egp(item.price)} ج.م{item.shelf ? ` · رف ${num(item.shelf)}` : ''}
+                            {tr('stock.detail.meta', `${item.sku || tr('cashier.item.no_sku', 'من غير كود')} · المتاح ${num(item.qty)} · سعر البيع ${egp(item.price)} ج.م${item.shelf ? ` · رف ${num(item.shelf)}` : ''}`, {
+                                sku: item.sku || tr('cashier.item.no_sku', 'من غير كود'),
+                                qty: num(item.qty),
+                                price: egp(item.price),
+                                shelf: item.shelf ? tr('stock.detail.shelf_part', ` · رف ${num(item.shelf)}`, { shelf: num(item.shelf) }) : '',
+                            })}
                         </p>
                     </div>
-                    <Btn kind="ghost" small onClick={() => { setOpenId(null); setBuyResult(null); setTakeResult(null); setEditResult(null); }}>رجوع للأصناف</Btn>
+                    <Btn kind="ghost" small onClick={() => { setOpenId(null); setBuyResult(null); setTakeResult(null); setEditResult(null); }}>{tr('stock.detail.back', 'رجوع للأصناف')}</Btn>
                 </div>
 
                 <div className="nq-kpis">
-                    <Kpi value={num(item.qty)} label="المتاح" />
-                    <Kpi value={egp(item.price)} label="سعر البيع" />
-                    {canCost ? <Kpi value={egp(item.cost)} label="تكلفة الوحدة" /> : null}
-                    {canCost ? <Kpi value={`${num(stats.marginPct)}%`} label="الهامش" /> : null}
-                    <Kpi value={num(stats.soldQty)} label="اتباع" />
+                    <Kpi value={num(item.qty)} label={tr('stock.kpi.available', 'المتاح')} />
+                    <Kpi value={egp(item.price)} label={tr('stock.kpi.price', 'سعر البيع')} />
+                    {canCost ? <Kpi value={egp(item.cost)} label={tr('stock.kpi.cost', 'تكلفة الوحدة')} /> : null}
+                    {canCost ? <Kpi value={`${num(stats.marginPct)}%`} label={tr('stock.kpi.margin', 'الهامش')} /> : null}
+                    <Kpi value={num(stats.soldQty)} label={tr('stock.kpi.sold', 'اتباع')} />
                 </div>
 
                 {item.qty <= item.minQty ? (
-                    <Callout title="الصنف تحت الحد" tone="warning">
-                        المتاح {num(item.qty)} والحد الأدنى {num(item.minQty)}. لو خلص، العميل بيمشي. اطلبه من {supplierName(item.supplierId)}.
+                    <Callout title={tr('stock.low.title', 'الصنف تحت الحد')} tone="warning">
+                        {tr('stock.low.body', `المتاح ${num(item.qty)} والحد الأدنى ${num(item.minQty)}. لو خلص، العميل بيمشي. اطلبه من ${supplierName(item.supplierId)}.`, {
+                            qty: num(item.qty),
+                            min: num(item.minQty),
+                            supplier: supplierName(item.supplierId),
+                        })}
                     </Callout>
                 ) : null}
 
-                <Panel title="الصنف" sub="البيانات اللي بتفرق في الطلب والجرد.">
+                <Panel title={tr('stock.info.title', 'الصنف')} sub={tr('stock.info.sub', 'البيانات اللي بتفرق في الطلب والجرد.')}>
                     <ul className="nq-list">
-                        <li><span>المورد</span><b>{supplierName(item.supplierId)}</b></li>
-                        <li><span>الباركود</span><b>{item.barcode || 'من غير باركود'}</b></li>
-                        <li><span>الرف</span><b>{item.shelf || 'مش محدد'}</b></li>
-                        <li><span>الوحدة</span><b>{item.unit || 'قطعة'}</b></li>
-                        <li><span>قيمة المتاح بتكلفة</span><b>{egp(item.qty * item.cost)} ج.م</b></li>
-                        <li><span>قيمته بسعر البيع</span><b>{egp(item.qty * item.price)} ج.م</b></li>
-                        <li><span>اتبيع منه</span><b>{num(stats.soldQty)} بقيمة {egp(stats.soldValue)} ج.م</b></li>
-                        <li><span>اتشرى منه</span><b>{num(stats.boughtQty)}</b></li>
-                        <li><span>يغطي كام أسبوع</span><b>{cover === null ? 'مفيش حركة بيع' : `${num(cover)} أسبوع`}</b></li>
-                        <li><span>آخر بيع</span><b>{stats.lastSoldAt ? `${formatDay(stats.lastSoldAt)} ${formatTime(stats.lastSoldAt)}` : 'مفيش'}</b></li>
+                        <li><span>{tr('stock.info.supplier', 'المورد')}</span><b>{supplierName(item.supplierId)}</b></li>
+                        <li><span>{tr('stock.info.barcode', 'الباركود')}</span><b>{item.barcode || tr('stock.info.no_barcode', 'من غير باركود')}</b></li>
+                        <li><span>{tr('stock.info.shelf', 'الرف')}</span><b>{item.shelf || tr('stock.info.no_shelf', 'مش محدد')}</b></li>
+                        <li><span>{tr('stock.info.unit', 'الوحدة')}</span><b>{item.unit || tr('stock.info.unit_piece', 'قطعة')}</b></li>
+                        <li><span>{tr('stock.info.value_cost', 'قيمة المتاح بتكلفة')}</span><b>{egp(item.qty * item.cost)} {tr('labels.money.unit', 'ج.م')}</b></li>
+                        <li><span>{tr('stock.info.value_retail', 'قيمته بسعر البيع')}</span><b>{egp(item.qty * item.price)} {tr('labels.money.unit', 'ج.م')}</b></li>
+                        <li><span>{tr('stock.info.sold', 'اتبيع منه')}</span><b>{tr('stock.info.sold_value', `${num(stats.soldQty)} بقيمة ${egp(stats.soldValue)} ج.م`, { qty: num(stats.soldQty), value: egp(stats.soldValue) })}</b></li>
+                        <li><span>{tr('stock.info.bought', 'اتشرى منه')}</span><b>{num(stats.boughtQty)}</b></li>
+                        <li><span>{tr('stock.info.cover', 'يغطي كام أسبوع')}</span><b>{cover === null ? tr('stock.info.cover_none', 'مفيش حركة بيع') : tr('stock.info.cover_weeks', `${num(cover)} أسبوع`, { weeks: num(cover) })}</b></li>
+                        <li><span>{tr('stock.info.last_sold', 'آخر بيع')}</span><b>{stats.lastSoldAt ? `${dayText(stats.lastSoldAt)} ${timeText(stats.lastSoldAt)}` : tr('stock.info.never', 'مفيش')}</b></li>
                     </ul>
-                    <p className="nq-fine">التغطية محسوبة على متوسط البيع في آخر شهر تقريبًا. لو الأسبوع أقل من واحد، الطلب بقى مستعجل.</p>
+                    <p className="nq-fine">{tr('stock.info.note', 'التغطية محسوبة على متوسط البيع في آخر شهر تقريبًا. لو الأسبوع أقل من واحد، الطلب بقى مستعجل.')}</p>
                 </Panel>
 
                 {canManage ? (
-                    <Panel title="تعديل الصنف" sub="السعر وحد التنبيه والرف. التكلفة بتتغير من الشراء، مش من هنا.">
-                        <Field label="سعر البيع (ج.م)" value={editPrice || String(item.price)} onChange={setEditPrice} inputMode="decimal" />
-                        <Field label="حد التنبيه" value={editMin || String(item.minQty)} onChange={setEditMin} inputMode="numeric" />
-                        <Field label="الرف" value={editShelf || item.shelf || ''} onChange={setEditShelf} placeholder="A3" />
+                    <Panel title={tr('stock.edit.title', 'تعديل الصنف')} sub={tr('stock.edit.sub', 'السعر وحد التنبيه والرف. التكلفة بتتغير من الشراء، مش من هنا.')}>
+                        <Field label={tr('stock.edit.price', 'سعر البيع (ج.م)')} value={editPrice || String(item.price)} onChange={setEditPrice} inputMode="decimal" />
+                        <Field label={tr('stock.edit.min', 'حد التنبيه')} value={editMin || String(item.minQty)} onChange={setEditMin} inputMode="numeric" />
+                        <Field label={tr('stock.edit.shelf', 'الرف')} value={editShelf || item.shelf || ''} onChange={setEditShelf} placeholder="A3" />
                         <div className="nq-act">
                             <Btn
                                 kind="ghost"
@@ -124,7 +161,7 @@ export function Inventory({ store }: { store: Store }) {
                                     )
                                 }
                             >
-                                احفظ التعديل
+                                {tr('stock.edit.save', 'احفظ التعديل')}
                             </Btn>
                         </div>
                         <Note result={editResult} />
@@ -132,67 +169,74 @@ export function Inventory({ store }: { store: Store }) {
                 ) : null}
 
                 {canManage ? (
-                    <Panel title="شراء وزيادة الكمية" sub="الشراء بيدخل الكمية وبيكتب حركة في المخزون ومصروف في الخزينة.">
-                        <Field label="الكمية" value={qty} onChange={setQty} inputMode="numeric" placeholder="10" />
-                        <Field label="تكلفة الوحدة (ج.م)" value={cost} onChange={setCost} inputMode="decimal" placeholder={String(item.cost)} />
-                        <Field label="من مين" value={note} onChange={setNote} placeholder={supplierName(item.supplierId)} onEnter={() => { setBuyResult(store.buyStock(item.id, Number(qty), Number(cost || item.cost), note)); }} />
+                    <Panel title={tr('stock.buy.title', 'شراء وزيادة الكمية')} sub={tr('stock.buy.sub', 'الشراء بيدخل الكمية وبيكتب حركة في المخزون ومصروف في الخزينة.')}>
+                        <Field label={tr('stock.buy.qty', 'الكمية')} value={qty} onChange={setQty} inputMode="numeric" placeholder="10" />
+                        <Field label={tr('stock.buy.cost', 'تكلفة الوحدة (ج.م)')} value={cost} onChange={setCost} inputMode="decimal" placeholder={String(item.cost)} />
+                        <Field label={tr('stock.buy.from', 'من مين')} value={note} onChange={setNote} placeholder={supplierName(item.supplierId)} onEnter={() => { setBuyResult(store.buyStock(item.id, Number(qty), Number(cost || item.cost), note)); }} />
                         <div className="nq-act">
                             <Btn onClick={() => { const outcome = store.buyStock(item.id, Number(qty), Number(cost || item.cost), note); setBuyResult(outcome); if (outcome.ok) { setQty(''); setCost(''); setNote(''); } }} disabled={!qty}>
-                                اشترى وسجّل في الخزينة
+                                {tr('stock.buy.submit', 'اشترى وسجّل في الخزينة')}
                             </Btn>
                         </div>
                         <Note result={buyResult} />
-                        <p className="nq-fine">الشراء بيسجل الفلوس خارجة من الخزينة فورًا. لو دفعت للمورد بعدين، سجّلها كفاتورة ودفعة في تبويب الموردين.</p>
+                        <p className="nq-fine">{tr('stock.buy.note', 'الشراء بيسجل الفلوس خارجة من الخزينة فورًا. لو دفعت للمورد بعدين، سجّلها كفاتورة ودفعة في تبويب الموردين.')}</p>
                     </Panel>
                 ) : null}
 
-                <Panel title="صرف من المخزون" sub="بيع أو تالف أو هدية. البيع العادي بيتسجل من الكاشير، والباقي من هنا.">
-                    <Field label="الكمية" value={takeQty} onChange={setTakeQty} inputMode="numeric" placeholder="1" />
-                    <div className="nq-switch nq-switch-three" role="tablist" aria-label="سبب الصرف">
-                        {['تالف', 'هدية', 'استخدام داخلي'].map((option) => (
+                <Panel title={tr('stock.take.title', 'صرف من المخزون')} sub={tr('stock.take.sub', 'بيع أو تالف أو هدية. البيع العادي بيتسجل من الكاشير، والباقي من هنا.')}>
+                    <Field label={tr('stock.buy.qty', 'الكمية')} value={takeQty} onChange={setTakeQty} inputMode="numeric" placeholder="1" />
+                    <div className="nq-switch nq-switch-three" role="tablist" aria-label={tr('stock.take.reason_label', 'سبب الصرف')}>
+                        {([['تالف', 'damaged'], ['هدية', 'gift'], ['استخدام داخلي', 'internal']] as const).map(([option, key]) => (
                             <button key={option} type="button" role="tab" aria-selected={reason === option} className={reason === option ? 'is-on' : ''} onClick={() => setReason(option)}>
-                                {option}
+                                {tr(`stock.take.${key}`, option)}
                             </button>
                         ))}
                     </div>
                     <div className="nq-act">
                         <Btn kind="ghost" onClick={() => { const outcome = store.takeStock(item.id, Number(takeQty), reason); setTakeResult(outcome); if (outcome.ok) setTakeQty(''); }} disabled={!takeQty || !canManage}>
-                            {canManage ? 'اخرج من المخزون' : 'مش من صلاحيتك'}
+                            {canManage ? tr('stock.take.submit', 'اخرج من المخزون') : tr('stock.take.not_allowed', 'مش من صلاحيتك')}
                         </Btn>
                     </div>
                     <Note result={takeResult} />
                 </Panel>
 
-                <Panel title="سجل حركة الصنف" sub="كل حركة داخلة أو خارجة، بتاريخها واسم اللي عملها. حركات البيع مربوطة برقم الفاتورة.">
+                <Panel title={tr('stock.moves.title', 'سجل حركة الصنف')} sub={tr('stock.moves.sub', 'كل حركة داخلة أو خارجة، بتاريخها واسم اللي عملها. حركات البيع مربوطة برقم الفاتورة.')}>
                     <ul className="nq-list">
                         {moves.map((move) => (
                             <li key={move.id}>
                                 <span>
-                                    {move.r}
-                                    {move.invoiceId ? ' · فاتورة' : ''}
+                                    {reasonText(move.r)}
+                                    {move.invoiceId ? tr('stock.moves.invoice', ' · فاتورة') : ''}
                                     <br />
-                                    <i>{formatDay(move.at)} · {formatTime(move.at)} · {move.by}</i>
+                                    <i>{dayText(move.at)} · {timeText(move.at)} · {move.by}</i>
                                 </span>
                                 <b className={move.q < 0 ? 'is-out' : ''}>{move.q > 0 ? '+' : ''}{move.q}</b>
                             </li>
                         ))}
                     </ul>
-                    {moves.length === 0 ? <p className="nq-sub">مفيش حركات على الصنف ده.</p> : null}
+                    {moves.length === 0 ? <p className="nq-sub">{tr('stock.moves.empty', 'مفيش حركات على الصنف ده.')}</p> : null}
                 </Panel>
 
-                <Panel title="ورقة جرد للطبع" sub="كل صنف في المخزون، بالكمية المسجلة وخانة فاضية للعدّ الفعلي.">
-                    <Btn kind="ghost" small onClick={() => setShowCount(!showCount)}>{showCount ? 'اقفل الورقة' : 'اعرض ورقة الجرد'}</Btn>
-                    <p className="nq-fine">الورقة بتظهر هنا على مقاس ورقة، والنص بينسخ للطبع من ملف الـPDF. الفرق بين المسجل والمعدود بيتسجل كحركة تسوية.</p>
+                <Panel title={tr('stock.count.title', 'ورقة جرد للطبع')} sub={tr('stock.count.sub', 'كل صنف في المخزون، بالكمية المسجلة وخانة فاضية للعدّ الفعلي.')}>
+                    <Btn kind="ghost" small onClick={() => setShowCount(!showCount)}>{showCount ? tr('stock.count.hide', 'اقفل الورقة') : tr('stock.count.show', 'اعرض ورقة الجرد')}</Btn>
+                    <p className="nq-fine">{tr('stock.count.note', 'الورقة بتظهر هنا على مقاس ورقة، والنص بينسخ للطبع من ملف الـPDF. الفرق بين المسجل والمعدود بيتسجل كحركة تسوية.')}</p>
                 </Panel>
 
                 {showCount ? (
-                    <Sheet title="ورقة جرد مخزون" meta={`${store.data.shop.name} · ${formatDay(Date.now())} · ${num(stock.items.length)} صنف`}>
+                    <Sheet title={tr('stock.count.sheet_title', 'ورقة جرد مخزون')} meta={tr('stock.count.sheet_meta', `${store.data.shop.name} · ${dayText(Date.now())} · ${num(stock.items.length)} صنف`, { shop: store.data.shop.name, date: dayText(Date.now()), count: num(stock.items.length) })}>
                         <Table
-                            head={['الصنف', 'الكود', 'الرف', 'المسجل', 'المعدود', 'الفرق']}
+                            head={[
+                                tr('stock.count.head_item', 'الصنف'),
+                                tr('stock.count.head_code', 'الكود'),
+                                tr('stock.count.head_shelf', 'الرف'),
+                                tr('stock.count.head_recorded', 'المسجل'),
+                                tr('stock.count.head_counted', 'المعدود'),
+                                tr('stock.count.head_diff', 'الفرق'),
+                            ]}
                             rows={stock.items.map((row) => [row.name, row.sku || '—', row.shelf || '—', String(row.qty), '', ''])}
                         />
                         <p className="nq-sheet-foot">
-                            اكتب الكمية المعدودة في خانة «المعدود». الفرق بيتسجل في البرنامج كحركة تسوية باسم اللي عدّ، ومش بيتمسح أي رقم قديم.
+                            {tr('stock.count.foot', 'اكتب الكمية المعدودة في خانة «المعدود». الفرق بيتسجل في البرنامج كحركة تسوية باسم اللي عدّ، ومش بيتمسح أي رقم قديم.')}
                         </p>
                     </Sheet>
                 ) : null}
@@ -204,23 +248,23 @@ export function Inventory({ store }: { store: Store }) {
         <>
             <ReportBar doc={stockDoc(store)} note={translate(activeLang(), 'stock.reportbar', 'المخزون وقيمته واللي اتباع، ملف أو ورقة.')} />
             <div className="nq-kpis">
-                <Kpi value={num(stock.items.length)} label="صنف" />
-                {canCost ? <Kpi value={egp(stockValue(stock))} label="قيمة المخزون بتكلفة" /> : null}
-                <Kpi value={egp(retailValue(stock))} label="قيمته بسعر البيع" />
-                <Kpi value={num(low.length)} label="تحت الحد الأدنى" />
+                <Kpi value={num(stock.items.length)} label={tr('stock.kpi.count', 'صنف')} />
+                {canCost ? <Kpi value={egp(stockValue(stock))} label={tr('stock.kpi.value_cost', 'قيمة المخزون بتكلفة')} /> : null}
+                <Kpi value={egp(retailValue(stock))} label={tr('stock.kpi.value_retail', 'قيمته بسعر البيع')} />
+                <Kpi value={num(low.length)} label={tr('stock.kpi.low', 'تحت الحد الأدنى')} />
             </div>
 
             {low.length > 0 ? (
-                <Callout title="أصناف محتاجة طلب" tone="warning">
+                <Callout title={tr('stock.order.title', 'أصناف محتاجة طلب')} tone="warning">
                     {low.map((row) => `${row.name} (${num(row.qty)})`).join(' · ')}
                 </Callout>
             ) : null}
 
-            <Panel title="الأصناف" sub="الكمية المتاحة وحد التنبيه. اضغط على الصنف تشوف حركته وتشتري أو تصرف أو تعدّل.">
-                <Field label="بحث" value={query} onChange={setQuery} placeholder="اسم الصنف، الكود، أو الباركود" />
-                <div className="nq-chips" role="tablist" aria-label="تصفية المخزون">
-                    <button type="button" role="tab" aria-selected={!onlyLow} className={!onlyLow ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setOnlyLow(false)}>كل الأصناف</button>
-                    <button type="button" role="tab" aria-selected={onlyLow} className={onlyLow ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setOnlyLow(true)}>تحت الحد ({num(low.length)})</button>
+            <Panel title={tr('stock.list.title', 'الأصناف')} sub={tr('stock.list.sub', 'الكمية المتاحة وحد التنبيه. اضغط على الصنف تشوف حركته وتشتري أو تصرف أو تعدّل.')}>
+                <Field label={tr('stock.list.search', 'بحث')} value={query} onChange={setQuery} placeholder={tr('stock.list.search_placeholder', 'اسم الصنف، الكود، أو الباركود')} />
+                <div className="nq-chips" role="tablist" aria-label={tr('stock.list.filter_label', 'تصفية المخزون')}>
+                    <button type="button" role="tab" aria-selected={!onlyLow} className={!onlyLow ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setOnlyLow(false)}>{tr('stock.list.all', 'كل الأصناف')}</button>
+                    <button type="button" role="tab" aria-selected={onlyLow} className={onlyLow ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setOnlyLow(true)}>{tr('stock.list.only_low', `تحت الحد (${num(low.length)})`, { count: num(low.length) })}</button>
                 </div>
                 <ul className="nq-pick">
                     {list.map((row) => (
@@ -229,30 +273,30 @@ export function Inventory({ store }: { store: Store }) {
                                 <span>
                                     <b>{num(row.name)}</b>
                                     <i>
-                                        {row.sku || 'من غير كود'} · سعر البيع {egp(row.price)} ج.م{canCost ? ` · تكلفة ${egp(row.cost)}` : ''}
-                                        {row.shelf ? ` · رف ${row.shelf}` : ''}
+                                        {row.sku || tr('cashier.item.no_sku', 'من غير كود')} · {tr('stock.list.row_price', `سعر البيع ${egp(row.price)} ج.م`, { price: egp(row.price) })}{canCost ? tr('stock.list.row_cost', ` · تكلفة ${egp(row.cost)}`, { cost: egp(row.cost) }) : ''}
+                                        {row.shelf ? tr('stock.detail.shelf_part', ` · رف ${num(row.shelf)}`, { shelf: num(row.shelf) }) : ''}
                                     </i>
                                 </span>
-                                <span className={row.qty <= row.minQty ? 'nq-pick-bal is-low' : 'nq-pick-bal'}>{num(row.qty)} متاح</span>
+                                <span className={row.qty <= row.minQty ? 'nq-pick-bal is-low' : 'nq-pick-bal'}>{tr('stock.list.available', `${num(row.qty)} متاح`, { qty: num(row.qty) })}</span>
                             </button>
                         </li>
                     ))}
                 </ul>
-                {list.length === 0 ? <p className="nq-sub">مفيش صنف بالاسم ده.</p> : null}
+                {list.length === 0 ? <p className="nq-sub">{tr('stock.list.empty', 'مفيش صنف بالاسم ده.')}</p> : null}
             </Panel>
 
             {canManage ? (
-                <Panel title="صنف جديد" sub="الاسم والسعر والكمية. المورد والرف والباركود بيسهلوا الطلب والجرد بعد كده.">
-                    <Field label="اسم الصنف" value={name} onChange={setName} placeholder="شاشة iPhone ١٣" />
-                    <Field label="كود الصنف" value={sku} onChange={setSku} placeholder="SCR-13" />
-                    <Field label="الباركود" value={barcode} onChange={setBarcode} placeholder="6221031..." hint="لو الصنف عليه باركود، اكتبه عشان تلاقيه بسرعة." />
-                    <Field label="الرف" value={shelf} onChange={setShelf} placeholder="A3" />
+                <Panel title={tr('stock.new.title', 'صنف جديد')} sub={tr('stock.new.sub', 'الاسم والسعر والكمية. المورد والرف والباركود بيسهلوا الطلب والجرد بعد كده.')}>
+                    <Field label={tr('stock.new.name', 'اسم الصنف')} value={name} onChange={setName} placeholder={tr('stock.new.name_placeholder', 'شاشة iPhone ١٣')} />
+                    <Field label={tr('stock.new.sku', 'كود الصنف')} value={sku} onChange={setSku} placeholder="SCR-13" />
+                    <Field label={tr('stock.new.barcode', 'الباركود')} value={barcode} onChange={setBarcode} placeholder="6221031..." hint={tr('stock.new.barcode_hint', 'لو الصنف عليه باركود، اكتبه عشان تلاقيه بسرعة.')} />
+                    <Field label={tr('stock.info.shelf', 'الرف')} value={shelf} onChange={setShelf} placeholder="A3" />
                     {store.ops.partners.suppliers.length > 0 ? (
                         <>
-                            <p className="nq-label">المورد</p>
-                            <div className="nq-chips" role="tablist" aria-label="مورد الصنف">
+                            <p className="nq-label">{tr('stock.new.supplier_label', 'المورد')}</p>
+                            <div className="nq-chips" role="tablist" aria-label={tr('stock.new.supplier_aria', 'مورد الصنف')}>
                                 <button type="button" role="tab" aria-selected={!supplierId} className={!supplierId ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setSupplierId('')}>
-                                    من غير مورد
+                                    {tr('stock.supplier.none', 'من غير مورد')}
                                 </button>
                                 {store.ops.partners.suppliers.map((row) => (
                                     <button key={row.id} type="button" role="tab" aria-selected={supplierId === row.id} className={supplierId === row.id ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setSupplierId(row.id)}>
@@ -262,10 +306,10 @@ export function Inventory({ store }: { store: Store }) {
                             </div>
                         </>
                     ) : null}
-                    <Field label="الكمية اللي عندك" value={newQty} onChange={setNewQty} inputMode="numeric" placeholder="4" />
-                    <Field label="تكلفة الوحدة (ج.م)" value={newCost} onChange={setNewCost} inputMode="decimal" placeholder="1800" />
-                    <Field label="سعر البيع (ج.م)" value={newPrice} onChange={setNewPrice} inputMode="decimal" placeholder="2500" />
-                    <Field label="حد التنبيه" value={minQty} onChange={setMinQty} inputMode="numeric" placeholder="2" hint="لما الكمية توصل للرقم ده، الصنف بيتحط في قائمة الطلب." />
+                    <Field label={tr('stock.new.qty', 'الكمية اللي عندك')} value={newQty} onChange={setNewQty} inputMode="numeric" placeholder="4" />
+                    <Field label={tr('stock.new.cost', 'تكلفة الوحدة (ج.م)')} value={newCost} onChange={setNewCost} inputMode="decimal" placeholder="1800" />
+                    <Field label={tr('stock.new.price', 'سعر البيع (ج.م)')} value={newPrice} onChange={setNewPrice} inputMode="decimal" placeholder="2500" />
+                    <Field label={tr('stock.new.min', 'حد التنبيه')} value={minQty} onChange={setMinQty} inputMode="numeric" placeholder="2" hint={tr('stock.new.min_hint', 'لما الكمية توصل للرقم ده، الصنف بيتحط في قائمة الطلب.')} />
                     <div className="nq-act">
                         <Btn
                             onClick={() => {
@@ -294,24 +338,24 @@ export function Inventory({ store }: { store: Store }) {
                             }}
                             disabled={!name.trim() || !newPrice}
                         >
-                            ضيف الصنف
+                            {tr('stock.new.submit', 'ضيف الصنف')}
                         </Btn>
                     </div>
                     <Note result={addResult} />
-                    <p className="nq-fine">لو الصنف دخل بفلوس، سجّل الشراء من كارت الصنف بعد ما تضيفه، عشان الخزينة تعرف الفلوس راحت فين.</p>
+                    <p className="nq-fine">{tr('stock.new.note', 'لو الصنف دخل بفلوس، سجّل الشراء من كارت الصنف بعد ما تضيفه، عشان الخزينة تعرف الفلوس راحت فين.')}</p>
                 </Panel>
             ) : (
-                <p className="nq-fine">إنت داخل كاشير: بتشوف الكميات وأسعار البيع، ومش بتشوف التكلفة ولا بتغيّر المخزون.</p>
+                <p className="nq-fine">{tr('stock.cashier_note', 'إنت داخل كاشير: بتشوف الكميات وأسعار البيع، ومش بتشوف التكلفة ولا بتغيّر المخزون.')}</p>
             )}
 
-            <Panel title="ملخص المخزون" sub="أرقام بتتحدث مع كل حركة.">
+            <Panel title={tr('stock.summary.title', 'ملخص المخزون')} sub={tr('stock.summary.sub', 'أرقام بتتحدث مع كل حركة.')}>
                 <ul className="nq-list">
-                    <li><span>قيمة المخزون بتكلفة</span><b>{egp(stockValue(stock))} ج.م</b></li>
-                    <li><span>قيمته بسعر البيع</span><b>{egp(retailValue(stock))} ج.م</b></li>
-                    <li><span>الربح المتوقع لو اتباع كله</span><b>{egp(retailValue(stock) - stockValue(stock))} ج.م</b></li>
-                    <li><span>أصناف تحت الحد</span><b>{num(low.length)}</b></li>
+                    <li><span>{tr('stock.summary.cost', 'قيمة المخزون بتكلفة')}</span><b>{egp(stockValue(stock))} {tr('labels.money.unit', 'ج.م')}</b></li>
+                    <li><span>{tr('stock.summary.retail', 'قيمته بسعر البيع')}</span><b>{egp(retailValue(stock))} {tr('labels.money.unit', 'ج.م')}</b></li>
+                    <li><span>{tr('stock.summary.profit', 'الربح المتوقع لو اتباع كله')}</span><b>{egp(retailValue(stock) - stockValue(stock))} {tr('labels.money.unit', 'ج.م')}</b></li>
+                    <li><span>{tr('stock.summary.low', 'أصناف تحت الحد')}</span><b>{num(low.length)}</b></li>
                 </ul>
-                <p className="nq-fine">الجهاز بيحفظ آخر ٩٠ حركة مخزون. الكميات نفسها بتفضل صح، لأن كل حركة بتتطبق على الكمية مباشرة.</p>
+                <p className="nq-fine">{tr('stock.summary.note', 'الجهاز بيحفظ آخر ٩٠ حركة مخزون. الكميات نفسها بتفضل صح، لأن كل حركة بتتطبق على الكمية مباشرة.', { cap: num(90) })}</p>
             </Panel>
         </>
     );
