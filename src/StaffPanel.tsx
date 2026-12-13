@@ -9,6 +9,31 @@ import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { staffDoc } from './lib/docs';
 
+// The screen speaks the page's language. The Arabic below is the fallback,
+// exactly like t() on the other screens.
+const tr = (key: string, arabic: string, values?: Record<string, string | number>) => translate(activeLang(), key, arabic, values);
+const sw = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(activeLang(), key, arabic, values);
+
+// The dates follow the page's language and its numerals: formatDay in
+// lib/model is Arabic-only.
+const LOCALE: Record<string, string> = { ar: 'ar-EG', en: 'en-GB', it: 'it-IT' };
+const dayText = (at: number) => new Intl.DateTimeFormat(LOCALE[activeLang()] || 'ar-EG', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date(at));
+
+// hoursLabel in lib/ops is Arabic-only, so «٣ ساعات و٢٠ دقيقة» showed in
+// English. The dictionary already carries the pieces.
+// A shift time is written «10:00» and prints in the page's numerals.
+const clockText = (value: string): string => (activeLang() === 'ar' ? value.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]) : value);
+
+const hoursText = (minutes: number): string => {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    const hours = h === 0 ? '' : h === 1 ? tr('labels.hours.hour', 'ساعة') : h === 2 ? tr('labels.hours.two', 'ساعتين') : tr('labels.hours.few', `${num(h)} ساعات`, { hours: num(h) });
+    const mins = m === 0 ? '' : m === 1 ? tr('labels.hours.minute', 'دقيقة') : m === 2 ? tr('labels.hours.two_minutes', 'دقيقتين') : tr('labels.hours.minutes', `${num(m)} دقيقة`, { minutes: num(m) });
+    if (!hours) return mins || tr('labels.hours.zero', 'صفر');
+    if (!mins) return hours;
+    return tr('labels.hours.both', `${hours} و${mins}`, { hours, minutes: mins });
+};
+
 export function StaffPanel({ store }: { store: Store }) {
     const people = store.ops.people;
     const month = monthKey(Date.now());
@@ -49,7 +74,7 @@ export function StaffPanel({ store }: { store: Store }) {
                 <div className="nq-bar">
                     <div>
                         <p className="nq-name">{num(staff.name)}</p>
-                        <p className="nq-sub">{staff.job} · شيفت {staff.shiftStart}–{staff.shiftEnd} · مرتب {egp(staff.salary)} ج.م</p>
+                        <p className="nq-sub">{tr('staff.detail.meta', `${staff.job} · شيفت ${clockText(staff.shiftStart)}–${clockText(staff.shiftEnd)} · مرتب ${egp(staff.salary)} ج.م`, { job: staff.job, from: clockText(staff.shiftStart), to: clockText(staff.shiftEnd), salary: egp(staff.salary) })}</p>
                     </div>
                     <Btn kind="ghost" small onClick={() => { setOpenId(null); setShowSlip(false); setAdvanceResult(null); setPayResult(null); }}>رجوع للقائمة</Btn>
                 </div>
@@ -182,7 +207,7 @@ export function StaffPanel({ store }: { store: Store }) {
                                 <button type="button" className="nq-pick-row" onClick={() => setOpenId(item.id)}>
                                     <span>
                                         <b>{num(item.name)}</b>
-                                        <i>{item.job} · شيفت {item.shiftStart}–{item.shiftEnd} · {item.phone || 'من غير رقم'}</i>
+                                        <i>{tr('staff.list.row', `${item.job} · شيفت ${clockText(item.shiftStart)}–${clockText(item.shiftEnd)} · ${item.phone || sw('staff.list.no_phone', 'من غير رقم')}`, { job: item.job, from: clockText(item.shiftStart), to: clockText(item.shiftEnd), phone: item.phone || sw('staff.list.no_phone', 'من غير رقم') })}</i>
                                     </span>
                                     <span className="nq-pick-bal">{net > 0 ? `باقي ${egp(net)}` : 'اتقبض'}</span>
                                 </button>

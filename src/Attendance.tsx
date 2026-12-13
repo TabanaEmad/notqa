@@ -23,6 +23,9 @@ const timeText = (at: number) => new Intl.DateTimeFormat(LOCALE[activeLang()] ||
 
 // hoursLabel in lib/ops is Arabic-only, so «٣ ساعات و٢٠ دقيقة» showed in
 // English. The dictionary already carries the pieces.
+// A shift time is written «10:00» and prints in the page's numerals.
+const clockText = (value: string): string => (activeLang() === 'ar' ? value.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]) : value);
+
 const hoursText = (minutes: number): string => {
     const h = Math.floor(minutes / 60);
     const m = minutes % 60;
@@ -44,7 +47,7 @@ function TodayCard({ store, member, onResult }: { store: Store; member: Staff; o
             <div className="nq-attend-top">
                 <div>
                     <p className="nq-name">{num(member.name)}</p>
-                    <p className="nq-sub">{member.job} · {sw('attendance.shift', 'شيفت')} {member.shiftStart}–{member.shiftEnd}</p>
+                    <p className="nq-sub">{member.job} · {sw('attendance.shift', 'شيفت')} {clockText(member.shiftStart)}–{clockText(member.shiftEnd)}</p>
                 </div>
                 <span className={punch && punch.o !== null ? 'nq-flag is-done' : punch ? 'nq-flag is-in' : 'nq-flag'}>{punch ? (punch.o !== null ? tr('attendance.flag.done', 'خلص يومه') : tr('attendance.flag.in', 'حاضر')) : tr('attendance.flag.absent', 'لسه مجاش')}</span>
             </div>
@@ -148,7 +151,7 @@ export function Attendance({ store }: { store: Store }) {
                         const totals = monthTotals(lines);
                         return (
                             <div key={member.id} className="nq-sheet-block">
-                                <p className="nq-sheet-sub">{tr('attendance.sheet.block', `${member.name} — ${member.job} · شيفت ${member.shiftStart}–${member.shiftEnd}`, { name: member.name, job: member.job, from: member.shiftStart, to: member.shiftEnd })}</p>
+                                <p className="nq-sheet-sub">{tr('attendance.sheet.block', `${member.name} — ${member.job} · شيفت ${clockText(member.shiftStart)}–${clockText(member.shiftEnd)}`, { name: member.name, job: member.job, from: clockText(member.shiftStart), to: clockText(member.shiftEnd) })}</p>
                                 <Table
                                     head={[
                                         tr('attendance.sheet.head_day', 'اليوم'),
