@@ -3008,5 +3008,20 @@
   "films.seeScore": "Vedi il punteggio",
   "films.done": "Giro finito",
   "films.outOf": "{score} su {max} punti",
-  "films.again": "Gioca ancora"
+  "films.again": "Gioca ancora",
+  "contest.title": "Sfida tra clienti",
+  "contest.needsServer": "La sfida gira sull'account del server. Accedi dal tab Server prima.",
+  "contest.needsServerNote": "Niente è visibile ai clienti finché non accedi e la apri tu da qui.",
+  "contest.sub": "I clienti giocano dalla loro tessera: cinque film, un giro al giorno. La apri tu, e la classifica ti mostra chi ha vinto.",
+  "contest.on": "La sfida è aperta ai clienti",
+  "contest.unknown": "Non riesco a leggere lo stato adesso. Ricarica la pagina.",
+  "contest.onNote": "Il blocco compare sulla tessera di ogni cliente, un giro al giorno a testa.",
+  "contest.offNote": "Chiusa: i clienti non vedono nulla sulla tessera.",
+  "contest.period": "Periodo",
+  "contest.today": "Oggi",
+  "contest.week": "Ultimi 7 giorni",
+  "contest.empty": "Ancora nessun risultato in questo periodo.",
+  "contest.plays": "Tutti i giri ({count})",
+  "contest.show": "Rimettilo",
+  "contest.hide": "Nascondi"
 }

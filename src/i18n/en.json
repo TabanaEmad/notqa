@@ -3008,5 +3008,20 @@
   "films.seeScore": "See the score",
   "films.done": "That is the round",
   "films.outOf": "{score} out of {max} points",
-  "films.again": "Play again"
+  "films.again": "Play again",
+  "contest.title": "Customers' contest",
+  "contest.needsServer": "The contest runs on the server account. Sign in to the server from the Server tab first.",
+  "contest.needsServerNote": "Nothing is shown to customers until you sign in and open it yourself from here.",
+  "contest.sub": "Customers play from their card: five films, one round a day. You open it, and the board shows you who won.",
+  "contest.on": "The contest is open to customers",
+  "contest.unknown": "The switch's state cannot be read right now. Reload the page.",
+  "contest.onNote": "The block shows on every customer's card, one round a day each.",
+  "contest.offNote": "Closed: customers see nothing on their card.",
+  "contest.period": "Period",
+  "contest.today": "Today",
+  "contest.week": "Last 7 days",
+  "contest.empty": "No results in this period yet.",
+  "contest.plays": "All plays ({count})",
+  "contest.show": "Show again",
+  "contest.hide": "Hide"
 }
