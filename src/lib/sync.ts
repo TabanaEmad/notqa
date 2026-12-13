@@ -12,13 +12,14 @@
 // Nothing here deletes the device's own record: the server copy is added next to
 // it, and the two are compared on the server screen.
 
-import { SUPABASE_KEY, SUPABASE_URL, loadProfile } from './supabase';
+import { SUPABASE_KEY, SUPABASE_URL, liveSession, loadProfile } from './supabase';
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
 
 const QUEUE_KEY = 'notqa.supa.queue.v1';
 const LINK_KEY = 'notqa.supa.shop.v1';
 const CUSTOMER_MAP_KEY = 'notqa.supa.customers.v1';
+const ARCHIVE_KEY = 'notqa.supa.archive.v1';
 
 export type QueuedSale = {
     // The id sent as p_id. Chosen once, kept until the server accepts it.
@@ -226,6 +227,10 @@ export type FlushResult = { sent: number; failed: number; lastError?: string };
 // Try every waiting sale once. A sale leaves the queue only when the server
 // answers with its id.
 export async function flushQueue(session: ServerSession): Promise<FlushResult> {
+    // A deletion that was waiting for a connection goes first: it is one small
+    // request, and it stops a deleted customer coming back with the next sync.
+    const shopId = linkedShop();
+    if (shopId) await flushCustomerArchives(session, shopId);
     const rows = pendingSales();
     if (rows.length === 0) return { sent: 0, failed: 0 };
     let sent = 0;
@@ -289,6 +294,112 @@ export async function flushQueue(session: ServerSession): Promise<FlushResult> {
     }
     saveQueue(remaining);
     return { sent, failed, lastError };
+}
+
+// ---------- a customer who is deleted on the phone ----------
+//
+// Deleting a customer is a local act: the phone's list is what the counter sees.
+// But the customer's row on the server is what the contracts, the invoices and
+// the messages point at, so it has to be put away there too — otherwise the next
+// sync brings the customer back, and their instalment plan stays open against
+// somebody the shop thinks it deleted.
+//
+// Archived, not deleted: the history stays whole, and the row is out of every
+// live list. A customer who never reached the server is not an error; there is
+// simply nothing to put away.
+
+export type CustomerRef = { id: string; name: string; phone: string; code: string };
+
+export async function archiveCustomer(
+    session: ServerSession,
+    shopId: string,
+    local: CustomerRef,
+): Promise<{ ok: true; archived: boolean } | { ok: false; error: string }> {
+    const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, 'Content-Type': 'application/json' };
+    try {
+        let serverId = customerMap()[local.id];
+        if (!serverId) {
+            const findUrl = `${SUPABASE_URL}/rest/v1/customers?select=id&shop_id=eq.${shopId}&or=(code.eq.${encodeURIComponent(local.code)},phone.eq.${encodeURIComponent(local.phone)})&limit=1`;
+            const found = await fetch(findUrl, { headers });
+            if (!found.ok) return { ok: false, error: say('lib.err.code', 'كود {code}', { code: num(found.status) }) };
+            const rows = (await found.json()) as { id: string }[];
+            // Never synced: nothing on the server to archive, and that is fine.
+            if (rows.length === 0) return { ok: true, archived: false };
+            serverId = rows[0].id;
+            mapCustomer(local.id, serverId);
+        }
+        // The filter makes a second attempt a no-op instead of a second stamp.
+        const patch = await fetch(`${SUPABASE_URL}/rest/v1/customers?id=eq.${serverId}&archived_at=is.null`, {
+            method: 'PATCH',
+            headers: { ...headers, Prefer: 'return=minimal' },
+            body: JSON.stringify({ archived_at: new Date().toISOString() }),
+        });
+        if (!patch.ok) {
+            const text = await patch.text();
+            let message = say('lib.err.code', 'كود {code}', { code: num(patch.status) });
+            try {
+                const body = JSON.parse(text) as { message?: string };
+                if (body.message) message = body.message;
+            } catch {
+                // keep the code
+            }
+            return { ok: false, error: message };
+        }
+        return { ok: true, archived: true };
+    } catch {
+        return { ok: false, error: say('lib.err.no_net_short', 'مش قادر أوصل للسيرفر') };
+    }
+}
+
+function queuedArchives(): CustomerRef[] {
+    return read<CustomerRef[]>(ARCHIVE_KEY, []);
+}
+
+function queueArchive(local: CustomerRef) {
+    const rows = queuedArchives().filter((row) => row.id !== local.id);
+    write(ARCHIVE_KEY, [...rows, local]);
+}
+
+export function pendingCustomerArchives(): CustomerRef[] {
+    return queuedArchives();
+}
+
+// Try every waiting deletion once. The phone already forgot the customer, so
+// nothing here is visible to the shopkeeper; a failure just stays in the queue.
+export async function flushCustomerArchives(session: ServerSession, shopId: string): Promise<{ sent: number; left: number }> {
+    const rows = queuedArchives();
+    if (rows.length === 0) return { sent: 0, left: 0 };
+    const left: CustomerRef[] = [];
+    let sent = 0;
+    for (const row of rows) {
+        const answer = await archiveCustomer(session, shopId, row);
+        if ('error' in answer) {
+            left.push(row);
+            continue;
+        }
+        sent += 1;
+    }
+    write(ARCHIVE_KEY, left);
+    return { sent, left: left.length };
+}
+
+// What the customers screen calls after a deletion. It never throws and never
+// makes the shopkeeper wait: the customer is already gone from this phone.
+export function archiveCustomerInBackground(local: CustomerRef): void {
+    void (async () => {
+        try {
+            const session = await liveSession();
+            const shopId = linkedShop();
+            if (!session || !shopId) {
+                queueArchive(local);
+                return;
+            }
+            const answer = await archiveCustomer(session, shopId, local);
+            if ('error' in answer) queueArchive(local);
+        } catch {
+            queueArchive(local);
+        }
+    })();
 }
 
 // What the counter calls after a sale is written on the device. It never throws

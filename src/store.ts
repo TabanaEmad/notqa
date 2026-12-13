@@ -34,7 +34,7 @@ import {
     supplierOwed,
 } from './lib/ops';
 import { NOTE_CAP } from './lib/ops';
-import { linkedShop, sendSaleInBackground } from './lib/sync';
+import { archiveCustomerInBackground, linkedShop, sendSaleInBackground } from './lib/sync';
 import { liveSession } from './lib/supabase';
 import type { CashEntry, CashKind, Invoice, InvoiceLine, Item, MessageLog, Move, Note, NoteTarget, Ops, PayMethod, Punch, Shift, Staff, StaffDoc, Supplier, SupplierDoc } from './lib/ops';
 import { dayKey } from './lib/model';
@@ -610,6 +610,11 @@ export function makeStore(args: StoreArgs): Store {
                 ledger: data.ledger.filter((entry) => entry.customerId !== customerId),
                 carry,
             });
+            // The server's row goes away with them, or the next sync brings the
+            // customer back and their contracts stay open against somebody the
+            // shop already deleted. In the background: the phone is what the
+            // shopkeeper is looking at, and it is already done here.
+            archiveCustomerInBackground({ id: customer.id, name: customer.name, phone: customer.phone, code: customer.code });
             return { ok: true, text: say('store.customer.deleted', 'اتمسح: {name} وكل حركاته.', { name: customer.name }) };
         },
 
