@@ -570,6 +570,11 @@ export const STORE_EN: Record<string, string> = {
     'inst.new.err_down': 'The deposit has to be below the total (and not negative).',
     'inst.new.err_day': 'Write the first part\'s date as 2026-12-28.',
     'inst.collect.err_over': 'The amount is more than what is left on this part ({left}). Fix the amount.',
+    // The live instalments layer.
+    'inst.server_only': 'Instalments are kept on the shop\'s server. Sign in with the server account to see them and collect.',
+    'inst.collect.saved': 'The collection is recorded and the movement is in the cash box.',
+    'inst.postpone.saved': 'The part is postponed.',
+    'inst.new.saved': 'The plan is open and the parts are written.',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -1122,6 +1127,11 @@ export const STORE_IT: Record<string, string> = {
     'inst.new.err_down': 'L\'anticipo deve stare sotto il totale (e non negativo).',
     'inst.new.err_day': 'Scrivi la data della prima rata come 2026-12-28.',
     'inst.collect.err_over': 'L\'importo supera quello che resta su questa rata ({left}). Correggi l\'importo.',
+    // The live instalments layer.
+    'inst.server_only': 'Le rate stanno sul server del negozio. Accedi con l\'account del server per vederle e incassare.',
+    'inst.collect.saved': 'L\'incasso è registrato e il movimento è in cassa.',
+    'inst.postpone.saved': 'La rata è rinviata.',
+    'inst.new.saved': 'Il piano è aperto e le rate sono scritte.',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows

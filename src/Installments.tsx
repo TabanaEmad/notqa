@@ -10,6 +10,11 @@ import { PAY_KINDS, PAY_LABEL, egp } from './lib/ops';
 import type { PayMethod } from './lib/ops';
 import { addMonths, daysBetween, installmentLink, partStatus, planStatusOf, scheduleOf, standingOf } from './lib/installments';
 import { todayKey } from './lib/model';
+import { storedSession } from './lib/supabase';
+import { linkedShop } from './lib/sync';
+import { createInstallment, deferPart, listInstallments, payInstallment } from './lib/installmentsApi';
+import type { PlansRead } from './lib/installmentsApi';
+import { arabicError } from './instErrors';
 import type { InstallmentPart, InstallmentPayment, InstallmentPlan, PartStatus } from './lib/installments';
 import type { Store } from './store';
 
@@ -31,6 +36,35 @@ const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 const digits = (value: number) => (activeLang() === 'ar' ? String(value).replace(/\d/g, (d) => AR_DIGITS[Number(d)]) : String(value));
 const dayShape = () => `${digits(2026)}-${digits(12)}-${digits(28)}`;
 const dayLabel = (day: string) => new Intl.DateTimeFormat(LOCALE[activeLang()] || 'ar-EG', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date(`${day}T12:00:00Z`));
+
+// القراءة من السيرفر: الجلسة والمحل المربوط بيتقروا من الجهاز، والشاشة بتجيب
+// العقود والأقساط والدفعات بنفسها وبتعيد الجلب بعد أي عملية. لو مفيش جلسة سيرفر
+// (محل على الجهاز لوحده) بترجع فاضية وبتقول إن الأقساط على السيرفر.
+const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `id-${Date.now()}-${Math.round(Math.random() * 1e6)}`);
+
+function useInstallmentsLive() {
+    const session = useMemo(() => storedSession(), []);
+    const shopId = useMemo(() => linkedShop(), []);
+    const [read, setRead] = useState<PlansRead | null>(null);
+    const [problem, setProblem] = useState<string | null>(null);
+    const [loading, setLoading] = useState(false);
+    const reload = React.useCallback(async () => {
+        if (!session || !shopId) return;
+        setLoading(true);
+        const out = await listInstallments(session, shopId);
+        setLoading(false);
+        if ('error' in out) {
+            setProblem(arabicError(out.error));
+            return;
+        }
+        setProblem(null);
+        setRead(out);
+    }, [session, shopId]);
+    React.useEffect(() => {
+        void reload();
+    }, [reload]);
+    return { session, shopId, read, problem, loading, reload };
+}
 
 const statusWord = (status: PartStatus) =>
     status === 'paid'
@@ -61,15 +95,61 @@ export type InstallmentsProps = {
     today?: string;
     // The server's write functions, once they exist. Without them the buttons
     // stay visible and say what is still missing instead of pretending to save.
-    onCollect?: (input: { plan: InstallmentPlan; part: InstallmentPart; amount: number; method: PayMethod; note: string }) => Result;
-    onPostpone?: (input: { part: InstallmentPart; dueOn: string }) => Result;
+    onCollect?: (input: { plan: InstallmentPlan; part: InstallmentPart; amount: number; method: PayMethod; note: string }) => Result | Promise<Result>;
+    onPostpone?: (input: { part: InstallmentPart; dueOn: string }) => Result | Promise<Result>;
     // Opening a plan: the data layer writes the plan and its schedule.
     onCreate?: (plan: InstallmentPlan) => Promise<Result> | Result;
 };
 
 type Row = { plan: InstallmentPlan; parts: InstallmentPart[]; standing: ReturnType<typeof standingOf>; done: boolean };
 
-export function Installments({ store, plans = [], parts = [], payments = [], today = todayKey(), onCollect, onPostpone, onCreate }: InstallmentsProps) {
+export function Installments({ store, plans: plansProp, parts: partsProp, payments: paymentsProp, today = todayKey(), onCollect, onPostpone, onCreate }: InstallmentsProps) {
+    const source = useInstallmentsLive();
+    const plans = plansProp ?? source.read?.plans ?? [];
+    const parts = partsProp ?? source.read?.parts ?? [];
+    const payments = paymentsProp ?? source.read?.payments ?? [];
+
+    // What the buttons call: the server layer by default, or whatever the page
+    // passed in. Every write reloads, so the totals above never lag behind.
+    const collectFn: InstallmentsProps['onCollect'] =
+        onCollect ||
+        (source.session
+            ? async (input) => {
+                  const out = await payInstallment(source.session as NonNullable<typeof source.session>, { id: newId(), partId: input.part.id, amount: input.amount, method: input.method, note: input.note });
+                  if ('error' in out) return { ok: false, text: arabicError(out.error) };
+                  await source.reload();
+                  return { ok: true, text: sw('inst.collect.saved', 'التحصيل اتسجل، والحركة اتكتبت في الخزينة.') };
+              }
+            : undefined);
+    const postponeFn: InstallmentsProps['onPostpone'] =
+        onPostpone ||
+        (source.session
+            ? async (input) => {
+                  const out = await deferPart(source.session as NonNullable<typeof source.session>, input.part.id, input.dueOn);
+                  if ('error' in out) return { ok: false, text: arabicError(out.error) };
+                  await source.reload();
+                  return { ok: true, text: sw('inst.postpone.saved', 'القسط اتأجّل.') };
+              }
+            : undefined);
+    const createFn: InstallmentsProps['onCreate'] =
+        onCreate ||
+        (source.session && source.shopId
+            ? async (plan) => {
+                  const out = await createInstallment(source.session as NonNullable<typeof source.session>, {
+                      id: newId(),
+                      shopId: source.shopId as string,
+                      customerId: plan.customerId,
+                      total: plan.total,
+                      downPayment: plan.downPayment,
+                      parts: plan.parts,
+                      startsOn: plan.startsOn,
+                      everyMonths: plan.everyMonths,
+                  });
+                  if ('error' in out) return { ok: false, text: arabicError(out.error) };
+                  await source.reload();
+                  return { ok: true, text: sw('inst.new.saved', 'العقد اتفتح، والأقساط اتكتبت.') };
+              }
+            : undefined);
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState<'all' | 'late' | 'today' | 'done'>('all');
     const [openId, setOpenId] = useState<string | null>(null);
@@ -145,7 +225,7 @@ export function Installments({ store, plans = [], parts = [], payments = [], tod
         setResult(null);
     }
 
-    function submitCollect() {
+    async function submitCollect() {
         if (!collectRow || !collectPart) return;
         const value = Number(amount.replace(/,/g, ''));
         if (!Number.isFinite(value) || value <= 0) {
@@ -158,11 +238,11 @@ export function Installments({ store, plans = [], parts = [], payments = [], tod
             setResult({ ok: false, text: sw('inst.collect.err_over', `المبلغ أكبر من فاضل القسط (${egp(collectLeft)}). عدّل المبلغ.`, { left: egp(collectLeft) }) });
             return;
         }
-        if (!onCollect) {
+        if (!collectFn) {
             setResult({ ok: false, text: sw('inst.collect.not_wired', 'الحفظ على السيرفر لسه مش موصول، فالإيصال مش هيتكتب. الكلام ده بيقفل أول ما جداول التقسيط تنزل.') });
             return;
         }
-        const out = onCollect({ plan: collectRow.plan, part: collectPart, amount: value, method, note: payNote.trim() });
+        const out = await collectFn({ plan: collectRow.plan, part: collectPart, amount: value, method, note: payNote.trim() });
         setResult(out);
         if (out.ok) {
             setCollecting(null);
@@ -170,7 +250,7 @@ export function Installments({ store, plans = [], parts = [], payments = [], tod
         }
     }
 
-    function submitPostpone() {
+    async function submitPostpone() {
         if (!postponeRow || !postponePart) return;
         if (!/^\d{4}-\d{2}-\d{2}$/.test(newDay)) {
             setResult({ ok: false, text: sw('inst.postpone.err_day', `اكتب التاريخ بالشكل ${dayShape()}.`) });
@@ -180,17 +260,21 @@ export function Installments({ store, plans = [], parts = [], payments = [], tod
             setResult({ ok: false, text: sw('inst.postpone.err_after', 'التأجيل لازم يكون بعد الميعاد الحالي.') });
             return;
         }
-        if (!onPostpone) {
+        if (!postponeFn) {
             setResult({ ok: false, text: sw('inst.postpone.not_wired', 'التأجيل بيتحفظ على السيرفر، والجداول لسه بتنزل.') });
             return;
         }
-        const out = onPostpone({ part: postponePart, dueOn: newDay });
+        const out = await postponeFn({ part: postponePart, dueOn: newDay });
         setResult(out);
         if (out.ok) setPostponing(null);
     }
 
     return (
         <>
+            {source.problem ? <p className="nq-note is-err" role="status">{source.problem}</p> : null}
+            {!source.session && !plansProp ? (
+                <p className="nq-fine">{sw('inst.server_only', 'الأقساط بتتسجل على سيرفر المحل. ادخل بحساب السيرفر عشان تشوفها وتحصّلها.')}</p>
+            ) : null}
             <div className="nq-kpis">
                 <Kpi value={egp(totals.remaining)} label={sw('inst.kpi.remaining', 'الباقي (ج.م)')} />
                 <Kpi value={egp(totals.late)} label={sw('inst.kpi.late', 'المتأخر (ج.م)')} />
@@ -233,7 +317,7 @@ export function Installments({ store, plans = [], parts = [], payments = [], tod
                 <Btn onClick={() => setNewOpen(true)}>{sw('inst.new.open_button', 'عقد جديد')}</Btn>
             </div>
 
-            {newOpen ? <PlanForm store={store} onCreate={onCreate} onCancel={() => setNewOpen(false)} /> : null}
+            {newOpen ? <PlanForm store={store} onCreate={createFn} onCancel={() => setNewOpen(false)} /> : null}
 
             <Panel title={sw('inst.list.title', 'العقود')} sub={sw('inst.list.sub', 'كل عقد وباقيه وأقرب ميعاد. اضغط على العقد تشوف جدوله وتحصّل وتأجّل وتطبع إيصال.')}>
                 <Field label={sw('inst.list.search', 'دوّر بالاسم أو الموبايل أو كود الكارت')} value={query} onChange={setQuery} placeholder={sw('inst.list.search_placeholder', 'اسم العميل أو رقم الموبايل')} />
@@ -307,7 +391,7 @@ export function Installments({ store, plans = [], parts = [], payments = [], tod
                     </div>
                     <Field label={sw('inst.collect.note', 'ملاحظة (اختياري)')} value={payNote} onChange={setPayNote} />
                     <div className="nq-row">
-                        <Btn onClick={submitCollect}>{sw('inst.collect.save', 'سجّل التحصيل')}</Btn>
+                        <Btn onClick={() => { void submitCollect(); }}>{sw('inst.collect.save', 'سجّل التحصيل')}</Btn>
                         <Btn kind="ghost" onClick={() => { setCollecting(null); setResult(null); }}>{sw('inst.cancel', 'إلغاء')}</Btn>
                     </div>
                     <Note result={result} />
@@ -321,7 +405,7 @@ export function Installments({ store, plans = [], parts = [], payments = [], tod
                 >
                     <Field label={sw('inst.postpone.day', 'الميعاد الجديد')} value={newDay} onChange={setNewDay} placeholder="2026-12-28" hint={sw('inst.postpone.hint', `بالشكل ${dayShape()}. التأجيل بيتكتب على القسط، ومش بيرجّع اللي فات.`)} />
                     <div className="nq-row">
-                        <Btn onClick={submitPostpone}>{sw('inst.postpone.save', 'أجّل القسط')}</Btn>
+                        <Btn onClick={() => { void submitPostpone(); }}>{sw('inst.postpone.save', 'أجّل القسط')}</Btn>
                         <Btn kind="ghost" onClick={() => { setPostponing(null); setResult(null); }}>{sw('inst.cancel', 'إلغاء')}</Btn>
                     </div>
                     <Note result={result} />
@@ -484,11 +568,16 @@ function schedulePreview(plan: InstallmentPlan) {
 }
 
 // قسم الأقساط في ملف العميل: عقوده وباقيه وأقرب ميعاد، بنفس دوال العقد.
-export function InstallmentsSection({ plans = [], parts = [], payments = [], customerId, today = todayKey() }: { plans?: InstallmentPlan[]; parts?: InstallmentPart[]; payments?: InstallmentPayment[]; customerId: string; today?: string }) {
+export function InstallmentsSection({ plans: plansProp, parts: partsProp, payments: paymentsProp, customerId, today = todayKey() }: { plans?: InstallmentPlan[]; parts?: InstallmentPart[]; payments?: InstallmentPayment[]; customerId: string; today?: string }) {
+    const source = useInstallmentsLive();
+    const plans = plansProp ?? source.read?.plans ?? [];
+    const parts = partsProp ?? source.read?.parts ?? [];
+    const payments = paymentsProp ?? source.read?.payments ?? [];
     const mine = plans.filter((plan) => plan.customerId === customerId);
     if (mine.length === 0) {
         return (
             <Panel title={sw('inst.file.title', 'الأقساط')} sub={sw('inst.file.sub', 'عقود التقسيط اللي على العميل ده.')}>
+                {source.problem ? <p className="nq-note is-err" role="status">{source.problem}</p> : null}
                 <p className="nq-sub">{sw('inst.file.empty', 'مفيش عقود تقسيط على العميل ده.')}</p>
             </Panel>
         );
