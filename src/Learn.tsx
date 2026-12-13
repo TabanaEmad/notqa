@@ -12,14 +12,25 @@ import type { Store } from './store';
 
 type Go = (group: string, sub?: string) => void;
 
+// The text of a lesson is mostly prose, but a line can carry a number inside a
+// <b> or a <span>. So the children are walked one by one: a string has its digits
+// written in the interface numerals, and a React element is left exactly as it is
+// — passing the whole children array to a formatter turns it into
+// «[object Object]» on the screen.
+function withNumbers(node: React.ReactNode): React.ReactNode {
+    if (typeof node === 'string') return num(node);
+    if (Array.isArray(node)) return node.map((child, index) => <React.Fragment key={index}>{withNumbers(child)}</React.Fragment>);
+    return node;
+}
+
 function H({ children }: { children: React.ReactNode }) {
-    return <p className="nq-learn-h">{num(children)}</p>;
+    return <p className="nq-learn-h">{withNumbers(children)}</p>;
 }
 function P({ children }: { children: React.ReactNode }) {
-    return <p className="nq-learn-p">{num(children)}</p>;
+    return <p className="nq-learn-p">{withNumbers(children)}</p>;
 }
 function Rule({ children }: { children: React.ReactNode }) {
-    return <p className="nq-learn-rule">{num(children)}</p>;
+    return <p className="nq-learn-rule">{withNumbers(children)}</p>;
 }
 
 const DAY = 86400000;

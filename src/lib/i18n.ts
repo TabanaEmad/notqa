@@ -55,7 +55,9 @@ export function activeLang(): Lang {
 // answer for a name is the name.
 export function num(value: unknown, options?: Intl.NumberFormatOptions): string {
     if (typeof value === 'number') return formatNumber(active, value, options);
-    return typeof value === 'string' ? value : String(value ?? '');
+    // Only text comes back as text. Anything else is not this function's job, and
+    // turning it into a string is how «[object Object]» reached the screen.
+    return typeof value === 'string' ? value : '';
 }
 
 type Dict = Record<string, string>;
