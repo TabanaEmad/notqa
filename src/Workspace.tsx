@@ -13,7 +13,8 @@ import { Attendance } from './Attendance';
 import { Inventory } from './Inventory';
 import { Reports } from './Reports';
 import { Assistant } from './Assistant';
-import { ASSISTANT_LIVE } from './lib/flags';
+import { ASSISTANT_LIVE, ORDERS_LIVE } from './lib/flags';
+import { ComingSoon } from './ComingSoon';
 import { Permissions } from './Permissions';
 import { Invoices } from './Invoices';
 import { Shifts } from './Shifts';
@@ -82,6 +83,7 @@ const OWNER_GROUPS: Group[] = [
     { id: 'marketing', label: 'الرسايل', subs: [] },
     { id: 'reports', label: 'التقارير', subs: [] },
     { id: 'assistant', label: 'المساعد', subs: [], soon: !ASSISTANT_LIVE },
+    { id: 'orders', label: 'طلبات الإيميل', subs: [], soon: !ORDERS_LIVE },
     {
         id: 'admin',
         label: 'الإدارة',
@@ -252,17 +254,28 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
                 ASSISTANT_LIVE ? (
                     <Assistant store={store} />
                 ) : (
-                    <Panel title="المساعد" sub="هيسأل في أرقام محلك، ويشرح تقرير، ويكتب رسالة لعميل — من غير ما تسيب البرنامج.">
-                        <div className="nq-soon">
-                            <span className="nq-soon-badge">قريباً</span>
-                            <p>المساعد لسه مش مفتوح. أول ما يفتح هتلاقيه هنا، ومش محتاج تعمل حاجة.</p>
-                            <ul className="nq-list">
-                                <li><span>يسأل في مبيعاتك وعملائك ومخزونك وديونك</span><b>من بيانات المحل</b></li>
-                                <li><span>يشرح تقرير بكلام مفهوم</span><b>سطرين تلاتة</b></li>
-                                <li><span>يكتب رسالة جاهزة لعميل</span><b>تنسخها بنفسك</b></li>
-                            </ul>
-                        </div>
-                    </Panel>
+                    <ComingSoon
+                        title="المساعد"
+                        sub="هيسأل في أرقام محلك، ويشرح تقرير، ويكتب رسالة لعميل — من غير ما تسيب البرنامج."
+                        points={[
+                            { what: 'يسأل في مبيعاتك وعملائك ومخزونك وديونك', how: 'من بيانات المحل' },
+                            { what: 'يشرح تقرير بكلام مفهوم', how: 'سطرين تلاتة' },
+                            { what: 'يكتب رسالة جاهزة لعميل', how: 'تنسخها بنفسك' },
+                        ]}
+                    />
+                )
+            ) : null}
+            {active.id === 'orders' ? (
+                ORDERS_LIVE ? null : (
+                    <ComingSoon
+                        title="طلبات الإيميل"
+                        sub="لما يوصّل إيميله، أي طلب يجيله يتحوّل لفاتورة جوه البرنامج بدل ما يتكتب بإيد."
+                        points={[
+                            { what: 'توصيل إيميل المحل', how: 'مرة واحدة' },
+                            { what: 'الطلب اللي بيوصل يتحول لأصناف وكميات', how: 'تسجيل بحاجة واحدة' },
+                            { what: 'العميل يتسجل بكارت جديد لو مش موجود', how: 'تلقائي' },
+                        ]}
+                    />
                 )
             ) : null}
             {active.id === 'admin' && activeSub === 'perms' ? <Permissions store={store} /> : null}
