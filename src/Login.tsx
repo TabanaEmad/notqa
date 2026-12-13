@@ -8,6 +8,7 @@ import { PBKDF2_ITERATIONS, hashPassword, randomSaltB64, verifyPassword } from '
 import { ServerNewShop, ServerSignIn } from './ServerAuth';
 import { LangSwitch } from './LangSwitch';
 import { useLang } from './lib/lang';
+import { storeWord } from './i18n/store';
 import { storedSession } from './lib/supabase';
 
 // Wrong-password attempts are counted on the device, not in the form. A refresh
@@ -20,15 +21,8 @@ import { storedSession } from './lib/supabase';
 // cleared needs the server, and it is one of the things the server work brings.
 const LOCK_KEY = 'notqa.login.lock.v1';
 
-// Arabic counts a small number of tries by name: one try, two tries, then the
-// plural. «فاضلك 1 محاولات» is the kind of line that makes the whole screen look
-// machine-written.
-function attemptsLeft(left: number): string {
-    if (left <= 0) return 'مفيش محاولات فاضلة.';
-    if (left === 1) return 'فاضلاك محاولة واحدة.';
-    if (left === 2) return 'فاضلاك محاولتين.';
-    return `فاضلاك ${left} محاولات.`;
-}
+// Arabic counts a small number of tries by name, and the dictionary's own
+// sentence carries the count, so the screen passes the number and nothing else.
 const LOCK_TRIES = 5;
 const LOCK_MINUTES = 1;
 
@@ -75,7 +69,7 @@ type Props = {
 };
 
 export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogin, storageMessage, storageSaved = false, devMode = false }: Props) {
-    const { t } = useLang();
+    const { t, lang, num } = useLang();
     const [mode, setMode] = useState('login');
     // A device that already holds a server session opens on that door: someone
     // signed in to their server account should not be shown the local form first
@@ -110,7 +104,7 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
     // lock's end time is on disk, so a reload lands on the same countdown.
     useEffect(() => {
         if (fails.until <= Date.now()) return undefined;
-        setResult({ ok: false, text: `الجهاز مقفول بعد ${LOCK_TRIES} محاولات غلط. جرب تاني بعد ${LOCK_MINUTES} دقيقة.` });
+        setResult({ ok: false, text: t('login.lock.try_again_minutes', 'الجهاز مقفول بعد {tries} محاولات غلط. جرب تاني بعد {minutes} دقيقة.', { tries: num(LOCK_TRIES), minutes: num(LOCK_MINUTES) }) });
         const tick = window.setInterval(() => setNow(Date.now()), 1000);
         const done = window.setTimeout(() => {
             rememberFails({ count: 0, until: 0 });
@@ -125,12 +119,15 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
     async function login(phoneValue: string, passwordValue: string) {
         if (busy) return;
         if (Date.now() < fails.until) {
-            setResult({ ok: false, text: `الجهاز مقفول بعد ${LOCK_TRIES} محاولات غلط. استنى ${Math.max(1, Math.ceil((fails.until - Date.now()) / 1000))} ثانية.` });
+            setResult({ ok: false, text: t('login.lock.wait_seconds', 'الجهاز مقفول بعد {tries} محاولات غلط. استنى {seconds} ثانية.', {
+                tries: num(LOCK_TRIES),
+                seconds: num(Math.max(1, Math.ceil((fails.until - Date.now()) / 1000))),
+            }) });
             return;
         }
         const normalized = normalizePhone(phoneValue);
         if (!normalized || !passwordValue) {
-            setResult({ ok: false, text: 'اكتب رقم الموبايل وكلمة السر.' });
+            setResult({ ok: false, text: t('login.error.empty_fields', 'اكتب رقم الموبايل وكلمة السر.') });
             return;
         }
         const account = accounts.find((item) => item.phone === normalized);
@@ -141,10 +138,10 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
             const count = fails.count + 1;
             if (count >= LOCK_TRIES) {
                 rememberFails({ count: 0, until: Date.now() + LOCK_MINUTES * 60000 });
-                setResult({ ok: false, text: `${LOCK_TRIES} محاولات غلط. الجهاز مقفول ${LOCK_MINUTES} دقيقة، والعدّاد مش بيترجع بالريفريش.` });
+                setResult({ ok: false, text: t('login.error.locked_now', '{tries} محاولات غلط. الجهاز مقفول {minutes} دقيقة، والعدّاد مش بيترجع بالريفريش.', { tries: num(LOCK_TRIES), minutes: num(LOCK_MINUTES) }) });
             } else {
                 rememberFails({ count, until: 0 });
-                setResult({ ok: false, text: `الرقم أو كلمة السر مش مظبوطين. ${attemptsLeft(LOCK_TRIES - count)}` });
+                setResult({ ok: false, text: t('login.error.wrong_left', 'الرقم أو كلمة السر مش مظبوطين. فاضل {left} محاولة.', { left: num(LOCK_TRIES - count) }) });
             }
             return;
         }
@@ -156,27 +153,27 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
     async function create() {
         if (busy) return;
         if (!shopName.trim()) {
-            setResult({ ok: false, text: 'اكتب اسم المحل.' });
+            setResult({ ok: false, text: t('login.error.no_shop_name', 'اكتب اسم المحل.') });
             return;
         }
         if (!ownerName.trim()) {
-            setResult({ ok: false, text: 'اكتب اسمك.' });
+            setResult({ ok: false, text: t('login.error.no_name', 'اكتب اسمك.') });
             return;
         }
         if (!validPhone(newPhone)) {
-            setResult({ ok: false, text: 'رقم الموبايل لازم يكون رقم مصري صح، زي 01012345678.' });
+            setResult({ ok: false, text: t('login.error.bad_phone', 'رقم الموبايل لازم يكون رقم مصري صح، زي 01012345678.') });
             return;
         }
         if (newPassword.length < 8) {
-            setResult({ ok: false, text: 'كلمة السر ٨ حروف أو أرقام على الأقل.' });
+            setResult({ ok: false, text: t('login.error.short_password', 'كلمة السر ٨ حروف أو أرقام على الأقل.') });
             return;
         }
         if (newPassword !== repeat) {
-            setResult({ ok: false, text: 'كلمتين السر مش زي بعض.' });
+            setResult({ ok: false, text: t('login.error.mismatch', 'كلمتين السر مش زي بعض.') });
             return;
         }
         if (accounts.some((item) => item.phone === normalizePhone(newPhone))) {
-            setResult({ ok: false, text: 'الرقم ده متسجل قبل كده. سجّل دخول بيه.' });
+            setResult({ ok: false, text: t('login.error.phone_taken', 'الرقم ده متسجل قبل كده. سجّل دخول بيه.') });
             return;
         }
         setBusy(true);
@@ -185,7 +182,7 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
         setBusy(false);
         const done = onCreateShop({
             shopName: shopName.trim(),
-            area: area.trim() || 'مصر',
+            area: area.trim() || storeWord(lang, 'login.newshop.area_default', 'مصر'),
             ownerName: ownerName.trim(),
             phone: normalizePhone(newPhone),
             password: newPassword,
@@ -202,8 +199,8 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
 
     async function createDeveloper() {
         if (busy) return;
-        if (devName.trim().length < 2) return setResult({ ok: false, text: 'اكتب اسمك.' });
-        if (!validPhone(devPhone)) return setResult({ ok: false, text: 'رقم الموبايل لازم يكون رقم مصري صح، زي 01012345678.' });
+        if (devName.trim().length < 2) return setResult({ ok: false, text: t('login.error.no_name', 'اكتب اسمك.') });
+        if (!validPhone(devPhone)) return setResult({ ok: false, text: t('login.error.bad_phone', 'رقم الموبايل لازم يكون رقم مصري صح، زي 01012345678.') });
         const issue = passwordIssue(devPass, devRepeat);
         if (issue) return setResult({ ok: false, text: issue });
         setBusy(true);
@@ -217,7 +214,7 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
     }
 
     if (!ready) {
-        return <Panel title="بجهّز الصفحة"><p className="nq-sub">لحظة واحدة…</p></Panel>;
+        return <Panel title={t('login.preparing', 'بجهّز الصفحة')}><p className="nq-sub">{t('login.loading', 'لحظة واحدة…')}</p></Panel>;
     }
 
     return (
@@ -229,94 +226,142 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
             </div>
 
             <Tabs
-                label="الدخول"
+                label={t('login.tabs.label', 'الدخول')}
                 value={mode}
                 onChange={(next) => { setMode(next); setResult(null); }}
-                items={devMode ? [{ id: 'login', label: 'دخول' }, { id: 'new', label: 'محل جديد' }, { id: 'dev', label: 'مبرمج المشروع' }] : [{ id: 'login', label: 'دخول' }, { id: 'new', label: 'محل جديد' }]}
+                items={
+                    devMode
+                        ? [
+                              { id: 'login', label: t('login.tab.sign_in', 'دخول') },
+                              { id: 'new', label: t('login.tab.new_shop', 'محل جديد') },
+                              { id: 'dev', label: t('login.tab.developer', 'مبرمج المشروع') },
+                          ]
+                        : [
+                              { id: 'login', label: t('login.tab.sign_in', 'دخول') },
+                              { id: 'new', label: t('login.tab.new_shop', 'محل جديد') },
+                          ]
+                }
             />
 
-            <div className="nq-switch nq-switch-two" role="tablist" aria-label="فين الحساب">
+            <div className="nq-switch nq-switch-two" role="tablist" aria-label={t('login.where.label', 'فين الحساب')}>
                 <button type="button" role="tab" aria-selected={where === 'device'} className={where === 'device' ? 'is-on' : ''} onClick={() => { setWhere('device'); setResult(null); }}>
-                    على الجهاز ده
+                    {t('login.where.device', 'على الجهاز ده')}
                 </button>
                 <button type="button" role="tab" aria-selected={where === 'server'} className={where === 'server' ? 'is-on' : ''} onClick={() => { setWhere('server'); setResult(null); }}>
-                    على السيرفر
+                    {t('login.where.server', 'على السيرفر')}
                 </button>
             </div>
 
             {mode === 'login' && where === 'server' ? (
-                <Panel title="دخول بحساب السيرفر" sub="إيميل وكلمة سر. بيفتح من أي جهاز.">
+                <Panel title={t('login.server.title', 'دخول بحساب السيرفر')} sub={t('login.server.sub', 'إيميل وكلمة سر. بيفتح من أي جهاز.')}>
                     <ServerSignIn />
                 </Panel>
             ) : mode === 'login' ? (
-                <Panel title="دخول المحل" sub="الرقم وكلمة السر بتاعت حسابك. الكاشير بيدخل بحسابه هو، وبيشوف شغله هو بس.">
-                    <Field label="رقم الموبايل" value={phone} onChange={setPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" autoComplete="username" />
-                    <Field label="كلمة السر" value={password} onChange={setPassword} type="password" autoComplete="current-password" onEnter={() => { void login(phone, password); }} />
+                <Panel title={t('login.shop.title', 'دخول المحل')} sub={t('login.shop.sub', 'الرقم وكلمة السر بتاعت حسابك. الكاشير بيدخل بحسابه هو، وبيشوف شغله هو بس.')}>
+                    <Field label={t('login.field.phone', 'رقم الموبايل')} value={phone} onChange={setPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" autoComplete="username" />
+                    <Field label={t('login.field.password', 'كلمة السر')} value={password} onChange={setPassword} type="password" autoComplete="current-password" onEnter={() => { void login(phone, password); }} />
                     <div className="nq-act">
                         <Btn onClick={() => { void login(phone, password); }} disabled={busy || now < fails.until}>
-                            {busy ? 'بتحقق…' : now < fails.until ? `مقفول ${Math.max(1, Math.ceil((fails.until - now) / 1000))} ث` : 'دخول'}
+                            {busy
+                            ? t('login.checking', 'بتحقق…')
+                            : now < fails.until
+                              ? t('login.locked_button', 'مقفول {seconds} ث', { seconds: num(Math.max(1, Math.ceil((fails.until - now) / 1000))) })
+                              : t('login.tab.sign_in', 'دخول')}
                         </Btn>
                     </div>
                     <Note result={result} />
                     <p className="nq-fine">
-                        بعد {LOCK_TRIES} محاولات غلط الجهاز بيقفل {LOCK_MINUTES} دقيقة، والقفل بيفضل لو عملت ريفريش. القفل ده على الجهاز ده: اللي بيمسح بيانات
-                        المتصفح بيرجّع العدّاد، والقفل اللي ميتخطاش محتاج سيرفر.
+                        {t('login.fine_print', 'بعد {tries} محاولات غلط الجهاز بيقفل {minutes} دقيقة، والقفل بيفضل لو عملت ريفريش. القفل ده على الجهاز ده: اللي بيمسح بيانات المتصفح بيرجّع العدّاد، والقفل اللي ميتخطاش محتاج سيرفر.', {
+                            tries: num(LOCK_TRIES),
+                            minutes: num(LOCK_MINUTES),
+                        })}
                     </p>
                     <div className="nq-demo">
-                        <p>تجربة سريعة بحساب جاهز:</p>
+                        <p>{t('login.demo.title', 'تجربة سريعة بحساب جاهز:')}</p>
                         <div className="nq-act nq-act-row">
                             <Btn kind="ghost" small onClick={() => { setPhone(DEMO.owner.phone); setPassword(DEMO.owner.password); void login(DEMO.owner.phone, DEMO.owner.password); }} disabled={busy}>
-                                ادخل كصاحب المحل
+                                {t('login.demo.owner', 'ادخل كصاحب المحل')}
                             </Btn>
                             <Btn kind="ghost" small onClick={() => { setPhone(DEMO.cashier.phone); setPassword(DEMO.cashier.password); void login(DEMO.cashier.phone, DEMO.cashier.password); }} disabled={busy}>
-                                ادخل ككاشير
+                                {t('login.demo.cashier', 'ادخل ككاشير')}
                             </Btn>
                         </div>
-                        <p className="nq-demo-fine">كلمتين السر مكتوبين في كود الصفحة للتجربة بس. أي محل حقيقي بيعمل كلمة سر بتاعته، ومش بتتخزن كنص.</p>
+                        <p className="nq-demo-fine">{t('login.demo.fine', 'كلمتين السر مكتوبين في كود الصفحة للتجربة بس. أي محل حقيقي بيعمل كلمة سر بتاعته، ومش بتتخزن كنص.')}</p>
                     </div>
                 </Panel>
             ) : mode === 'dev' ? (
                 developer ? (
-                    <Panel title="حساب المبرمج على الجهاز ده" sub={`${developer.name} · ${developer.phone}`}>
-                        <p className="nq-sub">حساب مبرمج المشروع موجود بالفعل. دخولك من تاب «دخول» بنفس رقمك وكلمة السر.</p>
+                    <Panel title={t('login.dev.exists_title', 'حساب المبرمج على الجهاز ده')} sub={`${developer.name} · ${developer.phone}`}>
+                        <p className="nq-sub">{t('login.dev.exists_sub', 'حساب مبرمج المشروع موجود بالفعل. دخولك من تاب «دخول» بنفس رقمك وكلمة السر.')}</p>
                         <div className="nq-act">
                             <Btn kind="ghost" onClick={() => setMode('login')}>
-                                روح لشاشة الدخول
+                                {t('login.dev.go_login', 'روح لشاشة الدخول')}
                             </Btn>
                         </div>
                     </Panel>
                 ) : (
-                    <Panel title="إعداد حساب المبرمج" sub="ده حساب مبرمج المشروع على الجهاز ده: بيعمل الفروع، ويسلّم كلمات السر، ويقدر يدخل أي فرع للدعم. مرة واحدة بس، وبكلمة سر تختارها إنت.">
-                        <Field label="اسمك" value={devName} onChange={setDevName} placeholder="اسم مبرمج المشروع" />
-                        <Field label="رقم موبايلك" value={devPhone} onChange={setDevPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" autoComplete="username" />
-                        <Field label="كلمة السر" value={devPass} onChange={setDevPass} type="password" hint="٨ حروف أو أرقام على الأقل، وفيها حرف ورقم." autoComplete="new-password" />
-                        <Field label="كرر كلمة السر" value={devRepeat} onChange={setDevRepeat} type="password" autoComplete="new-password" onEnter={() => { void createDeveloper(); }} />
+                    <Panel
+                        title={t('login.dev.setup_title', 'إعداد حساب المبرمج')}
+                        sub={t('login.dev.setup_sub', 'ده حساب مبرمج المشروع على الجهاز ده: بيعمل الفروع، ويسلّم كلمات السر، ويقدر يدخل أي فرع للدعم. مرة واحدة بس، وبكلمة سر تختارها إنت.')}
+                    >
+                        <Field label={t('login.dev.name', 'اسمك')} value={devName} onChange={setDevName} placeholder={t('login.dev.name_placeholder', 'اسم مبرمج المشروع')} />
+                        <Field label={t('login.dev.phone', 'رقم موبايلك')} value={devPhone} onChange={setDevPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" autoComplete="username" />
+                        <Field
+                            label={t('login.field.password', 'كلمة السر')}
+                            value={devPass}
+                            onChange={setDevPass}
+                            type="password"
+                            hint={t('login.dev.password_hint', '٨ حروف أو أرقام على الأقل، وفيها حرف ورقم.')}
+                            autoComplete="new-password"
+                        />
+                        <Field
+                            label={t('login.dev.repeat', 'كرر كلمة السر')}
+                            value={devRepeat}
+                            onChange={setDevRepeat}
+                            type="password"
+                            autoComplete="new-password"
+                            onEnter={() => { void createDeveloper(); }}
+                        />
                         <div className="nq-act">
                             <Btn onClick={() => { void createDeveloper(); }} disabled={busy}>
-                                {busy ? 'بيتعمل…' : 'اعمل حساب المبرمج وادخل'}
+                                {busy ? t('login.dev.creating', 'بيتعمل…') : t('login.dev.create', 'اعمل حساب المبرمج وادخل')}
                             </Btn>
                         </div>
                         <Note result={result} />
-                        <Callout title="قبل ما تكمّل" tone="warning">
-                            <p className="nq-callout-p">الحسابات بتتخزن في المتصفح اللي بيفتح الصفحة. يعني حساب المبرمج ده بيعيش على الجهاز ده: أي حد يفتح اللينك من جهاز تاني مش هيشوفه، ومش هيشوف الفروع اللي عملتها.</p>
-                            <p className="nq-callout-p">ولحد ما يبقى فيه سيرفر، أي حد بيستخدم الجهاز ده قبل ما تعمل الحساب يقدر يعمله مكانك. اعمله أول حاجة.</p>
+                        <Callout title={t('login.dev.callout_title', 'قبل ما تكمّل')} tone="warning">
+                            <p className="nq-callout-p">{t('login.dev.callout_1', 'الحسابات بتتخزن في المتصفح اللي بيفتح الصفحة. يعني حساب المبرمج ده بيعيش على الجهاز ده: أي حد يفتح اللينك من جهاز تاني مش هيشوفه، ومش هيشوف الفروع اللي عملتها.')}</p>
+                            <p className="nq-callout-p">{t('login.dev.callout_2', 'ولحد ما يبقى فيه سيرفر، أي حد بيستخدم الجهاز ده قبل ما تعمل الحساب يقدر يعمله مكانك. اعمله أول حاجة.')}</p>
                         </Callout>
                     </Panel>
                 )
             ) : where === 'server' ? (
-                <Panel title="محل جديد على السيرفر" sub="حساب وفرع مع بعض، وبيفتح من أي جهاز.">
+                <Panel title={t('login.newshop.server_title', 'محل جديد على السيرفر')} sub={t('login.newshop.server_sub', 'حساب وفرع مع بعض، وبيفتح من أي جهاز.')}>
                     <ServerNewShop />
                 </Panel>
             ) : (
-                <Panel title="محل جديد" sub="بيتعمل على الجهاز ده، ببيانات فاضية ومكافآت جاهزة تقدر تعدّلها.">
-                    <Field label="اسم المحل" value={shopName} onChange={setShopName} placeholder="مثال: موبايلات النخلة" />
-                    <Field label="المنطقة" value={area} onChange={setArea} placeholder="مثال: شبين الكوم، المنوفية" />
-                    <Field label="اسمك" value={ownerName} onChange={setOwnerName} placeholder="اسم صاحب المحل" />
-                    <Field label="رقم موبايلك" value={newPhone} onChange={setNewPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" autoComplete="username" />
-                    <Field label="كلمة السر" value={newPassword} onChange={setNewPassword} type="password" hint="٨ حروف أو أرقام على الأقل. بتتخزن مشفّرة، ومش بتتبعت لأي مكان." autoComplete="new-password" />
-                    <Field label="كرر كلمة السر" value={repeat} onChange={setRepeat} type="password" autoComplete="new-password" onEnter={() => { void create(); }} />
+                <Panel title={t('login.newshop.title', 'محل جديد')} sub={t('login.newshop.sub', 'بيتعمل على الجهاز ده، ببيانات فاضية ومكافآت جاهزة تقدر تعدّلها.')}>
+                    <Field label={t('login.newshop.shop_name', 'اسم المحل')} value={shopName} onChange={setShopName} placeholder={t('login.newshop.shop_placeholder', 'مثال: موبايلات النخلة')} />
+                    <Field label={t('login.newshop.area', 'المنطقة')} value={area} onChange={setArea} placeholder={t('login.newshop.area_placeholder', 'مثال: شبين الكوم، المنوفية')} />
+                    <Field label={t('login.dev.name', 'اسمك')} value={ownerName} onChange={setOwnerName} placeholder={t('login.newshop.owner_placeholder', 'اسم صاحب المحل')} />
+                    <Field label={t('login.dev.phone', 'رقم موبايلك')} value={newPhone} onChange={setNewPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" autoComplete="username" />
+                    <Field
+                        label={t('login.field.password', 'كلمة السر')}
+                        value={newPassword}
+                        onChange={setNewPassword}
+                        type="password"
+                        hint={t('login.newshop.password_hint', '٨ حروف أو أرقام على الأقل. بتتخزن مشفّرة، ومش بتتبعت لأي مكان.')}
+                        autoComplete="new-password"
+                    />
+                    <Field
+                        label={t('login.dev.repeat', 'كرر كلمة السر')}
+                        value={repeat}
+                        onChange={setRepeat}
+                        type="password"
+                        autoComplete="new-password"
+                        onEnter={() => { void create(); }}
+                    />
                     <div className="nq-act">
-                        <Btn onClick={() => { void create(); }} disabled={busy}>{busy ? 'بجهّز الحساب…' : 'اعمل المحل وادخل'}</Btn>
+                        <Btn onClick={() => { void create(); }} disabled={busy}>{busy ? t('login.newshop.preparing', 'بجهّز الحساب…') : t('login.newshop.create', 'اعمل المحل وادخل')}</Btn>
                     </div>
                     <Note result={result} />
                 </Panel>
