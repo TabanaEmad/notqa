@@ -59,14 +59,20 @@ type PlanRow = {
     status: 'open' | 'done' | 'cancelled';
     created_at: string;
     created_by: string;
-    customers?: { name?: string } | null;
+    // The customer row the plan points at. Null when the row is gone, or when the
+    // caller may not see it (an archived customer is hidden from everyone but the
+    // owner), and either way the customer is not one to collect from.
+    customers?: { name?: string; archived_at?: string | null } | null;
 };
 
 export type PlansRead = { plans: ServerPlan[]; parts: InstallmentPart[]; payments: InstallmentPayment[] };
 
 export async function listInstallments(session: ServerSession, shopId: string): Promise<PlansRead | { error: string }> {
     try {
-        const planRes = await fetch(`${SUPABASE_URL}/rest/v1/installment_plans?select=*,customers(name)&shop_id=eq.${shopId}&order=created_at.desc`, { headers: headers(session) });
+        // The name and the archived flag come from the customer row on the server,
+        // not from the device's list: a phone that has not synced lately would
+        // otherwise call a live customer deleted, or a deleted one live.
+        const planRes = await fetch(`${SUPABASE_URL}/rest/v1/installment_plans?select=*,customers(name,archived_at)&shop_id=eq.${shopId}&order=created_at.desc`, { headers: headers(session) });
         if (!planRes.ok) return { error: await readError(planRes) };
         const rows = (await planRes.json()) as PlanRow[];
         const ids = rows.map((row) => row.id);
@@ -88,6 +94,7 @@ export async function listInstallments(session: ServerSession, shopId: string): 
                 shopId: row.shop_id,
                 customerId: row.customer_id,
                 customerName: row.customers?.name || '',
+                customerArchived: !row.customers || Boolean(row.customers.archived_at),
                 invoiceId: row.invoice_id || undefined,
                 total: Number(row.total),
                 downPayment: Number(row.down_payment),
