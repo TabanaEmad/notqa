@@ -113,6 +113,10 @@ export const STORE_EN: Record<string, string> = {
     'res.hiddenOlder': '{count} finished or cancelled reservations are not hidden and not deleted — tap All to see them.',
     'res.noLive': 'Nothing live right now. Finished ones are under All.',
 
+    'invoices.lines_one': '{count} line',
+    'invoices.cap.title': '{count} invoices left before the device limit',
+    'invoices.cap.body': 'The device holds {cap} invoices. When it fills up, the oldest invoice drops off the list (its amount stays in the cash box). Download the Excel from above now and you have a full copy before you reach it.',
+    'invoices.guest_short': 'Walk-in',
     'customerFile.birthday_placeholder': '14-03',
     'customerFile.field.birthday_recorded': 'Recorded: {date}',
     'customerFile.age_years': '{age} years',
@@ -229,6 +233,10 @@ export const STORE_IT: Record<string, string> = {
     'res.hiddenOlder': '{count} prenotazioni chiuse o annullate non sono nascoste né cancellate — tocca Tutte per vederle.',
     'res.noLive': 'Nessuna prenotazione in corso. Quelle chiuse sono sotto Tutte.',
 
+    'invoices.lines_one': '{count} riga',
+    'invoices.cap.title': 'Mancano {count} fatture al limite del dispositivo',
+    'invoices.cap.body': 'Il dispositivo tiene {cap} fatture. Quando si riempie, la fattura più vecchia esce dall\'elenco (il suo importo resta in cassa). Scarica ora l\'Excel da sopra e hai una copia completa prima di arrivarci.',
+    'invoices.guest_short': 'Occasionale',
     'customerFile.birthday_placeholder': '14-03',
     'customerFile.field.birthday_recorded': 'Registrato: {date}',
     'customerFile.age_years': '{age} anni',
