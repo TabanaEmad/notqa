@@ -114,6 +114,7 @@ export const STORE_EN: Record<string, string> = {
     'res.noLive': 'Nothing live right now. Finished ones are under All.',
 
     'doc.printed_from': 'Printed from Noqta · {stamp}',
+    'doc.customer.reward_plain': 'Reward',
     'invoices.lines_one': '{count} line',
     'invoices.cap.title': '{count} invoices left before the device limit',
     'invoices.cap.body': 'The device holds {cap} invoices. When it fills up, the oldest invoice drops off the list (its amount stays in the cash box). Download the Excel from above now and you have a full copy before you reach it.',
@@ -234,6 +235,7 @@ export const STORE_IT: Record<string, string> = {
     'res.hiddenOlder': '{count} prenotazioni chiuse o annullate non sono nascoste né cancellate — tocca Tutte per vederle.',
     'res.noLive': 'Nessuna prenotazione in corso. Quelle chiuse sono sotto Tutte.',
 
+    'doc.customer.reward_plain': 'Premio',
     'doc.printed_from': 'Stampato da Noqta · {stamp}',
     'invoices.lines_one': '{count} riga',
     'invoices.cap.title': 'Mancano {count} fatture al limite del dispositivo',

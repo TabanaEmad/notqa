@@ -13,6 +13,7 @@
 // and an English or Italian shop prints a sheet in its own words.
 
 import { activeLang, formatDay as langDay, formatNumber, formatTime as langTime, translate } from './i18n';
+import { storeWord } from '../i18n/store';
 import type { Lang } from './i18n';
 import { dayKey, lifetimeOf, balanceOf, daysSince, summaryOf, tierOf, tierLabel, roleLabel, todayKey } from './model';
 import type { Customer, Entry } from './model';
@@ -55,6 +56,8 @@ import type { Store } from '../store';
 const lang = (): Lang => activeLang();
 // The sheet's word, its number, and its date, all in the shop's language.
 const tr = (key: string, arabic: string, values?: Record<string, string | number>) => translate(lang(), key, arabic, values);
+// The few words the report needed that the app's dictionary does not carry.
+const w = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang(), key, arabic, values);
 const n = (value: number) => formatNumber(lang(), value);
 const m = (value: number): Money => {
     const cell = money(value);
@@ -99,17 +102,17 @@ export function dayDoc(store: Store, day: string): ReportDoc {
         title: tr('doc.day.title', 'تقرير يوم {date}', { date: dayOf(at) }),
         meta: meta(store, [tr('doc.day.day_line', 'اليوم: {day}', { day: dayLabel(day, lang()) }), stamp()]),
         summary: [
-            { label: tr('doc.day.summary_sales', 'مبيعات'), value: m(report.sales).text },
-            { label: tr('doc.day.summary_out', 'خارج'), value: m(report.cashOut).text },
-            { label: tr('doc.day.summary_net', 'صافي'), value: m(report.net).text },
-            { label: tr('doc.day.summary_invoices', 'عدد الفواتير'), value: n(report.salesCount) },
+            { label: tr('doc.day.summary_sales', 'مبيعات'), value: m(report.sales) },
+            { label: tr('doc.day.summary_out', 'خارج'), value: m(report.cashOut) },
+            { label: tr('doc.day.summary_net', 'صافي'), value: m(report.net) },
+            { label: tr('doc.day.summary_invoices', 'عدد الفواتير'), value: m(report.salesCount) },
         ],
         tables: [
             {
                 title: tr('doc.day.pay_title', 'المبيعات بطريقة الدفع'),
                 head: [tr('doc.day.pay_head_method', 'طريقة الدفع'), tr('doc.day.pay_head_count', 'فواتير'), tr('doc.day.pay_head_amount', 'المبلغ (ج.م)')],
-                rows: report.methods.map((row) => [payWord(row.method), n(row.count), m(row.total)]),
-                total: [totalLabel(), n(report.methods.reduce((sum, row) => sum + row.count, 0)), m(report.sales)],
+                rows: report.methods.map((row) => [payWord(row.method), m(row.count), m(row.total)]),
+                total: [totalLabel(), m(report.methods.reduce((sum, row) => sum + row.count, 0)), m(report.sales)],
             },
             {
                 title: tr('doc.day.cash_title', 'حركة الخزينة'),
@@ -132,12 +135,12 @@ export function dayDoc(store: Store, day: string): ReportDoc {
                 title: tr('doc.day.loyalty_title', 'الولاء والعملاء'),
                 head: [tr('doc.day.loyalty_head_line', 'البند'), tr('doc.day.loyalty_head_value', 'القيمة')],
                 rows: [
-                    [tr('doc.day.loyalty_visits', 'زيارات مسجلة'), n(loyalty.visits)],
-                    [tr('doc.day.loyalty_new', 'عملاء جداد'), n(loyalty.newCustomers)],
-                    [tr('doc.day.loyalty_rewards', 'مكافآت اتستبدلت'), n(loyalty.rewards)],
+                    [tr('doc.day.loyalty_visits', 'زيارات مسجلة'), m(loyalty.visits)],
+                    [tr('doc.day.loyalty_new', 'عملاء جداد'), m(loyalty.newCustomers)],
+                    [tr('doc.day.loyalty_rewards', 'مكافآت اتستبدلت'), m(loyalty.rewards)],
                     [tr('doc.day.loyalty_average', 'متوسط الفاتورة (ج.م)'), m(loyalty.average)],
-                    [tr('doc.day.loyalty_points', 'نقاط اتصرفت'), n(loyalty.pointsIssued)],
-                    [tr('doc.day.loyalty_stamps', 'أختام اتصرفت'), n(loyalty.stampsIssued)],
+                    [tr('doc.day.loyalty_points', 'نقاط اتصرفت'), m(loyalty.pointsIssued)],
+                    [tr('doc.day.loyalty_stamps', 'أختام اتصرفت'), m(loyalty.stampsIssued)],
                 ],
             },
             ...(report.categories.length
@@ -145,8 +148,8 @@ export function dayDoc(store: Store, day: string): ReportDoc {
                       {
                           title: tr('doc.day.cats_title', 'المصروفات بالبند'),
                           head: [tr('doc.day.cats_head_line', 'البند'), tr('doc.day.cats_head_times', 'مرات'), tr('doc.day.cats_head_amount', 'المبلغ (ج.م)')],
-                          rows: report.categories.map((row) => [row.category, n(row.count), m(row.total)]),
-                          total: [totalLabel(), n(report.categories.reduce((sum, row) => sum + row.count, 0)), m(report.expenses)],
+                          rows: report.categories.map((row) => [row.category, m(row.count), m(row.total)]),
+                          total: [totalLabel(), m(report.categories.reduce((sum, row) => sum + row.count, 0)), m(report.expenses)],
                       },
                   ]
                 : []),
@@ -171,8 +174,8 @@ export function monthDoc(store: Store, month: string): ReportDoc {
         title: tr('doc.month.title', 'تقرير شهر {month}', { month: monthLabel(month, lang()) }),
         meta: meta(store, [tr('doc.month.month_line', 'الشهر: {month}', { month: monthLabel(month, lang()) }), stamp()]),
         summary: [
-            { label: tr('doc.month.net', 'صافي الشهر'), value: m(totals.net).text },
-            { label: tr('doc.month.days', 'أيام فيها حركة'), value: n(totals.days.length) },
+            { label: tr('doc.month.net', 'صافي الشهر'), value: m(totals.net) },
+            { label: tr('doc.month.days', 'أيام فيها حركة'), value: m(totals.days.length) },
         ],
         tables: [
             {
@@ -186,8 +189,8 @@ export function monthDoc(store: Store, month: string): ReportDoc {
                       {
                           title: tr('doc.month.cats_title', 'المصروفات بالبند'),
                           head: [tr('doc.day.cats_head_line', 'البند'), tr('doc.day.cats_head_times', 'مرات'), tr('doc.day.cats_head_amount', 'المبلغ (ج.م)')],
-                          rows: categories.map((row) => [row.category, n(row.count), m(row.total)]),
-                          total: [totalLabel(), n(categories.reduce((sum, row) => sum + row.count, 0)), m(categories.reduce((sum, row) => sum + row.total, 0))],
+                          rows: categories.map((row) => [row.category, m(row.count), m(row.total)]),
+                          total: [totalLabel(), m(categories.reduce((sum, row) => sum + row.count, 0)), m(categories.reduce((sum, row) => sum + row.total, 0))],
                       },
                   ]
                 : []),
@@ -220,10 +223,10 @@ export function customersDoc(store: Store): ReportDoc {
         title: tr('doc.customers.title', 'تقرير العملاء والولاء'),
         meta: meta(store, [stamp()]),
         summary: [
-            { label: tr('doc.customers.registered', 'عملاء مسجلين'), value: n(rows.length) },
-            { label: tr('doc.customers.open_points', 'نقاط مفتوحة'), value: n(openPoints) },
-            { label: tr('doc.customers.points_value', 'قيمة النقاط (ج.م)'), value: n(Math.round(openPoints * store.data.shop.pointValueEgp * 100) / 100) },
-            { label: tr('doc.customers.open_stamps', 'أختام مفتوحة'), value: n(openStamps) },
+            { label: tr('doc.customers.registered', 'عملاء مسجلين'), value: m(rows.length) },
+            { label: tr('doc.customers.open_points', 'نقاط مفتوحة'), value: m(openPoints) },
+            { label: tr('doc.customers.points_value', 'قيمة النقاط (ج.م)'), value: m(Math.round(openPoints * store.data.shop.pointValueEgp * 100) / 100) },
+            { label: tr('doc.customers.open_stamps', 'أختام مفتوحة'), value: m(openStamps) },
         ],
         tables: [
             {
@@ -290,10 +293,10 @@ export function stockDoc(store: Store): ReportDoc {
         title: tr('doc.stock.title', 'تقرير المخزون والموردين'),
         meta: meta(store, [stamp()]),
         summary: [
-            { label: tr('doc.stock.items', 'أصناف'), value: n(items.length) },
-            { label: tr('doc.stock.value_cost', 'قيمة المخزون بتكلفة'), value: n(stockValue(store.ops.stock)) },
-            { label: tr('doc.stock.value_retail', 'قيمته بسعر البيع'), value: n(retailValue(store.ops.stock)) },
-            { label: tr('doc.stock.owed', 'مستحق للموردين'), value: n(totalOwed(store.ops.partners)) },
+            { label: tr('doc.stock.items', 'أصناف'), value: m(items.length) },
+            { label: tr('doc.stock.value_cost', 'قيمة المخزون بتكلفة'), value: m(stockValue(store.ops.stock)) },
+            { label: tr('doc.stock.value_retail', 'قيمته بسعر البيع'), value: m(retailValue(store.ops.stock)) },
+            { label: tr('doc.stock.owed', 'مستحق للموردين'), value: m(totalOwed(store.ops.partners)) },
         ],
         tables: [
             {
@@ -333,7 +336,7 @@ export function stockDoc(store: Store): ReportDoc {
                     .slice()
                     .sort((a, b) => b.stats.soldQty - a.stats.soldQty)
                     .filter((row) => row.stats.soldQty > 0)
-                    .map((row) => [row.item.name, n(row.stats.soldQty), m(row.stats.soldValue), row.stats.lastSoldAt ? dayOf(row.stats.lastSoldAt) : noValue]),
+                    .map((row) => [row.item.name, m(row.stats.soldQty), m(row.stats.soldValue), row.stats.lastSoldAt ? dayOf(row.stats.lastSoldAt) : noValue]),
             },
             ...(dead.length
                 ? [
@@ -345,7 +348,7 @@ export function stockDoc(store: Store): ReportDoc {
                               tr('doc.stock.dead_head_value', 'قيمة بتكلفة (ج.م)'),
                               tr('doc.stock.dead_head_since', 'من إمتى'),
                           ],
-                          rows: dead.map((row) => [row.item.name, n(row.item.qty), m(row.item.qty * row.item.cost), dayOf(row.item.createdAt)]),
+                          rows: dead.map((row) => [row.item.name, m(row.item.qty), m(row.item.qty * row.item.cost), dayOf(row.item.createdAt)]),
                       },
                   ]
                 : []),
@@ -376,9 +379,9 @@ export function suppliersDoc(store: Store): ReportDoc {
         title: tr('doc.suppliers.title', 'تقرير الموردين والديون'),
         meta: meta(store, [stamp()]),
         summary: [
-            { label: tr('doc.suppliers.count', 'موردين'), value: n(store.ops.partners.suppliers.length) },
-            { label: tr('doc.suppliers.owed', 'إجمالي المستحق'), value: m(totalOwed(store.ops.partners)).text },
-            { label: tr('doc.suppliers.cash', 'رصيد الخزينة'), value: m(cashBalance(store.ops.cash)).text },
+            { label: tr('doc.suppliers.count', 'موردين'), value: m(store.ops.partners.suppliers.length) },
+            { label: tr('doc.suppliers.owed', 'إجمالي المستحق'), value: m(totalOwed(store.ops.partners)) },
+            { label: tr('doc.suppliers.cash', 'رصيد الخزينة'), value: m(cashBalance(store.ops.cash)) },
         ],
         tables: [
             {
@@ -441,9 +444,9 @@ export function staffDoc(store: Store, month: string): ReportDoc {
         title: tr('doc.staff.title', 'رواتب وحضور {month}', { month: monthLabel(month, lang()) }),
         meta: meta(store, [tr('doc.month.month_line', 'الشهر: {month}', { month: monthLabel(month, lang()) }), stamp()]),
         summary: [
-            { label: tr('doc.staff.payroll_total', 'إجمالي المرتبات'), value: m(payroll).text },
-            { label: tr('doc.staff.paid', 'اتقبض'), value: m(paid).text },
-            { label: tr('doc.staff.count', 'موظفين'), value: n(staff.length) },
+            { label: tr('doc.staff.payroll_total', 'إجمالي المرتبات'), value: m(payroll) },
+            { label: tr('doc.staff.paid', 'اتقبض'), value: m(paid) },
+            { label: tr('doc.staff.count', 'موظفين'), value: m(staff.length) },
         ],
         tables: [
             {
@@ -479,7 +482,7 @@ export function staffDoc(store: Store, month: string): ReportDoc {
                 ],
                 rows: staff.map((member) => {
                     const totals = attendanceTotals(dayLines(store.ops.people, member, month));
-                    return [member.name, n(totals.days), n(totals.late), n(totals.overtime), n(totals.missingOut)];
+                    return [member.name, m(totals.days), m(totals.late), m(totals.overtime), m(totals.missingOut)];
                 }),
             },
         ],
@@ -541,16 +544,16 @@ export function invoicesDoc(store: Store, day?: string): ReportDoc {
         title: day ? tr('doc.invoices.title_day', 'فواتير {date}', { date: dayOf(at) }) : tr('doc.invoices.title_all', 'سجل الفواتير'),
         meta: meta(store, [stamp()]),
         summary: [
-            { label: tr('doc.invoices.count', 'فواتير'), value: n(live.length) },
-            { label: tr('doc.invoices.total', 'إجمالي'), value: m(live.reduce((sum, invoice) => sum + invoice.total, 0)).text },
-            { label: tr('doc.invoices.voided', 'ملغية'), value: n(invoices.length - live.length) },
+            { label: tr('doc.invoices.count', 'فواتير'), value: m(live.length) },
+            { label: tr('doc.invoices.total', 'إجمالي'), value: m(live.reduce((sum, invoice) => sum + invoice.total, 0)) },
+            { label: tr('doc.invoices.voided', 'ملغية'), value: m(invoices.length - live.length) },
         ],
         tables: [
             {
                 title: tr('doc.invoices.by_method', 'الإجمالي بطريقة الدفع'),
                 head: [tr('doc.day.pay_head_method', 'طريقة الدفع'), tr('doc.day.pay_head_count', 'فواتير'), tr('doc.day.pay_head_amount', 'المبلغ (ج.م)')],
-                rows: byMethod.map((row) => [payWord(row.method), n(row.count), m(row.total)]),
-                total: [totalLabel(), n(byMethod.reduce((sum, row) => sum + row.count, 0)), m(byMethod.reduce((sum, row) => sum + row.total, 0))],
+                rows: byMethod.map((row) => [payWord(row.method), m(row.count), m(row.total)]),
+                total: [totalLabel(), m(byMethod.reduce((sum, row) => sum + row.count, 0)), m(byMethod.reduce((sum, row) => sum + row.total, 0))],
             },
             {
                 title: tr('doc.invoices.list_title', 'الفواتير'),
@@ -601,7 +604,7 @@ export function invoiceDoc(store: Store, invoice: { number: number; at: number; 
             {
                 title: tr('doc.invoice.items_title', 'الأصناف'),
                 head: [tr('doc.invoice.head_item', 'الصنف'), tr('doc.invoice.head_qty', 'الكمية'), tr('doc.invoice.head_price', 'السعر (ج.م)'), tr('doc.invoice.head_total', 'الإجمالي (ج.م)')],
-                rows: invoice.lines.map((line) => [line.name, n(line.qty), m(line.price), m(line.qty * line.price)]),
+                rows: invoice.lines.map((line) => [line.name, m(line.qty), m(line.price), m(line.qty * line.price)]),
                 total: ['', '', tr('doc.invoice.paid_total', 'الإجمالي المدفوع'), m(invoice.total)],
             },
             {
@@ -627,10 +630,10 @@ export function cashDoc(store: Store, month?: string): ReportDoc {
         title: month ? tr('doc.cash.title_month', 'خزينة {month}', { month: monthLabel(month, lang()) }) : tr('doc.cash.title_all', 'دفتر الخزينة'),
         meta: meta(store, [stamp()]),
         summary: [
-            { label: tr('doc.cash.balance', 'رصيد الخزينة'), value: m(cashBalance(book)).text },
-            { label: tr('doc.cash.drawer', 'في الدرج (كاش)'), value: m(drawerBalance(book)).text },
-            { label: tr('doc.cash.in', 'داخل'), value: m(totals.in).text },
-            { label: tr('doc.cash.out', 'خارج'), value: m(totals.out).text },
+            { label: tr('doc.cash.balance', 'رصيد الخزينة'), value: m(cashBalance(book)) },
+            { label: tr('doc.cash.drawer', 'في الدرج (كاش)'), value: m(drawerBalance(book)) },
+            { label: tr('doc.cash.in', 'داخل'), value: m(totals.in) },
+            { label: tr('doc.cash.out', 'خارج'), value: m(totals.out) },
         ],
         tables: [
             {
@@ -704,9 +707,9 @@ export function messagesDoc(store: Store): ReportDoc {
         title: tr('doc.messages.title', 'الرسايل الجاهزة'),
         meta: meta(store, [stamp()]),
         summary: [
-            { label: tr('doc.messages.batches', 'دفعات'), value: n(log.length) },
-            { label: tr('doc.messages.messages', 'رسايل'), value: n(log.reduce((sum, item) => sum + item.count, 0)) },
-            { label: tr('doc.messages.cost', 'تكلفة تقديرية'), value: m(log.reduce((sum, item) => sum + item.cost, 0)).text },
+            { label: tr('doc.messages.batches', 'دفعات'), value: m(log.length) },
+            { label: tr('doc.messages.messages', 'رسايل'), value: m(log.reduce((sum, item) => sum + item.count, 0)) },
+            { label: tr('doc.messages.cost', 'تكلفة تقديرية'), value: m(log.reduce((sum, item) => sum + item.cost, 0)) },
         ],
         tables: [
             {
@@ -718,7 +721,7 @@ export function messagesDoc(store: Store): ReportDoc {
                     tr('doc.messages.head_cost', 'التكلفة (ج.م)'),
                     tr('doc.messages.head_by', 'اللي عملها'),
                 ],
-                rows: log.map((item) => [`${dayOf(item.at)} ${timeOf(item.at)}`, item.label, n(item.count), m(item.cost), item.by]),
+                rows: log.map((item) => [`${dayOf(item.at)} ${timeOf(item.at)}`, item.label, m(item.count), m(item.cost), item.by]),
             },
         ],
         notes: [tr('doc.messages.note', 'الرسايل بتتجهز هنا وبتتبعت من واتساب المحل. البرنامج مش بيسجل إنها اتوصلت، بيسجل إنها اتجهزت.')],
@@ -740,10 +743,10 @@ export function customerDoc(store: Store, customer: Customer): ReportDoc {
             stamp(),
         ]),
         summary: [
-            { label: tr('doc.customer.points', 'النقاط'), value: n(balance.points) },
-            { label: tr('doc.customer.stamps', 'الأختام'), value: n(balance.stamps) },
-            { label: tr('doc.customer.spend', 'قيمة الشراء'), value: m(life.spend).text },
-            { label: tr('doc.customer.visits', 'الزيارات'), value: n(life.visits) },
+            { label: tr('doc.customer.points', 'النقاط'), value: m(balance.points) },
+            { label: tr('doc.customer.stamps', 'الأختام'), value: m(balance.stamps) },
+            { label: tr('doc.customer.spend', 'قيمة الشراء'), value: m(life.spend) },
+            { label: tr('doc.customer.visits', 'الزيارات'), value: m(life.visits) },
             { label: tr('doc.customer.tier', 'الفئة'), value: tierWord(tier) },
             { label: tr('doc.customer.last', 'آخر زيارة'), value: life.lastAt ? dayOf(life.lastAt) : noValue },
         ],
@@ -765,7 +768,7 @@ export function customerDoc(store: Store, customer: Customer): ReportDoc {
                         : entry.kind === 'redeem'
                           ? entry.reward
                               ? tr('doc.customer.reward', 'مكافأة — {name}', { name: entry.reward })
-                              : tr('doc.customer.reward', 'مكافأة — {name}', { name: '' }).replace(/ —\s*$/, '')
+                              : w('doc.customer.reward_plain', 'مكافأة')
                           : tr('doc.customer.undo', 'تراجع'),
                     n(entry.points),
                     n(entry.stamps),

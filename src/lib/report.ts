@@ -36,7 +36,9 @@ export type ReportDoc = {
     // Lines under the title: the shop, the day, who printed it.
     meta: string[];
     tables: ReportTable[];
-    summary?: { label: string; value: string }[];
+    // A summary value is a number (or money) when it is a count or an amount, so
+    // the file can add it up. A sentence stays a sentence.
+    summary?: { label: string; value: string | number | Money }[];
     notes?: string[];
     foot?: string;
 };
@@ -99,7 +101,14 @@ function docToSheet(doc: ReportDoc, name: string): XSheet {
     rows.push(padRow([], columns));
 
     if (doc.summary && doc.summary.length) {
-        doc.summary.forEach((item) => rows.push(padRow([{ v: item.label, kind: 'text' }, { v: item.value, kind: 'text' }], columns)));
+        doc.summary.forEach((item) => {
+            const value: XCell = isMoney(item.value)
+                ? { v: item.value.num, kind: 'money' }
+                : typeof item.value === 'number'
+                  ? { v: item.value, kind: 'money' }
+                  : { v: item.value, kind: 'text' };
+            rows.push(padRow([{ v: item.label, kind: 'text' }, value], columns));
+        });
         rows.push(padRow([], columns));
     }
 
@@ -175,7 +184,7 @@ export function docToHtml(doc: ReportDoc): string {
     if (doc.summary && doc.summary.length) {
         parts.push('<div class="nq-print-summary">');
         for (const item of doc.summary) {
-            parts.push(`<div><span>${esc(item.label)}</span><b>${esc(item.value)}</b></div>`);
+            parts.push(`<div><span>${esc(item.label)}</span><b>${esc(isMoney(item.value) ? item.value.text : String(item.value))}</b></div>`);
         }
         parts.push('</div>');
     }
