@@ -212,7 +212,7 @@ export function ReviewsTab({
 }: {
     reviews?: OwnerReview[];
     // Approve or remove, with an optional reason. Nothing else can change.
-    onModerate?: (review: OwnerReview, action: 'publish' | 'remove', reason: string) => Promise<Result> | Result;
+    onModerate?: (review: OwnerReview, action: 'approve' | 'remove' | 'restore', reason: string) => Promise<Result> | Result;
 }) {
     const [tab, setTab] = useState<'pending' | 'published' | 'removed'>('pending');
     const [reason, setReason] = useState<Record<string, string>>({});
@@ -222,7 +222,7 @@ export function ReviewsTab({
     const removed = reviews.filter((row) => row.state === 'removed');
     const shown = tab === 'pending' ? pending : tab === 'published' ? published : removed;
 
-    function act(review: OwnerReview, action: 'publish' | 'remove') {
+    function act(review: OwnerReview, action: 'approve' | 'remove' | 'restore') {
         if (!onModerate) {
             setResult({ ok: false, text: sw('reviews.not_wired', 'الموافقة على التقييمات لسه مش موصولة بطبقة السيرفر.') });
             return;
@@ -275,11 +275,26 @@ export function ReviewsTab({
                                             onChange={(value) => setReason((current) => ({ ...current, [review.id]: value }))}
                                         />
                                         <div className="nq-row">
-                                            <Btn small onClick={() => act(review, 'publish')}>{sw('reviews.publish', 'وافق')}</Btn>
+                                            <Btn small onClick={() => act(review, 'approve')}>{sw('reviews.publish', 'وافق')}</Btn>
                                             <Btn small kind="ghost" onClick={() => act(review, 'remove')}>{sw('reviews.remove', 'شيل')}</Btn>
                                         </div>
                                     </>
-                                ) : null}
+                                ) : review.state === 'published' ? (
+                                    <>
+                                        <Field
+                                            label={sw('reviews.reason', 'سبب الإزالة (اختياري)')}
+                                            value={reason[review.id] || ''}
+                                            onChange={(value) => setReason((current) => ({ ...current, [review.id]: value }))}
+                                        />
+                                        <div className="nq-row">
+                                            <Btn small kind="ghost" onClick={() => act(review, 'remove')}>{sw('reviews.remove', 'شيل')}</Btn>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <div className="nq-row">
+                                        <Btn small kind="ghost" onClick={() => act(review, 'restore')}>{sw('reviews.restore', 'رجّع')}</Btn>
+                                    </div>
+                                )}
                             </li>
                         ))}
                     </ul>

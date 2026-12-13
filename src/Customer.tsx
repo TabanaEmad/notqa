@@ -79,6 +79,8 @@ function CardOnPhone() {
     );
 }
 
+const arNum = (value: number) => new Intl.NumberFormat('ar-EG').format(value);
+
 export function CustomerPage({
     code,
     shopId,
@@ -181,9 +183,9 @@ export function CustomerPage({
             </p>
 
             <div className="nq-cust-hero">
-                <b>{snap.points}</b>
+                <b>{arNum(snap.points)}</b>
                 <span>نقطة</span>
-                {worth > 0 ? <i>تساوي خصم {worth} ج.م على أي فاتورة</i> : <i>أول ما تجمع نقاط هتلاقيها هنا</i>}
+                {worth > 0 ? <i>تساوي خصم {arNum(worth)} ج.م على أي فاتورة</i> : <i>أول ما تجمع نقاط هتلاقيها هنا</i>}
             </div>
 
             <Panel
@@ -191,9 +193,9 @@ export function CustomerPage({
                 sub={
                     left === 0
                         ? stampRounds > 1
-                            ? `عندك ${snap.stamps} ختم، وفيهم ${stampRounds} مكافآت جاهزة.`
+                            ? `عندك ${arNum(snap.stamps)} ختم، وفيهم ${arNum(stampRounds)} مكافآت جاهزة.`
                             : `كمّلت الأختام: عندك مكافأة جاهزة على الأختام.`
-                        : `فاضل ${left} ختم وتاخد ${stampReward ? stampReward.name : 'مكافأة'}.`
+                        : `فاضل ${arNum(left)} ختم وتاخد ${stampReward ? stampReward.name : 'مكافأة'}.`
                 }
             >
                 <div className="nq-cust-stamps">
@@ -201,7 +203,7 @@ export function CustomerPage({
                 </div>
                 {left === 0 ? null : (
                     <p className="nq-sub">
-                        {snap.stamps} من {snap.stampsForFree} أختام.
+                        {arNum(snap.stamps)} من {arNum(snap.stampsForFree)} أختام.
                     </p>
                 )}
             </Panel>
@@ -225,9 +227,9 @@ export function CustomerPage({
                     <div className="nq-cust-reward is-short" key={reward.name}>
                         <span className="nq-cust-reward-name">{reward.name}</span>
                         <span>
-                            {reward.needPoints > 0 ? `فاضل ${reward.needPoints} نقطة` : ''}
+                            {reward.needPoints > 0 ? `فاضل ${arNum(reward.needPoints)} نقطة` : ''}
                             {reward.needPoints > 0 && reward.needStamps > 0 ? ' و' : ''}
-                            {reward.needStamps > 0 ? `${reward.needStamps} ختم` : ''}
+                            {reward.needStamps > 0 ? `${arNum(reward.needStamps)} ختم` : ''}
                         </span>
                     </div>
                 ))}

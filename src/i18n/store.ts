@@ -598,6 +598,22 @@ export const STORE_EN: Record<string, string> = {
     // The collection's cash movement, and cancelling.
     'inst.collect.saved_no_cash': 'The collection is on the plan, but the cash movement was not written: {why}',
     'inst.cancel.ok': 'The plan is cancelled; its remaining parts will not be collected.',
+    // The reviews tab.
+    'reviews.tab.title': 'Customer reviews',
+    'reviews.tab.sub': 'What customers send waits here until you approve or remove it. The stars and the words are theirs; nothing here edits them.',
+    'reviews.tab.tabs': 'Review states',
+    'reviews.tab.pending': 'Waiting for approval ({count})',
+    'reviews.tab.published': 'Published ({count})',
+    'reviews.tab.removed': 'Taken down ({count})',
+    'reviews.tab.empty_pending': 'Nothing waiting for approval.',
+    'reviews.tab.empty_published': 'Nothing published yet.',
+    'reviews.tab.empty_removed': 'Nothing taken down.',
+    'reviews.bought': 'bought from the shop',
+    'reviews.reason': 'Reason for taking it down (optional)',
+    'reviews.publish': 'Approve',
+    'reviews.remove': 'Take it down',
+    'reviews.restore': 'Put it back',
+    'reviews.not_wired': 'Approving reviews is not connected to the server layer yet.',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -1178,6 +1194,22 @@ export const STORE_IT: Record<string, string> = {
     // The collection's cash movement, and cancelling.
     'inst.collect.saved_no_cash': 'L\'incasso è sul piano, ma il movimento di cassa non è stato scritto: {why}',
     'inst.cancel.ok': 'Il piano è annullato; le rate restanti non si incassano.',
+    // The reviews tab.
+    'reviews.tab.title': 'Recensioni dei clienti',
+    'reviews.tab.sub': 'Quello che mandano i clienti aspetta qui finché non approvi o rimuovi. Le stelle e le parole sono loro; qui non si modificano.',
+    'reviews.tab.tabs': 'Stati delle recensioni',
+    'reviews.tab.pending': 'In attesa ({count})',
+    'reviews.tab.published': 'Pubblicate ({count})',
+    'reviews.tab.removed': 'Rimosse ({count})',
+    'reviews.tab.empty_pending': 'Niente in attesa di approvazione.',
+    'reviews.tab.empty_published': 'Niente di pubblicato per ora.',
+    'reviews.tab.empty_removed': 'Niente di rimosso.',
+    'reviews.bought': 'ha comprato dal negozio',
+    'reviews.reason': 'Motivo della rimozione (facoltativo)',
+    'reviews.publish': 'Approva',
+    'reviews.remove': 'Rimuovi',
+    'reviews.restore': 'Rimetti',
+    'reviews.not_wired': 'L\'approvazione delle recensioni non è ancora collegata al livello server.',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows
