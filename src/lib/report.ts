@@ -6,6 +6,7 @@
 // counts; nothing here reads the store or does its own arithmetic.
 
 import { xlsxBlob } from './xlsx';
+import { LOGO_SVG } from '../Logo';
 import type { XCell, XRow, XSheet } from './xlsx';
 
 export type Money = { text: string; num: number };
@@ -164,7 +165,7 @@ export function docToHtml(doc: ReportDoc): string {
     const parts: string[] = [];
     parts.push('<div class="nq-print-doc">');
     parts.push('<div class="nq-print-head">');
-    parts.push(`<p class="nq-print-brand">نقطة</p>`);
+    parts.push(`<p class="nq-print-brand">${LOGO_SVG}</p>`);
     parts.push(`<h1 class="nq-print-title">${esc(doc.title)}</h1>`);
     if (doc.meta.length) parts.push(`<p class="nq-print-meta">${doc.meta.map(esc).join(' · ')}</p>`);
     parts.push('</div>');

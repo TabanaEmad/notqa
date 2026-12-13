@@ -744,28 +744,12 @@ body.nq-splashing .kit-card { transform: translateY(8px); }
     animation: nqSplashIn 200ms var(--nq-curve);
 }
 .nq-splash.is-leaving { animation: nqSplashOut 400ms var(--nq-curve) forwards; }
-.nq-splash-inner { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.nq-splash-mark { display: flex; align-items: center; gap: 2px; direction: rtl; }
-.nq-splash-letter {
-    display: inline-block;
-    font-size: 46px;
-    line-height: 1;
-    font-weight: 700;
-    color: var(--ds-ink);
-    opacity: 0;
-    animation: nqLetter 220ms var(--nq-curve) both;
-}
-.nq-splash-dot {
-    display: inline-block;
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background: #1f3a33;
-    transform-origin: center;
-    animation: nqDot 2200ms var(--nq-curve) both;
-}
+.nq-splash-inner { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.nq-splash-logo { color: var(--ds-ink); }
+/* Each glyph is a path, so the word never depends on a font being ready. */
+.nq-logo-glyph { opacity: 0; animation: nqLogoGlyph 300ms var(--nq-curve) both; }
 .nq-splash-tag {
-    margin: 4px 0 0;
+    margin: 0;
     font-size: 13px;
     letter-spacing: normal;
     color: var(--ds-ink-2);
@@ -774,17 +758,11 @@ body.nq-splashing .kit-card { transform: translateY(8px); }
 }
 @keyframes nqSplashIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes nqSplashOut { from { opacity: 1; } to { opacity: 0; } }
-@keyframes nqLetter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes nqTag { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes nqDot {
-    0% { transform: scale(0.125); }
-    27% { transform: translateY(0) scale(1); }
-    36% { transform: translateY(-12px) scale(1); }
-    54% { transform: translateY(0) scale(1); }
-    60% { transform: translateY(0) scale(1); }
-    73% { transform: translateY(0) scale(0.28); }
-    100% { transform: translateY(0) scale(0.28); }
+@keyframes nqLogoGlyph {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
 }
+@keyframes nqTag { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
 /* ---------- the section bar ---------- */
 .nq-tabs-icons {
@@ -971,39 +949,89 @@ body.nq-splashing .kit-card { transform: translateY(8px); }
 .nq-ring-number { font-size: 30px; font-weight: 700; fill: #1f3a33; }
 .nq-ring-sub { font-size: 11px; fill: #585254; }
 
-/* ---------- a phone: the bar lives under the thumb ---------- */
+/* ---------- a phone: the sections fold into one bar ---------- */
+.nq-navbar { display: none; }
+.nq-navsheet-back { display: none; }
+
 @media (max-width: 719px) {
-    .kit-card { padding-bottom: 96px; }
-    .nq-tabs-icons {
+    .kit-card { padding-bottom: 84px; }
+    .nq-nav-desktop { display: none; }
+    .nq-navbar {
+        display: flex;
         position: fixed;
         left: 0;
         right: 0;
         bottom: 0;
         z-index: 60;
-        margin: 0;
-        padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-        background: rgba(255, 255, 255, 0.97);
+        padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+        background: rgba(255, 255, 255, 0.98);
         backdrop-filter: blur(8px);
         border-top: 1px solid var(--ds-hairline);
-        border-bottom: 0;
-        justify-content: space-between;
     }
-    .nq-tabs-icons .nq-tab { min-width: 0; flex: 1 1 0; min-height: 50px; padding: 4px 2px; }
-    .nq-tab-label { font-size: 9.5px; }
-    .nq-tab-indicator { display: none; }
-    /* The sale button sits in the page, not over it: a fixed pill always ends up
-       covering whatever scrolls under it, and a chart axis is not something to
-       hide. It stays at the top of every screen, one thumb away. */
-    .nq-sale {
-        position: static;
+    .nq-navbar-here {
+        display: flex;
+        align-items: center;
+        gap: 8px;
         width: 100%;
-        max-width: none;
-        margin: 0 0 12px;
-        min-height: 50px;
-        border-radius: 14px;
+        min-height: 46px;
+        padding: 0 14px;
+        border: 1px solid var(--ds-hairline);
+        border-radius: 12px;
+        background: #fff;
+        color: var(--ds-ink);
+        font: inherit;
+        font-size: var(--nq-fs-body);
+        font-weight: 600;
+        cursor: pointer;
     }
+    .nq-navbar-here .nq-tab-icon { color: var(--nq-green); }
+    .nq-navbar-label { flex: 1; text-align: start; }
+    .nq-navbar-here svg:last-child { color: var(--ds-ink-3); }
+
+    .nq-navsheet-back {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 130;
+        background: rgba(20, 30, 27, 0.42);
+        animation: nqSplashIn 180ms var(--nq-curve);
+    }
+    .nq-navsheet {
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0;
+        background: #fff;
+        border-radius: 20px 20px 0 0;
+        padding: 8px 12px calc(16px + env(safe-area-inset-bottom));
+        animation: nqSheetUp 240ms var(--nq-curve);
+    }
+    .nq-navsheet-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .nq-navsheet-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 74px;
+        padding: 8px 4px;
+        border: 1px solid var(--ds-hairline);
+        border-radius: 14px;
+        background: #fff;
+        color: var(--ds-ink-2);
+        font: inherit;
+        font-size: var(--nq-fs-small);
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .nq-navsheet-item.is-on { color: #fff; background: var(--nq-green); border-color: var(--nq-green); }
+    .nq-sale { position: static; width: 100%; max-width: none; margin: 0 0 12px; min-height: 50px; border-radius: 14px; }
     .nq-sale-side { display: none; }
     .nq-toasts { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+
+@keyframes nqSheetUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1114,14 +1142,14 @@ body.nq-splashing .kit-card { transform: translateY(8px); }
    - one scale: 12 / 13 / 14.5 / 17 / 20 / 27.
    ============================================================ */
 :root {
-    --nq-fs-fine: 12px;
-    --nq-fs-small: 13px;
-    --nq-fs-body: 14.5px;
-    --nq-fs-lead: 16px;
-    --nq-fs-h3: 17px;
+    --nq-fs-fine: 12.5px;
+    --nq-fs-small: 13.5px;
+    --nq-fs-body: 15.5px;
+    --nq-fs-lead: 16.5px;
+    --nq-fs-h3: 18px;
     --nq-fs-h2: 20px;
-    --nq-fs-h1: 27px;
-    --nq-fs-kpi: 27px;
+    --nq-fs-h1: 28px;
+    --nq-fs-kpi: 29px;
     --nq-lh-body: 1.75;
     --nq-lh-tight: 1.4;
     --nq-lh-loose: 1.85;
@@ -1228,9 +1256,9 @@ body,
 
 @media (min-width: 720px) {
     :root {
-        --nq-fs-body: 15px;
-        --nq-fs-h1: 30px;
-        --nq-fs-kpi: 30px;
+        --nq-fs-body: 16px;
+        --nq-fs-h1: 31px;
+        --nq-fs-kpi: 32px;
     }
 }
 
@@ -1243,7 +1271,7 @@ body,
     padding-bottom: 8px;
     border-bottom: 1px solid var(--ds-hairline);
 }
-.kit-title.is-compact { font-size: 19px; letter-spacing: normal; }
+.kit-title.is-compact { font-size: 19px; letter-spacing: normal; display: inline-flex; align-items: center; }
 .kit-header.is-compact .kit-fact { margin: 0; font-size: var(--nq-fs-fine); }
 .kit-header.is-compact .kit-fact::before { content: '· '; color: var(--ds-ink-3); }
 

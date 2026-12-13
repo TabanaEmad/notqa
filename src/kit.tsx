@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import './kit.css';
+import { Logo } from './Logo';
 
 /**
  * The small set of layout pieces the shop app uses. They are plain React and
@@ -17,16 +18,17 @@ export function FileCard({ children }: { children: React.ReactNode; lang?: strin
 // and where, so the head shrinks to the brand and one line — the page gets that
 // height back for the work.
 export function Header({ title, fact, factKnown, intro, compact }: { title: string; fact?: string; factKnown?: boolean; intro?: string; compact?: boolean }) {
+    const mark = title === 'نقطة';
     if (compact) {
         return (
             <header className="kit-header is-compact">
-                <h1 className="kit-title is-compact">{title}</h1>
+                <h1 className="kit-title is-compact">{mark ? <Logo size={62} /> : title}</h1>
                 {fact ? <p className={factKnown ? 'kit-fact is-known' : 'kit-fact'}>{fact}</p> : null}
             </header>
         );
     }
     return <header className="kit-header">
-        <h1 className="kit-title">{title}</h1>
+        <h1 className="kit-title">{mark ? <Logo size={104} /> : title}</h1>
         {fact ? <p className={factKnown ? 'kit-fact is-known' : 'kit-fact'}>{fact}</p> : null}
         {intro ? <p className="kit-intro">{intro}</p> : null}
     </header>;

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Logo } from './Logo';
 
 // The small moving parts: the splash, a number that counts up, a saved value
 // that flashes, a toast with an undo, and a skeleton while something loads.
@@ -28,7 +29,7 @@ export function useReducedMotion(): boolean {
 
 const SPLASH_KEY = 'notqa.splash.v1';
 const SPLASH_MS = 2600;
-const LETTERS = ['ن', 'ق', 'ط', 'ة'];
+
 
 // Shown once per session, for 2.6 seconds, and closed by any tap or key. It sits
 // over the page, so the shop behind it is already built and the counter never
@@ -86,14 +87,7 @@ export function Splash() {
     return (
         <div className={phase === 'leaving' ? 'nq-splash is-leaving' : 'nq-splash'} role="presentation" aria-hidden="true">
             <div className="nq-splash-inner">
-                <div className="nq-splash-mark">
-                    {LETTERS.map((letter, index) => (
-                        <span key={letter} className="nq-splash-letter" style={{ animationDelay: `${600 + index * 70}ms` }}>
-                            {letter}
-                        </span>
-                    ))}
-                    <span className="nq-splash-dot" />
-                </div>
+                <Logo size={196} stagger className="nq-splash-logo" />
                 <p className="nq-splash-tag">سيستم المحل</p>
             </div>
         </div>

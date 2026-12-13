@@ -73,6 +73,7 @@ const ICONS: Record<string, React.ReactNode> = {
 export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: string; onPick: (id: string) => void }) {
     const navRef = useRef<HTMLElement | null>(null);
     const [indicator, setIndicator] = useState<{ left: number; width: number }>({ left: 0, width: 0 });
+    const [open, setOpen] = useState(false);
 
     useLayoutEffect(() => {
         const nav = navRef.current;
@@ -97,27 +98,71 @@ export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: 
         }
     }, [active]);
 
+    const activeGroup = groups.find((item) => item.id === active) || groups[0];
+
+    const mark = (id: string) => (
+        <span className="nq-tab-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                {ICONS[id] || ICONS.dashboard}
+            </svg>
+        </span>
+    );
+
     return (
-        <nav className="nq-tabs nq-tabs-icons" role="tablist" aria-label="أقسام البرنامج" ref={navRef}>
-            <span className="nq-tab-indicator" style={{ transform: `translateX(${indicator.left}px)`, width: `${indicator.width}px` }} aria-hidden="true" />
-            {groups.map((item) => (
-                <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    data-group={item.id}
-                    aria-selected={active === item.id}
-                    className={active === item.id ? 'nq-tab is-on' : 'nq-tab'}
-                    onClick={() => onPick(item.id)}
-                >
-                    <span className="nq-tab-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                            {ICONS[item.id] || ICONS.dashboard}
-                        </svg>
-                    </span>
-                    <span className="nq-tab-label">{item.label}</span>
+        <>
+            <nav className="nq-tabs nq-tabs-icons nq-nav-desktop" role="tablist" aria-label="أقسام البرنامج" ref={navRef}>
+                <span className="nq-tab-indicator" style={{ transform: `translateX(${indicator.left}px)`, width: `${indicator.width}px` }} aria-hidden="true" />
+                {groups.map((item) => (
+                    <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        data-group={item.id}
+                        aria-selected={active === item.id}
+                        className={active === item.id ? 'nq-tab is-on' : 'nq-tab'}
+                        onClick={() => onPick(item.id)}
+                    >
+                        {mark(item.id)}
+                        <span className="nq-tab-label">{item.label}</span>
+                    </button>
+                ))}
+            </nav>
+
+            {/* On a phone the sections stay folded into one bar: it shows where
+                you are and opens into the full list only when asked. */}
+            <div className="nq-navbar">
+                <button type="button" className="nq-navbar-here" onClick={() => setOpen(true)} aria-expanded={open} aria-label="الأقسام">
+                    {mark(activeGroup.id)}
+                    <span className="nq-navbar-label">{activeGroup.label}</span>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M6 15l6-6 6 6" />
+                    </svg>
                 </button>
-            ))}
-        </nav>
+            </div>
+
+            {open ? (
+                <div className="nq-navsheet-back" role="dialog" aria-modal="true" aria-label="أقسام البرنامج" onClick={() => setOpen(false)}>
+                    <div className="nq-navsheet" onClick={(event) => event.stopPropagation()}>
+                        <div className="nq-sheet-grip" aria-hidden="true" />
+                        <div className="nq-navsheet-grid">
+                            {groups.map((item) => (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    className={active === item.id ? 'nq-navsheet-item is-on' : 'nq-navsheet-item'}
+                                    onClick={() => {
+                                        onPick(item.id);
+                                        setOpen(false);
+                                    }}
+                                >
+                                    {mark(item.id)}
+                                    <span>{item.label}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            ) : null}
+        </>
     );
 }
