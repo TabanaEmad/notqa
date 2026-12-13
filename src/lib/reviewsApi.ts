@@ -178,18 +178,88 @@ export async function editReview(
 
 // ---------- the owner's decision ----------
 
-// 'approve' puts it up, 'remove' takes it down. Neither touches the stars or the
-// words: the server refuses to change them, and so does this.
+// 'approve' puts it up, 'remove' takes it down, 'restore' puts a removed one back.
+// None of the three touches the stars or the words: the server refuses to change
+// them, and so does this. Restore answers with the state the review is in after
+// it, which is 'published'.
 export async function moderateReview(
     session: ServerSession,
     reviewId: string,
-    action: 'approve' | 'remove',
+    action: 'approve' | 'remove' | 'restore',
     reason?: string | null,
 ): Promise<{ ok: true; state: ReviewState } | ReviewError> {
     const answer = await callRpc('review_moderate', { p_review: reviewId, p_action: action, p_reason: reason || null }, session);
     if ('error' in answer) return answer;
-    const state = typeof answer.data === 'string' ? (answer.data as ReviewState) : action === 'approve' ? 'published' : 'removed';
+    const state = typeof answer.data === 'string' ? (answer.data as ReviewState) : action === 'remove' ? 'removed' : 'published';
     return { ok: true, state };
+}
+
+// ---------- the shop's own list ----------
+
+// A review as the shop sees it: the customer's whole name, the dates, and the
+// reason the owner wrote when they took it down. This never goes to a public
+// page — it is read with a session, and the database's own policies decide what
+// comes back: the owner sees pending, published and removed, and a cashier sees
+// only what is published.
+export type ModerationReview = {
+    id: string;
+    stars: number;
+    body: string | null;
+    // The full name, not the shortened one the public page shows: this list is
+    // for the shop that already knows its customers.
+    author: string;
+    customerId: string | null;
+    state: ReviewState;
+    verifiedPurchase: boolean;
+    submittedAt: number;
+    editedAt: number | null;
+    moderatedAt: number | null;
+    removedReason: string | null;
+};
+
+type ModerationRow = {
+    id: string;
+    stars: number;
+    body: string | null;
+    state: ReviewState;
+    verified_purchase: boolean;
+    submitted_at: string;
+    edited_at: string | null;
+    moderated_at: string | null;
+    removed_reason: string | null;
+    customer_id: string | null;
+    customers?: { name?: string } | null;
+};
+
+export async function ownerReviews(session: ServerSession, shopId: string): Promise<{ ok: true; reviews: ModerationReview[] } | ReviewError> {
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/shop_reviews?select=id,stars,body,state,verified_purchase,submitted_at,edited_at,moderated_at,removed_reason,customer_id,customers(name)&shop_id=eq.${shopId}&order=submitted_at.desc&limit=200`,
+            { headers: headers(session) },
+        );
+        if (!response.ok) return failure(await response.text(), response.status);
+        const rows = (await response.json()) as ModerationRow[];
+        const reviews = rows.map((row) => ({
+            id: row.id,
+            stars: Number(row.stars),
+            body: row.body || null,
+            author: row.customers?.name || '',
+            customerId: row.customer_id,
+            state: row.state,
+            verifiedPurchase: Boolean(row.verified_purchase),
+            submittedAt: new Date(row.submitted_at).getTime(),
+            editedAt: row.edited_at ? new Date(row.edited_at).getTime() : null,
+            moderatedAt: row.moderated_at ? new Date(row.moderated_at).getTime() : null,
+            removedReason: row.removed_reason || null,
+        }));
+        // What needs a decision comes first; inside each group the newest is on
+        // top, because that is the one the shop has not looked at yet.
+        const weight = (state: ReviewState) => (state === 'pending' ? 0 : state === 'published' ? 1 : 2);
+        reviews.sort((a, b) => weight(a.state) - weight(b.state) || b.submittedAt - a.submittedAt);
+        return { ok: true, reviews };
+    } catch {
+        return { ok: false, error: NO_NET() };
+    }
 }
 
 // ---------- what the customer already said ----------
