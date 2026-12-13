@@ -24,7 +24,6 @@ import { Offers } from './Offers';
 import { Products } from './Products';
 import { Reservations } from './Reservations';
 import { useLang } from './lib/lang';
-import { storeWord } from './i18n/store';
 import { Ads } from './Ads';
 import { storedSession } from './lib/supabase';
 import { Permissions } from './Permissions';
@@ -159,18 +158,8 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
     // he has no shop at all, so this screen never renders for him without it.
     const isOwner = me.role === 'owner' || me.role === 'developer';
     const asDeveloper = me.role === 'developer';
-    // The shop's own two tabs keep their words in their own file, so the app's
-    // dictionary never has to know about them and the two cannot collide.
-    const groups = (isOwner ? OWNER_GROUPS : CASHIER_GROUPS).map((group) =>
-        group.id === 'store'
-            ? {
-                  ...group,
-                  label: storeWord(lang, 'store.group', group.label),
-                  subs: group.subs.map((sub) => ({ ...sub, label: storeWord(lang, `store.${sub.id}`, sub.label) })),
-              }
-            : group,
-    );
-    const { t, lang } = useLang();
+    const groups = isOwner ? OWNER_GROUPS : CASHIER_GROUPS;
+    const { t } = useLang();
     const [group, setGroup] = useState(isOwner ? 'dashboard' : 'sales');
     const [sub, setSub] = useState<Record<string, string>>({});
     const [focusId, setFocusId] = useState<string | null>(null);
