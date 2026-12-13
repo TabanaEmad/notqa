@@ -11,7 +11,7 @@ import type { PayMethod } from './lib/ops';
 import { addMonths, daysBetween, installmentLink, partStatus, planStatusOf, scheduleOf, standingOf } from './lib/installments';
 import { todayKey } from './lib/model';
 import { storedSession } from './lib/supabase';
-import { linkedShop } from './lib/sync';
+import { customerMap, linkedShop } from './lib/sync';
 import { cancelInstallment, createInstallment, deferPart, listInstallments, payInstallment } from './lib/installmentsApi';
 import type { PlansRead } from './lib/installmentsApi';
 import { arabicError } from './instErrors';
@@ -226,17 +226,20 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
     const [cardNote, setCardNote] = useState<string | null>(null);
     const [newOpen, setNewOpen] = useState(false);
 
+    const pairs = useMemo(() => customerMap(), []);
     const rows = useMemo<Row[]>(
         () =>
             plans.map((plan) => {
                 const mine = parts.filter((part) => part.planId === plan.id).sort((a, b) => a.seq - b.seq);
                 const standing = standingOf(plan, mine, payments, today);
-                // A customer deleted from the customers list does not take the
-                // plan with them: the plan stays, tied to their id, and says so.
-                const orphan = !store.data.customers.some((item) => item.id === plan.customerId);
+                // A plan made on this device carries the device's customer id; a
+                // plan read back from the server carries the server's uuid. The
+                // customer counts as deleted only when neither id finds anybody,
+                // so a customer who is right there in the list is never marked.
+                const orphan = !store.data.customers.some((item) => item.id === plan.customerId || pairs[item.id] === plan.customerId);
                 return { plan, parts: mine, standing, done: planStatusOf(plan, payments) === 'done', orphan };
             }),
-        [plans, parts, payments, today, store.data.customers],
+        [plans, parts, payments, today, store.data.customers, pairs],
     );
 
     const live = rows.filter((row) => planStatusOf(row.plan, payments) !== 'cancelled');
