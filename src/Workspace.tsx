@@ -225,7 +225,18 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'dashboard' && isOwner ? <Dashboard store={store} onOpen={(target, which) => { setGroup(target); setSub((current) => ({ ...current, [target]: which })); }} /> : null}
             {active.id === 'sales' && activeSub === 'cashier' ? <Cashier key={focusId || 'none'} store={store} initialId={focusId} onDraft={setDraft} /> : null}
             {active.id === 'sales' && activeSub === 'invoices' ? <Invoices store={store} /> : null}
-            {active.id === 'sales' && activeSub === 'customers' ? <Customers store={store} openId={customerFile} onOpen={setCustomerFile} /> : null}
+            {active.id === 'sales' && activeSub === 'customers' ? (
+                <Customers
+                    store={store}
+                    openId={customerFile}
+                    onOpen={setCustomerFile}
+                    onStartSale={(id) => {
+                        setGroup('sales');
+                        setSub((current) => ({ ...current, sales: 'cashier' }));
+                        setFocusId(id);
+                    }}
+                />
+            ) : null}
             {active.id === 'money' && activeSub === 'treasury' ? <Treasury store={store} /> : null}
             {active.id === 'money' && activeSub === 'shifts' ? <Shifts store={store} /> : null}
             {active.id === 'money' && activeSub === 'suppliers' ? <Suppliers store={store} /> : null}

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Btn, Field, Kpi, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { CustomerFile } from './CustomerFile';
+import { CustomerSheet } from './CustomerSheet';
 import { lastVisitText } from './Card';
 import {
     balanceOf,
@@ -33,7 +34,7 @@ const SEGMENTS: { id: Segment; label: string; rule: string }[] = [
     { id: 'top', label: 'أعلى قيمة', rule: 'أكبر 10 عملاء بقيمة الشراء المسجلة' },
 ];
 
-export function Customers({ store, openId, onOpen }: { store: Store; openId: string | null; onOpen: (id: string | null) => void }) {
+export function Customers({ store, openId, onOpen, onStartSale }: { store: Store; openId: string | null; onOpen: (id: string | null) => void; onStartSale: (id: string) => void }) {
     const { shop, customers, ledger } = store.data;
     const [query, setQuery] = useState('');
     // What the list actually filters on: the query, 120ms after the last key, so
@@ -49,6 +50,7 @@ export function Customers({ store, openId, onOpen }: { store: Store; openId: str
     const storeRef = useRef(store);
     storeRef.current = store;
     const [result, setResult] = useState<Result | null>(null);
+    const [sheetId, setSheetId] = useState<string | null>(null);
 
     useEffect(() => {
         const timer = window.setTimeout(() => setLive(query), 120);
@@ -137,7 +139,7 @@ export function Customers({ store, openId, onOpen }: { store: Store; openId: str
                         if (event.key === 'Enter') {
                             event.preventDefault();
                             if (list.length) {
-                                onOpen(list[0].customer.id);
+                                setSheetId(list[0].customer.id);
                                 setResult(null);
                             }
                         } else if (event.key === 'Escape') {
@@ -166,7 +168,7 @@ export function Customers({ store, openId, onOpen }: { store: Store; openId: str
                 <ul className="nq-pick">
                     {list.map((row) => (
                         <li key={row.customer.id}>
-                            <button type="button" className="nq-pick-row" onClick={() => { onOpen(row.customer.id); setResult(null); }}>
+                            <button type="button" className="nq-pick-row" onClick={() => { setSheetId(row.customer.id); setResult(null); }}>
                                 <span>
                                     <b>
                                         {row.customer.name} <em className={`nq-tier is-${row.tier}`}>{tierLabel(row.tier)}</em>
@@ -241,6 +243,15 @@ export function Customers({ store, openId, onOpen }: { store: Store; openId: str
                 </ul>
                 <p className="nq-fine">الوسوم (زي «موبايلات» أو «جملة») بتتكتب في ملف العميل، وبتخليك تلاقي الفئة اللي عايزها بسرعة.</p>
             </Panel>
+            {sheetId ? (
+                <CustomerSheet
+                    store={store}
+                    customer={customers.find((item) => item.id === sheetId) as Customer}
+                    onClose={() => setSheetId(null)}
+                    onStartSale={(id) => { setSheetId(null); onStartSale(id); }}
+                    onOpenFile={(id) => { setSheetId(null); onOpen(id); }}
+                />
+            ) : null}
         </>
     );
 }
