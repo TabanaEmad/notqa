@@ -130,6 +130,13 @@ export function CustomerPage({
                     </div>
                 </Panel>
                 <OffersBlock offers={offers} shopName={shop ? `${shop.name}${shop.branch ? ` · ${shop.branch}` : ''}` : undefined} />
+
+                {/* How to keep the card on the phone belongs on every card page,
+                    including this one where the code arrived without its state. */}
+                <Panel title="خلي الكارت على موبايلك" sub="زي اختصار على الشاشة الرئيسية، من غير تطبيق ولا حساب.">
+                    <CardOnPhone />
+                </Panel>
+
                 <p className="nq-fine">الكارت بيخص عميل واحد، ومفيهوش رقم موبايل ولا عنوان ولا أي بيانات عن المحل.</p>
             </FileCard>
         );
