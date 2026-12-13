@@ -59,17 +59,34 @@ async function post<T>(name: string, body: Record<string, unknown>, session?: Se
 
 export type GameOption = { id: string; title: string };
 export type GameQuestion = { i: number; clues: string[]; options: GameOption[] };
-export type GameRound = { round: string; played: boolean; films: GameQuestion[] };
+// السيرفر بيرد نتيجة عادية مش استثناء: {ok:false, reason}. الأسباب اللي بتيجي
+// من الحراس: bad_code / too_many / locked / slow، ومن الحالة: closed / played.
+export type GameFail = { ok: false; reason: string };
+export type GameRound = { ok: true; round: string; played: boolean; films: GameQuestion[] };
 export type GameAnswer = { i: number; pick: string; clue: number };
-export type GameResult = { score: number; rank: number; of: number; nickname: string };
+export type GameResult = { ok: true; score: number; rank: number; of: number; nickname: string };
 export type BoardRow = { nickname: string; score: number };
 
-export function gameQuestions(shopId: string, code: string): Promise<GameRound | GameError> {
-    return post<GameRound>('game_questions', { p_shop: shopId, p_code: code });
+export function gameQuestions(shopId: string, code: string): Promise<GameRound | GameFail | GameError> {
+    return post<GameRound | GameFail>('game_questions', { p_shop: shopId, p_code: code });
 }
 
-export function gameSubmit(shopId: string, code: string, nickname: string, answers: GameAnswer[]): Promise<GameResult | GameError> {
-    return post<GameResult>('game_submit', { p_shop: shopId, p_code: code, p_nickname: nickname, p_answers: answers });
+// السبب اللي رجع من السيرفر، بالكلام اللي بيتقال للعميل.
+export const FAIL_TEXT: Record<string, string> = {
+    bad_code: 'الكود ده مش عميل في المحل.',
+    too_many: 'محاولات كتير في وقت قصير. استنى دقيقة وجرب تاني.',
+    locked: 'الكود ده مقفول ربع ساعة بعد محاولات غلط.',
+    slow: 'استنى شوية بين المحاولات.',
+    no_round: 'مفيش جولة النهاردة.',
+    bad_answers: 'الإجابات مش مفهومة.',
+};
+
+export function isGameFail(value: unknown): value is GameFail {
+    return Boolean(value) && typeof value === 'object' && (value as { ok?: unknown }).ok === false;
+}
+
+export function gameSubmit(shopId: string, code: string, nickname: string, answers: GameAnswer[]): Promise<GameResult | GameFail | GameError> {
+    return post<GameResult | GameFail>('game_submit', { p_shop: shopId, p_code: code, p_nickname: nickname, p_answers: answers });
 }
 
 export function gameBoard(shopId: string, period: 'today' | 'week' = 'today'): Promise<BoardRow[] | GameError> {

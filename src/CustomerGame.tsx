@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Btn, Panel } from './ui';
-import { gameBoard, gameQuestions, gameSubmit, isClosed, isGameError, isNotOpenYet } from './lib/gameServer';
+import { FAIL_TEXT, gameBoard, gameQuestions, gameSubmit, isGameError, isGameFail, isNotOpenYet } from './lib/gameServer';
 import type { BoardRow, GameAnswer, GameRound, GameResult } from './lib/gameServer';
 
 // منافسة العملاء على تخمين الأفلام، من كارت العميل.
@@ -34,9 +34,24 @@ export function CustomerGame({ shopId, code, customerName }: { shopId: string; c
             if (!alive) return;
             if (isGameError(data)) {
                 // الدوال لسه مش على المشروع: الباب مقفول، مش المحل فاضي.
-                const shut = isNotOpenYet(data) || isClosed(data);
+                const shut = isNotOpenYet(data);
                 setStage(shut ? 'closed' : 'error');
                 setMessage(shut ? '' : data.error);
+                return;
+            }
+            if (isGameFail(data)) {
+                // السيرفر ردّ نتيجة عادية: مقفولة (الشاشة تختفي)، لعبت خلاص،
+                // أو واحد من الحراس (كود غلط، محاولات كتير، قفل، تبطيء).
+                if (data.reason === 'closed') {
+                    setStage('closed');
+                    return;
+                }
+                if (data.reason === 'played') {
+                    setStage('played');
+                    return;
+                }
+                setStage('error');
+                setMessage(FAIL_TEXT[data.reason] || 'مش قادر أفتح اللعبة دلوقتي.');
                 return;
             }
             setRound(data);
@@ -75,6 +90,15 @@ export function CustomerGame({ shopId, code, customerName }: { shopId: string; c
         setSending(false);
         if (isGameError(answer)) {
             setMessage(answer.error);
+            setStage('error');
+            return;
+        }
+        if (isGameFail(answer)) {
+            if (answer.reason === 'played') {
+                setStage('played');
+                return;
+            }
+            setMessage(FAIL_TEXT[answer.reason] || 'مش قادر أسجّل النتيجة دلوقتي.');
             setStage('error');
             return;
         }
