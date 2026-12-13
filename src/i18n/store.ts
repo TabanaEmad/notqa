@@ -595,6 +595,9 @@ export const STORE_EN: Record<string, string> = {
     'inst.cancel.done': 'This plan is cancelled: nothing is collected on it and it is out of the totals.',
     'inst.cancel.paid_note': 'This plan already has payments. Cancelling leaves them in the cash box as they are and only stops the remaining parts.',
     'inst.cancel.not_wired': 'Cancelling a plan needs a function from the server layer. Tell me and I will wire it.',
+    // The collection's cash movement, and cancelling.
+    'inst.collect.saved_no_cash': 'The collection is on the plan, but the cash movement was not written: {why}',
+    'inst.cancel.ok': 'The plan is cancelled; its remaining parts will not be collected.',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -1172,6 +1175,9 @@ export const STORE_IT: Record<string, string> = {
     'inst.cancel.done': 'Questo piano è annullato: non si incassa e non entra nei totali.',
     'inst.cancel.paid_note': 'Questo piano ha già dei pagamenti. Annullarlo li lascia in cassa come sono e ferma solo le rate restanti.',
     'inst.cancel.not_wired': 'Annullare un piano richiede una funzione dal livello server. Dimmi e la collego.',
+    // The collection's cash movement, and cancelling.
+    'inst.collect.saved_no_cash': 'L\'incasso è sul piano, ma il movimento di cassa non è stato scritto: {why}',
+    'inst.cancel.ok': 'Il piano è annullato; le rate restanti non si incassano.',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows

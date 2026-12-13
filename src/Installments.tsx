@@ -12,7 +12,7 @@ import { addMonths, daysBetween, installmentLink, partStatus, planStatusOf, sche
 import { todayKey } from './lib/model';
 import { storedSession } from './lib/supabase';
 import { linkedShop } from './lib/sync';
-import { createInstallment, deferPart, listInstallments, payInstallment } from './lib/installmentsApi';
+import { cancelInstallment, createInstallment, deferPart, listInstallments, payInstallment } from './lib/installmentsApi';
 import type { PlansRead } from './lib/installmentsApi';
 import { arabicError } from './instErrors';
 import { ReportBar } from './ReportBar';
@@ -175,7 +175,12 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
             ? async (input) => {
                   const out = await payInstallment(source.session as NonNullable<typeof source.session>, { id: newId(), partId: input.part.id, amount: input.amount, method: input.method, note: input.note });
                   if ('error' in out) return { ok: false, text: arabicError(out.error) };
+                  // The money that came in lands in the device's cash book too, so
+                  // the treasury screen shows it now, not on the next sync. The id
+                  // comes from the server payment, so a retry never counts twice.
+                  const mirrored = store.mirrorInstallmentCash({ ...out.payment, customerName: input.plan.customerName });
                   await source.reload();
+                  if (!mirrored.ok) return { ok: true, text: sw('inst.collect.saved_no_cash', 'التحصيل اتسجل على العقد، بس الحركة ماتكتبتش في دفتر الخزينة: {why}', { why: mirrored.text }) };
                   return { ok: true, text: sw('inst.collect.saved', 'التحصيل اتسجل، والحركة اتكتبت في الخزينة.') };
               }
             : undefined);
@@ -189,6 +194,15 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
                   return { ok: true, text: sw('inst.postpone.saved', 'القسط اتأجّل.') };
               }
             : undefined);
+    const cancelFn = source.session
+        ? async (plan: InstallmentPlan): Promise<Result> => {
+              const serverId = (plan as InstallmentPlan & { serverId?: string }).serverId || plan.id;
+              const out = await cancelInstallment(source.session as NonNullable<typeof source.session>, serverId);
+              if ('error' in out) return { ok: false, text: arabicError(out.error) };
+              await source.reload();
+              return { ok: true, text: sw('inst.cancel.ok', 'العقد اتلغى، وباقي أقساطه مش هتتحصل.') };
+          }
+        : undefined;
     const createFn: InstallmentsProps['onCreate'] =
         onCreate ||
         (source.session && source.shopId
@@ -433,7 +447,7 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
                 ) : null}
             </Panel>
 
-            {open ? <ContractCard row={open} today={today} payments={payments} cardNote={cardNote} onNote={setCardNote} onClose={() => setOpenId(null)} onCollect={openCollect} onPostpone={(part) => { setPostponing({ planId: open.plan.id, partId: part.id }); setNewDay(addMonths(part.dueOn, Math.max(1, open.plan.everyMonths))); setResult(null); }} onReceipt={() => setReceiptId(open.plan.id)} store={store} /> : null}
+            {open ? <ContractCard row={open} today={today} payments={payments} cardNote={cardNote} onNote={setCardNote} onClose={() => setOpenId(null)} onCollect={openCollect} onPostpone={(part) => { setPostponing({ planId: open.plan.id, partId: part.id }); setNewDay(addMonths(part.dueOn, Math.max(1, open.plan.everyMonths))); setResult(null); }} onReceipt={() => setReceiptId(open.plan.id)} store={store} onCancelPlan={cancelFn} /> : null}
 
             {collectRow && collectPart ? (
                 <Panel
@@ -627,7 +641,7 @@ function ContractCard({
                                 return;
                             }
                             if (!onCancelPlan) {
-                                setCancelNote({ ok: false, text: sw('inst.cancel.not_wired', 'إلغاء العقد محتاج دالة من طبقة السيرفر. قوللي وأنا أوصّلها.') });
+                                setCancelNote({ ok: false, text: sw('inst.cancel.not_wired', 'إلغاء العقد محتاج جلسة سيرفر.') });
                                 return;
                             }
                             void Promise.resolve(onCancelPlan(plan)).then((out) => {
