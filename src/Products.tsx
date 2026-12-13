@@ -21,7 +21,7 @@ import type { Store } from './store';
 // knows nothing about it, and that is on purpose: a product published on one
 // device has to be the product a customer sees on their phone.
 export function Products({ store }: { store: Store }) {
-    const { lang, money, num } = useLang();
+    const { lang, money, num, plural } = useLang();
     const t = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
 
     const [session, setSession] = useState<ServerSession | null>(null);
@@ -317,7 +317,11 @@ export function Products({ store }: { store: Store }) {
                 </Panel>
             ) : null}
 
-            <Panel title={t('store.products', 'المنتجات')} sub={products === null ? t('products.loading', 'بيقرا المنتجات…') : t('products.count', '{count} منتج', { count: list.length })}>
+            <Panel title={t('store.products', 'المنتجات')} sub={
+                    products === null
+                        ? t('products.loading', 'بيقرا المنتجات…')
+                        : `${num(list.length)} ${plural(list.length, { ar: ['منتج', 'منتجين', 'منتجات'], en: ['product', 'products'], it: ['prodotto', 'prodotti'] })}`
+                }>
                 {products === null ? (
                     <p className="nq-sub">{t('products.loading', 'بيقرا المنتجات…')}</p>
                 ) : list.length === 0 ? (
