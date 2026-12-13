@@ -256,7 +256,7 @@ export function Suppliers({ store }: { store: Store }) {
                 />
                 {aging.length === 0 ? <p className="nq-sub">{tr('suppliers.aging.empty', 'مفيش موردين لسه.')}</p> : null}
                 <p className="nq-fine">
-                    {tr('suppliers.aging.note', `الإجمالي المتأخر: ${egp(overdueAll)} ج.م من إجمالي ${egp(owedAll)} ج.م، منهم ${egp(overdueOld)} ج.م فاتوا 30 يوم. الدفعة بتتخصم من أقدم فاتورة الأول.`, { late: egp(overdueAll), total: egp(owedAll), old: egp(overdueOld) })}
+                    {tr('suppliers.aging.note', `الإجمالي المتأخر: ${egp(overdueAll)} ج.م من إجمالي ${egp(owedAll)} ج.م، منهم ${egp(overdueOld)} ج.م فاتوا ${num(30)} يوم. الدفعة بتتخصم من أقدم فاتورة الأول.`, { late: egp(overdueAll), total: egp(owedAll), old: egp(overdueOld) })}
                 </p>
             </Panel>
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { num } from './lib/i18n';
 
 export type Result = { ok: boolean; text: string; ref?: string };
 
@@ -12,10 +13,12 @@ export function Panel({ title, sub, children, tone }: { title?: string; sub?: st
     );
 }
 
+// العدّاد بيطبع بأرقام الصفحة زي أي رقم تاني: عربي-هندي في العربي، لاتيني
+// في الإنجليزي والإيطالي. النصوص اللي جاهزة (زي المبالغ) بتفضل زي ما هي.
 export function Kpi({ value, label }: { value: string | number; label: string }) {
     return (
         <div className="nq-kpi">
-            <b>{value}</b>
+            <b>{typeof value === 'number' ? num(value) : value}</b>
             <span>{label}</span>
         </div>
     );

@@ -93,7 +93,7 @@ export function Shifts({ store }: { store: Store }) {
                 <Panel title={tr('shifts.close.title', 'تقفيل الوردية')} sub={tr('shifts.close.sub', 'الأرقام دي محسوبة من الحركات اللي بين فتح الوردية وقفلها.')}>
                     <Table
                         head={[tr('shifts.table.method', 'طريقة الدفع'), tr('shifts.table.count', 'عدد الفواتير'), tr('shifts.table.amount', 'المبلغ')]}
-                        rows={rows.byMethod.map((row) => [payLabel(row.method), String(row.count), `${egp(row.total)} ${tr('labels.money.unit', 'ج.م')}`])}
+                        rows={rows.byMethod.map((row) => [payLabel(row.method), num(row.count), `${egp(row.total)} ${tr('labels.money.unit', 'ج.م')}`])}
                     />
                     <ul className="nq-list">
                         <li><span>{tr('shifts.row.float', 'فكة أول الوردية')}</span><b>{egp(selected.openingFloat)} {tr('labels.money.unit', 'ج.م')}</b></li>
@@ -139,7 +139,7 @@ export function Shifts({ store }: { store: Store }) {
                     </ul>
                     <Table
                         head={[tr('shifts.sheet.head_method', 'طريقة الدفع'), tr('shifts.sheet.head_invoices', 'فواتير'), tr('shifts.sheet.head_amount', 'المبلغ (ج.م)')]}
-                        rows={rows.byMethod.map((row) => [payLabel(row.method), String(row.count), egp(row.total)])}
+                        rows={rows.byMethod.map((row) => [payLabel(row.method), num(row.count), egp(row.total)])}
                     />
                     <Table
                         head={[tr('shifts.sheet.head_line', 'البند'), tr('shifts.sheet.head_amount', 'المبلغ (ج.م)')]}
@@ -177,7 +177,7 @@ export function Shifts({ store }: { store: Store }) {
                 <Panel title={tr('shifts.open.title', 'الوردية المفتوحة')} sub={tr('shifts.open.sub', `فتحها ${current.openedBy} الساعة ${timeText(current.openedAt)} بفكة ${egp(current.openingFloat)} ج.م.`, { name: current.openedBy, time: timeText(current.openedAt), float: egp(current.openingFloat) })}>
                     <Table
                         head={[tr('shifts.table.method', 'طريقة الدفع'), tr('shifts.table.count', 'فواتير'), tr('shifts.table.amount', 'المبلغ')]}
-                        rows={totals.byMethod.map((row) => [payLabel(row.method), String(row.count), `${egp(row.total)} ${tr('labels.money.unit', 'ج.م')}`])}
+                        rows={totals.byMethod.map((row) => [payLabel(row.method), num(row.count), `${egp(row.total)} ${tr('labels.money.unit', 'ج.م')}`])}
                     />
                     <ul className="nq-list">
                         <li><span>{tr('shifts.row.cash_in', 'كاش داخل الوردية')}</span><b>{egp(totals.cashIn)} {tr('labels.money.unit', 'ج.م')}</b></li>
