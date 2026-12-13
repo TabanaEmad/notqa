@@ -86,7 +86,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 title: t('dash.alerts.supplier_late', `مستحق لموردين متأخر ${money(overdue)}`, { amount: money(overdue) }),
                 detail:
                     overdueOld > 0.01
-                        ? t('dash.alerts.supplier_late_old', `${aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ')} — منهم ${money(overdueOld)} فاتوا 30 يوم`, { names: aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · '), amount: money(overdueOld) })
+                        ? t('dash.alerts.supplier_late_old', `${aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ')} — منهم ${money(overdueOld)} فاتوا ${num(30)} يوم`, { names: aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · '), amount: money(overdueOld) })
                         : t('dash.alerts.supplier_late_new', `${aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ')} — كلهم متأخرين أقل من ${num(30)} يوم`, { names: aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ') }),
                 group: 'money',
                 sub: 'suppliers',

@@ -214,11 +214,16 @@ export function WhatsAppPreview({ store, customer }: { store: Store; customer: C
     );
 }
 
-export function lastVisitText(store: Store, customer: Customer): string {
+// One line about the last visit, in the interface language when a translator is
+// passed in. Screens that render inside the language provider pass theirs; the
+// printed card keeps the Arabic default, because the customer reads Arabic.
+export function lastVisitText(store: Store, customer: Customer, tr?: (key: string, arabic: string, values?: Record<string, string | number>) => string, fmt?: (value: number) => string): string {
+    const t = tr || ((_key, arabic) => arabic);
+    const num = fmt || ((value: number) => String(value));
     const mine = store.data.ledger.filter((entry) => entry.customerId === customer.id);
-    if (mine.length === 0) return 'مفيش زيارات';
+    if (mine.length === 0) return t('labels.visit.none', 'مفيش زيارات');
     const days = daysSince(mine[0].at);
-    if (days === 0) return 'زيارة النهاردة';
-    if (days === 1) return 'زيارة إمبارح';
-    return `آخر زيارة من ${days} يوم`;
+    if (days === 0) return t('labels.visit.today', 'زيارة النهاردة');
+    if (days === 1) return t('labels.visit.yesterday', 'زيارة إمبارح');
+    return t('labels.visit.ago', `آخر زيارة من ${num(days)} يوم`, { days: num(days) });
 }

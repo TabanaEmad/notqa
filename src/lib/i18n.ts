@@ -65,6 +65,10 @@ export function translate(lang: Lang, key: string, arabic: string, values?: Reco
     if (lang === 'ar') return fill(arabic, values);
     const dict = cache[lang];
     const text = dict && dict[key] ? dict[key] : arabic;
+    // A raw key on the screen («app.storage_saved») is worse than the Arabic
+    // sentence: it tells the reader nothing. If a caller passed the key as its
+    // own fallback, the screen gets the last-resort line instead.
+    if (/^[a-zA-Z][\w]*\.[\w.]+$/.test(text)) return fill(arabic === text ? '' : arabic, values);
     return fill(text, values);
 }
 

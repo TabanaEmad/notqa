@@ -11,6 +11,7 @@ import { CountUp } from './motion';
 import { printReport } from './lib/report';
 import { invoiceDoc } from './lib/docs';
 import { NoteLines } from './Notes';
+import { useLang } from './lib/lang';
 
 type Line = { key: string; itemId?: string; name: string; qty: number; price: number };
 
@@ -21,6 +22,29 @@ function newLine(name: string, price: number, itemId?: string): Line {
 }
 
 export function Cashier({ store, initialId, onDraft }: { store: Store; initialId?: string | null; onDraft?: (draft: { count: number; total: number } | null) => void }) {
+    const { t, money, num, day: dayText, time: timeText } = useLang();
+    // Points and stamps are counted by name in Arabic and by number elsewhere, so
+    // the screen asks the dictionary rather than the Arabic-only helper.
+    const pointsText = (n: number) =>
+        n === 0
+            ? t('labels.points.zero', 'من غير نقاط')
+            : n === 1
+              ? t('labels.points.one', 'نقطة واحدة')
+              : n === 2
+                ? t('labels.points.two', 'نقطتين')
+                : n <= 10
+                  ? t('labels.points.few', `${num(n)} نقاط`, { count: num(n) })
+                  : t('labels.points.many', `${num(n)} نقطة`, { count: num(n) });
+    const stampsText = (n: number) =>
+        n === 0
+            ? t('labels.stamps.zero', 'من غير أختام')
+            : n === 1
+              ? t('labels.stamps.one', 'ختم واحد')
+              : n === 2
+                ? t('labels.stamps.two', 'ختمين')
+                : n <= 10
+                  ? t('labels.stamps.few', `${num(n)} أختام`, { count: num(n) })
+                  : t('labels.stamps.many', `${num(n)} ختم`, { count: num(n) });
     const { shop } = store.data;
     const canCost = store.can('stock.cost');
 
@@ -176,14 +200,17 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
 
         return (
             <>
-                <Panel title="الباقي" sub={paid ? `فاتورة ${invoiceLabel(paid)} · ${paid.customerName || 'زائر'}` : 'فاتورة اتسجلت.'}>
+                <Panel
+                    title={t('cashier.change.title', 'الباقي')}
+                    sub={paid ? t('cashier.change.sub_invoice', `فاتورة ${invoiceLabel(paid)} · ${paid.customerName || 'زائر'}`, { invoice: invoiceLabel(paid), customer: paid.customerName || t('cashier.who.guest', 'زائر من غير كارت') }) : t('cashier.change.sub_saved', 'فاتورة اتسجلت.')}
+                >
                     <div className="nq-change">
                         <div className="nq-change-line">
-                            <span>المطلوب</span>
-                            <b>{egp(due)} ج.م</b>
+                            <span>{t('cashier.change.due', 'المطلوب')}</span>
+                            <b>{money(due)}</b>
                         </div>
                         <Field
-                            label="المستلم من العميل (ج.م)"
+                            label={t('cashier.change.received', 'المستلم من العميل (ج.م)')}
                             value={change.received}
                             onChange={(value) => setChange({ ...change, received: value })}
                             inputMode="decimal"
@@ -207,15 +234,15 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                                 ))}
                         </div>
                         <div className={enough ? 'nq-change-big' : 'nq-change-big is-short'}>
-                            <span>{enough ? 'الباقي للعميل' : 'ناقص'}</span>
+                            <span>{enough ? t('cashier.change.back', 'الباقي للعميل') : t('cashier.change.short', 'ناقص')}</span>
                             <b>
-                                <CountUp value={Math.abs(back)} ms={200} format={(value) => egp(Math.round(value))} />
-                                <i>ج.م</i>
+                                <CountUp value={Math.abs(back)} ms={200} format={(value) => num(Math.round(value))} />
+                                <i>{t('labels.money.unit', 'ج.م')}</i>
                             </b>
                         </div>
                         {freshBalance ? (
                             <p className="nq-fine">
-                                رصيده بقى {pointsLabel(freshBalance.points)} و{stampsLabel(freshBalance.stamps)}.
+                                {t('cashier.change.balance_after', `رصيده بقى ${pointsText(freshBalance.points)} و${stampsText(freshBalance.stamps)}.`, { points: pointsText(freshBalance.points), stamps: stampsText(freshBalance.stamps) })}
                             </p>
                         ) : null}
                     </div>
@@ -228,11 +255,11 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                                 setGuest(false);
                             }}
                         >
-                            تم
+                            {t('cashier.change.done', 'تم')}
                         </Btn>
                         {paid ? (
                             <Btn kind="ghost" onClick={() => printReport(invoiceDoc(store, paid))}>
-                                اطبع الإيصال
+                                {t('cashier.change.print', 'اطبع الإيصال')}
                             </Btn>
                         ) : null}
                     </div>
@@ -246,8 +273,17 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
     if (!customer && !guest) {
         return (
             <>
-                <Panel title="الكاشير" sub="امسح كارت العميل بكاميرا الموبايل، أو دوّر بالاسم أو بآخر 4 أرقام من موبايله أو بكود العميل. لو العميل مش معاه كارت، سجّل الفاتورة كزائر.">
-                    <Field label="بحث عن عميل" value={query} onChange={setQuery} placeholder="اسم، آخر 4 أرقام، أو كود" inputMode="text" />
+                <Panel
+                    title={t('cashier.pick.title', 'الكاشير')}
+                    sub={t('cashier.pick.sub', 'امسح كارت العميل بكاميرا الموبايل، أو دوّر بالاسم أو بآخر 4 أرقام من موبايله أو بكود العميل. لو العميل مش معاه كارت، سجّل الفاتورة كزائر.')}
+                >
+                    <Field
+                        label={t('cashier.pick.search', 'بحث عن عميل')}
+                        value={query}
+                        onChange={setQuery}
+                        placeholder={t('cashier.pick.search_placeholder', 'اسم، آخر 4 أرقام، أو كود')}
+                        inputMode="text"
+                    />
                     <ul className="nq-pick">
                         {matches.map((item) => {
                             const bal = store.balance(item.id);
@@ -256,15 +292,17 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                                     <button type="button" className="nq-pick-row" onClick={() => pick(item.id)}>
                                         <span>
                                             <b>{item.name}</b>
-                                            <i>{item.phone.slice(-4)} · {item.code} · {lastVisitText(store, item)}</i>
+                                            <i>{item.phone.slice(-4)} · {item.code} · {lastVisitText(store, item, t, num)}</i>
                                         </span>
-                                        <span className="nq-pick-bal">{pointsLabel(bal.points)} · {stampsLabel(bal.stamps)}</span>
+                                        <span className="nq-pick-bal">
+                                            {pointsText(bal.points)} · {stampsText(bal.stamps)}
+                                        </span>
                                     </button>
                                 </li>
                             );
                         })}
                     </ul>
-                    {matches.length === 0 ? <p className="nq-sub">مفيش عميل بالاسم ده. سجّله من هنا في نفس الشاشة، أو سجّل الفاتورة كزائر.</p> : null}
+                    {matches.length === 0 ? <p className="nq-sub">{t('cashier.pick.not_found', 'مفيش عميل بالاسم ده. سجّله من هنا في نفس الشاشة، أو سجّل الفاتورة كزائر.')}</p> : null}
 
                     <div className="nq-act nq-act-row">
                         <Btn
@@ -275,27 +313,33 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                                 resetSale();
                             }}
                         >
-                            فاتورة زائر من غير كارت
+                            {t('cashier.pick.guest', 'فاتورة زائر من غير كارت')}
                         </Btn>
                     </div>
-                    <p className="nq-fine">فاتورة الزائر بتتسجل في الخزينة والمخزون زي أي فاتورة، بس مش بتاخد نقاط ولا أختام.</p>
+                    <p className="nq-fine">{t('cashier.pick.guest_note', 'فاتورة الزائر بتتسجل في الخزينة والمخزون زي أي فاتورة، بس مش بتاخد نقاط ولا أختام.')}</p>
                 </Panel>
 
-                <Panel title="عميل جديد" sub="الاسم والموبايل بس، وتاريخ الميلاد لو حبيت — بيفتحلك قايمة أعياد الميلاد بعد كده.">
-                    <Field label="الاسم" value={quickName} onChange={setQuickName} placeholder="مثال: منى حسن" />
-                    <Field label="الموبايل" value={quickPhone} onChange={setQuickPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" />
-                    <Field label="تاريخ الميلاد (اختياري)" value={quickBirthday} onChange={setQuickBirthday} placeholder="14-03" hint="يوم-شهر، أو 1997-03-14 لو عايز السن." />
+                <Panel title={t('cashier.new.title', 'عميل جديد')} sub={t('cashier.new.sub', 'الاسم والموبايل بس، وتاريخ الميلاد لو حبيت — بيفتحلك قايمة أعياد الميلاد بعد كده.')}>
+                    <Field label={t('cashier.new.name', 'الاسم')} value={quickName} onChange={setQuickName} placeholder={t('cashier.new.name_placeholder', 'مثال: منى حسن')} />
+                    <Field label={t('cashier.new.phone', 'الموبايل')} value={quickPhone} onChange={setQuickPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" />
+                    <Field
+                        label={t('cashier.new.birthday', 'تاريخ الميلاد (اختياري)')}
+                        value={quickBirthday}
+                        onChange={setQuickBirthday}
+                        placeholder={t('cashier.new.birthday_placeholder', '14-03')}
+                        hint={t('cashier.new.birthday_hint', 'يوم-شهر، أو 1997-03-14 لو عايز السن.')}
+                    />
                     <div className="nq-act">
-                        <Btn kind="ghost" onClick={quickAdd} disabled={!quickName.trim() || !quickPhone.trim()}>سجّله وابدأ الفاتورة</Btn>
+                        <Btn kind="ghost" onClick={quickAdd} disabled={!quickName.trim() || !quickPhone.trim()}>{t('cashier.new.submit', 'سجّله وابدأ الفاتورة')}</Btn>
                     </div>
                     <Note result={quickResult} />
-                    <p className="nq-fine">التسجيل بياخد 10 ثواني. الموافقة على رسايل واتساب بتتسجل معاه، وتقدر تلغيها من ملف العميل.</p>
+                    <p className="nq-fine">{t('cashier.new.note', 'التسجيل بياخد 10 ثواني. الموافقة على رسايل واتساب بتتسجل معاه، وتقدر تلغيها من ملف العميل.')}</p>
                 </Panel>
             </>
         );
     }
 
-    const who = customer ? customer.name : 'زائر من غير كارت';
+    const who = customer ? customer.name : t('cashier.who.guest', 'زائر من غير كارت');
 
     return (
         <>
@@ -303,7 +347,13 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                 <div>
                     <p className="nq-name">{who}</p>
                     <p className="nq-sub">
-                        {customer ? `${customer.phone} · كود ${customer.code} · ${lastVisitText(store, customer)}` : 'فاتورة من غير كارت: مفيش نقاط ولا أختام'}
+                        {customer
+                            ? t('cashier.customer_line', `${customer.phone} · كود ${customer.code} · ${lastVisitText(store, customer, t, num)}`, {
+                                  phone: customer.phone,
+                                  code: customer.code,
+                                  last: lastVisitText(store, customer, t, num),
+                              })
+                            : t('cashier.who.guest_note', 'فاتورة من غير كارت: مفيش نقاط ولا أختام')}
                     </p>
                     {/* The note about this customer, where the cashier meets them. */}
                     {customer ? <NoteLines store={store} target="customer" ref={customer.id} name={customer.name} /> : null}
@@ -319,15 +369,21 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                         setRedeemResult(null);
                     }}
                 >
-                    غيّر العميل
+                    {t('cashier.who.change', 'غيّر العميل')}
                 </Btn>
             </div>
 
             {customer ? (
-                <div className="nq-switch nq-switch-three" role="tablist" aria-label="شاشة الكاشير">
-                    <button type="button" role="tab" aria-selected={view === 'invoice'} className={view === 'invoice' ? 'is-on' : ''} onClick={() => setView('invoice')}>فاتورة</button>
-                    <button type="button" role="tab" aria-selected={view === 'card'} className={view === 'card' ? 'is-on' : ''} onClick={() => setView('card')}>كارت العميل</button>
-                    <button type="button" role="tab" aria-selected={view === 'print'} className={view === 'print' ? 'is-on' : ''} onClick={() => setView('print')}>كارت للطباعة</button>
+                <div className="nq-switch nq-switch-three" role="tablist" aria-label={t('cashier.tabs.label', 'شاشة الكاشير')}>
+                    <button type="button" role="tab" aria-selected={view === 'invoice'} className={view === 'invoice' ? 'is-on' : ''} onClick={() => setView('invoice')}>
+                        {t('cashier.tab.invoice', 'فاتورة')}
+                    </button>
+                    <button type="button" role="tab" aria-selected={view === 'card'} className={view === 'card' ? 'is-on' : ''} onClick={() => setView('card')}>
+                        {t('cashier.tab.card', 'كارت العميل')}
+                    </button>
+                    <button type="button" role="tab" aria-selected={view === 'print'} className={view === 'print' ? 'is-on' : ''} onClick={() => setView('print')}>
+                        {t('cashier.tab.print', 'كارت للطباعة')}
+                    </button>
                 </div>
             ) : null}
 
@@ -335,41 +391,50 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                 <>
                     {invoice ? (
                         <Panel
-                            title={`إيصال ${invoiceLabel(invoice)}`}
-                            sub={`${formatTime(invoice.at)} · ${PAY_LABEL[invoice.method]} · الكاشير ${invoice.by}${invoice.voidedAt ? ' · ملغية' : ''}`}
+                            title={t('cashier.receipt.title', `إيصال ${invoiceLabel(invoice)}`, { invoice: invoiceLabel(invoice) })}
+                            sub={t('cashier.receipt.sub', `${timeText(invoice.at)} · ${t(`labels.pay.${invoice.method}`, PAY_LABEL[invoice.method])} · الكاشير ${invoice.by}`, {
+                                time: timeText(invoice.at),
+                                method: t(`labels.pay.${invoice.method}`, PAY_LABEL[invoice.method]),
+                                cashier: invoice.by,
+                            }) + (invoice.voidedAt ? ` · ${t('cashier.receipt.voided_tag', 'ملغية')}` : '')}
                         >
                             <Table
-                                head={['الصنف', 'الكمية', 'السعر', 'الإجمالي']}
-                                rows={invoice.lines.map((line) => [line.name, String(line.qty), egp(line.price), egp(line.qty * line.price)])}
+                                head={[t('cashier.table.item', 'الصنف'), t('cashier.table.qty', 'الكمية'), t('cashier.table.price', 'السعر'), t('cashier.table.total', 'الإجمالي')]}
+                                rows={invoice.lines.map((line) => [line.name, num(line.qty), money(line.price), money(line.qty * line.price)])}
                             />
                             <ul className="nq-list">
-                                <li><span>المجموع</span><b>{egp(invoice.subtotal)} ج.م</b></li>
-                                {invoice.discount > 0 ? <li><span>خصم</span><b>−{egp(invoice.discount)} ج.م</b></li> : null}
-                                <li><span>الإجمالي المدفوع</span><b>{egp(invoice.total)} ج.م</b></li>
-                                <li><span>طريقة الدفع</span><b>{PAY_LABEL[invoice.method]}</b></li>
+                                <li><span>{t('cashier.sum.subtotal', 'المجموع')}</span><b>{money(invoice.subtotal)}</b></li>
+                                {invoice.discount > 0 ? <li><span>{t('cashier.sum.discount', 'خصم')}</span><b>−{money(invoice.discount)}</b></li> : null}
+                                <li><span>{t('cashier.sum.paid_total', 'الإجمالي المدفوع')}</span><b>{money(invoice.total)}</b></li>
+                                <li><span>{t('cashier.sum.method', 'طريقة الدفع')}</span><b>{t(`labels.pay.${invoice.method}`, PAY_LABEL[invoice.method])}</b></li>
                             </ul>
                             <div className="nq-act nq-act-row">
-                                <CopyButton text={invoiceText(invoice, shop.name, shop.invoiceFooter || '', customer ? customer.code : undefined)} label="انسخ الإيصال" />
-                                <Btn kind="ghost" small onClick={resetSale}>فاتورة جديدة</Btn>
+                                <CopyButton text={invoiceText(invoice, shop.name, shop.invoiceFooter || '', customer ? customer.code : undefined)} label={t('cashier.receipt.copy', 'انسخ الإيصال')} />
+                                <Btn kind="ghost" small onClick={resetSale}>{t('cashier.receipt.new', 'فاتورة جديدة')}</Btn>
                             </div>
                             {invoice.voidedAt ? (
-                                <p className="nq-note is-err">الفاتورة دي اتلغت: {invoice.voidReason}</p>
+                                <p className="nq-note is-err">{t('cashier.void.was_voided', `الفاتورة دي اتلغت: ${invoice.voidReason}`, { reason: invoice.voidReason })}</p>
                             ) : (
                                 <>
                                     <div className="nq-act nq-act-row">
-                                        <Btn kind="ghost" small onClick={() => setShowVoid(!showVoid)}>{showVoid ? 'اقفل الإلغاء' : 'إلغاء الفاتورة'}</Btn>
+                                        <Btn kind="ghost" small onClick={() => setShowVoid(!showVoid)}>
+                                            {showVoid ? t('cashier.void.close', 'اقفل الإلغاء') : t('cashier.void.open', 'إلغاء الفاتورة')}
+                                        </Btn>
                                     </div>
                                     {showVoid ? (
                                         <div className="nq-quick">
-                                            <Field label="سبب الإلغاء" value={voidReason} onChange={setVoidReason} placeholder="العميل رجع البضاعة" />
+                                            <Field
+                                                label={t('cashier.void.reason', 'سبب الإلغاء')}
+                                                value={voidReason}
+                                                onChange={setVoidReason}
+                                                placeholder={t('cashier.void.reason_placeholder', 'العميل رجع البضاعة')}
+                                            />
                                             <div className="nq-act">
                                                 <Btn onClick={() => setVoidResult(store.voidInvoice(invoice.id, voidReason))} disabled={!voidReason.trim()}>
-                                                    أيوه، الغِ الفاتورة
+                                                    {t('cashier.void.confirm', 'أيوه، الغِ الفاتورة')}
                                                 </Btn>
                                             </div>
-                                            <p className="nq-fine">
-                                                الإلغاء بيرجّع النقاط والأختام، وبيكتب حركة عكسية في الخزينة، وبيرجّع البضاعة للمخزون. الفاتورة والأصل بيفضلوا مكتوبين.
-                                            </p>
+                                            <p className="nq-fine">{t('cashier.void.note', 'الإلغاء بيرجّع النقاط والأختام، وبيكتب حركة عكسية في الخزينة، وبيرجّع البضاعة للمخزون. الفاتورة والأصل بيفضلوا مكتوبين.')}</p>
                                             <Note result={voidResult} />
                                         </div>
                                     ) : null}
@@ -378,22 +443,36 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                         </Panel>
                     ) : null}
 
-                    <Panel title="فاتورة جديدة" sub={`نقطة لكل ${shop.pointsPerEgp} جنيه، وختم لكل زيارة ${shop.stampMinEgp} جنيه أو أكتر.`}>
-                        <Field label="دوّر على صنف في المخزون" value={itemQuery} onChange={setItemQuery} placeholder="اسم الصنف أو الكود" />
+                    <Panel
+                        title={t('cashier.new_invoice.title', 'فاتورة جديدة')}
+                        sub={t('cashier.new_invoice.sub', `نقطة لكل ${num(shop.pointsPerEgp)} جنيه، وختم لكل زيارة ${num(shop.stampMinEgp)} جنيه أو أكتر.`, {
+                            per: num(shop.pointsPerEgp),
+                            min: num(shop.stampMinEgp),
+                        })}
+                    >
+                        <Field
+                            label={t('cashier.find_item', 'دوّر على صنف في المخزون')}
+                            value={itemQuery}
+                            onChange={setItemQuery}
+                            placeholder={t('cashier.find_item_placeholder', 'اسم الصنف أو الكود')}
+                        />
                         <ul className="nq-pick">
                             {itemMatches.map((item) => (
                                 <li key={item.id}>
                                     <button type="button" className="nq-pick-row" onClick={() => addItem(item.id, item.name, item.price)} disabled={item.qty <= 0}>
                                         <span>
                                             <b>{item.name}</b>
-                                            <i>{item.sku || 'من غير كود'} · {item.qty} متاح{item.shelf ? ` · رف ${item.shelf}` : ''}</i>
+                                            <i>
+                                                {item.sku || t('cashier.item.no_sku', 'من غير كود')} · {t('cashier.item.available', `${num(item.qty)} متاح`, { qty: num(item.qty) })}
+                                                {item.shelf ? ` · ${t('cashier.item.shelf', `رف ${item.shelf}`, { shelf: item.shelf })}` : ''}
+                                            </i>
                                         </span>
-                                        <span className="nq-pick-bal">{egp(item.price)} ج.م</span>
+                                        <span className="nq-pick-bal">{money(item.price)}</span>
                                     </button>
                                 </li>
                             ))}
                         </ul>
-                        {itemMatches.length === 0 ? <p className="nq-sub">مفيش صنف بالاسم ده في المخزون. تقدر تكتبه بإيدك تحت.</p> : null}
+                        {itemMatches.length === 0 ? <p className="nq-sub">{t('cashier.item.none', 'مفيش صنف بالاسم ده في المخزون. تقدر تكتبه بإيدك تحت.')}</p> : null}
 
                         {lines.length > 0 ? (
                             <div className="nq-lines">
@@ -401,98 +480,139 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                                     <div className="nq-line" key={line.key}>
                                         <div className="nq-line-main">
                                             <b>{line.name}</b>
-                                            <i>{line.itemId ? 'من المخزون' : 'بند مكتوب'}</i>
+                                            <i>{line.itemId ? t('cashier.line.from_stock', 'من المخزون') : t('cashier.line.typed', 'بند مكتوب')}</i>
                                         </div>
                                         <div className="nq-line-qty">
-                                            <button type="button" aria-label="قلل الكمية" onClick={() => step(line.key, -1)}>−</button>
-                                            <span>{line.qty}</span>
-                                            <button type="button" aria-label="زود الكمية" onClick={() => step(line.key, 1)}>+</button>
+                                            <button type="button" aria-label={t('cashier.line.decrease', 'قلل الكمية')} onClick={() => step(line.key, -1)}>−</button>
+                                            <span>{num(line.qty)}</span>
+                                            <button type="button" aria-label={t('cashier.line.increase', 'زود الكمية')} onClick={() => step(line.key, 1)}>+</button>
                                         </div>
                                         <label className="nq-line-price">
-                                            <span>السعر</span>
+                                            <span>{t('cashier.line.price', 'السعر')}</span>
                                             <input value={String(line.price)} inputMode="decimal" onChange={(event) => setPrice(line.key, event.target.value)} />
                                         </label>
-                                        <b className="nq-line-total">{egp(line.qty * line.price)}</b>
+                                        <b className="nq-line-total">{money(line.qty * line.price)}</b>
                                     </div>
                                 ))}
                             </div>
                         ) : (
-                            <p className="nq-sub">الفاتورة فاضية. اضغط على صنف فوق، أو اكتب بند تحت.</p>
+                            <p className="nq-sub">{t('cashier.lines.empty', 'الفاتورة فاضية. اضغط على صنف فوق، أو اكتب بند تحت.')}</p>
                         )}
 
                         <div className="nq-quick">
-                            <p className="nq-label">بند من غير مخزون (خدمة، تركيب، منتج مش مسجل)</p>
-                            <Field label="الاسم" value={customName} onChange={setCustomName} placeholder="تركيب سكرينة" />
-                            <Field label="السعر (ج.م)" value={customPrice} onChange={setCustomPrice} inputMode="decimal" placeholder="50" onEnter={addCustom} />
+                            <p className="nq-label">{t('cashier.custom.label', 'بند من غير مخزون (خدمة، تركيب، منتج مش مسجل)')}</p>
+                            <Field label={t('cashier.custom.name', 'الاسم')} value={customName} onChange={setCustomName} placeholder={t('cashier.custom.name_placeholder', 'تركيب سكرينة')} />
+                            <Field
+                                label={t('cashier.custom.price', 'السعر (ج.م)')}
+                                value={customPrice}
+                                onChange={setCustomPrice}
+                                inputMode="decimal"
+                                placeholder={num(50)}
+                                onEnter={addCustom}
+                            />
                             <div className="nq-act">
-                                <Btn kind="ghost" small onClick={addCustom} disabled={!customName.trim() || !customPrice}>ضيف البند</Btn>
+                                <Btn kind="ghost" small onClick={addCustom} disabled={!customName.trim() || !customPrice}>
+                                    {t('cashier.custom.add', 'ضيف البند')}
+                                </Btn>
                             </div>
                         </div>
 
-                        <Field label="خصم (ج.م)" value={discount} onChange={setDiscount} inputMode="decimal" placeholder="0" hint="الخصم بيقلل الإجمالي، والنقاط بتتحسب على اللي اتدفع بعد الخصم." />
-                        <Field label="ملاحظة على الفاتورة (اختياري)" value={note} onChange={setNote} placeholder="اتفقنا على التركيب بكرة" />
+                        <Field
+                            label={t('cashier.discount', 'خصم (ج.م)')}
+                            value={discount}
+                            onChange={setDiscount}
+                            inputMode="decimal"
+                            placeholder={num(0)}
+                            hint={t('cashier.discount_hint', 'الخصم بيقلل الإجمالي، والنقاط بتتحسب على اللي اتدفع بعد الخصم.')}
+                        />
+                        <Field
+                            label={t('cashier.note', 'ملاحظة على الفاتورة (اختياري)')}
+                            value={note}
+                            onChange={setNote}
+                            placeholder={t('cashier.note_placeholder', 'اتفقنا على التركيب بكرة')}
+                        />
 
-                        <p className="nq-label">طريقة الدفع</p>
-                        <div className="nq-switch nq-switch-three" role="tablist" aria-label="طريقة الدفع">
+                        <p className="nq-label">{t('cashier.method', 'طريقة الدفع')}</p>
+                        <div className="nq-switch nq-switch-three" role="tablist" aria-label={t('cashier.method', 'طريقة الدفع')}>
                             {PAY_KINDS.map((kind) => (
                                 <button key={kind} type="button" role="tab" aria-selected={method === kind} className={method === kind ? 'is-on' : ''} onClick={() => setMethod(kind)}>
-                                    {PAY_LABEL[kind]}
+                                    {t(`labels.pay.${kind}`, PAY_LABEL[kind])}
                                 </button>
                             ))}
                         </div>
 
                         <ul className="nq-list">
-                            <li><span>المجموع</span><b>{egp(totals.subtotal)} ج.م</b></li>
-                            <li><span>الخصم</span><b>−{egp(Math.max(0, totals.subtotal - totals.total))} ج.م</b></li>
+                            <li><span>{t('cashier.sum.subtotal', 'المجموع')}</span><b>{money(totals.subtotal)}</b></li>
+                            <li><span>{t('cashier.sum.discount', 'خصم')}</span><b>−{money(Math.max(0, totals.subtotal - totals.total))}</b></li>
                             <li>
-                                <span>الإجمالي</span>
+                                <span>{t('cashier.sum.total', 'الإجمالي')}</span>
                                 <b>
-                                    <CountUp value={totals.total} ms={400} format={(value) => egp(Math.round(value * 100) / 100)} /> ج.م
+                                    <CountUp value={totals.total} ms={400} format={(value) => num(Math.round(value * 100) / 100)} />
+                                    {' '}
+                                    {t('labels.money.unit', 'ج.م')}
                                 </b>
                             </li>
                             {customer ? (
                                 <>
-                                    <li><span>هياخد</span><b>{pointsLabel(points)} {stamps ? 'وختم' : ''}</b></li>
                                     <li>
-                                        <span>رصيده بعد الفاتورة</span>
-                                        <b>{pointsLabel((balance ? balance.points : 0) + points)} و{stampsLabel((balance ? balance.stamps : 0) + stamps)}</b>
+                                        <span>{t('cashier.sum.earn', 'هياخد')}</span>
+                                        <b>
+                                            {pointsText(points)} {stamps ? t('cashier.sum.stamp', 'وختم') : ''}
+                                        </b>
+                                    </li>
+                                    <li>
+                                        <span>{t('cashier.sum.balance_after', 'رصيده بعد الفاتورة')}</span>
+                                        <b>
+                                            {pointsText((balance ? balance.points : 0) + points)} و
+                                            {stampsText((balance ? balance.stamps : 0) + stamps)}
+                                        </b>
                                     </li>
                                 </>
                             ) : (
-                                <li><span>النقاط</span><b>زائر: مفيش نقاط</b></li>
+                                <li><span>{t('cashier.sum.points', 'النقاط')}</span><b>{t('cashier.sum.guest_points', 'زائر: مفيش نقاط')}</b></li>
                             )}
                         </ul>
 
                         <div className="nq-act">
                             <Btn onClick={submit} disabled={lines.length === 0 || totals.total <= 0}>
-                                {`سجّل الفاتورة (${egp(totals.total)} ج.م)`}
+                                {t('cashier.submit', `سجّل الفاتورة (${money(totals.total)})`, { total: num(totals.total) })}
                             </Btn>
                         </div>
                         <Note result={result} />
-                        <p className="nq-fine">
-                            الفاتورة بتتكتب مرة واحدة: إيصال بتفاصيل الأصناف، وحركة في الخزينة بطريقة الدفع، وحركة في المخزون لكل صنف، ونقاط العميل لو معاه كارت. لو الكاشير داس مرتين، نفس الفاتورة للعميل نفسه خلال دقيقة ونص بتترفض.
-                        </p>
+                        <p className="nq-fine">{t('cashier.submit_note', 'الفاتورة بتتكتب مرة واحدة: إيصال بتفاصيل الأصناف، وحركة في الخزينة بطريقة الدفع، وحركة في المخزون لكل صنف، ونقاط العميل لو معاه كارت. لو الكاشير داس مرتين، نفس الفاتورة للعميل نفسه خلال دقيقة ونص بتترفض.')}</p>
                     </Panel>
 
                     {customer ? (
-                        <Panel title="استبدال مكافأة" sub={`رصيده دلوقتي ${pointsLabel(balance ? balance.points : 0)} و${stampsLabel(balance ? balance.stamps : 0)}.`}>
+                        <Panel
+                            title={t('cashier.redeem.title', 'استبدال مكافأة')}
+                            sub={t('cashier.redeem.sub', `رصيده دلوقتي ${pointsText(balance ? balance.points : 0)} و${stampsText(balance ? balance.stamps : 0)}.`, {
+                                points: pointsText(balance ? balance.points : 0),
+                                stamps: stampsText(balance ? balance.stamps : 0),
+                            })}
+                        >
                             <ul className="nq-rewards">
                                 {store.data.rewards.map((reward) => {
                                     const byStamps = reward.costStamps > 0;
                                     const enough = byStamps ? (balance ? balance.stamps : 0) >= reward.costStamps : (balance ? balance.points : 0) >= reward.costPoints;
                                     const need = byStamps
-                                        ? stampsLabel(reward.costStamps - (balance ? balance.stamps : 0))
-                                        : pointsLabel(reward.costPoints - (balance ? balance.points : 0));
+                                        ? stampsText(reward.costStamps - (balance ? balance.stamps : 0))
+                                        : pointsText(reward.costPoints - (balance ? balance.points : 0));
                                     return (
                                         <li key={reward.id} className={enough ? 'is-ok' : ''}>
                                             <div>
                                                 <p className="nq-name">{reward.name}</p>
-                                                <p className="nq-sub">{byStamps ? `${reward.costStamps} أختام` : `${reward.costPoints} نقطة`}</p>
+                                                <p className="nq-sub">
+                                                    {byStamps
+                                                        ? t('cashier.redeem.stamps', `${num(reward.costStamps)} أختام`, { count: num(reward.costStamps) })
+                                                        : t('cashier.redeem.points', `${num(reward.costPoints)} نقطة`, { count: num(reward.costPoints) })}
+                                                </p>
                                             </div>
                                             {enough ? (
-                                                <Btn small kind="teal" onClick={() => setRedeemResult(store.redeem(customer.id, reward.id))}>استبدل</Btn>
+                                                <Btn small kind="teal" onClick={() => setRedeemResult(store.redeem(customer.id, reward.id))}>
+                                                    {t('cashier.redeem.action', 'استبدل')}
+                                                </Btn>
                                             ) : (
-                                                <span className="nq-need">فاضل {need}</span>
+                                                <span className="nq-need">{t('cashier.redeem.need', `فاضل ${need}`, { need })}</span>
                                             )}
                                         </li>
                                     );
@@ -504,21 +624,22 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
 
                     {canCost && lines.length > 0 ? (
                         <p className="nq-fine">
-                            تكلفة البنود في الفاتورة دي{' '}
-                            {egp(
-                                lines.reduce((sum, line) => {
+                            {t('cashier.cost_note', `تكلفة البنود في الفاتورة دي ${money(lines.reduce((sum, line) => {
+                                const item = line.itemId ? store.ops.stock.items.find((row) => row.id === line.itemId) : null;
+                                return sum + line.qty * (item ? item.cost : 0);
+                            }, 0))}، والفرق قبل الخصم ${money(lines.reduce((sum, line) => {
+                                const item = line.itemId ? store.ops.stock.items.find((row) => row.id === line.itemId) : null;
+                                return sum + line.qty * line.price - line.qty * (item ? item.cost : 0);
+                            }, 0))}. الرقم ده لصاحب المحل بس.`, {
+                                cost: money(lines.reduce((sum, line) => {
                                     const item = line.itemId ? store.ops.stock.items.find((row) => row.id === line.itemId) : null;
                                     return sum + line.qty * (item ? item.cost : 0);
-                                }, 0),
-                            )}{' '}
-                            ج.م، والفرق قبل الخصم{' '}
-                            {egp(
-                                lines.reduce((sum, line) => {
+                                }, 0)),
+                                margin: money(lines.reduce((sum, line) => {
                                     const item = line.itemId ? store.ops.stock.items.find((row) => row.id === line.itemId) : null;
                                     return sum + line.qty * line.price - line.qty * (item ? item.cost : 0);
-                                }, 0),
-                            )}{' '}
-                            ج.م. الرقم ده لصاحب المحل بس.
+                                }, 0)),
+                            })}
                         </p>
                     ) : null}
                 </>
@@ -534,11 +655,9 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
             {view === 'print' && customer ? (
                 <>
                     <PrintCard store={store} customer={customer} />
-                    <Panel title="الطباعة" sub="الشكل ده هو نفسه اللي في ملف الكروت المطبوع.">
-                        <p className="nq-sub">
-                            الصفحة دي مش بتفتح نافذة طباعة، فالكروت بتتطبع من ملف PDF جاهز على مقاس A4، 8 كروت في الصفحة. الكود المربع في الكارت هو نفسه اللي هنا، بيفتح على العميل ده لما الكاشير يمسحه.
-                        </p>
-                        <p className="nq-fine">الكارت المطبوع فيه اسم المحل، كود العميل، والكود المربع. مفيش رقم موبايل ولا رصيد، فلو الكارت ضاع مش بيطلع حاجة عن العميل.</p>
+                    <Panel title={t('cashier.print.title', 'الطباعة')} sub={t('cashier.print.sub', 'الشكل ده هو نفسه اللي في ملف الكروت المطبوع.')}>
+                        <p className="nq-sub">{t('cashier.print.p1', 'الصفحة دي مش بتفتح نافذة طباعة، فالكروت بتتطبع من ملف PDF جاهز على مقاس A4، 8 كروت في الصفحة. الكود المربع في الكارت هو نفسه اللي هنا، بيفتح على العميل ده لما الكاشير يمسحه.')}</p>
+                        <p className="nq-fine">{t('cashier.print.p2', 'الكارت المطبوع فيه اسم المحل، كود العميل، والكود المربع. مفيش رقم موبايل ولا رصيد، فلو الكارت ضاع مش بيطلع حاجة عن العميل.')}</p>
                     </Panel>
                 </>
             ) : null}

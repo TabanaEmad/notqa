@@ -366,7 +366,15 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'admin' && activeSub === 'security' ? <Security store={store} /> : null}
             {active.id === 'admin' && activeSub === 'backup' ? <Backup store={store} /> : null}
 
-            {storageMessage ? <p className="nq-fine">{storageMessage}</p> : null}
+            {/* The same rule as the login screen: a dictionary key is translated,
+                anything else is shown as it arrived. */}
+            {storageMessage ? (
+                <p className="nq-fine">
+                    {storageMessage.startsWith('app.')
+                        ? t(storageMessage, 'البيانات محفوظة على الجهاز ده، وبترجع لما تفتح الصفحة تاني بنفس الحساب.')
+                        : storageMessage}
+                </p>
+            ) : null}
             {!isOwner ? <p className="nq-fine">إنت داخل كاشير: عندك البيع والفواتير والعملاء وحضورك ومخزون الأصناف. الخزينة والموردين والرواتب والرسايل والتقارير والصلاحيات لصاحب المحل بس.</p> : null}
         </>
     );
