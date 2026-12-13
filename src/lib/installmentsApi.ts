@@ -8,6 +8,7 @@
 // making a second plan or a second payment.
 
 import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
+import { customerMap, resolveCustomer } from './sync';
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
 import { dayText, standingOf } from './installments';
@@ -155,10 +156,22 @@ export async function dueInstallments(session: ServerSession, shopId: string, fr
 
 // ---------- writing ----------
 
+// The customer as the device knows them. The counter has this in hand when it
+// opens a plan, and it is what makes the server row when the customer is not
+// there yet: the device's own id ('c-…') means nothing to the server.
+export type LocalCustomerRef = { id: string; name: string; phone: string; code: string };
+
+// Either the whole customer, or just an id. With the whole customer a plan can be
+// opened for somebody the server has never seen: the customer row is made on the
+// way. With only an id it works when that id is the server's own (a uuid), or when
+// the device's id is already paired with a server row from an earlier sale, and it
+// says so plainly when neither holds.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type NewPlan = {
     id: string;
     shopId: string;
-    customerId: string;
+    customer?: LocalCustomerRef;
+    customerId?: string;
     total: number;
     downPayment: number;
     parts: number;
@@ -170,6 +183,28 @@ export type NewPlan = {
 };
 
 export async function createInstallment(session: ServerSession, input: NewPlan): Promise<{ ok: true; planId: string } | { ok: false; error: string }> {
+    // The plan needs the customer's server row, not the device's id. This is the
+    // same resolve the sale uses: it finds the customer on the server, or makes
+    // them there, and remembers the pair.
+    let serverCustomer = '';
+    if (input.customer) {
+        const resolved = await resolveCustomer(session, input.shopId, input.customer);
+        if ('error' in resolved) {
+            return { ok: false, error: say('inst.err.customer_not_synced', 'العميل ده لسه ماتزامنش مع السيرفر، جرّب بعد شوية.') };
+        }
+        serverCustomer = resolved.id;
+    } else if (input.customerId && UUID.test(input.customerId)) {
+        // Already the server's own id, as a plan read back from the server carries.
+        serverCustomer = input.customerId;
+    } else if (input.customerId) {
+        // The device's id: the pair is known from an earlier sale, and if it is not,
+        // the customer has never reached the server.
+        const mapped = customerMap()[input.customerId];
+        if (!mapped) return { ok: false, error: say('inst.err.customer_not_synced', 'العميل ده لسه ماتزامنش مع السيرفر، جرّب بعد شوية.') };
+        serverCustomer = mapped;
+    } else {
+        return { ok: false, error: say('inst.err.no_customer', 'اختار العميل الأول.') };
+    }
     try {
         const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/create_installment`, {
             method: 'POST',
@@ -177,7 +212,7 @@ export async function createInstallment(session: ServerSession, input: NewPlan):
             body: JSON.stringify({
                 p_id: input.id,
                 p_shop: input.shopId,
-                p_customer: input.customerId,
+                p_customer: serverCustomer,
                 p_total: input.total,
                 p_down: input.downPayment,
                 p_parts: input.parts,
@@ -299,6 +334,15 @@ export async function flushPayments(session: ServerSession): Promise<{ sent: num
     }
     writeQueue(left);
     return { sent, left: left.length, lastError };
+}
+
+// The server's id for a customer the device knows. A screen that shows one
+// customer's plans asks this once and matches on the answer, because every plan
+// row carries the server's customer id.
+export async function serverCustomerId(session: ServerSession, shopId: string, customer: LocalCustomerRef): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+    const resolved = await resolveCustomer(session, shopId, customer);
+    if ('error' in resolved) return { ok: false, error: say('inst.err.customer_not_synced', 'العميل ده لسه ماتزامنش مع السيرفر، جرّب بعد شوية.') };
+    return { ok: true, id: resolved.id };
 }
 
 // ---------- the whole shop at a glance ----------
