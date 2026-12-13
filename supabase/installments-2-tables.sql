@@ -1,29 +1,17 @@
--- Instalments, the money box rows they write, the message log and shop posts.
+-- Instalments, step 2 of 2: the tables, the functions and the policies.
+-- Run step 1 (the cash kind) first, then this.
 --
--- Run this once on the project (SQL editor). It is written to be run again
--- safely: every object is created only if it is not there.
+-- Checked against the live project before writing:
+--   * public.cash_entries exists and is append-only for clients: authenticated has
+--     INSERT but no UPDATE and no DELETE. So a payment writes a cash row and the
+--     payment points at it with cash_ref; nothing on the cash row is ever edited.
+--   * cash_entries.kind is the enum public.cash_kind, and it had no 'installment'
+--     value. Step 1 adds it.
+--   * cash_entries has no `method` column, so the payment method lives on the
+--     payment row, not on the money movement.
 --
--- The rule every table here follows is the one the rest of the project already
--- uses: a row belongs to one shop, and a shop is reachable only through
--- shop_members. Nothing is public except one function that answers about a
--- single instalment part to the customer who owns it, with their card code.
-
--- ---------- the money box on the server ----------
--- The cash book lives on the device today, so a server instalment payment had
--- nothing to point at. This is the smallest table that gives it a real row.
-create table if not exists public.cash_entries (
-    id uuid primary key default gen_random_uuid(),
-    shop_id uuid not null references public.shops(id) on delete cascade,
-    kind text not null check (kind in ('sale', 'income', 'expense', 'purchase', 'supplier', 'advance', 'salary', 'draw', 'adjust', 'installment')),
-    amount numeric(12, 2) not null,
-    method text check (method in ('cash', 'wallet', 'card')),
-    note text,
-    ref_table text,
-    ref_id uuid,
-    created_by uuid not null default auth.uid(),
-    created_at timestamptz not null default now()
-);
-create index if not exists cash_entries_shop_at on public.cash_entries (shop_id, created_at desc);
+-- Everything here is additive: no existing table, column, policy or function is
+-- changed. Running it twice is safe.
 
 -- ---------- the plans ----------
 create table if not exists public.installment_plans (
@@ -66,7 +54,9 @@ create table if not exists public.installment_payments (
     part_id uuid not null references public.installment_parts(id) on delete cascade,
     amount numeric(12, 2) not null check (amount > 0),
     method text not null check (method in ('cash', 'wallet', 'card')),
-    cash_ref uuid references public.cash_entries(id) on delete set null,
+    -- The money box row this payment wrote. The books are append-only, so this is
+    -- the tie: the payment names its movement, and the movement is never edited.
+    cash_ref uuid references public.cash_entries(id) on delete restrict,
     note text,
     created_by uuid not null default auth.uid(),
     created_at timestamptz not null default now(),
@@ -107,7 +97,6 @@ create table if not exists public.shop_posts (
 create index if not exists shop_posts_shop_state on public.shop_posts (shop_id, state);
 
 -- ---------- who may touch what ----------
--- One helper, so every policy below reads the same way.
 create or replace function public.is_shop_member(p_shop uuid)
 returns boolean
 language sql stable security definer set search_path = public as $$
@@ -126,7 +115,13 @@ language sql stable security definer set search_path = public as $$
     );
 $$;
 
-alter table public.cash_entries enable row level security;
+-- These two answer only about the caller's own membership, but there is no reason
+-- for anyone to call them from outside a policy.
+revoke all on function public.is_shop_member(uuid) from public;
+revoke all on function public.is_shop_owner(uuid) from public;
+grant execute on function public.is_shop_member(uuid) to authenticated;
+grant execute on function public.is_shop_owner(uuid) to authenticated;
+
 alter table public.installment_plans enable row level security;
 alter table public.installment_parts enable row level security;
 alter table public.installment_payments enable row level security;
@@ -137,7 +132,7 @@ do $$
 declare
     t text;
 begin
-    foreach t in array array['cash_entries', 'installment_plans', 'installment_parts', 'installment_payments', 'message_log', 'shop_posts'] loop
+    foreach t in array array['installment_plans', 'installment_parts', 'installment_payments', 'message_log', 'shop_posts'] loop
         execute format('drop policy if exists %I_read on public.%I', t, t);
         execute format('drop policy if exists %I_write on public.%I', t, t);
         execute format('drop policy if exists %I_update on public.%I', t, t);
@@ -149,13 +144,15 @@ begin
     end loop;
 end $$;
 
--- A post is the owner's voice: only the owner writes one, only the owner approves
--- it, and the cashier never publishes. These are narrower than the table policies
--- above, so they replace them for this table.
+-- A post is the owner's voice: the owner writes it, approves it, and takes it
+-- down. These replace the table-wide policies above for this one table, so a
+-- cashier can read a published post and cannot write, approve or remove one.
 drop policy if exists shop_posts_write on public.shop_posts;
 drop policy if exists shop_posts_update on public.shop_posts;
+drop policy if exists shop_posts_delete on public.shop_posts;
 create policy shop_posts_write on public.shop_posts for insert to authenticated with check (public.is_shop_owner(shop_id));
 create policy shop_posts_update on public.shop_posts for update to authenticated using (public.is_shop_owner(shop_id)) with check (public.is_shop_owner(shop_id));
+create policy shop_posts_delete on public.shop_posts for delete to authenticated using (public.is_shop_owner(shop_id));
 
 -- ---------- opening a plan, in one piece ----------
 create or replace function public.create_installment(
@@ -195,11 +192,13 @@ begin
     end if;
 
     -- The id comes from the device, so a retry after a dropped connection cannot
-    -- open a second plan for the same sale.
+    -- open a second plan for the same sale. The shop is part of the lookup, so an
+    -- id that belongs to another shop can never be reached from here.
     insert into public.installment_plans (id, shop_id, customer_id, invoice_id, total, down_payment, parts, starts_on, every_months, note, local_id)
     values (p_id, p_shop, p_customer, p_invoice, p_total, p_down, p_parts, p_starts_on, greatest(1, p_every_months), p_note, p_local_id)
     on conflict (id) do nothing;
-    select id into v_plan from public.installment_plans where id = p_id;
+
+    select id into v_plan from public.installment_plans where id = p_id and shop_id = p_shop;
     if v_plan is null then
         raise exception 'الخطة مش موجودة.' using errcode = '22023';
     end if;
@@ -243,6 +242,11 @@ declare
     v_cash uuid;
     v_left numeric;
 begin
+    -- A retry with the same id returns the same payment and writes nothing twice.
+    if exists (select 1 from public.installment_payments where id = p_id) then
+        return p_id;
+    end if;
+
     select * into v_part from public.installment_parts where id = p_part for update;
     if v_part.id is null then
         raise exception 'القسط مش موجود.' using errcode = '22023';
@@ -257,12 +261,12 @@ begin
     select coalesce(sum(amount), 0) into v_paid from public.installment_payments where part_id = p_part;
     v_left := round((v_part.amount - v_paid) * 100) / 100;
     if round(p_amount * 100) > round(v_left * 100) then
-        raise exception 'المبلغ أكبر من المتبقي على القسط ({left}).' , v_left using errcode = '22023';
+        raise exception 'المبلغ أكبر من المتبقي على القسط (%)', v_left using errcode = '22023';
     end if;
 
     -- The money box row first: a payment that is not in the box is not a payment.
-    insert into public.cash_entries (shop_id, kind, amount, method, note, ref_table, ref_id)
-    values (v_part.shop_id, 'installment', p_amount, p_method, coalesce(p_note, 'قسط'), 'installment_payments', p_id)
+    insert into public.cash_entries (shop_id, kind, amount, note)
+    values (v_part.shop_id, 'installment', p_amount, coalesce(p_note, 'قسط'))
     returning id into v_cash;
 
     insert into public.installment_payments (id, shop_id, plan_id, part_id, amount, method, cash_ref, note, local_id)
@@ -278,6 +282,34 @@ begin
     end if;
 
     return p_id;
+end $$;
+
+-- ---------- moving a due date ----------
+create or replace function public.defer_installment_part(
+    p_part uuid,
+    p_due_on date,
+    p_note text default null
+) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+    v_shop uuid;
+    v_seq int;
+    v_plan uuid;
+begin
+    select shop_id, plan_id, seq into v_shop, v_plan, v_seq from public.installment_parts where id = p_part;
+    if v_shop is null then
+        raise exception 'القسط مش موجود.' using errcode = '22023';
+    end if;
+    if not public.is_shop_owner(v_shop) then
+        raise exception 'تأجيل القسط لصاحب المحل.' using errcode = '42501';
+    end if;
+    if p_due_on < (now() at time zone 'Africa/Cairo')::date then
+        raise exception 'مينفعش التأجيل لتاريخ فات.' using errcode = '22023';
+    end if;
+    update public.installment_parts set due_on = p_due_on where id = p_part;
+    -- The reason is kept where the rest of the notes live.
+    insert into public.message_log (shop_id, kind, body, state, ref_table, ref_id)
+    values (v_shop, 'manual', coalesce(p_note, 'تأجيل قسط'), 'copied', 'installment_parts', p_part);
 end $$;
 
 -- ---------- the customer's own part ----------
@@ -340,20 +372,24 @@ returns table (
     paid numeric,
     late boolean
 )
-language sql stable security definer set search_path = public as $$
-    select pl.id, pt.id, c.id, c.name, c.phone, pt.due_on, pt.amount,
-           coalesce((select sum(p.amount) from public.installment_payments p where p.part_id = pt.id), 0)::numeric,
-           pt.due_on < (now() at time zone 'Africa/Cairo')::date
-    from public.installment_parts pt
-    join public.installment_plans pl on pl.id = pt.plan_id
-    join public.customers c on c.id = pl.customer_id
-    where pl.shop_id = p_shop
-      and pl.status = 'open'
-      and public.is_shop_member(p_shop)
-      and pt.due_on between p_from and p_to
-      and coalesce((select sum(p.amount) from public.installment_payments p where p.part_id = pt.id), 0) < pt.amount
-    order by pt.due_on;
-$$;
+language plpgsql stable security definer set search_path = public as $$
+begin
+    if not public.is_shop_member(p_shop) then
+        raise exception 'المحل ده مش بتاعك.' using errcode = '42501';
+    end if;
+    return query
+        select pl.id, pt.id, c.id, c.name, c.phone, pt.due_on, pt.amount,
+               coalesce((select sum(p.amount) from public.installment_payments p where p.part_id = pt.id), 0)::numeric,
+               pt.due_on < (now() at time zone 'Africa/Cairo')::date
+        from public.installment_parts pt
+        join public.installment_plans pl on pl.id = pt.plan_id
+        join public.customers c on c.id = pl.customer_id
+        where pl.shop_id = p_shop
+          and pl.status = 'open'
+          and pt.due_on between p_from and p_to
+          and coalesce((select sum(p.amount) from public.installment_payments p where p.part_id = pt.id), 0) < pt.amount
+        order by pt.due_on;
+end $$;
 
 revoke all on function public.installments_due(uuid, date, date) from public;
 grant execute on function public.installments_due(uuid, date, date) to authenticated;
