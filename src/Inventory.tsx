@@ -70,23 +70,23 @@ export function Inventory({ store }: { store: Store }) {
                     <div>
                         <p className="nq-name">{num(item.name)}</p>
                         <p className="nq-sub">
-                            {item.sku || 'من غير كود'} · المتاح {item.qty} · سعر البيع {egp(item.price)} ج.م{item.shelf ? ` · رف ${item.shelf}` : ''}
+                            {item.sku || 'من غير كود'} · المتاح {num(item.qty)} · سعر البيع {egp(item.price)} ج.م{item.shelf ? ` · رف ${num(item.shelf)}` : ''}
                         </p>
                     </div>
                     <Btn kind="ghost" small onClick={() => { setOpenId(null); setBuyResult(null); setTakeResult(null); setEditResult(null); }}>رجوع للأصناف</Btn>
                 </div>
 
                 <div className="nq-kpis">
-                    <Kpi value={item.qty} label="المتاح" />
+                    <Kpi value={num(item.qty)} label="المتاح" />
                     <Kpi value={egp(item.price)} label="سعر البيع" />
                     {canCost ? <Kpi value={egp(item.cost)} label="تكلفة الوحدة" /> : null}
-                    {canCost ? <Kpi value={`${stats.marginPct}%`} label="الهامش" /> : null}
-                    <Kpi value={stats.soldQty} label="اتباع" />
+                    {canCost ? <Kpi value={`${num(stats.marginPct)}%`} label="الهامش" /> : null}
+                    <Kpi value={num(stats.soldQty)} label="اتباع" />
                 </div>
 
                 {item.qty <= item.minQty ? (
                     <Callout title="الصنف تحت الحد" tone="warning">
-                        المتاح {item.qty} والحد الأدنى {item.minQty}. لو خلص، العميل بيمشي. اطلبه من {supplierName(item.supplierId)}.
+                        المتاح {num(item.qty)} والحد الأدنى {num(item.minQty)}. لو خلص، العميل بيمشي. اطلبه من {supplierName(item.supplierId)}.
                     </Callout>
                 ) : null}
 
@@ -98,9 +98,9 @@ export function Inventory({ store }: { store: Store }) {
                         <li><span>الوحدة</span><b>{item.unit || 'قطعة'}</b></li>
                         <li><span>قيمة المتاح بتكلفة</span><b>{egp(item.qty * item.cost)} ج.م</b></li>
                         <li><span>قيمته بسعر البيع</span><b>{egp(item.qty * item.price)} ج.م</b></li>
-                        <li><span>اتبيع منه</span><b>{stats.soldQty} بقيمة {egp(stats.soldValue)} ج.م</b></li>
+                        <li><span>اتبيع منه</span><b>{num(stats.soldQty)} بقيمة {egp(stats.soldValue)} ج.م</b></li>
                         <li><span>اتشرى منه</span><b>{num(stats.boughtQty)}</b></li>
-                        <li><span>يغطي كام أسبوع</span><b>{cover === null ? 'مفيش حركة بيع' : `${cover} أسبوع`}</b></li>
+                        <li><span>يغطي كام أسبوع</span><b>{cover === null ? 'مفيش حركة بيع' : `${num(cover)} أسبوع`}</b></li>
                         <li><span>آخر بيع</span><b>{stats.lastSoldAt ? `${formatDay(stats.lastSoldAt)} ${formatTime(stats.lastSoldAt)}` : 'مفيش'}</b></li>
                     </ul>
                     <p className="nq-fine">التغطية محسوبة على متوسط البيع في آخر شهر تقريبًا. لو الأسبوع أقل من واحد، الطلب بقى مستعجل.</p>
@@ -186,7 +186,7 @@ export function Inventory({ store }: { store: Store }) {
                 </Panel>
 
                 {showCount ? (
-                    <Sheet title="ورقة جرد مخزون" meta={`${store.data.shop.name} · ${formatDay(Date.now())} · ${stock.items.length} صنف`}>
+                    <Sheet title="ورقة جرد مخزون" meta={`${store.data.shop.name} · ${formatDay(Date.now())} · ${num(stock.items.length)} صنف`}>
                         <Table
                             head={['الصنف', 'الكود', 'الرف', 'المسجل', 'المعدود', 'الفرق']}
                             rows={stock.items.map((row) => [row.name, row.sku || '—', row.shelf || '—', String(row.qty), '', ''])}
@@ -204,15 +204,15 @@ export function Inventory({ store }: { store: Store }) {
         <>
             <ReportBar doc={stockDoc(store)} note="المخزون وقيمته واللي اتباع، ملف أو ورقة." />
             <div className="nq-kpis">
-                <Kpi value={stock.items.length} label="صنف" />
+                <Kpi value={num(stock.items.length)} label="صنف" />
                 {canCost ? <Kpi value={egp(stockValue(stock))} label="قيمة المخزون بتكلفة" /> : null}
                 <Kpi value={egp(retailValue(stock))} label="قيمته بسعر البيع" />
-                <Kpi value={low.length} label="تحت الحد الأدنى" />
+                <Kpi value={num(low.length)} label="تحت الحد الأدنى" />
             </div>
 
             {low.length > 0 ? (
                 <Callout title="أصناف محتاجة طلب" tone="warning">
-                    {low.map((row) => `${row.name} (${row.qty})`).join(' · ')}
+                    {low.map((row) => `${row.name} (${num(row.qty)})`).join(' · ')}
                 </Callout>
             ) : null}
 

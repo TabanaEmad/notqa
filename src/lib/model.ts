@@ -218,10 +218,13 @@ export function balanceOf(carry: Record<string, Balance>, ledger: Entry[], custo
 // ({{الاسم}}) and the Latin ones the translated set uses ({{name}}). A template
 // that mixes them still fills.
 export function renderMessage(template: string, customer: Customer, balance: Balance, shop: Shop): string {
+    // The customer reads Arabic, whatever language the staff picked, so the
+    // numbers in this message are Arabic-Indic even when the screen is English.
+    const arabic = (value: number) => new Intl.NumberFormat('ar-EG').format(value);
     return template
         .replace(/\{\{(الاسم|name)\}\}/gi, customer.name.split(' ')[0])
-        .replace(/\{\{(النقاط|points)\}\}/gi, String(balance.points))
-        .replace(/\{\{(الأختام|stamps)\}\}/gi, String(balance.stamps))
+        .replace(/\{\{(النقاط|points)\}\}/gi, arabic(balance.points))
+        .replace(/\{\{(الأختام|stamps)\}\}/gi, arabic(balance.stamps))
         .replace(/\{\{(المحل|shop)\}\}/gi, shop.name);
 }
 

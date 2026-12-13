@@ -13,10 +13,10 @@ import { messagesDoc } from './lib/docs';
 type Segment = 'lapsed' | 'near' | 'birthday' | 'big' | 'all';
 
 const SEGMENTS: { id: Segment; label: string; rule: string }[] = [
-    { id: 'lapsed', label: 'غايبين 30 يوم', rule: 'آخر زيارة من 30 يوم أو أكتر' },
+    { id: 'lapsed', label: 'غايبين ٣٠ يوم', rule: 'آخر زيارة من ٣٠ يوم أو أكتر' },
     { id: 'near', label: 'قريب من مكافأة', rule: 'فاضل له 50 نقطة أو أقل، أو ختم أو اتنين' },
     { id: 'birthday', label: 'عيد ميلاده قريب', rule: 'عيد ميلاده خلال 14 يوم' },
-    { id: 'big', label: 'أعلى قيمة شراء', rule: 'أكبر 10 عملاء بقيمة الشراء المسجلة' },
+    { id: 'big', label: 'أعلى قيمة شراء', rule: 'أكبر ١٠ عملاء بقيمة الشراء المسجلة' },
     { id: 'all', label: 'كل العملاء', rule: 'كل عميل على الجهاز' },
 ];
 
@@ -78,8 +78,8 @@ export function Messages({ store }: { store: Store }) {
         <>
             <ReportBar doc={messagesDoc(store)} note="سجل الرسايل وتكلفتها، ملف أو ورقة." />
             <div className="nq-kpis">
-                <Kpi value={allowed.length} label="عميل موافق على الرسايل" />
-                <Kpi value={customers.length - allowed.length} label="مش موافق" />
+                <Kpi value={num(allowed.length)} label="عميل موافق على الرسايل" />
+                <Kpi value={num(customers.length - allowed.length)} label="مش موافق" />
                 <Kpi value={`${egp(shop.messageCostEgp)}`} label="تكلفة الرسالة (ج.م)" />
                 <Kpi value={`${egp(monthCost)}`} label={`تكلفة ${monthLabel(month)}`} />
             </div>
@@ -123,7 +123,7 @@ export function Messages({ store }: { store: Store }) {
                 </div>
                 <p className="nq-fine">{SEGMENTS.find((item) => item.id === segment)?.rule}</p>
                 <ul className="nq-list">
-                    <li><span>الفئة فيها</span><b>{customersLabel(audience.length)}</b></li>
+                    <li><span>الفئة فيها</span><b>{customersLabel(audience.length, num)}</b></li>
                     <li><span>منهم موافقين على الرسايل</span><b>{num(allowed.length)}</b></li>
                     {blocked > 0 ? <li><span>مش موافقين (خارج الحساب)</span><b>{num(blocked)}</b></li> : null}
                     <li><span>التكلفة التقديرية</span><b>{egp(cost)} ج.م</b></li>
@@ -132,7 +132,7 @@ export function Messages({ store }: { store: Store }) {
             </Panel>
 
             {allowed.length > 0 ? (
-                <Panel title={`قايمة المستلمين (${allowed.length})`} sub="كل واحد برقمه ولينك واتساب جاهز برسالته هو: اسمه ونقاطه وأختامه. اللينك بيفتح واتساب بالرسالة مكتوبة، وإنت بتدوس إرسال.">
+                <Panel title={`قايمة المستلمين (${num(allowed.length)})`} sub="كل واحد برقمه ولينك واتساب جاهز برسالته هو: اسمه ونقاطه وأختامه. اللينك بيفتح واتساب بالرسالة مكتوبة، وإنت بتدوس إرسال.">
                     <ul className="nq-pick">
                         {allowed.map((row) => {
                             const mine = renderMessage(text, row.customer, row.balance, shop);
@@ -142,8 +142,8 @@ export function Messages({ store }: { store: Store }) {
                                         <span>
                                             <b>{num(row.customer.name)}</b>
                                             <i>
-                                                {row.customer.phone} · {row.balance.points} نقطة · {row.balance.stamps} ختم
-                                                {row.lastDays !== null && row.lastDays > 0 ? ` · آخر زيارة من ${row.lastDays} يوم` : ''}
+                                                {row.customer.phone} · {num(row.balance.points)} نقطة · {num(row.balance.stamps)} ختم
+                                                {row.lastDays !== null && row.lastDays > 0 ? ` · آخر زيارة من ${num(row.lastDays)} يوم` : ''}
                                             </i>
                                         </span>
                                         <a className="nq-btn is-ghost is-small" href={waLink(row.customer.phone, mine)} target="_blank" rel="noreferrer">
@@ -172,7 +172,7 @@ export function Messages({ store }: { store: Store }) {
                                 <p className="nq-wa-sub">واتساب بيزنس</p>
                             </div>
                         </div>
-                        <div className="nq-bubble">{num(preview)}</div>
+                        <div className="nq-bubble">{preview}</div>
                     </div>
                     <div className="nq-act nq-act-row">
                         <CopyButton text={preview} label="انسخ الرسالة" />
@@ -190,7 +190,7 @@ export function Messages({ store }: { store: Store }) {
                     {logs.map((row) => (
                         <li key={row.id}>
                             <span>
-                                {row.label} · {row.count} رسالة
+                                {row.label} · {num(row.count)} رسالة
                                 <br />
                                 <i>
                                     {monthLabel(monthKey(row.at))} · {row.by} · {egp(row.cost)} ج.م

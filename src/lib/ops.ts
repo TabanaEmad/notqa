@@ -19,9 +19,10 @@ export function monthKey(at: number): string {
     return dayKey(at).slice(0, 7);
 }
 
-export function monthLabel(month: string): string {
+export function monthLabel(month: string, lang: 'ar' | 'en' | 'it' = activeLang()): string {
     const at = new Date(`${month}-01T12:00:00Z`).getTime();
-    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: CAIRO }).format(new Date(at));
+    const locale = lang === 'en' ? 'en-GB' : lang === 'it' ? 'it-IT' : 'ar-EG';
+    return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: CAIRO }).format(new Date(at));
 }
 
 export function dayLabel(day: string, lang: 'ar' | 'en' | 'it' = 'ar'): string {
