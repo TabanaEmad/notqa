@@ -15,6 +15,7 @@ import { Reports } from './Reports';
 import { Assistant } from './Assistant';
 import { ASSISTANT_LIVE, ORDERS_LIVE } from './lib/flags';
 import { ComingSoon } from './ComingSoon';
+import { Learn } from './Learn';
 import { Permissions } from './Permissions';
 import { Invoices } from './Invoices';
 import { Shifts } from './Shifts';
@@ -82,6 +83,7 @@ const OWNER_GROUPS: Group[] = [
     { id: 'stock', label: 'المخزون', subs: [] },
     { id: 'marketing', label: 'الرسايل', subs: [] },
     { id: 'reports', label: 'التقارير', subs: [] },
+    { id: 'learn', label: 'تعلّم', subs: [] },
     { id: 'assistant', label: 'المساعد', subs: [], soon: !ASSISTANT_LIVE },
     { id: 'orders', label: 'طلبات الإيميل', subs: [], soon: !ORDERS_LIVE },
     {
@@ -250,6 +252,15 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'stock' ? <Inventory store={store} /> : null}
             {active.id === 'marketing' ? <Messages store={store} /> : null}
             {active.id === 'reports' ? <Reports store={store} /> : null}
+            {active.id === 'learn' ? (
+                <Learn
+                    store={store}
+                    onGo={(group, sub) => {
+                        setGroup(group);
+                        if (sub) setSub((current) => ({ ...current, [group]: sub }));
+                    }}
+                />
+            ) : null}
             {active.id === 'assistant' ? (
                 ASSISTANT_LIVE ? (
                     <Assistant store={store} />
