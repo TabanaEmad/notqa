@@ -28,7 +28,12 @@ import { customersLabel } from './lib/model';
 import type { Account, ShopData } from './lib/model';
 import type { Ops } from './lib/ops';
 import { makeStore } from './store';
+import { Skeleton } from './motion';
 import type { SelfTest } from './lib/hash';
+
+// The break tab is the only screen nobody needs on first load, so it comes in
+// its own chunk: the shop's screens never wait for a game they may not open.
+const Break = React.lazy(() => import('./Break'));
 
 type Props = {
     me: Account;
@@ -103,6 +108,9 @@ const OWNER_GROUPS: Group[] = [
             { id: 'backup', label: 'نسخة احتياطية' },
         ],
     },
+    // Not part of the shop's work, so it sits at the very end of the bar, on its
+    // own, for the owner and the cashier alike.
+    { id: 'break', label: 'استراحة', subs: [] },
 ];
 
 const CASHIER_GROUPS: Group[] = [
@@ -118,6 +126,7 @@ const CASHIER_GROUPS: Group[] = [
     { id: 'people', label: 'حضوري', subs: [{ id: 'attendance', label: 'حضور وانصراف' }] },
     { id: 'stock', label: 'المخزون', subs: [] },
     { id: 'notes', label: 'الملاحظات', subs: [] },
+    { id: 'break', label: 'استراحة', subs: [] },
 ];
 
 export function Workspace({ me, data, ops, accounts, support, addAccountRow, selfTest, storageMessage, focusCode, onSave, onSaveOps, onChangePassword, onExitSupport, onLogout, onDeleteShop }: Props) {
@@ -277,6 +286,11 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
                         if (sub) setSub((current) => ({ ...current, [group]: sub }));
                     }}
                 />
+            ) : null}
+            {active.id === 'break' ? (
+                <React.Suspense fallback={<Panel title="استراحة"><Skeleton rows={3} /></Panel>}>
+                    <Break />
+                </React.Suspense>
             ) : null}
             {active.id === 'learn' ? (
                 <Learn

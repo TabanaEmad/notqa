@@ -1287,7 +1287,10 @@ body,
         min-height: 46px;
     }
     .nq-tabs-icons { justify-content: flex-start; gap: 6px; }
-    .nq-tabs-icons .nq-tab { min-width: 76px; }
+    /* 68px, not 76: with «استراحة» the bar holds thirteen sections, and at 76
+       the last one sat past the right edge of a 1280 screen with nothing to
+       scroll it into view until it was picked. */
+    .nq-tabs-icons .nq-tab { min-width: 68px; }
 }
 
 /* the demo accounts: a footnote under the form, not the front of the page */
@@ -1570,3 +1573,119 @@ body,
 .nq-notelines-add input { flex: 1 1 auto; min-height: 40px; padding: 0 10px; border: 1px solid var(--ds-hairline); border-radius: 10px; font: inherit; font-size: var(--nq-fs-small); }
 .nq-notelines-add button, .nq-notelines-open { min-height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--ds-hairline); background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; cursor: pointer; }
 .nq-notelines-open { margin-top: 8px; }
+
+/* ---------- the break tab: one small game ----------
+   A four-by-four board of tiles. Quiet colours on purpose: cream for the small
+   numbers, the shop's greens for the big ones, no timer and nothing that
+   flashes. The board is square, so one width keeps it honest on a phone and on
+   a wide screen. */
+.nq-break-card { max-width: 460px; margin-inline: auto; }
+.nq-g2048-shell { width: 100%; }
+.nq-g2048-top { display: flex; align-items: stretch; gap: 8px; margin-bottom: 12px; }
+.nq-g2048-score {
+    flex: 1 1 0;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 12px;
+    padding: 7px 10px;
+}
+.nq-g2048-score span { display: block; font-size: var(--nq-fs-fine); line-height: 1.5; color: var(--ds-ink-2); }
+.nq-g2048-score b { display: block; font-size: 20px; line-height: 1.3; font-weight: 700; font-variant-numeric: tabular-nums; }
+.nq-g2048-top .nq-btn { flex: 0 0 auto; align-self: center; }
+
+.nq-g2048-wrap { position: relative; padding: 10px; border-radius: 18px; background: #ece6e1; }
+.nq-g2048 {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    aspect-ratio: 1 / 1;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    container-type: inline-size;
+}
+.nq-g2048-cell { border-radius: 10px; background: #e4dcd6; }
+.nq-g2048-tile {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc((100% - 30px) / 4);
+    height: calc((100% - 30px) / 4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: #f7f3ef;
+    color: #4a4446;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    transform: translate(calc(var(--x) * (100% + 10px)), calc(var(--y) * (100% + 10px)));
+    transition: transform 130ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.nq-g2048-tile.is-d1 { font-size: 12cqw; }
+.nq-g2048-tile.is-d2 { font-size: 9.5cqw; }
+.nq-g2048-tile.is-d3 { font-size: 7.5cqw; }
+.nq-g2048-tile.is-d4 { font-size: 6cqw; }
+
+.nq-g2048-tile.is-v2 { background: #faf6f2; color: #4a4446; }
+.nq-g2048-tile.is-v4 { background: #f0e7df; color: #413b3c; }
+.nq-g2048-tile.is-v8 { background: #dcebe4; color: #1d4b3f; }
+.nq-g2048-tile.is-v16 { background: #c6ddd2; color: #18443a; }
+.nq-g2048-tile.is-v32 { background: #a8cabc; color: #123c33; }
+.nq-g2048-tile.is-v64 { background: #84b3a2; color: #0f3129; }
+.nq-g2048-tile.is-v128 { background: #5f9484; color: #ffffff; }
+.nq-g2048-tile.is-v256 { background: #48806f; color: #ffffff; }
+.nq-g2048-tile.is-v512 { background: #35705e; color: #ffffff; }
+.nq-g2048-tile.is-v1024 { background: #27604f; color: #ffffff; }
+.nq-g2048-tile.is-v-max { background: #1d4f41; color: #ffffff; }
+
+.nq-g2048-tile.is-fresh { animation: nq-g2048-in 150ms ease-out; }
+.nq-g2048-tile.is-merged { animation: nq-g2048-settle 170ms ease-out; }
+@keyframes nq-g2048-in {
+    from { scale: 0.7; opacity: 0.35; }
+    to { scale: 1; opacity: 1; }
+}
+@keyframes nq-g2048-settle {
+    0% { scale: 1; }
+    45% { scale: 1.07; }
+    100% { scale: 1; }
+}
+
+.nq-g2048-over {
+    position: absolute;
+    inset: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 18px;
+    border-radius: 12px;
+    background: rgba(250, 248, 247, 0.93);
+    text-align: center;
+}
+.nq-g2048-over-title { margin: 0; font-size: var(--nq-fs-h3); font-weight: 700; }
+.nq-g2048-over-sub { margin: 0; font-size: var(--nq-fs-small); line-height: 1.6; color: var(--ds-ink-2); }
+.nq-g2048-over-sub b { color: var(--ds-ink); font-variant-numeric: tabular-nums; }
+.nq-g2048-over-act { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+
+.nq-g2048-hint { margin: 12px 0 0; font-size: var(--nq-fs-small); line-height: 1.7; color: var(--ds-ink-2); }
+.nq-g2048-credit { margin: 10px 0 0; font-size: var(--nq-fs-fine); line-height: 1.6; color: var(--ds-ink-3); }
+.nq-g2048-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width: 380px) {
+    .nq-g2048 { gap: 8px; }
+    .nq-g2048-tile {
+        width: calc((100% - 24px) / 4);
+        height: calc((100% - 24px) / 4);
+        transform: translate(calc(var(--x) * (100% + 8px)), calc(var(--y) * (100% + 8px)));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nq-g2048-tile { transition: none; }
+    .nq-g2048-tile.is-fresh,
+    .nq-g2048-tile.is-merged { animation: none; }
+}

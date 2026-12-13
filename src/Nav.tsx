@@ -94,6 +94,14 @@ const ICONS: Record<string, React.ReactNode> = {
             <path d="M12 7.5V12l3 2" />
         </>
     ),
+    // A cup: the one section that is a break rather than work.
+    break: (
+        <>
+            <path d="M4.5 9h11v4.5a4.5 4.5 0 0 1-4.5 4.5H9a4.5 4.5 0 0 1-4.5-4.5z" />
+            <path d="M15.5 10h1.6a2.4 2.4 0 0 1 0 4.8h-1.6" />
+            <path d="M7.5 3v2.4M11 3v2.4M14.5 3v2.4" />
+        </>
+    ),
 };
 
 export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: string; onPick: (id: string) => void }) {
