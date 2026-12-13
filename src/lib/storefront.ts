@@ -1,0 +1,346 @@
+// The shop's web stock, and the reservations that come in from it.
+//
+// Two sides in one file, because they are one conversation: what the owner
+// publishes (published_products) and what a card holder reserves (orders).
+//
+// The price rule lives on the server, and this file keeps it that way. The
+// products function returns the shop's own price, and place_order recomputes
+// every line from the database, so nothing here ever sends a price that a
+// screen made up. When a screen and the server disagree, the server is right:
+// it is the only one that wrote anything down.
+//
+// Photos reuse the shop's public image bucket. The path starts with the shop's
+// id because that is exactly what the bucket's own policy checks: a shop can
+// only write inside its own folder. Products get their own subfolder, so the
+// owner can tell an offer's picture from a product's at a glance.
+//
+// Two things the database is still growing, and this file asks instead of
+// assuming: a stock count on a product, and a "collected" state on an order.
+// Both are checked before the screen offers them, so a shop never sees a number
+// that cannot be saved or a button the server would refuse.
+
+import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
+import type { ServerSession } from './supabase';
+
+export type ShopError = { error: string; code?: string };
+
+export function isShopError(value: unknown): value is ShopError {
+    return Boolean(value) && typeof value === 'object' && 'error' in (value as Record<string, unknown>);
+}
+
+// ---------- rows, as the database has them ----------
+
+export type Product = {
+    id: string;
+    title: string;
+    description: string | null;
+    price: number;
+    image_path: string | null;
+    available: boolean;
+    sort_order?: number;
+    created_at?: string;
+    // Read only when the table has a stock column. Null means the server does
+    // not keep a count, so no screen shows one.
+    stock?: number | null;
+};
+
+export type ProductInput = {
+    title: string;
+    description?: string | null;
+    price: number;
+    imagePath?: string | null;
+    available?: boolean;
+    stock?: number | null;
+};
+
+export type OrderLine = { product_id: string; title: string; qty: number; unit_price: number };
+
+export type OrderStatus = 'pending' | 'confirmed' | 'ready' | 'collected' | 'rejected' | 'cancelled';
+
+export type Order = {
+    id: string;
+    customer_id: string | null;
+    customer_name: string;
+    customer_phone: string;
+    lines: OrderLine[];
+    total: number;
+    status: OrderStatus;
+    note: string | null;
+    created_at: string;
+    updated_at?: string;
+    status_history?: { status: string; at: string; by: string | null }[];
+};
+
+export const PRODUCT_IMAGE = {
+    maxBytes: 5 * 1024 * 1024,
+    types: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+    // Product photos live in the shop's own bucket. The path is
+    // <shop_id>/<uuid>.<ext> and the first folder must be the shop's id, because
+    // that is the rule the bucket's own write policy checks. Only the path goes
+    // on the row, with no bucket name in it.
+    bucket: 'products',
+};
+
+function headers(session?: ServerSession | null): Record<string, string> {
+    const base: Record<string, string> = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' };
+    if (session) base.Authorization = `Bearer ${session.accessToken}`;
+    return base;
+}
+
+async function readError(response: Response): Promise<ShopError> {
+    const text = await response.text();
+    try {
+        const body = JSON.parse(text) as { message?: string; error?: string; code?: string };
+        return { error: body.message || body.error || `كود ${response.status}`, code: body.code };
+    } catch {
+        return { error: text.slice(0, 200) || `كود ${response.status}` };
+    }
+}
+
+export function productImageUrl(path: string | null | undefined): string | null {
+    if (!path) return null;
+    const trimmed = path.replace(/^\/+/, '');
+    // A row written while the photos still sat in the offers bucket names that
+    // bucket at the front of its path; those keep opening instead of breaking.
+    if (trimmed.startsWith('offers/')) return `${SUPABASE_URL}/storage/v1/object/public/${trimmed}`;
+    return `${SUPABASE_URL}/storage/v1/object/public/${PRODUCT_IMAGE.bucket}/${trimmed}`;
+}
+
+// ---------- what a card holder can see ----------
+//
+// The public function, with no session at all: it is what the customer's page
+// calls, and it returns only what the shop marked available.
+
+export async function listPublicProducts(shopId: string): Promise<Product[] | ShopError> {
+    if (!shopId) return { error: 'مفيش رقم محل.' };
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/shop_products`, {
+            method: 'POST',
+            headers: headers(null),
+            body: JSON.stringify({ p_shop: shopId }),
+        });
+        if (!response.ok) return await readError(response);
+        const rows = (await response.json()) as Product[];
+        return Array.isArray(rows) ? rows : [];
+    } catch {
+        return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
+    }
+}
+
+// ---------- the owner's own shelf ----------
+
+// The stock count is being added by whoever owns the database. Until the column
+// is really there, no screen may show a number: a count that cannot be saved is
+// a lie the shopkeeper would build a decision on. So the column is looked for
+// once, and the answer is remembered for the visit.
+const STOCK_COLUMNS = ['stock_qty', 'qty', 'available_qty', 'stock'];
+let stockColumn: string | null | undefined;
+
+export async function findStockColumn(session: ServerSession, shopId: string): Promise<string | null> {
+    if (stockColumn !== undefined) return stockColumn;
+    for (const column of STOCK_COLUMNS) {
+        try {
+            const response = await fetch(`${SUPABASE_URL}/rest/v1/published_products?select=id,${column}&shop_id=eq.${shopId}&limit=1`, {
+                headers: headers(session),
+            });
+            if (response.ok) {
+                stockColumn = column;
+                return column;
+            }
+            await response.text();
+        } catch {
+            return null;
+        }
+    }
+    stockColumn = null;
+    return null;
+}
+
+const PRODUCT_FIELDS = 'id,title,description,price,image_path,available,sort_order,created_at';
+
+export async function listShopProducts(session: ServerSession, shopId: string): Promise<Product[] | ShopError> {
+    const column = await findStockColumn(session, shopId);
+    const select = column ? `${PRODUCT_FIELDS},${column}` : PRODUCT_FIELDS;
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/published_products?select=${select}&shop_id=eq.${shopId}&order=sort_order.asc,title.asc`, {
+            headers: headers(session),
+        });
+        if (!response.ok) return await readError(response);
+        const rows = (await response.json()) as (Product & Record<string, unknown>)[];
+        if (!Array.isArray(rows)) return [];
+        return rows.map((row) => ({ ...row, stock: column ? Number(row[column] ?? 0) : null }));
+    } catch {
+        return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
+    }
+}
+
+export async function createProduct(session: ServerSession, shopId: string, input: ProductInput): Promise<Product | ShopError> {
+    const column = await findStockColumn(session, shopId);
+    const body: Record<string, unknown> = {
+        shop_id: shopId,
+        title: input.title,
+        description: input.description || null,
+        price: input.price,
+        image_path: input.imagePath || null,
+        available: input.available === undefined ? true : input.available,
+    };
+    if (column && input.stock !== undefined && input.stock !== null) body[column] = input.stock;
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/published_products`, {
+            method: 'POST',
+            headers: { ...headers(session), Prefer: 'return=representation' },
+            body: JSON.stringify(body),
+        });
+        if (!response.ok) return await readError(response);
+        const rows = (await response.json()) as (Product & Record<string, unknown>)[];
+        if (!rows[0]) return { error: 'السيرفر مرجّعش المنتج.' };
+        return { ...rows[0], stock: column ? Number(rows[0][column] ?? 0) : null };
+    } catch {
+        return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
+    }
+}
+
+export async function updateProduct(session: ServerSession, productId: string, patch: Partial<ProductInput>): Promise<{ ok: true } | ShopError> {
+    const body: Record<string, unknown> = {};
+    if (patch.title !== undefined) body.title = patch.title;
+    if (patch.description !== undefined) body.description = patch.description || null;
+    if (patch.price !== undefined) body.price = patch.price;
+    if (patch.imagePath !== undefined) body.image_path = patch.imagePath || null;
+    if (patch.available !== undefined) body.available = patch.available;
+    if (patch.stock !== undefined && patch.stock !== null && stockColumn) body[stockColumn] = patch.stock;
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/published_products?id=eq.${productId}`, {
+            method: 'PATCH',
+            headers: { ...headers(session), Prefer: 'return=minimal' },
+            body: JSON.stringify(body),
+        });
+        if (!response.ok) return await readError(response);
+        return { ok: true };
+    } catch {
+        return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
+    }
+}
+
+export async function deleteProduct(session: ServerSession, productId: string): Promise<{ ok: true } | ShopError> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/published_products?id=eq.${productId}`, {
+            method: 'DELETE',
+            headers: { ...headers(session), Prefer: 'return=minimal' },
+        });
+        if (!response.ok) return await readError(response);
+        return { ok: true };
+    } catch {
+        return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
+    }
+}
+
+// One photo per product, in the shop's own folder. The file name is a fresh
+// uuid, so a replacement never overwrites the picture a customer may still be
+// looking at.
+export async function uploadProductImage(session: ServerSession, shopId: string, file: File): Promise<{ path: string } | ShopError> {
+    if (!PRODUCT_IMAGE.types.includes(file.type)) return { error: 'الصورة لازم تكون jpeg أو png أو webp أو gif.' };
+    if (file.size > PRODUCT_IMAGE.maxBytes) return { error: 'الصورة أكبر من ٥ ميجا.' };
+    const extension = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
+    const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+    const path = `${shopId}/${id}.${extension}`;
+    try {
+        const response = await fetch(`${SUPABASE_URL}/storage/v1/object/${PRODUCT_IMAGE.bucket}/${path}`, {
+            method: 'POST',
+            headers: {
+                apikey: SUPABASE_KEY,
+                Authorization: `Bearer ${session.accessToken}`,
+                'Content-Type': file.type,
+                'x-upsert': 'false',
+            },
+            body: file,
+        });
+        if (!response.ok) return await readError(response);
+        return { path };
+    } catch {
+        return { error: 'مش قادر أرفع الصورة. اتأكد من النت وجرب تاني.' };
+    }
+}
+
+// ---------- a card holder reserves ----------
+//
+// The card code is the identity: no login, no account. The lines carry only the
+// product and how many, never a price, because the price is the shop's.
+
+export async function placeOrder(input: {
+    shopId: string;
+    code: string;
+    name: string;
+    phone: string;
+    lines: { product_id: string; qty: number }[];
+    note?: string;
+}): Promise<{ id: string } | ShopError> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/place_order`, {
+            method: 'POST',
+            headers: headers(null),
+            body: JSON.stringify({
+                p_shop: input.shopId,
+                p_code: input.code,
+                p_name: input.name,
+                p_phone: input.phone,
+                p_lines: input.lines,
+                p_note: input.note || null,
+            }),
+        });
+        if (!response.ok) return await readError(response);
+        const id = (await response.json()) as string;
+        if (typeof id !== 'string' || !id) return { error: 'السيرفر مرجّعش رقم الحجز.' };
+        return { id };
+    } catch {
+        return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
+    }
+}
+
+// ---------- the owner's reservations ----------
+
+export async function listOrders(session: ServerSession, shopId: string): Promise<Order[] | ShopError> {
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/orders?select=id,customer_id,customer_name,customer_phone,lines,total,status,note,created_at,updated_at,status_history&shop_id=eq.${shopId}&order=created_at.desc&limit=100`,
+            { headers: headers(session) },
+        );
+        if (!response.ok) return await readError(response);
+        const rows = (await response.json()) as Order[];
+        return Array.isArray(rows) ? rows : [];
+    } catch {
+        return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
+    }
+}
+
+// An order keeps the customer's name and phone but not their card code, so the
+// shop's list reads the shop's own customers once and puts the code back next to
+// the name. Members can read their own shop's customers; nobody else can.
+export async function readCustomerCodes(session: ServerSession, shopId: string): Promise<Record<string, string> | ShopError> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/customers?select=id,code&shop_id=eq.${shopId}&limit=1000`, { headers: headers(session) });
+        if (!response.ok) return await readError(response);
+        const rows = (await response.json()) as { id: string; code: string }[];
+        const map: Record<string, string> = {};
+        if (Array.isArray(rows)) rows.forEach((row) => { map[row.id] = row.code; });
+        return map;
+    } catch {
+        return { error: 'مش قادر أوصل للسيرفر.' };
+    }
+}
+
+// The one write on a reservation. The database decides who may move an order
+// where, and it writes the move into the order's own history with who did it and
+// when. Only the status goes in the request: the grant allows nothing else.
+export async function setOrderStatus(session: ServerSession, orderId: string, status: OrderStatus): Promise<{ ok: true } | ShopError> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${orderId}`, {
+            method: 'PATCH',
+            headers: { ...headers(session), Prefer: 'return=minimal' },
+            body: JSON.stringify({ status }),
+        });
+        if (!response.ok) return await readError(response);
+        return { ok: true };
+    } catch {
+        return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
+    }
+}

@@ -42,12 +42,15 @@ function readCardLink(): CardLink | null {
     if (!code) return null;
     const payload = /[#&?]k=([A-Za-z0-9_-]+)/.exec(text);
     const lang = /[#&?]lang=([A-Za-z-]{2,5})/.exec(text);
-    const shop = /[#&?]s=([A-Za-z0-9-]+)/.exec(text);
+    // s is the shop's id on the server. It rides in the link so the card page can
+    // ask the shop's public functions what it sells; a link without it keeps
+    // working exactly as it did before, from the numbers in the link only.
+    const shop = /[#&?]s=([0-9a-fA-F-]{36})/.exec(text);
     return {
         code: code[1].toUpperCase(),
         payload: payload ? payload[1] : null,
         lang: lang ? lang[1].toLowerCase() : null,
-        shop: shop ? shop[1] : null,
+        shop: shop ? shop[1].toLowerCase() : null,
     };
 }
 

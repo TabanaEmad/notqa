@@ -83,6 +83,12 @@ const ICONS: Record<string, React.ReactNode> = {
             <circle cx="8.5" cy="8.5" r="1.4" />
         </>
     ),
+    store: (
+        <>
+            <path d="M5.5 8h13l-1 11.5a2 2 0 0 1-2 1.5h-7a2 2 0 0 1-2-1.5z" />
+            <path d="M9 8V6.5a3 3 0 0 1 6 0V8" />
+        </>
+    ),
     notes: (
         <>
             <path d="M5 4h14v11l-4 4H5z" />

@@ -1,0 +1,284 @@
+import React, { useEffect, useState } from 'react';
+import { Callout } from './kit';
+import { Btn, Empty, Field, Panel } from './ui';
+import type { Result } from './ui';
+import { useLang } from './lib/lang';
+import { storeWord } from './i18n/store';
+import { createProduct, deleteProduct, findStockColumn, isShopError, listShopProducts, productImageUrl, updateProduct, uploadProductImage } from './lib/storefront';
+import type { Product } from './lib/storefront';
+import { linkedShop } from './lib/sync';
+import { liveSession } from './lib/supabase';
+import type { ServerSession } from './lib/supabase';
+import type { Store } from './store';
+
+// The shop's window on the web: what a customer sees on their card and can
+// reserve. It is not the till's shelf, and the screen says so in the first line,
+// because two counts of the same thing that disagree is how a shopkeeper stops
+// trusting both.
+//
+// Everything written here goes to the server. The device's own copy of the shop
+// knows nothing about it, and that is on purpose: a product published on one
+// device has to be the product a customer sees on their phone.
+export function Products({ store }: { store: Store }) {
+    const { lang } = useLang();
+    const t = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
+
+    const [session, setSession] = useState<ServerSession | null>(null);
+    const [shopId, setShopId] = useState('');
+    const [products, setProducts] = useState<Product[] | null>(null);
+    const [problem, setProblem] = useState('');
+    const [result, setResult] = useState<Result | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [stockKnown, setStockKnown] = useState(false);
+
+    const [editing, setEditing] = useState<string | null>(null);
+    const [title, setTitle] = useState('');
+    const [price, setPrice] = useState('');
+    const [description, setDescription] = useState('');
+    const [qty, setQty] = useState('');
+    const [visible, setVisible] = useState(true);
+    const [file, setFile] = useState<File | null>(null);
+
+    const owner = store.role === 'owner';
+
+    async function load(shop: string, live: ServerSession | null) {
+        if (!live) return;
+        const rows = await listShopProducts(live, shop);
+        if (isShopError(rows)) {
+            setProblem(rows.error);
+            setProducts([]);
+            return;
+        }
+        setProblem('');
+        setProducts(rows);
+    }
+
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const live = await liveSession();
+            const shop = linkedShop() || '';
+            const column = live && shop ? await findStockColumn(live, shop) : null;
+            if (!alive) return;
+            setSession(live);
+            setShopId(shop);
+            setStockKnown(Boolean(column));
+            if (!shop || !live) {
+                setProducts([]);
+                return;
+            }
+            await load(shop, live);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+
+    function resetForm() {
+        setEditing(null);
+        setTitle('');
+        setPrice('');
+        setDescription('');
+        setQty('');
+        setVisible(true);
+        setFile(null);
+    }
+
+    function startEdit(product: Product) {
+        setEditing(product.id);
+        setTitle(product.title);
+        setPrice(String(product.price));
+        setDescription(product.description || '');
+        setQty(product.stock === null || product.stock === undefined ? '' : String(product.stock));
+        setVisible(product.available);
+        setFile(null);
+        setResult(null);
+    }
+
+    async function save() {
+        if (!session || !shopId || busy) return;
+        const name = title.trim();
+        if (name.length < 2) {
+            setResult({ ok: false, text: 'اكتب اسم المنتج.' });
+            return;
+        }
+        const amount = Number(price.replace(/[^\d.]/g, ''));
+        if (!Number.isFinite(amount) || amount <= 0) {
+            setResult({ ok: false, text: 'اكتب سعر أكبر من صفر.' });
+            return;
+        }
+        const count = stockKnown && qty.trim() !== '' ? Math.max(0, Math.floor(Number(qty.replace(/[^\d]/g, '')))) : null;
+        setBusy(true);
+        let imagePath: string | null | undefined;
+        if (file) {
+            const uploaded = await uploadProductImage(session, shopId, file);
+            if (isShopError(uploaded)) {
+                setBusy(false);
+                setResult({ ok: false, text: uploaded.error });
+                return;
+            }
+            imagePath = uploaded.path;
+        }
+        const done = editing
+            ? await updateProduct(session, editing, {
+                  title: name,
+                  description: description.trim(),
+                  price: amount,
+                  available: visible,
+                  stock: count,
+                  ...(imagePath === undefined ? {} : { imagePath }),
+              })
+            : await createProduct(session, shopId, {
+                  title: name,
+                  description: description.trim(),
+                  price: amount,
+                  imagePath: imagePath === undefined ? null : imagePath,
+                  available: visible,
+                  stock: count,
+              });
+        setBusy(false);
+        if (isShopError(done)) {
+            setResult({ ok: false, text: done.error });
+            return;
+        }
+        setResult({ ok: true, text: editing ? 'المنتج اتعدّل، والعميل هيشوف التغيير على طول.' : 'المنتج اتنشر، وبقى ظاهر على كارت العميل.' });
+        resetForm();
+        await load(shopId, session);
+    }
+
+    async function toggle(product: Product) {
+        if (!session) return;
+        const done = await updateProduct(session, product.id, { available: !product.available });
+        if (isShopError(done)) setResult({ ok: false, text: done.error });
+        else {
+            setResult({ ok: true, text: product.available ? 'المنتج اتخبّى، ومش هيبان للعميل.' : 'المنتج رجع يبان للعميل.' });
+            await load(shopId, session);
+        }
+    }
+
+    async function remove(product: Product) {
+        if (!session) return;
+        if (!window.confirm(t('products.confirmRemove', 'تمسح المنتج ده؟ العميل مش هيشوفه تاني، والحجوزات اللي اتعملت بتفضل زي ما هي.'))) return;
+        const done = await deleteProduct(session, product.id);
+        if (isShopError(done)) setResult({ ok: false, text: done.error });
+        else {
+            setResult({ ok: true, text: 'المنتج اتمسح.' });
+            if (editing === product.id) resetForm();
+            await load(shopId, session);
+        }
+    }
+
+    const list = products || [];
+
+    return (
+        <>
+            <Panel title={t('products.title', 'منتجات للبيع على النت')} sub={t('products.sub', 'اللي بتنشره هنا هو واجهة المحل: العميل بيشوفه على كارتة ويحجزه. ده مش مخزون التاب — المخزون هو اللي عندك فعلاً على الرف.')}>
+                {!session ? (
+                    <Callout title={t('products.noServer', 'المنتجات بتتخزن على السيرفر، والجهاز ده مش داخل بحساب سيرفر.')} tone="note">
+                        <p className="nq-callout-p">ادخل بحساب السيرفر من شاشة الدخول الأول، وبعدها ارجع هنا.</p>
+                    </Callout>
+                ) : null}
+                {session && !shopId ? (
+                    <Callout title={t('products.noShop', 'الحساب ده لسه مالوش فرع على السيرفر، فمفيش مكان يتخزن فيه المنتج.')} tone="note">
+                        <p className="nq-callout-p">افتح تاب «السيرفر» واربط المحل، وبعدها ارجع هنا.</p>
+                    </Callout>
+                ) : null}
+                {problem ? (
+                    <Callout title={t('products.problem', 'في حاجة مش مقروءة')} tone="warning">
+                        <p className="nq-callout-p">{problem}</p>
+                    </Callout>
+                ) : null}
+                {!owner ? <p className="nq-fine">{t('products.ownerOnly', 'صاحب المحل بس هو اللي بيضيف ويعدّل المنتجات.')}</p> : null}
+            </Panel>
+
+            {owner && session && shopId ? (
+                <Panel
+                    title={editing ? t('products.editTitle', 'تعديل منتج') : t('products.newTitle', 'منتج جديد')}
+                    sub={editing ? t('products.editSub', 'التغيير بيبان على كارت العميل على طول.') : t('products.newSub', 'الاسم والسعر والصورة، وهل هو معروض للعميل النهاردة.')}
+                >
+                    <Field label={t('products.name', 'اسم المنتج')} value={title} onChange={setTitle} placeholder="مثال: شاحن ٢٠ وات سريع" />
+                    <div className="nq-shop-two">
+                        <Field label={t('products.price', 'السعر (ج.م)')} value={price} onChange={setPrice} inputMode="decimal" placeholder="150" />
+                        {stockKnown ? (
+                            <Field label={t('products.qty', 'الكمية المتاحة')} value={qty} onChange={setQty} inputMode="numeric" placeholder="5" hint={t('products.qtyHint', 'عدد القطع اللي تقدر تسلّمها. العميل بيشوفها متاحة لحد ما تخلص.')} />
+                        ) : null}
+                    </div>
+                    <Field label={t('products.description', 'وصف قصير (اختياري)')} value={description} onChange={setDescription} placeholder="سطر واحد: المقاس أو اللون أو الميزة." />
+                    <label className="nq-field">
+                        <span>{t('products.photo', 'صورة (اختياري)')}</span>
+                        <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,image/gif"
+                            onChange={(event) => {
+                                const picked = event.target.files && event.target.files[0];
+                                if (picked && picked.size > 5 * 1024 * 1024) {
+                                    setResult({ ok: false, text: t('products.photoTooBig', 'الصورة أكبر من ٥ ميجا.') });
+                                    setFile(null);
+                                    return;
+                                }
+                                setFile(picked || null);
+                            }}
+                        />
+                        <i className="nq-hint">{t('products.photoHint', 'صورة واحدة، لحد ٥ ميجا (jpeg أو png أو webp أو gif).')}</i>
+                    </label>
+                    <label className="nq-shop-switch">
+                        <input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} />
+                        <span>{t('products.visible', 'ظاهر للعميل')}</span>
+                    </label>
+                    <div className="nq-act nq-act-row">
+                        <Btn onClick={() => { void save(); }} disabled={busy}>
+                            {busy ? t('products.saving', 'بينشر…') : editing ? t('products.update', 'احفظ التعديل') : t('products.save', 'انشر المنتج')}
+                        </Btn>
+                        {editing ? (
+                            <Btn kind="ghost" onClick={resetForm}>
+                                {t('products.cancel', 'إلغاء')}
+                            </Btn>
+                        ) : null}
+                    </div>
+                    {result ? (
+                        <Callout title={result.ok ? 'تم' : 'مش اتعمل'} tone={result.ok ? 'note' : 'warning'}>
+                            <p className="nq-callout-p">{result.text}</p>
+                        </Callout>
+                    ) : null}
+                    <p className="nq-fine">{t('products.notice', 'الحجوزات اللي العميل بيعملها بتظهر في تاب «الحجوزات»، ومفيش أي فلوس بتتحصل عليها من هنا.')}</p>
+                </Panel>
+            ) : null}
+
+            <Panel title={t('store.products', 'المنتجات')} sub={products === null ? t('products.loading', 'بيقرا المنتجات…') : t('products.count', '{count} منتج', { count: list.length })}>
+                {products === null ? (
+                    <p className="nq-sub">{t('products.loading', 'بيقرا المنتجات…')}</p>
+                ) : list.length === 0 ? (
+                    <Empty title={t('products.empty', 'مفيش منتجات لسه')} sub={t('products.emptySub', 'ضيف أول منتج فوق، وهيظهر على كارت كل عميل.')} />
+                ) : (
+                    <ul className="nq-shop-list">
+                        {list.map((product) => {
+                            const src = productImageUrl(product.image_path);
+                            return (
+                                <li key={product.id} className={product.available ? 'nq-shop-item is-on' : 'nq-shop-item'}>
+                                    {src ? <img className="nq-shop-thumb" src={src} alt="" loading="lazy" /> : <span className="nq-shop-thumb is-empty" aria-hidden="true">▢</span>}
+                                    <div className="nq-shop-body">
+                                        <b>{product.title}</b>
+                                        {product.description ? <p>{product.description}</p> : null}
+                                        <i>
+                                            <span className="nq-shop-price">{product.price} ج.م</span>
+                                            {' · '}
+                                            {product.available ? t('products.visible', 'ظاهر للعميل') : t('products.hidden', 'متخبّي')}
+                                            {product.stock === null || product.stock === undefined ? '' : ` · ${t('products.stockLeft', 'فاضل {count}', { count: product.stock })}`}
+                                        </i>
+                                        {owner && session ? (
+                                            <div className="nq-shop-act">
+                                                <button type="button" onClick={() => startEdit(product)}>{t('products.edit', 'تعديل')}</button>
+                                                <button type="button" onClick={() => { void toggle(product); }}>{product.available ? t('products.hide', 'اخفيه') : t('products.show', 'بيّنه')}</button>
+                                                <button type="button" className="is-quiet" onClick={() => { void remove(product); }}>{t('products.remove', 'امسح')}</button>
+                                            </div>
+                                        ) : null}
+                                    </div>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+            </Panel>
+        </>
+    );
+}

@@ -21,6 +21,8 @@ import { Guide } from './Guide';
 import { NoteCatchUp, NoteStrip, Notes } from './Notes';
 import { ServerShop } from './ServerShop';
 import { Offers } from './Offers';
+import { Products } from './Products';
+import { Reservations } from './Reservations';
 import { useLang } from './lib/lang';
 import { Ads } from './Ads';
 import { storedSession } from './lib/supabase';
@@ -97,6 +99,16 @@ const OWNER_GROUPS: Group[] = [
     { id: 'marketing', label: 'الرسايل', subs: [] },
     { id: 'offers', label: 'العروض', subs: [] },
     { id: 'ads', label: 'الإعلانات', subs: [] },
+    // The shop's window on the web: what it sells, and the reservations that
+    // come in from customer cards. The till's own stock stays in المخزون.
+    {
+        id: 'store',
+        label: 'المتجر',
+        subs: [
+            { id: 'products', label: 'المنتجات' },
+            { id: 'reservations', label: 'الحجوزات' },
+        ],
+    },
     { id: 'reports', label: 'التقارير', subs: [] },
     { id: 'learn', label: 'تعلّم', subs: [] },
     // الدليل: التثبيت والدخول والخطوات القصيرة لكل دور. في التابات الاتنين،
@@ -291,6 +303,8 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'marketing' ? <Messages store={store} /> : null}
             {active.id === 'offers' ? <Offers store={store} /> : null}
             {active.id === 'ads' ? <Ads store={store} /> : null}
+            {active.id === 'store' && activeSub === 'products' ? <Products store={store} /> : null}
+            {active.id === 'store' && activeSub === 'reservations' ? <Reservations store={store} /> : null}
             {active.id === 'reports' ? <Reports store={store} /> : null}
             {active.id === 'server' ? <ServerShop store={store} /> : null}
             {active.id === 'notes' ? (

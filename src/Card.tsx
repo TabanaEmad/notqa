@@ -4,6 +4,7 @@ import { Avatar, Stamp } from './ui';
 import { daysSince, formatDay, pointsLabel, renderMessage, shopInfo, stampsLabel } from './lib/model';
 import { encodeQr, qrPath } from './lib/qr';
 import { encodeSnapshot, followLink, snapshotFor } from './lib/snapshot';
+import { linkedShop } from './lib/sync';
 import type { Snapshot } from './lib/snapshot';
 import type { Customer } from './lib/model';
 import type { Store } from './store';
@@ -62,11 +63,16 @@ export function cardSnapshot(store: Store, customer: Customer): Snapshot {
 // the shop's books, so a card whose numbers were edited in the address bar
 // cannot take a reward. The version that cannot be edited at all is a signed
 // token from the server, and that is the next step.
-// The link also carries the shop's id: the customer's page reads the shop's
-// header and its offers from the server with no session at all, and the code
-// alone does not say which shop it is.
+// The link carries the shop's id on the server as its own parameter, next to the
+// code and the snapshot. That id is what lets the customer's page ask the shop
+// what it sells and reserve from it. It is not a secret: it is the same id every
+// product link and every public read carries, and it opens nothing that the
+// shop's public functions do not already hand to anyone who asks. A shop that is
+// not on the server makes a link without it, and that card works as it always did.
 export function cardFollowLink(store: Store, customer: Customer): string {
-    return `${followLink(SITE_URL, customer.code, encodeSnapshot(cardSnapshot(store, customer)))}&s=${store.data.shop.id}`;
+    const base = followLink(SITE_URL, customer.code, encodeSnapshot(cardSnapshot(store, customer)));
+    const shop = linkedShop();
+    return shop ? `${base}&s=${shop}` : base;
 }
 
 export function QrSvg({ value, size = 128 }: { value: string; size?: number }) {

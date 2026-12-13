@@ -2087,3 +2087,93 @@ body,
     .nq-bar-top { flex-direction: column; align-items: stretch; gap: 6px; }
     .nq-bar-top .nq-act-row { margin-top: 4px; justify-content: flex-start; }
 }
+/* ============================================================
+   المتجر: منتجات المحل على النت، وحجوزات العملاء من كروتهم
+   ============================================================ */
+.nq-shop-two { display: grid; gap: 10px; }
+@media (min-width: 560px) { .nq-shop-two { grid-template-columns: 1fr 1fr; } }
+.nq-shop-switch { display: flex; align-items: center; gap: 9px; min-height: 44px; margin: 4px 0 2px; font-size: var(--nq-fs-small); color: var(--ds-ink); }
+.nq-shop-switch input { width: 20px; height: 20px; accent-color: #2f6f5e; }
+
+/* صاحب المحل: لستة المنتجات */
+.nq-shop-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.nq-shop-item { display: flex; gap: 10px; padding: 11px 12px; border: 1px solid var(--ds-hairline); border-radius: 12px; background: #fcfbfb; }
+.nq-shop-item.is-on { border-color: #cfe3d8; background: #f7fbf9; }
+.nq-shop-thumb { width: 76px; height: 76px; flex: 0 0 auto; object-fit: cover; border-radius: 10px; background: #f0f2f1; }
+.nq-shop-thumb.is-empty { display: grid; place-items: center; color: var(--ds-ink-3); font-size: 22px; }
+.nq-shop-body { min-width: 0; flex: 1 1 auto; }
+.nq-shop-body b { display: block; font-size: var(--nq-fs-small); font-weight: 700; line-height: 1.6; }
+.nq-shop-body p { margin: 4px 0 0; font-size: var(--nq-fs-fine); line-height: 1.8; color: var(--ds-ink); }
+.nq-shop-body i { display: block; margin-top: 5px; font-style: normal; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); }
+.nq-shop-price { font-weight: 700; color: #2f6f5e; font-variant-numeric: tabular-nums; }
+.nq-shop-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.nq-shop-act button { min-height: 32px; padding: 0 11px; border-radius: 9px; border: 1px solid var(--ds-hairline); background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; cursor: pointer; }
+.nq-shop-act button.is-quiet { color: var(--ds-ink-2); }
+
+/* صاحب المحل: الحجوزات */
+.nq-shop-refresh { min-height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--ds-hairline); background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; cursor: pointer; }
+.nq-shop-refresh:disabled { opacity: 0.5; cursor: default; }
+.nq-res-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.nq-res { padding: 11px 12px; border: 1px solid var(--ds-hairline); border-radius: 12px; background: #fcfbfb; }
+.nq-res.is-pending { border-color: #e7dcc0; background: #fffaf0; }
+.nq-res.is-confirmed { border-color: #cfe3d8; background: #f7fbf9; }
+.nq-res.is-ready { border-color: #bcd8cb; background: #f2faf6; }
+.nq-res.is-collected { border-color: #dfe5e2; background: #f6f8f7; }
+.nq-res.is-rejected, .nq-res.is-cancelled { opacity: 0.72; }
+.nq-res-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.nq-res-head b { font-size: var(--nq-fs-small); font-variant-numeric: tabular-nums; }
+.nq-res-chip { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #f0f2f1; color: var(--ds-ink-2); }
+.nq-res-chip.is-pending { background: #fbf1d8; color: #8a6b16; }
+.nq-res-chip.is-confirmed { background: #e3f0ea; color: #2f6f5e; }
+.nq-res-chip.is-ready { background: #d7ecdf; color: #24604f; }
+.nq-res-chip.is-collected { background: #e9edeb; color: #3d4a45; }
+.nq-res-chip.is-rejected, .nq-res-chip.is-cancelled { background: #f2eeee; color: #7d5252; }
+.nq-res-who { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 8px 0 0; font-size: var(--nq-fs-small); }
+.nq-res-card { font-size: 12px; color: var(--ds-ink-2); border: 1px solid var(--ds-hairline); border-radius: 6px; padding: 1px 7px; }
+.nq-res-line { margin: 6px 0 0; font-size: var(--nq-fs-fine); line-height: 1.9; color: var(--ds-ink); }
+.nq-res-line span { display: block; }
+.nq-res-meta { margin: 6px 0 0; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); font-variant-numeric: tabular-nums; }
+.nq-res-note { margin: 6px 0 0; font-size: var(--nq-fs-fine); line-height: 1.8; color: var(--ds-ink); }
+.nq-res-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.nq-res-act button { min-height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--ds-hairline); background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; cursor: pointer; }
+.nq-res-act button.is-main { background: #2f6f5e; border-color: #2f6f5e; color: #fff; }
+.nq-res-act button.is-quiet { color: var(--ds-ink-2); }
+.nq-res-act button:disabled { opacity: 0.5; cursor: default; }
+
+/* العميل: رف المحل على كارتة — عربي دايمًا، ومقاس الموبايل الأول */
+.nq-shop-grid { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+@media (min-width: 640px) { .nq-shop-grid { grid-template-columns: repeat(3, 1fr); } }
+.nq-shop-card { display: flex; flex-direction: column; border: 1px solid var(--ds-hairline); border-radius: 14px; background: #fff; overflow: hidden; }
+.nq-shop-card img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #f0f2f1; display: block; }
+.nq-shop-card-empty { width: 100%; aspect-ratio: 1 / 1; display: grid; place-items: center; background: #f4f6f5; color: var(--ds-ink-3); font-size: 26px; }
+.nq-shop-card b { display: block; padding: 8px 10px 0; font-size: var(--nq-fs-small); font-weight: 700; line-height: 1.5; }
+.nq-shop-card p { margin: 3px 0 0; padding: 0 10px; font-size: var(--nq-fs-fine); line-height: 1.7; color: var(--ds-ink-2); }
+.nq-shop-card-price { display: block; padding: 6px 10px 8px; font-size: var(--nq-fs-small); font-weight: 700; color: #2f6f5e; font-variant-numeric: tabular-nums; }
+.nq-shop-card button { margin: 0 10px 10px; min-height: 40px; border: 1px solid #2f6f5e; border-radius: 10px; background: #f2faf6; color: #24604f; font: inherit; font-size: var(--nq-fs-small); font-weight: 700; cursor: pointer; }
+.nq-shop-problem { margin: 0 0 10px; padding: 9px 11px; border-radius: 10px; background: #fdf3f2; border: 1px solid #f0d6d3; font-size: var(--nq-fs-fine); line-height: 1.7; color: #8a4b46; }
+
+.nq-shop-reserve { border: 1px solid var(--ds-hairline); border-radius: 14px; padding: 12px; background: #fbfcfb; }
+.nq-shop-reserve-head { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.nq-shop-reserve-head img { width: 62px; height: 62px; border-radius: 10px; object-fit: cover; background: #f0f2f1; }
+.nq-shop-reserve-head b { display: block; font-size: var(--nq-fs-small); }
+.nq-shop-reserve-head p { margin: 3px 0 0; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); }
+.nq-shop-qty { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 10px; border-radius: 10px; background: #f4f6f5; font-size: var(--nq-fs-small); }
+.nq-shop-qty > span { color: var(--ds-ink-2); }
+.nq-shop-qty > div { display: flex; align-items: center; gap: 6px; }
+.nq-shop-qty button { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--ds-hairline); background: #fff; font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.nq-shop-qty b { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+.nq-shop-total { margin-inline-start: auto; font-size: var(--nq-fs-small); color: #2f6f5e; font-variant-numeric: tabular-nums; }
+.nq-shop-error { margin: 10px 0 0; padding: 9px 11px; border-radius: 10px; background: #fdf3f2; border: 1px solid #f0d6d3; font-size: var(--nq-fs-fine); line-height: 1.7; color: #8a4b46; }
+.nq-shop-reserve-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.nq-shop-cta { flex: 1 1 200px; min-height: 46px; border: 0; border-radius: 12px; background: #2f6f5e; color: #fff; font: inherit; font-size: var(--nq-fs-small); font-weight: 700; cursor: pointer; }
+.nq-shop-cta:disabled { opacity: 0.6; cursor: default; }
+.nq-shop-back { min-height: 46px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--ds-hairline); background: #fff; font: inherit; font-size: var(--nq-fs-small); cursor: pointer; }
+.nq-shop-fine { margin: 10px 0 0; font-size: 12px; line-height: 1.7; color: var(--ds-ink-2); }
+
+.nq-shop-done { margin: 0 0 14px; padding: 13px; border-radius: 14px; border: 1px solid #bcd8cb; background: #f2faf6; }
+.nq-shop-done > b { display: block; font-size: var(--nq-fs-body); font-weight: 700; color: #24604f; }
+.nq-shop-done p { margin: 6px 0 0; font-size: var(--nq-fs-small); line-height: 1.7; color: var(--ds-ink); }
+.nq-shop-done-when { color: var(--ds-ink-2) !important; font-size: var(--nq-fs-fine) !important; }
+.nq-shop-done-fine { font-size: var(--nq-fs-fine) !important; color: var(--ds-ink-2) !important; }
+.nq-shop-again { margin-top: 10px; min-height: 38px; padding: 0 13px; border-radius: 10px; border: 1px solid #bcd8cb; background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; color: #24604f; cursor: pointer; }
+.nq-shop-card button.is-out { border-color: var(--ds-hairline); background: #f4f6f5; color: var(--ds-ink-3); cursor: default; }

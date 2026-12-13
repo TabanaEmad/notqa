@@ -7,6 +7,7 @@ import type { Snapshot } from './lib/snapshot';
 import { listOffers, offerImageUrl, shopPublic } from './lib/offers';
 import type { Offer, PublicShop } from './lib/offers';
 import { ChipRow, PHONE_LABEL, StepList, cardStepsFor, useDevice } from './lib/install';
+import { CustomerShop } from './CustomerShop';
 import type { PhoneKind } from './lib/install';
 // What a customer sees when they open the code on their card. It never shows the
 // shop's money, staff, suppliers or other customers: only the record inside the
@@ -83,7 +84,10 @@ export function CustomerPage({
     onShopLogin,
 }: {
     code: string;
-    shopId: string | null;
+    // The shop's id on the server, when the link carries one. Without it the
+    // page is exactly what it was: the numbers inside the link, and nothing
+    // asked of any server.
+    shopId?: string | null;
     record: Snapshot | null;
     link: Snapshot | null;
     onShopLogin: () => void;
@@ -198,6 +202,8 @@ export function CustomerPage({
                     </p>
                 )}
             </Panel>
+
+            {shopId ? <CustomerShop code={snap.code} shopId={shopId} customerName={snap.name} /> : null}
 
             <Panel title="مكافآتك">
                 {ready.length > 0 ? (
