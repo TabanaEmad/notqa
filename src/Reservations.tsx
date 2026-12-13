@@ -3,10 +3,10 @@ import { Callout } from './kit';
 import { Btn, Empty, Panel } from './ui';
 import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
-import { isShopError, listOrders, readCustomerCodes, setOrderStatus } from './lib/storefront';
+import { isAuthError, isShopError, listOrders, readCustomerCodes, setOrderStatus } from './lib/storefront';
 import type { Order, OrderStatus } from './lib/storefront';
 import { linkShop, linkedShop } from './lib/sync';
-import { liveSession, loadProfile } from './lib/supabase';
+import { liveSession, loadProfile, saveSession } from './lib/supabase';
 import { ServerSignIn } from './ServerAuth';
 import type { ServerSession } from './lib/supabase';
 import type { Store } from './store';
@@ -52,6 +52,10 @@ export function Reservations({ store }: { store: Store }) {
     // Same three beats as the offers and ads tabs: the sentence, a button, the
     // form inside the tab, and one button to read the reservations again.
     const [signIn, setSignIn] = useState(false);
+    // A reservation is never deleted: it is somebody's order. The list shows the
+    // live work by default and keeps the finished ones one tap away, so a shop
+    // that has been open a year is not scrolling through last winter.
+    const [scope, setScope] = useState<'live' | 'all'>('live');
     const shopRef = useRef('');
     const sessionRef = useRef<ServerSession | null>(null);
 
@@ -60,6 +64,16 @@ export function Reservations({ store }: { store: Store }) {
         if (!quiet) setProblem('');
         const rows = await listOrders(live, shop);
         if (isShopError(rows)) {
+            // Same rule as the products tab: a refused session is dropped and the
+            // sign-in block comes back, rather than a screen that cannot read.
+            if (isAuthError(rows)) {
+                saveSession(null);
+                setSession(null);
+                sessionRef.current = null;
+                setShopId('');
+                shopRef.current = '';
+                setSignIn(true);
+            }
             setProblem(rows.error);
             if (!quiet) setOrders([]);
             return;
@@ -143,6 +157,9 @@ export function Reservations({ store }: { store: Store }) {
     }
 
     const list = orders || [];
+    const isLive = (status: OrderStatus) => status === 'pending' || status === 'confirmed' || status === 'ready';
+    const shown = scope === 'live' ? list.filter((order) => isLive(order.status)) : list;
+    const hidden = list.length - shown.length;
 
     return (
         <>
@@ -195,8 +212,23 @@ export function Reservations({ store }: { store: Store }) {
                 ) : list.length === 0 ? (
                     <Empty title={t('res.empty', 'مفيش حجوزات لسه')} sub={t('res.emptySub', 'لما عميل يحجز من كارتة، الحجز هيبان هنا.')} />
                 ) : (
+                    <>
+                        <div className="nq-chips" role="tablist" aria-label="الحجوزات اللي تتعرض">
+                            <button type="button" role="tab" aria-selected={scope === 'live'} className={scope === 'live' ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setScope('live')}>
+                                {t('res.scopeLive', 'الشغال')} ({num(list.filter((order) => isLive(order.status)).length)})
+                            </button>
+                            <button type="button" role="tab" aria-selected={scope === 'all'} className={scope === 'all' ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setScope('all')}>
+                                {t('res.scopeAll', 'الكل')} ({num(list.length)})
+                            </button>
+                        </div>
+                        {scope === 'live' && hidden > 0 ? (
+                            <p className="nq-fine">{t('res.hiddenOlder', 'فيه {count} حجز خلص أو اتلغى، مش مخفي ولا متمسوح — اضغط «الكل» تشوفهم.', { count: num(hidden) })}</p>
+                        ) : null}
+                        {shown.length === 0 ? (
+                            <p className="nq-sub">{t('res.noLive', 'مفيش حجز شغال دلوقتي. اللي خلص موجود تحت «الكل».')}</p>
+                        ) : null}
                     <ul className="nq-res-list">
-                        {list.map((order) => {
+                        {shown.map((order) => {
                             const card = order.customer_id ? codes[order.customer_id] : '';
                             // The database decides these moves and refuses the rest:
                             // pending -> confirmed | rejected | cancelled, confirmed ->
@@ -255,6 +287,7 @@ export function Reservations({ store }: { store: Store }) {
                             );
                         })}
                     </ul>
+                    </>
                 )}
             </Panel>
         </>

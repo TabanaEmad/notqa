@@ -87,6 +87,10 @@ export const STORE_EN: Record<string, string> = {
     'res.ownerOnly': 'Only the shop owner confirms or rejects a reservation.',
     'res.history': 'Moved {count} times',
     'res.problem': 'Part of the list could not be read',
+    'res.scopeLive': 'Live',
+    'res.scopeAll': 'All',
+    'res.hiddenOlder': '{count} finished or cancelled reservations are not hidden and not deleted — tap All to see them.',
+    'res.noLive': 'Nothing live right now. Finished ones are under All.',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -164,6 +168,10 @@ export const STORE_IT: Record<string, string> = {
     'res.ownerOnly': 'Solo il titolare conferma o rifiuta una prenotazione.',
     'res.history': 'Spostata {count} volte',
     'res.problem': 'Una parte dell\'elenco non si è potuta leggere',
+    'res.scopeLive': 'In corso',
+    'res.scopeAll': 'Tutte',
+    'res.hiddenOlder': '{count} prenotazioni chiuse o annullate non sono nascoste né cancellate — tocca Tutte per vederle.',
+    'res.noLive': 'Nessuna prenotazione in corso. Quelle chiuse sono sotto Tutte.',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows

@@ -4,10 +4,10 @@ import { Btn, Empty, Field, Panel } from './ui';
 import type { Result } from './ui';
 import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
-import { createProduct, deleteProduct, findStockColumn, isShopError, listShopProducts, productImageUrl, updateProduct, uploadProductImage } from './lib/storefront';
+import { createProduct, deleteProduct, dropReplacedPhoto, findStockColumn, isAuthError, isShopError, listShopProducts, productImageUrl, updateProduct, uploadProductImage } from './lib/storefront';
 import type { Product } from './lib/storefront';
 import { linkShop, linkedShop } from './lib/sync';
-import { liveSession, loadProfile } from './lib/supabase';
+import { liveSession, loadProfile, saveSession } from './lib/supabase';
 import { ServerSignIn } from './ServerAuth';
 import type { ServerSession } from './lib/supabase';
 import type { Store } from './store';
@@ -51,6 +51,14 @@ export function Products({ store }: { store: Store }) {
         if (!live) return;
         const rows = await listShopProducts(live, shop);
         if (isShopError(rows)) {
+            // A session the server refuses is dropped, so the tab goes back to
+            // the sign-in block instead of a form that cannot publish.
+            if (isAuthError(rows)) {
+                saveSession(null);
+                setSession(null);
+                setShopId('');
+                setSignIn(true);
+            }
             setProblem(rows.error);
             setProducts([]);
             return;
@@ -136,6 +144,7 @@ export function Products({ store }: { store: Store }) {
         const count = stockKnown && qty.trim() !== '' ? Math.max(0, Math.floor(Number(qty.replace(/[^\d]/g, '')))) : null;
         setBusy(true);
         let imagePath: string | null | undefined;
+        const previousImage = editing ? (products || []).find((item) => item.id === editing)?.image_path || null : null;
         if (file) {
             const uploaded = await uploadProductImage(session, shopId, file);
             if (isShopError(uploaded)) {
@@ -167,6 +176,8 @@ export function Products({ store }: { store: Store }) {
             setResult({ ok: false, text: done.error });
             return;
         }
+        // A new photo replaces the old one, and the old file does not stay behind.
+        if (imagePath && previousImage && previousImage !== imagePath) await dropReplacedPhoto(session, previousImage);
         setResult({ ok: true, text: editing ? 'المنتج اتعدّل، والعميل هيشوف التغيير على طول.' : 'المنتج اتنشر، وبقى ظاهر على كارت العميل.' });
         resetForm();
         await load(shopId, session);
@@ -185,10 +196,10 @@ export function Products({ store }: { store: Store }) {
     async function remove(product: Product) {
         if (!session) return;
         if (!window.confirm(t('products.confirmRemove', 'تمسح المنتج ده؟ العميل مش هيشوفه تاني، والحجوزات اللي اتعملت بتفضل زي ما هي.'))) return;
-        const done = await deleteProduct(session, product.id);
+        const done = await deleteProduct(session, product);
         if (isShopError(done)) setResult({ ok: false, text: done.error });
         else {
-            setResult({ ok: true, text: 'المنتج اتمسح.' });
+            setResult({ ok: true, text: done.imageWarning || 'المنتج اتمسح، وصورته اتمسحت معاه.' });
             if (editing === product.id) resetForm();
             await load(shopId, session);
         }
