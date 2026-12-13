@@ -575,6 +575,13 @@ export const STORE_EN: Record<string, string> = {
     'inst.collect.saved': 'The collection is recorded and the movement is in the cash box.',
     'inst.postpone.saved': 'The part is postponed.',
     'inst.new.saved': 'The plan is open and the parts are written.',
+    // Counting parts by name.
+    'inst.parts.one': 'one part',
+    'inst.parts.two': 'two parts',
+    'inst.parts.many': '{count} parts',
+    'inst.every.one': 'every month',
+    'inst.every.two': 'every two months',
+    'inst.every.many': 'every {months} months',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -1132,6 +1139,13 @@ export const STORE_IT: Record<string, string> = {
     'inst.collect.saved': 'L\'incasso è registrato e il movimento è in cassa.',
     'inst.postpone.saved': 'La rata è rinviata.',
     'inst.new.saved': 'Il piano è aperto e le rate sono scritte.',
+    // Counting parts by name.
+    'inst.parts.one': 'una rata',
+    'inst.parts.two': 'due rate',
+    'inst.parts.many': '{count} rate',
+    'inst.every.one': 'ogni mese',
+    'inst.every.two': 'ogni due mesi',
+    'inst.every.many': 'ogni {months} mesi',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows

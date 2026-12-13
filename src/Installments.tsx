@@ -35,6 +35,7 @@ const LOCALE: Record<string, string> = { ar: 'ar-EG', en: 'en-GB', it: 'it-IT' }
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 const digits = (value: number) => (activeLang() === 'ar' ? String(value).replace(/\d/g, (d) => AR_DIGITS[Number(d)]) : String(value));
 const dayShape = () => `${digits(2026)}-${digits(12)}-${digits(28)}`;
+const dayYearLabel = (day: string) => new Intl.DateTimeFormat(LOCALE[activeLang()] || 'ar-EG', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date(`${day}T12:00:00Z`));
 const dayLabel = (day: string) => new Intl.DateTimeFormat(LOCALE[activeLang()] || 'ar-EG', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date(`${day}T12:00:00Z`));
 
 // القراءة من السيرفر: الجلسة والمحل المربوط بيتقروا من الجهاز، والشاشة بتجيب
@@ -66,6 +67,8 @@ function useInstallmentsLive() {
     return { session, shopId, read, problem, loading, reload };
 }
 
+const partsWord = (count: number) => (count === 1 ? sw('inst.parts.one', 'قسط واحد') : count === 2 ? sw('inst.parts.two', 'قسطين') : sw('inst.parts.many', `${num(count)} أقساط`, { count: num(count) }));
+const everyWord = (months: number) => (months === 1 ? sw('inst.every.one', 'كل شهر') : months === 2 ? sw('inst.every.two', 'كل شهرين') : sw('inst.every.many', `كل ${num(months)} شهور`, { months: num(months) }));
 const statusWord = (status: PartStatus) =>
     status === 'paid'
         ? sw('inst.part.paid', 'مدفوع')
@@ -824,16 +827,16 @@ export function PlanForm({
             <div className="nq-switch" role="tablist" aria-label={sw('inst.new.every', 'كل كام شهر')}>
                 {[1, 2, 3].map((months) => (
                     <button key={months} type="button" role="tab" aria-selected={everyMonths === months} className={everyMonths === months ? 'is-on' : ''} onClick={() => setEveryMonths(months)}>
-                        {sw('inst.new.every_n', `كل ${num(months)} شهر`, { months: num(months) })}
+                        {everyWord(months)}
                     </button>
                 ))}
             </div>
             {preview.length > 0 ? (
                 <>
-                    <p className="nq-fine">{sw('inst.new.preview_note', `${num(preview.length)} قسط على ${egp(financed)} ج.م (بعد المقدم). دي السطور اللي هتتكتب بالظبط:`, { count: num(preview.length), amount: egp(financed) })}</p>
+                    <p className="nq-fine">{sw('inst.new.preview_note', `${partsWord(preview.length)} على ${egp(financed)} ج.م (بعد المقدم). دي نفس السطور اللي هتتكتب في العقد:`, { parts: partsWord(preview.length), amount: egp(financed) })}</p>
                     <Table
                         head={[sw('inst.new.head_seq', 'القسط'), sw('inst.new.head_due', 'الميعاد'), sw('inst.new.head_amount', 'المطلوب')]}
-                        rows={preview.map((part) => [num(part.seq), dayLabel(part.dueOn), egp(part.amount)])}
+                        rows={preview.map((part) => [num(part.seq), dayYearLabel(part.dueOn), egp(part.amount)])}
                     />
                 </>
             ) : null}
