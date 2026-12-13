@@ -973,7 +973,7 @@ body.nq-splashing .kit-card { transform: translateY(8px); }
 
 /* ---------- a phone: the bar lives under the thumb ---------- */
 @media (max-width: 719px) {
-    .kit-card { padding-bottom: 118px; }
+    .kit-card { padding-bottom: 96px; }
     .nq-tabs-icons {
         position: fixed;
         left: 0;
@@ -991,24 +991,19 @@ body.nq-splashing .kit-card { transform: translateY(8px); }
     .nq-tabs-icons .nq-tab { min-width: 0; flex: 1 1 0; min-height: 50px; padding: 4px 2px; }
     .nq-tab-label { font-size: 9.5px; }
     .nq-tab-indicator { display: none; }
-    /* A thumb-sized pill in the corner instead of a full-width slab: it stays
-       reachable without covering the report underneath it. */
+    /* The sale button sits in the page, not over it: a fixed pill always ends up
+       covering whatever scrolls under it, and a chart axis is not something to
+       hide. It stays at the top of every screen, one thumb away. */
     .nq-sale {
-        position: fixed;
-        inset-inline-end: 14px;
-        inset-inline-start: auto;
-        bottom: calc(78px + env(safe-area-inset-bottom));
-        width: auto;
-        max-width: calc(100% - 28px);
-        z-index: 59;
-        margin: 0;
-        min-height: 46px;
-        padding: 0 16px;
-        border-radius: 999px;
-        box-shadow: 0 8px 22px rgba(31, 58, 51, 0.28);
+        position: static;
+        width: 100%;
+        max-width: none;
+        margin: 0 0 12px;
+        min-height: 50px;
+        border-radius: 14px;
     }
     .nq-sale-side { display: none; }
-    .nq-toasts { bottom: calc(134px + env(safe-area-inset-bottom)); }
+    .nq-toasts { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1262,3 +1257,48 @@ body,
     .nq-tabs-icons { justify-content: flex-start; gap: 6px; }
     .nq-tabs-icons .nq-tab { min-width: 76px; }
 }
+
+/* the demo accounts: a footnote under the form, not the front of the page */
+.nq-demo {
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--ds-hairline);
+}
+.nq-demo p { margin: 0 0 8px; font-size: var(--nq-fs-small); color: var(--ds-ink-2); }
+.nq-demo .nq-act { margin: 0 0 8px; }
+.nq-demo-fine { font-size: var(--nq-fs-fine); line-height: 1.75; color: var(--ds-ink-3); }
+
+/* ---------- the change screen ---------- */
+.nq-change { margin: 4px 0 8px; }
+.nq-change-line { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--ds-hairline); font-size: var(--nq-fs-small); color: var(--ds-ink-2); }
+.nq-change-line b { font-size: var(--nq-fs-h3); color: var(--ds-ink); font-variant-numeric: tabular-nums; }
+.nq-change-quick { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
+.nq-change-quick button {
+    flex: 1 1 64px;
+    min-height: 44px;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 12px;
+    background: #fff;
+    font: inherit;
+    font-size: var(--nq-fs-body);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: transform 120ms var(--nq-curve), border-color 160ms var(--nq-curve);
+}
+.nq-change-quick button:active { transform: scale(0.97); }
+.nq-change-big {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: var(--nq-green-soft);
+    border: 1px solid #cfe3d8;
+}
+.nq-change-big.is-short { background: #fdeef0; border-color: #f6c9ce; }
+.nq-change-big span { font-size: var(--nq-fs-small); color: var(--ds-ink-2); }
+.nq-change-big b { font-size: 40px; line-height: 1.1; font-weight: 700; color: var(--nq-green); font-variant-numeric: tabular-nums; }
+.nq-change-big.is-short b { color: #a3242c; }
+.nq-change-big i { font-style: normal; font-size: var(--nq-fs-lead); font-weight: 600; margin-inline-start: 6px; }

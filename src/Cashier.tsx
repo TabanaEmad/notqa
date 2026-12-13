@@ -7,6 +7,9 @@ import { findCustomers, formatTime, pointsFor, pointsLabel, stampFor, stampsLabe
 import { PAY_KINDS, PAY_LABEL, egp, invoiceLabel, invoiceText, invoiceTotals } from './lib/ops';
 import type { PayMethod } from './lib/ops';
 import type { Store } from './store';
+import { CountUp } from './motion';
+import { printReport } from './lib/report';
+import { invoiceDoc } from './lib/docs';
 
 type Line = { key: string; itemId?: string; name: string; qty: number; price: number };
 
@@ -34,6 +37,10 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
     const [note, setNote] = useState('');
     const [result, setResult] = useState<Result | null>(null);
     const [lastInvoice, setLastInvoice] = useState<string | null>(null);
+    // After a cash sale the counter shows the change before anything else: what
+    // was due, what was handed over, and what goes back. It is one screen, one
+    // number, and it never waits for an animation to be correct.
+    const [change, setChange] = useState<{ invoiceId: string; received: string } | null>(null);
     const [voidReason, setVoidReason] = useState('');
     const [showVoid, setShowVoid] = useState(false);
     const [voidResult, setVoidResult] = useState<Result | null>(null);
@@ -135,6 +142,7 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
         setResult(outcome);
         if (outcome.ok && outcome.ref) {
             setLastInvoice(outcome.ref);
+            if (method === 'cash') setChange({ invoiceId: outcome.ref, received: '' });
             setLines([]);
             setDiscount('');
             setNote('');
@@ -154,6 +162,83 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
             setQuickBirthday('');
             setQuery('');
         }
+    }
+
+    // ---------- the change screen ----------
+    if (change) {
+        const paid = store.ops.front.invoices.find((row) => row.id === change.invoiceId) || null;
+        const due = paid ? paid.total : 0;
+        const received = Number(change.received.replace(/,/g, '')) || 0;
+        const back = Math.round((received - due) * 100) / 100;
+        const enough = received >= due;
+        const freshBalance = customer ? store.balance(customer.id) : null;
+
+        return (
+            <>
+                <Panel title="الباقي" sub={paid ? `فاتورة ${invoiceLabel(paid)} · ${paid.customerName || 'زائر'}` : 'فاتورة اتسجلت.'}>
+                    <div className="nq-change">
+                        <div className="nq-change-line">
+                            <span>المطلوب</span>
+                            <b>{egp(due)} ج.م</b>
+                        </div>
+                        <Field
+                            label="المستلم من العميل (ج.م)"
+                            value={change.received}
+                            onChange={(value) => setChange({ ...change, received: value })}
+                            inputMode="decimal"
+                            placeholder="0"
+                            onEnter={() => {
+                                if (enough) {
+                                    setChange(null);
+                                    setSelected(null);
+                                    setGuest(false);
+                                }
+                            }}
+                        />
+                        <div className="nq-change-quick">
+                            {[Math.ceil(due), Math.ceil((due + 1) / 50) * 50, Math.ceil((due + 1) / 100) * 100, Math.ceil((due + 1) / 500) * 500]
+                                .filter((value, index, all) => value >= due && all.indexOf(value) === index)
+                                .slice(0, 4)
+                                .map((value) => (
+                                    <button key={value} type="button" onClick={() => setChange({ ...change, received: String(value) })}>
+                                        {value}
+                                    </button>
+                                ))}
+                        </div>
+                        <div className={enough ? 'nq-change-big' : 'nq-change-big is-short'}>
+                            <span>{enough ? 'الباقي للعميل' : 'ناقص'}</span>
+                            <b>
+                                <CountUp value={Math.abs(back)} ms={200} format={(value) => egp(Math.round(value))} />
+                                <i>ج.م</i>
+                            </b>
+                        </div>
+                        {freshBalance ? (
+                            <p className="nq-fine">
+                                رصيده بقى {pointsLabel(freshBalance.points)} و{stampsLabel(freshBalance.stamps)}.
+                            </p>
+                        ) : null}
+                    </div>
+
+                    <div className="nq-act nq-act-row">
+                        <Btn
+                            onClick={() => {
+                                setChange(null);
+                                setSelected(null);
+                                setGuest(false);
+                            }}
+                        >
+                            تم
+                        </Btn>
+                        {paid ? (
+                            <Btn kind="ghost" onClick={() => printReport(invoiceDoc(store, paid))}>
+                                اطبع الإيصال
+                            </Btn>
+                        ) : null}
+                    </div>
+                    <Note result={result} />
+                </Panel>
+            </>
+        );
     }
 
     // ---------- no customer yet ----------
@@ -356,7 +441,12 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                         <ul className="nq-list">
                             <li><span>المجموع</span><b>{egp(totals.subtotal)} ج.م</b></li>
                             <li><span>الخصم</span><b>−{egp(Math.max(0, totals.subtotal - totals.total))} ج.م</b></li>
-                            <li><span>الإجمالي</span><b>{egp(totals.total)} ج.م</b></li>
+                            <li>
+                                <span>الإجمالي</span>
+                                <b>
+                                    <CountUp value={totals.total} ms={400} format={(value) => egp(Math.round(value * 100) / 100)} /> ج.م
+                                </b>
+                            </li>
                             {customer ? (
                                 <>
                                     <li><span>هياخد</span><b>{pointsLabel(points)} {stamps ? 'وختم' : ''}</b></li>

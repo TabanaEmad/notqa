@@ -148,9 +148,8 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
                         </Btn>
                     </div>
                     <Note result={result} />
-                    <Callout title="حساب عرض جاهز" tone="note">
-                        <p className="nq-callout-p">التجربة دي فيها محل جاهز ببيانات. دخول صاحب المحل: <bdi>01000000001</bdi> وكلمة السر <bdi>notqa2026</bdi>. دخول الكاشير: <bdi>01000000002</bdi> وكلمة السر <bdi>cashier2026</bdi>.</p>
-                        <p className="nq-callout-p">كلمتين السر دول مكتوبين في كود الصفحة عشان تقدر تجرب من غير ما تسجل. أي محل حقيقي بيعمل حساب بكلمة سر بتاعته، ودي مش بتتخزن كنص.</p>
+                    <div className="nq-demo">
+                        <p>تجربة سريعة بحساب جاهز:</p>
                         <div className="nq-act nq-act-row">
                             <Btn kind="ghost" small onClick={() => { setPhone(DEMO.owner.phone); setPassword(DEMO.owner.password); void login(DEMO.owner.phone, DEMO.owner.password); }} disabled={busy}>
                                 ادخل كصاحب المحل
@@ -159,7 +158,8 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
                                 ادخل ككاشير
                             </Btn>
                         </div>
-                    </Callout>
+                        <p className="nq-demo-fine">كلمتين السر مكتوبين في كود الصفحة للتجربة بس. أي محل حقيقي بيعمل كلمة سر بتاعته، ومش بتتخزن كنص.</p>
+                    </div>
                 </Panel>
             ) : mode === 'dev' ? (
                 developer ? (
