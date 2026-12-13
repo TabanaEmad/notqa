@@ -5,6 +5,8 @@ import { CASH_LABEL, EXPENSE_CATS, cashBalance, cashTotals, categoryTotals, dayL
 import type { CashEntry, CashKind } from './lib/ops';
 import { dayKey, formatDay, formatTime } from './lib/model';
 import type { Store } from './store';
+import { ReportBar } from './ReportBar';
+import { cashDoc } from './lib/docs';
 
 const KINDS: { id: CashKind; label: string; hint: string }[] = [
     { id: 'expense', label: 'مصروف', hint: 'كهربا، إيجار، مواصلات، تغليف' },
@@ -46,6 +48,7 @@ export function Treasury({ store }: { store: Store }) {
 
     return (
         <>
+            <ReportBar doc={cashDoc(store)} note="دفتر الخزينة كامل بكل حركة، ملف أو ورقة." />
             <div className="nq-kpis">
                 <Kpi value={`${egp(balance)}`} label="رصيد الخزينة (ج.م)" />
                 <Kpi value={`${egp(drawer)}`} label="منه كاش في الدرج" />

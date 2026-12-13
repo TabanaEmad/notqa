@@ -5,6 +5,8 @@ import { advancesInMonth, dayLines, deductionsInMonth, egp, hoursLabel, monthKey
 import { formatDay } from './lib/model';
 import type { Staff } from './lib/ops';
 import type { Store } from './store';
+import { ReportBar } from './ReportBar';
+import { staffDoc } from './lib/docs';
 
 export function StaffPanel({ store }: { store: Store }) {
     const people = store.ops.people;
@@ -162,6 +164,7 @@ export function StaffPanel({ store }: { store: Store }) {
 
     return (
         <>
+            <ReportBar doc={staffDoc(store, monthKey(Date.now()))} note="كشف المرتبات والحضور للشهر، ملف أو ورقة." />
             <div className="nq-kpis">
                 <Kpi value={people.staff.length} label="موظف" />
                 <Kpi value={egp(payroll)} label="إجمالي المرتبات" />

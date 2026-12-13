@@ -2,7 +2,10 @@
 // Balances are always computed from the ledger, never stored as a number, so a
 // customer's balance can be shown line by line when there is a disagreement.
 
-export type Role = 'owner' | 'cashier';
+// developer: the person who builds and runs نقطة. He creates the branches,
+// hands each shop its first password, and can enter any branch to support it.
+// owner: one shop, sees all of that shop. cashier: the counter only.
+export type Role = 'developer' | 'owner' | 'cashier';
 
 export type Account = {
     id: string;
@@ -14,6 +17,27 @@ export type Account = {
     iter: number;
     hash: string;
     createdAt: number;
+    // Set when somebody else chose this password (the developer opening a
+    // branch, or an owner adding a cashier). The page will not let the account
+    // in until it picks its own.
+    mustChange?: boolean;
+    passSetAt?: number;
+    lastLoginAt?: number;
+    createdBy?: string;
+};
+
+// A branch is one shop with its own books. The record here is what the
+// developer console lists; the shop's own data lives under its id, the same way
+// a shop created on the device does.
+export type Branch = {
+    id: string;
+    name: string;
+    area: string;
+    createdAt: number;
+    by: string;
+    ownerAccountId?: string;
+    cashierAccountId?: string;
+    note?: string;
 };
 
 export type Session = {
@@ -21,6 +45,9 @@ export type Session = {
     shopId: string;
     at: number;
     create?: { shopName: string; area: string };
+    // Set while the developer is inside a branch. Leaving the branch clears it
+    // and puts the console back.
+    support?: string;
 } | null;
 
 export type Shop = {
@@ -100,6 +127,7 @@ export const DEFAULT_TEMPLATE =
 
 export const KEY = {
     accounts: 'notqa.accounts.v1',
+    branches: 'notqa.branches.v1',
     session: 'notqa.session.v1',
     shop: (shopId: string) => `notqa.shop.v1.${shopId}`,
     ledger: (shopId: string) => `notqa.ledger.v1.${shopId}`,
@@ -267,7 +295,7 @@ const SEED_CUSTOMERS: SeedCustomer[] = [
     { name: 'مي عبد العزيز', phone: '01159031122', consent: true, visits: [[34, 210], [40, 100]], birthday: '11-11', tags: ['موبايلات'] },
 ];
 
-export function seedShopData(shopId: string, shopName: string, area: string, by: string): { shop: Shop; data: ShopData; ledger: Entry[] } {
+export function seedShopData(shopId: string, shopName: string, area: string, by: string): ShopData {
     const shop = newShop(shopId, shopName, area);
     const customers: Customer[] = [];
     const ledger: Entry[] = [];
@@ -399,7 +427,36 @@ export function entryText(entry: Entry): string {
 }
 
 export function roleLabel(role: Role): string {
+    if (role === 'developer') return 'مبرمج المشروع';
     return role === 'owner' ? 'صاحب المحل' : 'كاشير';
+}
+
+// Passwords the developer hands out, and the one a reset puts on an account.
+// No 0/O/1/I so nobody misreads it off a screen or a message, and short enough
+// to type on a phone keypad once.
+const PASS_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+export function tempPassword(length = 8): string {
+    const bytes = new Uint8Array(length);
+    crypto.getRandomValues(bytes);
+    let out = '';
+    for (let i = 0; i < length; i += 1) out += PASS_ALPHABET[bytes[i] % PASS_ALPHABET.length];
+    return out;
+}
+
+export function passwordIssue(password: string, repeat?: string): string | null {
+    if (password.length < 8) return 'كلمة السر 8 حروف أو أرقام على الأقل.';
+    if (!/[0-9]/.test(password) || !/[A-Za-z؀-ۿ]/.test(password)) return 'خلي فيها حرف ورقم، عشان تبقى أسهل في التذكر وأصعب في التخمين.';
+    if (repeat !== undefined && password !== repeat) return 'كلمتين السر مش زي بعض.';
+    return null;
+}
+
+// A shop that exists but has sold nothing yet: the developer's new branch.
+export function emptyShopData(shopId: string, name: string, area: string): ShopData {
+    // The branch name already says which branch it is, so the extra label stays
+    // empty instead of printing "الفرع الوحيد" on a shop that is one of many.
+    const shop = { ...newShop(shopId, name, area), branch: '' };
+    return { shop, customers: [], rewards: DEFAULT_REWARDS.map((reward) => ({ ...reward })), ledger: [], carry: {} };
 }
 
 export function invoiceKey(customerId: string, amount: number): string {

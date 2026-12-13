@@ -6,6 +6,8 @@ import { MESSAGE_TEMPLATES, birthdayDays, customersLabel, daysSince, lifetimeOf,
 import type { Customer } from './lib/model';
 import { egp, monthKey, monthLabel } from './lib/ops';
 import type { Store } from './store';
+import { ReportBar } from './ReportBar';
+import { messagesDoc } from './lib/docs';
 
 type Segment = 'lapsed' | 'near' | 'birthday' | 'big' | 'all';
 
@@ -73,6 +75,7 @@ export function Messages({ store }: { store: Store }) {
 
     return (
         <>
+            <ReportBar doc={messagesDoc(store)} note="سجل الرسايل وتكلفتها، ملف أو ورقة." />
             <div className="nq-kpis">
                 <Kpi value={allowed.length} label="عميل موافق على الرسايل" />
                 <Kpi value={customers.length - allowed.length} label="مش موافق" />

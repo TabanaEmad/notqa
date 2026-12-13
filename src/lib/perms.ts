@@ -29,7 +29,10 @@ export type Action =
     | 'stock.manage'
     | 'reports.view'
     | 'perms.view'
-    | 'shop.delete';
+    | 'shop.delete'
+    | 'dev.branches'
+    | 'dev.support'
+    | 'dev.reset';
 
 const OWNER: Action[] = [
     'loyalty.cashier',
@@ -57,13 +60,25 @@ const OWNER: Action[] = [
 
 const CASHIER: Action[] = ['loyalty.cashier', 'loyalty.customers', 'attendance.self', 'stock.view'];
 
-export const GRANTS: Record<Role, Action[]> = { owner: OWNER, cashier: CASHIER };
+// The developer is the project owner: he keeps every owner right inside a
+// branch he is supporting, plus the three that only exist outside a shop.
+const DEVELOPER: Action[] = [...OWNER, 'dev.branches', 'dev.support', 'dev.reset'];
+
+export const GRANTS: Record<Role, Action[]> = { developer: DEVELOPER, owner: OWNER, cashier: CASHIER };
 
 export function can(role: Role, action: Action): boolean {
     return GRANTS[role].includes(action);
 }
 
 export type PermissionRow = { label: string; action: Action; why: string };
+
+// The developer's three, kept apart from the shop table: they are not shop work,
+// they are the work of running the product.
+export const DEVELOPER_ROWS: PermissionRow[] = [
+    { label: 'يعمل فرع جديد ويطلع أول كلمة سر', action: 'dev.branches', why: 'الفروع بتتعمل من عند مبرمج المشروع' },
+    { label: 'يدخل أي فرع للدعم والمراجعة', action: 'dev.support', why: 'الدعم محتاج يشوف المشكلة بعينه' },
+    { label: 'يعمل ريست لكلمة سر', action: 'dev.reset', why: 'لما صاحب المحل ينسى كلمته، ومش بيشوف اللي بعدها' },
+];
 
 // The table on the permissions page, in the order a shopkeeper reads it.
 export const PERMISSION_ROWS: { group: string; rows: PermissionRow[] }[] = [

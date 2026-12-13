@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Callout } from './kit';
 import { Btn, Field, Note, Panel, Tabs } from './ui';
 import type { Result } from './ui';
-import { DEMO, normalizePhone, validPhone } from './lib/model';
+import { DEMO, normalizePhone, passwordIssue, validPhone } from './lib/model';
 import type { Account } from './lib/model';
 import { PBKDF2_ITERATIONS, hashPassword, randomSaltB64, verifyPassword } from './lib/hash';
 
@@ -10,11 +10,12 @@ type Props = {
     accounts: Account[];
     ready: boolean;
     onCreateShop: (input: { shopName: string; area: string; ownerName: string; phone: string; password: string; salt: string; iter: number; hash: string }) => Result;
+    onCreateDeveloper: (input: { name: string; phone: string; password: string }) => Promise<Result>;
     onLogin: (account: Account) => void;
     storageMessage?: string;
 };
 
-export function Login({ accounts, ready, onCreateShop, onLogin, storageMessage }: Props) {
+export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogin, storageMessage }: Props) {
     const [mode, setMode] = useState('login');
     const [phone, setPhone] = useState('');
     const [password, setPassword] = useState('');
@@ -27,6 +28,11 @@ export function Login({ accounts, ready, onCreateShop, onLogin, storageMessage }
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState<Result | null>(null);
     const [fails, setFails] = useState<{ count: number; until: number }>({ count: 0, until: 0 });
+    const [devName, setDevName] = useState('');
+    const [devPhone, setDevPhone] = useState('');
+    const [devPass, setDevPass] = useState('');
+    const [devRepeat, setDevRepeat] = useState('');
+    const developer = accounts.find((account) => account.role === 'developer') || null;
 
     async function login(phoneValue: string, passwordValue: string) {
         if (busy) return;
@@ -103,6 +109,22 @@ export function Login({ accounts, ready, onCreateShop, onLogin, storageMessage }
         }
     }
 
+    async function createDeveloper() {
+        if (busy) return;
+        if (devName.trim().length < 2) return setResult({ ok: false, text: 'اكتب اسمك.' });
+        if (!validPhone(devPhone)) return setResult({ ok: false, text: 'رقم الموبايل لازم يكون رقم مصري صح، زي 01012345678.' });
+        const issue = passwordIssue(devPass, devRepeat);
+        if (issue) return setResult({ ok: false, text: issue });
+        setBusy(true);
+        const done = await onCreateDeveloper({ name: devName, phone: normalizePhone(devPhone), password: devPass });
+        setBusy(false);
+        setResult(done);
+        if (done.ok) {
+            setDevPass('');
+            setDevRepeat('');
+        }
+    }
+
     if (!ready) {
         return <Panel title="بجهّز الصفحة"><p className="nq-sub">لحظة واحدة…</p></Panel>;
     }
@@ -113,7 +135,7 @@ export function Login({ accounts, ready, onCreateShop, onLogin, storageMessage }
                 label="الدخول"
                 value={mode}
                 onChange={(next) => { setMode(next); setResult(null); }}
-                items={[{ id: 'login', label: 'دخول' }, { id: 'new', label: 'محل جديد' }]}
+                items={[{ id: 'login', label: 'دخول' }, { id: 'new', label: 'محل جديد' }, { id: 'dev', label: 'مبرمج المشروع' }]}
             />
 
             {mode === 'login' ? (
@@ -139,6 +161,34 @@ export function Login({ accounts, ready, onCreateShop, onLogin, storageMessage }
                         </div>
                     </Callout>
                 </Panel>
+            ) : mode === 'dev' ? (
+                developer ? (
+                    <Panel title="حساب المبرمج على الجهاز ده" sub={`${developer.name} · ${developer.phone}`}>
+                        <p className="nq-sub">حساب مبرمج المشروع موجود بالفعل. دخولك من تاب «دخول» بنفس رقمك وكلمة السر.</p>
+                        <div className="nq-act">
+                            <Btn kind="ghost" onClick={() => setMode('login')}>
+                                روح لشاشة الدخول
+                            </Btn>
+                        </div>
+                    </Panel>
+                ) : (
+                    <Panel title="إعداد حساب المبرمج" sub="ده حساب مبرمج المشروع على الجهاز ده: بيعمل الفروع، ويسلّم كلمات السر، ويقدر يدخل أي فرع للدعم. مرة واحدة بس، وبكلمة سر تختارها إنت.">
+                        <Field label="اسمك" value={devName} onChange={setDevName} placeholder="اسم مبرمج المشروع" />
+                        <Field label="رقم موبايلك" value={devPhone} onChange={setDevPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" autoComplete="username" />
+                        <Field label="كلمة السر" value={devPass} onChange={setDevPass} type="password" hint="8 حروف أو أرقام على الأقل، وفيها حرف ورقم." autoComplete="new-password" />
+                        <Field label="كرر كلمة السر" value={devRepeat} onChange={setDevRepeat} type="password" autoComplete="new-password" onEnter={() => { void createDeveloper(); }} />
+                        <div className="nq-act">
+                            <Btn onClick={() => { void createDeveloper(); }} disabled={busy}>
+                                {busy ? 'بيتعمل…' : 'اعمل حساب المبرمج وادخل'}
+                            </Btn>
+                        </div>
+                        <Note result={result} />
+                        <Callout title="قبل ما تكمّل" tone="warning">
+                            <p className="nq-callout-p">الحسابات بتتخزن في المتصفح اللي بيفتح الصفحة. يعني حساب المبرمج ده بيعيش على الجهاز ده: أي حد يفتح اللينك من جهاز تاني مش هيشوفه، ومش هيشوف الفروع اللي عملتها.</p>
+                            <p className="nq-callout-p">ولحد ما يبقى فيه سيرفر، أي حد بيستخدم الجهاز ده قبل ما تعمل الحساب يقدر يعمله مكانك. اعمله أول حاجة.</p>
+                        </Callout>
+                    </Panel>
+                )
             ) : (
                 <Panel title="محل جديد" sub="بيتعمل على الجهاز ده، ببيانات فاضية ومكافآت جاهزة تقدر تعدّلها.">
                     <Field label="اسم المحل" value={shopName} onChange={setShopName} placeholder="مثال: موبايلات النخلة" />

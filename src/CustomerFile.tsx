@@ -25,6 +25,8 @@ import {
 import type { Customer } from './lib/model';
 import { PAY_LABEL, egp, invoiceLabel } from './lib/ops';
 import type { Store } from './store';
+import { ReportBar } from './ReportBar';
+import { customerDoc } from './lib/docs';
 
 export function CustomerFile({ store, customer, onBack }: { store: Store; customer: Customer; onBack: () => void }) {
     const { shop } = store.data;
@@ -86,6 +88,7 @@ export function CustomerFile({ store, customer, onBack }: { store: Store; custom
 
     return (
         <>
+            <ReportBar doc={customerDoc(store, customer)} note="كشف حساب العميل كامل، ملف أو ورقة." />
             <div className="nq-bar">
                 <div>
                     <p className="nq-name">{customer.name}</p>

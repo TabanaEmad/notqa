@@ -6,6 +6,8 @@ import { egp, itemStats, lowStock, movesOf, retailValue, stockValue } from './li
 import { formatDay, formatTime } from './lib/model';
 import type { Item } from './lib/ops';
 import type { Store } from './store';
+import { ReportBar } from './ReportBar';
+import { stockDoc } from './lib/docs';
 
 export function Inventory({ store }: { store: Store }) {
     const stock = store.ops.stock;
@@ -199,6 +201,7 @@ export function Inventory({ store }: { store: Store }) {
 
     return (
         <>
+            <ReportBar doc={stockDoc(store)} note="المخزون وقيمته واللي اتباع، ملف أو ورقة." />
             <div className="nq-kpis">
                 <Kpi value={stock.items.length} label="صنف" />
                 {canCost ? <Kpi value={egp(stockValue(stock))} label="قيمة المخزون بتكلفة" /> : null}

@@ -1,0 +1,123 @@
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+// The section bar. On a phone it sits at the bottom of the screen where a thumb
+// reaches it; on a wide screen it stays under the shop name. One indicator
+// slides between sections, and the active one grows a little, so the eye knows
+// where it is without reading.
+
+type Group = { id: string; label: string; subs: { id: string; label: string }[] };
+
+const ICONS: Record<string, React.ReactNode> = {
+    dashboard: (
+        <>
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </>
+    ),
+    sales: (
+        <>
+            <path d="M6 3h12a1 1 0 0 1 1 1v16l-3-2-3 2-3-2-3 2V4a1 1 0 0 1 1-1z" />
+            <path d="M9 8h6M9 12h6" />
+        </>
+    ),
+    money: (
+        <>
+            <rect x="3" y="6" width="18" height="13" rx="2" />
+            <path d="M3 10h18" />
+            <circle cx="17" cy="14.5" r="1.2" />
+        </>
+    ),
+    people: (
+        <>
+            <circle cx="9" cy="8" r="3" />
+            <path d="M3.5 20a5.5 5.5 0 0 1 11 0" />
+            <path d="M16 5.5a3 3 0 0 1 0 5.8" />
+            <path d="M17.5 20a5.5 5.5 0 0 0-2-4.2" />
+        </>
+    ),
+    stock: (
+        <>
+            <path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9z" />
+            <path d="M3.5 7.5 12 12l8.5-4.5M12 12v9" />
+        </>
+    ),
+    marketing: (
+        <>
+            <path d="M21 12a8 8 0 0 1-8 8H7l-4 2 1.4-4.2A8 8 0 1 1 21 12z" />
+            <path d="M9 11h6M9 14.5h4" />
+        </>
+    ),
+    reports: (
+        <>
+            <path d="M4 20V4" />
+            <path d="M4 20h16" />
+            <path d="M8 17v-5M12.5 17V7M17 17v-8" />
+        </>
+    ),
+    admin: (
+        <>
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z" />
+        </>
+    ),
+    attendance: (
+        <>
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 7.5V12l3 2" />
+        </>
+    ),
+};
+
+export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: string; onPick: (id: string) => void }) {
+    const navRef = useRef<HTMLElement | null>(null);
+    const [indicator, setIndicator] = useState<{ left: number; width: number }>({ left: 0, width: 0 });
+
+    useLayoutEffect(() => {
+        const nav = navRef.current;
+        if (!nav) return;
+        const measure = () => {
+            const button = nav.querySelector<HTMLElement>(`[data-group="${active}"]`);
+            if (!button) return;
+            setIndicator({ left: button.offsetLeft, width: button.offsetWidth });
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(nav);
+        return () => observer.disconnect();
+    }, [active, groups.length]);
+
+    useEffect(() => {
+        const nav = navRef.current;
+        if (!nav) return;
+        const button = nav.querySelector<HTMLElement>(`[data-group="${active}"]`);
+        if (button && typeof button.scrollIntoView === 'function') {
+            button.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+        }
+    }, [active]);
+
+    return (
+        <nav className="nq-tabs nq-tabs-icons" role="tablist" aria-label="أقسام البرنامج" ref={navRef}>
+            <span className="nq-tab-indicator" style={{ transform: `translateX(${indicator.left}px)`, width: `${indicator.width}px` }} aria-hidden="true" />
+            {groups.map((item) => (
+                <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    data-group={item.id}
+                    aria-selected={active === item.id}
+                    className={active === item.id ? 'nq-tab is-on' : 'nq-tab'}
+                    onClick={() => onPick(item.id)}
+                >
+                    <span className="nq-tab-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                            {ICONS[item.id] || ICONS.dashboard}
+                        </svg>
+                    </span>
+                    <span className="nq-tab-label">{item.label}</span>
+                </button>
+            ))}
+        </nav>
+    );
+}

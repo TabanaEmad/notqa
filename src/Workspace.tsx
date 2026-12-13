@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Btn } from './ui';
+import { GroupNav } from './Nav';
 import { Cashier } from './Cashier';
 import { Customers } from './Customers';
 import { Dashboard } from './Dashboard';
@@ -27,12 +28,17 @@ type Props = {
     data: ShopData;
     ops: Ops;
     accounts: Account[];
+    // Set while the developer is inside a branch to support it. The bar at the
+    // top says so, and leaving puts him back on the branch list.
+    support?: string | null;
     addAccountRow: (account: Account) => void;
     selfTest: SelfTest | null;
     storageMessage?: string;
     focusCode?: string | null;
     onSave: (next: ShopData) => void;
     onSaveOps: (patch: Partial<Ops>) => void;
+    onChangePassword: () => void;
+    onExitSupport: () => void;
     onLogout: () => void;
     onDeleteShop: () => void;
 };
@@ -99,14 +105,20 @@ const CASHIER_GROUPS: Group[] = [
     { id: 'stock', label: 'المخزون', subs: [] },
 ];
 
-export function Workspace({ me, data, ops, accounts, addAccountRow, selfTest, storageMessage, focusCode, onSave, onSaveOps, onLogout, onDeleteShop }: Props) {
-    const isOwner = me.role === 'owner';
+export function Workspace({ me, data, ops, accounts, support, addAccountRow, selfTest, storageMessage, focusCode, onSave, onSaveOps, onChangePassword, onExitSupport, onLogout, onDeleteShop }: Props) {
+    // Inside a branch, the developer works with the owner's rights. Outside one
+    // he has no shop at all, so this screen never renders for him without it.
+    const isOwner = me.role === 'owner' || me.role === 'developer';
+    const asDeveloper = me.role === 'developer';
     const groups = isOwner ? OWNER_GROUPS : CASHIER_GROUPS;
     const [group, setGroup] = useState(isOwner ? 'dashboard' : 'sales');
     const [sub, setSub] = useState<Record<string, string>>({});
     const [focusId, setFocusId] = useState<string | null>(null);
     const [focusMissed, setFocusMissed] = useState<string | null>(null);
     const [customerFile, setCustomerFile] = useState<string | null>(null);
+    // What the counter has on it right now, so the sale button can carry the
+    // total instead of just opening the screen.
+    const [draft, setDraft] = useState<{ count: number; total: number } | null>(null);
 
     // A card scanned by the shop's camera opens the app with #c=CODE. Land on the
     // cashier screen with that customer already open, so nobody types a code.
@@ -139,30 +151,52 @@ export function Workspace({ me, data, ops, accounts, addAccountRow, selfTest, st
 
     return (
         <>
+            {support || asDeveloper ? (
+                <div className="nq-support">
+                    <span>
+                        إنت داخل <b>{data.shop.name}</b> كدعم — أي حركة بتتسجل باسمك ({me.name}).
+                    </span>
+                    <button type="button" onClick={onExitSupport}>
+                        خروج للفروع
+                    </button>
+                </div>
+            ) : null}
+
             <div className="nq-bar nq-bar-top">
                 <div>
                     <p className="nq-name">{data.shop.name}</p>
                     <p className="nq-sub">
-                        {me.name} · {isOwner ? 'صاحب المحل' : 'كاشير'} · {customersLabel(data.customers.length)}
+                        {me.name} · {asDeveloper ? 'مبرمج المشروع' : isOwner ? 'صاحب المحل' : 'كاشير'} · {customersLabel(data.customers.length)}
                     </p>
                 </div>
-                <Btn kind="ghost" small onClick={store.logout}>خروج</Btn>
+                <div className="nq-act nq-act-row">
+                    <Btn kind="ghost" small onClick={onChangePassword}>كلمة السر</Btn>
+                    <Btn kind="ghost" small onClick={store.logout}>خروج</Btn>
+                </div>
             </div>
 
-            <nav className="nq-tabs" role="tablist" aria-label="أقسام البرنامج">
-                {groups.map((item) => (
-                    <button
-                        key={item.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active.id === item.id}
-                        className={active.id === item.id ? 'nq-tab is-on' : 'nq-tab'}
-                        onClick={() => openGroup(item.id)}
-                    >
-                        {item.label}
-                    </button>
-                ))}
-            </nav>
+            <button type="button" className="nq-sale" onClick={() => { openGroup('sales'); setSub((current) => ({ ...current, sales: 'cashier' })); }}>
+                <span className="nq-sale-draft">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    {draft && draft.count > 0 ? (
+                        <>
+                            فاتورة مفتوحة · <b>{draft.count}</b> صنف · <b>{Math.round(draft.total)}</b> ج.م
+                        </>
+                    ) : (
+                        'بيعة جديدة'
+                    )}
+                </span>
+                <span className="nq-sale-side">
+                    الكاشير
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M14 6l-6 6 6 6" />
+                    </svg>
+                </span>
+            </button>
+
+            <GroupNav groups={groups} active={active.id} onPick={openGroup} />
 
             {active.subs.length > 1 ? (
                 <div className={active.subs.length === 3 ? 'nq-switch nq-switch-three' : active.subs.length > 3 ? 'nq-switch nq-switch-four' : 'nq-switch'} role="tablist" aria-label={`أقسام ${active.label}`}>
@@ -189,7 +223,7 @@ export function Workspace({ me, data, ops, accounts, addAccountRow, selfTest, st
             ) : null}
 
             {active.id === 'dashboard' && isOwner ? <Dashboard store={store} onOpen={(target, which) => { setGroup(target); setSub((current) => ({ ...current, [target]: which })); }} /> : null}
-            {active.id === 'sales' && activeSub === 'cashier' ? <Cashier key={focusId || 'none'} store={store} initialId={focusId} /> : null}
+            {active.id === 'sales' && activeSub === 'cashier' ? <Cashier key={focusId || 'none'} store={store} initialId={focusId} onDraft={setDraft} /> : null}
             {active.id === 'sales' && activeSub === 'invoices' ? <Invoices store={store} /> : null}
             {active.id === 'sales' && activeSub === 'customers' ? <Customers store={store} openId={customerFile} onOpen={setCustomerFile} /> : null}
             {active.id === 'money' && activeSub === 'treasury' ? <Treasury store={store} /> : null}

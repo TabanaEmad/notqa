@@ -5,6 +5,8 @@ import { SUPPLIER_TERMS_DAYS, agingOf, egp, supplierDocs, supplierOwed, totalOwe
 import { formatDay, formatTime } from './lib/model';
 import type { Supplier, SupplierDoc } from './lib/ops';
 import type { Store } from './store';
+import { ReportBar } from './ReportBar';
+import { suppliersDoc } from './lib/docs';
 
 function runningRows(partners: Store['ops']['partners'], supplier: Supplier): { doc: SupplierDoc; balance: number }[] {
     const ascending = supplierDocs(partners, supplier.id).slice().sort((a, b) => a.at - b.at);
@@ -171,6 +173,7 @@ export function Suppliers({ store }: { store: Store }) {
 
     return (
         <>
+            <ReportBar doc={suppliersDoc(store)} note="أرصدة الموردين وأعمار الديون، ملف أو ورقة." />
             <div className="nq-kpis">
                 <Kpi value={egp(owedAll)} label="إجمالي المستحق (ج.م)" />
                 <Kpi value={egp(overdueAll)} label="منه متأخر (ج.م)" />

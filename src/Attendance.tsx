@@ -5,6 +5,8 @@ import { clock, dayLabel, dayLines, hoursLabel, monthKey, monthLabel, monthTotal
 import { dayKey, formatDay, formatTime } from './lib/model';
 import type { Staff } from './lib/ops';
 import type { Store } from './store';
+import { ReportBar } from './ReportBar';
+import { attendanceDoc } from './lib/docs';
 
 function TodayCard({ store, member, onResult }: { store: Store; member: Staff; onResult: (result: Result) => void }) {
     const today = dayKey(Date.now());
@@ -74,6 +76,7 @@ export function Attendance({ store }: { store: Store }) {
 
     return (
         <>
+            <ReportBar doc={attendanceDoc(store, month)} note="كل تسجيلات الشهر، ملف أو ورقة." />
             <div className="nq-kpis">
                 <Kpi value={todayPunches.length} label="حضروا النهاردة" />
                 <Kpi value={people.staff.length} label="موظفين مسجلين" />

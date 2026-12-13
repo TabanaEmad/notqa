@@ -5,6 +5,8 @@ import type { Result } from './ui';
 import { balanceOf, customersLabel, dayKey, daysSince, entryText, formatDay, formatTime, pointsLabel, stampsLabel, summaryOf, summaryText, todayKey } from './lib/model';
 import { PAY_LABEL, agingOf, cashBalance, dayLabel, dayReport, drawerBalance, egp, lowStock, monthKey, monthReport, openShift, totalOwed } from './lib/ops';
 import type { Store } from './store';
+import { ReportBar } from './ReportBar';
+import { dayDoc } from './lib/docs';
 
 const UNDO_WINDOW = 15 * 60 * 1000;
 
@@ -110,6 +112,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
 
     return (
         <>
+            <ReportBar doc={dayDoc(store, todayKey())} note="تقرير النهاردة، ملف Excel أو ورقة للطباعة." />
             <div className="nq-kpis">
                 <Kpi value={customers.length} label="عميل مسجل" />
                 <Kpi value={numbers.todayVisits} label="زيارة النهاردة" />

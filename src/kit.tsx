@@ -58,8 +58,11 @@ export function Callout({ title, tone = 'note', children }: { title?: string; to
     </div>;
 }
 
-export function Closing({ children }: { children: React.ReactNode }) {
-    return <footer className="kit-closing">{children}</footer>;
+// The bottom of the page carries one line only: the copyright. Everything a
+// page wants to explain lives inside the page, above it.
+export function Closing({ children }: { children?: React.ReactNode }) {
+    void children;
+    return <footer className="kit-closing">copyright@noqta</footer>;
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -118,13 +121,25 @@ function readStored<T>(key: string, initial: T): T {
     }
 }
 
-/** Value kept in this browser's local storage. The third item reports how it went. */
+/**
+ * Value kept in this browser's local storage. The third item reports how it went.
+ *
+ * The key is part of the state, so when it changes (the developer moving from
+ * one branch to another) the value is read again from the new key instead of
+ * showing the shop that was open a moment ago.
+ */
 export function useLocalState<T>(key: string, initial: T): [T, (value: T) => void, StoreState] {
-    const [value, setValue] = useState<T>(() => readStored<T>(key, initial));
+    const [slot, setSlot] = useState<{ key: string; value: T }>(() => ({ key, value: readStored<T>(key, initial) }));
     const [state, setState] = useState<StoreState>({ ready: true, status: 'saved' });
 
+    let value = slot.value;
+    if (slot.key !== key) {
+        value = readStored<T>(key, initial);
+        setSlot({ key, value });
+    }
+
     const set = useCallback((next: T) => {
-        setValue(next);
+        setSlot({ key, value: next });
         try {
             window.localStorage.setItem(key, JSON.stringify(next));
             setState({ ready: true, status: 'saved' });

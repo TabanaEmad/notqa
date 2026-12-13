@@ -6,6 +6,8 @@ import { formatDay, formatTime } from './lib/model';
 import { PAY_LABEL, dayLabel, egp, invoiceLabel, invoiceText, openShift } from './lib/ops';
 import type { Invoice } from './lib/ops';
 import type { Store } from './store';
+import { ReportBar } from './ReportBar';
+import { invoiceDoc, invoicesDoc } from './lib/docs';
 
 type Scope = 'today' | 'week' | 'all';
 
@@ -95,6 +97,7 @@ export function Invoices({ store }: { store: Store }) {
                         <li><span>الوردية</span><b>{shift ? `${formatTime(shift.openedAt)} — ${shift.closedAt ? formatTime(shift.closedAt) : 'مفتوحة'}` : 'من غير وردية'}</b></li>
                         {invoice.note ? <li><span>ملاحظة</span><b>{invoice.note}</b></li> : null}
                     </ul>
+                    <ReportBar doc={invoiceDoc(store, invoice)} note="الإيصال نفسه: ورقة تتطبع، أو ملف." />
                     <div className="nq-act nq-act-row">
                         <CopyButton text={receipt} label="انسخ الإيصال" />
                         <Btn kind="ghost" small onClick={() => setShowSheet(!showSheet)}>{showSheet ? 'اقفل الورقة' : 'اعرض الفاتورة للطبع'}</Btn>
@@ -157,6 +160,7 @@ export function Invoices({ store }: { store: Store }) {
 
     return (
         <>
+            <ReportBar doc={invoicesDoc(store)} note="سجل الفواتير كله في ملف Excel أو ورقة للطباعة." />
             <div className="nq-kpis">
                 <Kpi value={live.length} label="فاتورة" />
                 <Kpi value={`${egp(total)}`} label="إجمالي (ج.م)" />

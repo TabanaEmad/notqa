@@ -6,6 +6,8 @@ import { formatDay, formatTime } from './lib/model';
 import { PAY_KINDS, PAY_LABEL, drawerBalance, egp, openShift, shiftTotals, signedAmount } from './lib/ops';
 import type { Shift } from './lib/ops';
 import type { Store } from './store';
+import { ReportBar } from './ReportBar';
+import { shiftsDoc } from './lib/docs';
 
 function diffOf(shift: Shift): number | null {
     if (shift.counted === undefined || shift.expected === undefined) return null;
@@ -136,6 +138,7 @@ export function Shifts({ store }: { store: Store }) {
 
     return (
         <>
+            <ReportBar doc={shiftsDoc(store)} note="كل الورديات والفرق في الدرج، ملف أو ورقة." />
             <div className="nq-kpis">
                 <Kpi value={current ? formatTime(current.openedAt) : 'مقفولة'} label="الوردية الحالية" />
                 <Kpi value={`${egp(drawerBalance(store.ops.cash))}`} label="كاش الدرج (كل الحركات)" />

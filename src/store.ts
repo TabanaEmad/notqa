@@ -1,7 +1,7 @@
 import type { SelfTest } from './lib/hash';
 import { PBKDF2_ITERATIONS, hashPassword, randomSaltB64 } from './lib/hash';
 import type { Account, Balance, Customer, Entry, Role, Shop, ShopData } from './lib/model';
-import { CUSTOMER_LIMIT, balanceOf, codeFor, entryText, formatDay, id, invoiceKey, normalizePhone, pointsFor, pointsLabel, seedShopData, stampFor, stampsLabel, validPhone } from './lib/model';
+import { CUSTOMER_LIMIT, balanceOf, codeFor, entryText, formatDay, id, invoiceKey, normalizePhone, pointsFor, pointsLabel, roleLabel, seedShopData, stampFor, stampsLabel, validPhone } from './lib/model';
 import type { Action } from './lib/perms';
 import { can } from './lib/perms';
 import {
@@ -107,7 +107,7 @@ export function makeStore(args: StoreArgs): Store {
     const { me, data, accounts, selfTest, storage, ops, saveData, saveOps, onLogout, onDeleteShop } = args;
     const shop = data.shop;
     const role = me.role;
-    const deny = (action: Action, what: string): Result => ({ ok: false, text: `مش من صلاحيتك: ${what}. الحساب ده ${role === 'owner' ? 'صاحب المحل' : 'كاشير'}.` });
+    const deny = (action: Action, what: string): Result => ({ ok: false, text: `مش من صلاحيتك: ${what}. الحساب ده ${roleLabel(role)}.` });
 
     const balance = (customerId: string): Balance => balanceOf(data.carry, data.ledger, customerId);
 
@@ -526,8 +526,12 @@ export function makeStore(args: StoreArgs): Store {
                 iter: PBKDF2_ITERATIONS,
                 hash,
                 createdAt: Date.now(),
+                // The owner chose this password, so the cashier picks his own on
+                // the first entry and the owner never knows it.
+                mustChange: true,
+                createdBy: me.id,
             });
-            return { ok: true, text: `تم. ${input.name.trim()} يقدر يدخل برقمه وكلمة السر بتاعته.` };
+            return { ok: true, text: `تم. ${input.name.trim()} يدخل برقمه وكلمة السر دي، وأول دخول هيطلب منه يغيّرها.` };
         },
 
         resetShop(): Result {

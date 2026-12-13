@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Callout } from './kit';
-import { Btn, Kpi, Panel, Sheet, Table } from './ui';
+import { Btn, Kpi, Panel, Table } from './ui';
+import { ReportBar } from './ReportBar';
+import { customersDoc, dayDoc, monthDoc, staffDoc, stockDoc } from './lib/docs';
 import { CASH_LABEL, PAY_LABEL, agingOf, cashBalance, categoryTotals, dayLabel, dayReport, egp, itemStats, lowStock, monthKey, monthLabel, monthReport, openShift, retailValue, shiftTotals, stockValue, tieOut, totalOwed } from './lib/ops';
 import type { CashKind } from './lib/ops';
 import { balanceOf, customersLabel, dayKey, daysSince, formatDay, formatTime, lifetimeOf, summaryOf, todayKey, tierLabel, tierOf } from './lib/model';
@@ -21,8 +23,6 @@ export function Reports({ store }: { store: Store }) {
     const yesterday = dayKey(Date.now() - 86400000);
     const month = monthKey(Date.now());
     const [tab, setTab] = useState<Tab>('day');
-    const [showDay, setShowDay] = useState(false);
-    const [showMonth, setShowMonth] = useState(false);
 
     const earn = useMemo(() => store.data.ledger.filter((entry) => entry.kind === 'earn'), [store.data.ledger]);
     const day = useMemo(() => dayReport(store.ops, earn, today), [store.ops, earn, today]);
@@ -32,6 +32,13 @@ export function Reports({ store }: { store: Store }) {
     const checks = useMemo(() => tieOut(store.ops, earn, today), [store.ops, earn, today]);
     const failing = checks.filter((check) => !check.ok);
     const change = prev.sales > 0 ? Math.round(((day.sales - prev.sales) / prev.sales) * 100) : null;
+    const doc = useMemo(() => {
+        if (tab === 'month') return monthDoc(store, month);
+        if (tab === 'customers') return customersDoc(store);
+        if (tab === 'stock') return stockDoc(store);
+        if (tab === 'staff') return staffDoc(store, month);
+        return dayDoc(store, today);
+    }, [tab, store, today, month]);
     const shift = openShift(store.ops.front);
     const shiftRow = shift ? shiftTotals(store.ops.cash, shift) : null;
 
@@ -82,6 +89,8 @@ export function Reports({ store }: { store: Store }) {
                     </button>
                 ))}
             </div>
+
+            <ReportBar doc={doc} note="نفس أرقام الشاشة: ملف Excel بينفتح على الكمبيوتر، أو ورقة تتطبع على الطابعة." />
 
             {tab === 'day' ? (
                 <>
@@ -154,44 +163,6 @@ export function Reports({ store }: { store: Store }) {
                         </ul>
                     </Panel>
 
-                    <Panel title="تقرير اليوم للطبع" sub="ورقة يوم كامل: المبيعات بكل طريقة دفع، المصروفات، المطابقة، والوردية.">
-                        <div className="nq-act nq-act-row">
-                            <Btn kind="ghost" small onClick={() => setShowDay(!showDay)}>{showDay ? 'اقفل الورقة' : 'اعرض الورقة'}</Btn>
-                        </div>
-                    </Panel>
-
-                    {showDay ? (
-                        <Sheet title="تقرير يوم" meta={`${store.data.shop.name} · ${formatDay(Date.now())} · ${formatTime(Date.now())}`}>
-                            <Table
-                                head={['طريقة الدفع', 'فواتير', 'المبلغ (ج.م)']}
-                                rows={day.methods.map((row) => [PAY_LABEL[row.method], String(row.count), egp(row.total)])}
-                            />
-                            <Table
-                                head={['البند', 'المبلغ (ج.م)']}
-                                rows={[
-                                    ['مبيعات', egp(day.sales)],
-                                    ['إيراد تاني', egp(day.otherIn)],
-                                    ['مصروفات', egp(day.expenses)],
-                                    ['شراء مخزون', egp(day.purchases)],
-                                    ['دفعات موردين', egp(day.supplierPayments)],
-                                    ['رواتب', egp(day.salaries)],
-                                    ['سلف', egp(day.advances)],
-                                    ['سحب شخصي', egp(day.draws)],
-                                    ['الداخل', egp(day.cashIn)],
-                                    ['الخارج', egp(day.cashOut)],
-                                    ['الصافي', egp(day.net)],
-                                ]}
-                            />
-                            <div className="nq-sheet-total">
-                                <span>صافي اليوم</span>
-                                <b>{egp(day.net)} ج.م</b>
-                            </div>
-                            <p className="nq-sheet-foot">
-                                {shiftRow ? `الوردية المفتوحة: متوقع ${egp(shiftRow.expected)} ج.م في الدرج. ` : 'مفيش وردية مفتوحة. '}
-                                الفحوصات: {checks.filter((check) => check.ok).length} من {checks.length} مطابقة. التقرير من حركات البرنامج على جهاز المحل.
-                            </p>
-                        </Sheet>
-                    ) : null}
                 </>
             ) : null}
 
@@ -209,9 +180,6 @@ export function Reports({ store }: { store: Store }) {
                                 ))}
                         </ul>
                         <p className="nq-calc">صافي الشهر <b>{egp(monthTotals.net)}</b> ج.م على {monthTotals.days.length} يوم فيه حركة.</p>
-                        <div className="nq-act nq-act-row">
-                            <Btn kind="ghost" small onClick={() => setShowMonth(!showMonth)}>{showMonth ? 'اقفل الورقة' : 'اعرض تقرير الشهر'}</Btn>
-                        </div>
                     </Panel>
 
                     {monthCategories.length > 0 ? (
@@ -224,20 +192,6 @@ export function Reports({ store }: { store: Store }) {
                         <Table head={['اليوم', 'مبيعات', 'صافي']} rows={monthTotals.days.map((row) => [dayLabel(row.day), `${egp(row.sales)} ج.م`, `${egp(row.net)} ج.م`])} />
                     </Panel>
 
-                    {showMonth ? (
-                        <Sheet title="تقرير شهر" meta={`${store.data.shop.name} · ${monthLabel(month)}`}>
-                            <Table
-                                head={['البند', 'المبلغ (ج.م)']}
-                                rows={(['sale', 'income', 'expense', 'purchase', 'supplier', 'salary', 'advance', 'draw', 'adjust'] as CashKind[]).map((kind) => [CASH_LABEL[kind], egp(monthTotals.totals[kind])])}
-                            />
-                            <div className="nq-sheet-total">
-                                <span>صافي الشهر</span>
-                                <b>{egp(monthTotals.net)} ج.م</b>
-                            </div>
-                            <Table head={['اليوم', 'مبيعات', 'صافي']} rows={monthTotals.days.map((row) => [dayLabel(row.day), egp(row.sales), egp(row.net)])} />
-                            <p className="nq-sheet-foot">التقرير من حركات البرنامج على جهاز المحل. مفيش ضريبة ولا تأمينات محسوبة، ومفيش مرتجعات مش مسجلة.</p>
-                        </Sheet>
-                    ) : null}
                 </>
             ) : null}
 

@@ -16,7 +16,7 @@ function newLine(name: string, price: number, itemId?: string): Line {
     return { key: `ln-${lineSeed}`, itemId, name, qty: 1, price };
 }
 
-export function Cashier({ store, initialId }: { store: Store; initialId?: string | null }) {
+export function Cashier({ store, initialId, onDraft }: { store: Store; initialId?: string | null; onDraft?: (draft: { count: number; total: number } | null) => void }) {
     const { shop } = store.data;
     const canCost = store.can('stock.cost');
 
@@ -58,6 +58,14 @@ export function Cashier({ store, initialId }: { store: Store; initialId?: string
     const totals = invoiceTotals(lines, Number(discount.replace(/,/g, '')) || 0);
     const points = customer ? pointsFor(totals.total, shop) : 0;
     const stamps = customer ? stampFor(totals.total, shop) : 0;
+
+    // The sale button above the bar reads this: how many lines are on the
+    // counter and what they come to. It clears when the screen closes.
+    React.useEffect(() => {
+        if (!onDraft) return;
+        onDraft(lines.length ? { count: lines.reduce((sum, line) => sum + line.qty, 0), total: totals.total } : null);
+        return () => onDraft(null);
+    }, [onDraft, lines, totals.total]);
     const invoice = lastInvoice ? store.ops.front.invoices.find((row) => row.id === lastInvoice) || null : null;
 
     function resetSale() {

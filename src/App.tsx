@@ -5,8 +5,11 @@ import { Workspace } from './Workspace';
 import { Btn, Panel } from './ui';
 import { PBKDF2_ITERATIONS, hashPassword, randomSaltB64, selfTest as runSelfTest } from './lib/hash';
 import type { SelfTest } from './lib/hash';
-import { DEMO, KEY, id, seedShopData } from './lib/model';
-import type { Account, Session, ShopData } from './lib/model';
+import { DEMO, KEY, emptyShopData, id, seedShopData, tempPassword } from './lib/model';
+import type { Account, Branch, Session, ShopData } from './lib/model';
+import { DevConsole } from './DevConsole';
+import { Splash, ToastHost } from './motion';
+import { ChangePassword } from './ChangePassword';
 import { OPS_KEY, emptyFront, emptyOps, fitCash, seedOps } from './lib/ops';
 import type { CashBook, Front, Ops, Partners, People, Stock } from './lib/ops';
 import { decodeSnapshot } from './lib/snapshot';
@@ -40,6 +43,7 @@ function readCardLink(): CardLink | null {
 export function App() {
     const [accounts, setAccounts, accountsSaved] = useLocalState<Account[]>(KEY.accounts, []);
     const [session, setSession, sessionSaved] = useLocalState<Session>(KEY.session, null);
+    const [branches, setBranches] = useLocalState<Branch[]>(KEY.branches, []);
     const shopId = session && session.shopId ? session.shopId : 'none';
 
     // One value per slice: the loyalty book, then the four the shop system adds.
@@ -57,6 +61,7 @@ export function App() {
     const [slowStore, setSlowStore] = useState(false);
     const [card, setCard] = useState<CardLink | null>(readCardLink());
     const [shopLogin, setShopLogin] = useState(false);
+    const [changePass, setChangePass] = useState(false);
 
     useEffect(() => {
         const onHash = () => setCard(readCardLink());
@@ -127,6 +132,9 @@ export function App() {
     // on a missing value.
     useEffect(() => {
         if (customerView) return;
+        // A developer's own seat has no shop of its own, and a branch he opens
+        // is provisioned when it is created, so nothing is seeded for him.
+        if (me && me.role === 'developer') return;
         if (!(coreReady || slowStore) || !(opsReady || slowStore) || !session || core) return;
         if (!session.create && session.shopId !== 'shop-demo') return;
         const isDemo = session.shopId === 'shop-demo';
@@ -167,7 +175,126 @@ export function App() {
     }, [customerView, frontReady, core, front, setFront]);
 
     function handleLogin(account: Account) {
+        setAccounts(accounts.map((item) => (item.id === account.id ? { ...item, lastLoginAt: Date.now() } : item)));
         setSession({ accountId: account.id, shopId: account.shopId, at: Date.now() });
+    }
+
+    // Every password is hashed here before it is stored. The page keeps the salt
+    // and the hash, never the password itself, so a reset can replace it but
+    // nobody can read it back — not the owner, not the developer.
+    async function makeCredential(password: string) {
+        const salt = randomSaltB64();
+        const hash = await hashPassword(password, salt, PBKDF2_ITERATIONS);
+        return { salt, iter: PBKDF2_ITERATIONS, hash };
+    }
+
+    function handleSetPassword(accountId: string, salt: string, iter: number, hash: string) {
+        setAccounts(accounts.map((item) => (item.id === accountId ? { ...item, salt, iter, hash, mustChange: false, passSetAt: Date.now() } : item)));
+        setChangePass(false);
+    }
+
+    // A branch is one shop with its own books. Creating one writes an empty shop
+    // under its own id, so the developer can step into it immediately and the
+    // owner opens a shop that exists instead of one that builds itself.
+    async function handleCreateBranch(input: { name: string; area: string; ownerName: string; ownerPhone: string; cashierName: string; cashierPhone: string }) {
+        const branchId = id('branch');
+        const now = Date.now();
+        const ownerPass = tempPassword();
+        const ownerCred = await makeCredential(ownerPass);
+        const ownerAccount: Account = {
+            id: id('acc'),
+            shopId: branchId,
+            name: input.ownerName.trim(),
+            phone: input.ownerPhone.replace(/[^\d]/g, '').replace(/^0020/, '').replace(/^20(?=\d{10}$)/, '0'),
+            role: 'owner',
+            ...ownerCred,
+            createdAt: now,
+            mustChange: true,
+            createdBy: me ? me.id : '',
+        };
+
+        let cashierAccount: Account | null = null;
+        let cashierPass = '';
+        if (input.cashierName.trim()) {
+            cashierPass = tempPassword();
+            const cashierCred = await makeCredential(cashierPass);
+            cashierAccount = {
+                id: id('acc'),
+                shopId: branchId,
+                name: input.cashierName.trim(),
+                phone: input.cashierPhone.replace(/[^\d]/g, '').replace(/^0020/, '').replace(/^20(?=\d{10}$)/, '0'),
+                role: 'cashier',
+                ...cashierCred,
+                createdAt: now,
+                mustChange: true,
+                createdBy: me ? me.id : '',
+            };
+        }
+
+        const shop = emptyShopData(branchId, input.name.trim(), input.area.trim() || 'مصر');
+        const ops = emptyOps();
+        try {
+            window.localStorage.setItem(KEY.shop(branchId), JSON.stringify(shop));
+            window.localStorage.setItem(OPS_KEY.cash(branchId), JSON.stringify(ops.cash));
+            window.localStorage.setItem(OPS_KEY.partners(branchId), JSON.stringify(ops.partners));
+            window.localStorage.setItem(OPS_KEY.people(branchId), JSON.stringify(ops.people));
+            window.localStorage.setItem(OPS_KEY.stock(branchId), JSON.stringify(ops.stock));
+            window.localStorage.setItem(OPS_KEY.front(branchId), JSON.stringify(ops.front));
+        } catch {
+            return { ok: false, text: 'المتصفح رفض يحفظ بيانات الفرع على الجهاز.' };
+        }
+
+        const branch: Branch = {
+            id: branchId,
+            name: input.name.trim(),
+            area: input.area.trim(),
+            createdAt: now,
+            by: me ? me.id : '',
+            ownerAccountId: ownerAccount.id,
+            cashierAccountId: cashierAccount ? cashierAccount.id : undefined,
+        };
+        setBranches([...branches, branch]);
+        setAccounts([...accounts, ownerAccount, ...(cashierAccount ? [cashierAccount] : [])]);
+        return { ok: true, text: `الفرع اتعمل. سلّم كلمة السر لصاحب المحل، وهو هيغيّرها أول دخول.`, ownerPassword: ownerPass, cashierPassword: cashierAccount ? cashierPass : undefined };
+    }
+
+    async function handleResetPassword(accountId: string) {
+        const account = accounts.find((item) => item.id === accountId);
+        if (!account) return { ok: false, text: 'الحساب مش موجود على الجهاز ده.' };
+        const password = tempPassword();
+        const cred = await makeCredential(password);
+        setAccounts(accounts.map((item) => (item.id === accountId ? { ...item, ...cred, mustChange: true } : item)));
+        return { ok: true, text: '', password, account };
+    }
+
+    function enterBranch(branchId: string) {
+        if (!me) return;
+        setSession({ accountId: me.id, shopId: branchId, at: Date.now(), support: branchId });
+    }
+
+    function leaveBranch() {
+        if (!me) return;
+        setSession({ accountId: me.id, shopId: '', at: Date.now() });
+    }
+
+    // The first person on a device can take the developer seat by choosing its
+    // password. It is a one-time setup on that device, and the screen says so.
+    async function handleCreateDeveloper(input: { name: string; phone: string; password: string }) {
+        if (accounts.some((item) => item.role === 'developer')) return { ok: false, text: 'فيه حساب مبرمج على الجهاز ده بالفعل.' };
+        const cred = await makeCredential(input.password);
+        const account: Account = {
+            id: id('acc'),
+            shopId: '',
+            name: input.name.trim(),
+            phone: input.phone.replace(/[^\d]/g, ''),
+            role: 'developer',
+            ...cred,
+            createdAt: Date.now(),
+            passSetAt: Date.now(),
+        };
+        setAccounts([...accounts, account]);
+        setSession({ accountId: account.id, shopId: '', at: Date.now() });
+        return { ok: true, text: 'تم. إنت دلوقتي مبرمج المشروع على الجهاز ده.' };
     }
 
     function handleCreateShop(input: { shopName: string; area: string; ownerName: string; phone: string; password: string; salt: string; iter: number; hash: string }): Result {
@@ -221,10 +348,12 @@ export function App() {
     }
 
     return (
+        <>
+        <Splash />
         <FileCard lang="ar" dir="rtl">
             <Header
                 title="نقطة"
-                fact={loggedIn && me && core ? `${core.shop.name} · ${me.role === 'owner' ? 'صاحب المحل' : 'كاشير'}` : 'النسخة الرابعة · سيستم محل كامل'}
+                fact={loggedIn && me && core ? `${core.shop.name} · ${me.role === 'owner' ? 'صاحب المحل' : me.role === 'developer' ? 'مبرمج المشروع' : 'كاشير'}` : me && me.role === 'developer' ? 'فروع نقطة · مبرمج المشروع' : 'نقطة · سيستم محل كامل'}
                 intro={
                     loggedIn
                         ? undefined
@@ -241,7 +370,28 @@ export function App() {
             {!shellReady ? (
                 <Panel title="بجهّز الصفحة"><p className="nq-sub">لحظة واحدة…</p></Panel>
             ) : !me ? (
-                <Login accounts={accounts} ready={accountsReady} onCreateShop={handleCreateShop} onLogin={handleLogin} storageMessage={storageMessage} />
+                <Login
+                    accounts={accounts}
+                    ready={accountsReady}
+                    onCreateShop={handleCreateShop}
+                    onCreateDeveloper={handleCreateDeveloper}
+                    onLogin={handleLogin}
+                    storageMessage={storageMessage}
+                />
+            ) : me.mustChange ? (
+                <ChangePassword account={me} reason="first" onDone={(salt, iter, hash) => handleSetPassword(me.id, salt, iter, hash)} onCancel={() => setSession(null)} />
+            ) : changePass ? (
+                <ChangePassword account={me} reason="manual" onDone={(salt, iter, hash) => handleSetPassword(me.id, salt, iter, hash)} onCancel={() => setChangePass(false)} />
+            ) : me.role === 'developer' && !(session && session.support) ? (
+                <DevConsole
+                    me={me}
+                    accounts={accounts}
+                    branches={branches}
+                    onCreate={handleCreateBranch}
+                    onReset={handleResetPassword}
+                    onEnter={enterBranch}
+                    onLogout={() => setSession(null)}
+                />
             ) : !core || !ops ? (
                 <Panel title="بيانات المحل مش موجودة" sub="الحساب موجود على الجهاز ده، بس بيانات المحل مش موجودة. ده بيحصل لو اتمسحت بيانات المتصفح.">
                     <div className="nq-act">
@@ -255,20 +405,23 @@ export function App() {
                     data={core}
                     ops={ops}
                     accounts={accounts}
+                    support={session && session.support ? session.support : null}
                     addAccountRow={(account) => setAccounts([...accounts, account])}
                     selfTest={test}
                     storageMessage={storageMessage}
                     focusCode={card ? card.code : null}
                     onSave={setCore}
                     onSaveOps={saveOps}
+                    onChangePassword={() => setChangePass(true)}
+                    onExitSupport={leaveBranch}
                     onLogout={() => { setSession(null); setShopLogin(true); }}
                     onDeleteShop={handleDeleteShop}
                 />
             )}
 
-            <Closing>
-                النسخة الرابعة: كل فاتورة ليها إيصال بتفاصيل الأصناف وطريقة الدفع، والوردية بتتقفل بالعدّ في الدرج، وكشف العميل بقى ملف كامل — قيمة شرائه وزياراته وأعياد ميلاده وملاحظاته — ورسايل جاهزة للنسخ بسجل تكلفة، وتقارير بالمصروفات وأعمار ديون الموردين. البيانات لسه على الجهاز ده بس، مفيش سيرفر ولا نسخة احتياطية، وصفحة «الحماية» بتقول إيه المحمي وإيه اللي محتاج سيرفر.
-            </Closing>
+            <Closing />
+            <ToastHost />
         </FileCard>
+        </>
     );
 }

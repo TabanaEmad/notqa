@@ -44,7 +44,7 @@ export function CustomerPage({ code, snap, onShopLogin }: { code: string; snap: 
                         <Btn kind="ghost" small onClick={onShopLogin}>أنا من المحل: دخول</Btn>
                     </div>
                 </Panel>
-                <Closing>الكارت بيخص عميل واحد، ومفيهوش رقم موبايل ولا عنوان ولا أي بيانات عن المحل.</Closing>
+                <p className="nq-fine">الكارت بيخص عميل واحد، ومفيهوش رقم موبايل ولا عنوان ولا أي بيانات عن المحل.</p>
             </FileCard>
         );
     }
@@ -161,7 +161,7 @@ export function CustomerPage({ code, snap, onShopLogin }: { code: string; snap: 
                 <Btn kind="ghost" small onClick={onShopLogin}>أنا من المحل: دخول</Btn>
             </div>
 
-            <Closing>الكارت بيخص عميل واحد بس، وبيتعرض من غير تسجيل دخول عشان يفتح على أي موبايل.</Closing>
+            <p className="nq-fine">الكارت بيخص عميل واحد بس، وبيتعرض من غير تسجيل دخول عشان يفتح على أي موبايل.</p>
         </FileCard>
     );
 }
