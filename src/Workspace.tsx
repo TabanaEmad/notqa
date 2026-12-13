@@ -330,7 +330,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'break' ? (
                 <ScreenBoundary>
                     <React.Suspense fallback={<Panel title="استراحة"><Skeleton rows={3} /></Panel>}>
-                        <Break />
+                        <Break store={store} />
                     </React.Suspense>
                 </ScreenBoundary>
             ) : null}

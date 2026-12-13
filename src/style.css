@@ -2302,3 +2302,29 @@ ul.nq-shop-grid > li.nq-shop-card { display: flex; flex-direction: column; borde
 @media (max-width: 360px) {
     .nq-films-options { grid-template-columns: 1fr; }
 }
+
+/* ---------- منافسة العملاء على الكارت ---------- */
+.nq-cgame { margin-bottom: 4px; }
+.nq-cgame-progress { margin: 0 0 10px; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); }
+.nq-films-option.is-picked { border-color: #2f6f5e; background: #eef5f2; color: #1f5d4c; }
+.nq-cgame-result { margin: 4px 0 12px; }
+.nq-cgame-score { margin: 0 0 4px; font-size: var(--nq-fs-lead); }
+.nq-cgame-score b { font-size: var(--nq-fs-h2); color: #1f5d4c; }
+.nq-cgame-board { margin-top: 14px; border-top: 1px solid var(--ds-hairline); padding-top: 12px; }
+.nq-cgame-board ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.nq-cgame-board li { display: flex; justify-content: space-between; gap: 10px; font-size: var(--nq-fs-small); }
+.nq-cgame-board li b { font-variant-numeric: tabular-nums; color: var(--ds-ink); }
+
+/* ---------- منافسة العملاء: المفتاح واللوحة ---------- */
+.nq-switch-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: var(--nq-fs-body); }
+.nq-switch-row input { width: 20px; height: 20px; accent-color: #2f6f5e; }
+.nq-cgame-board-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.nq-cgame-board-list li { display: flex; align-items: center; gap: 10px; font-size: var(--nq-fs-small); }
+.nq-cgame-rank { width: 22px; color: var(--ds-ink-3); font-variant-numeric: tabular-nums; }
+.nq-cgame-nick { flex: 1 1 auto; }
+.nq-cgame-board-list li b { font-variant-numeric: tabular-nums; }
+.nq-cgame-plays { margin-top: 14px; }
+.nq-cgame-plays summary { cursor: pointer; font-size: var(--nq-fs-small); color: var(--ds-ink-2); }
+.nq-cgame-plays ul { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.nq-cgame-plays li { display: flex; align-items: center; gap: 10px; font-size: var(--nq-fs-small); }
+.nq-cgame-plays li span { flex: 1 1 auto; }

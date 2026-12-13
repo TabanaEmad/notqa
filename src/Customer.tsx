@@ -8,6 +8,7 @@ import { listOffers, offerImageUrl, shopPublic } from './lib/offers';
 import type { Offer, PublicShop } from './lib/offers';
 import { ChipRow, PHONE_LABEL, StepList, cardStepsFor, useDevice } from './lib/install';
 import { CustomerShop } from './CustomerShop';
+import { CustomerGame } from './CustomerGame';
 import type { PhoneKind } from './lib/install';
 import { CustomerInstalments } from './Installments';
 // What a customer sees when they open the code on their card. It never shows the
@@ -205,6 +206,8 @@ export function CustomerPage({
             </Panel>
 
             {shopId ? <CustomerShop code={snap.code} shopId={shopId} customerName={snap.name} /> : null}
+
+            {shopId ? <CustomerGame shopId={shopId} code={snap.code} customerName={snap.name} /> : null}
 
             <Panel title="مكافآتك">
                 {ready.length > 0 ? (

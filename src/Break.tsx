@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Btn } from './ui';
 import { useLang } from './lib/lang';
 import { FilmGame } from './FilmGame';
+import { GamePanel } from './GamePanel';
+import type { Store } from './store';
 import { continueAfterWin, emptyBoard, loadBoard, saveBoard, slide } from './lib/game2048';
 import type { Board, Dir } from './lib/game2048';
 
@@ -188,7 +190,7 @@ export function Game2048() {
 }
 
 // The tab itself: a heading, and one switch between the two games.
-export function Break() {
+export function Break({ store }: { store?: Store }) {
     const { t } = useLang();
     const [game, setGame] = useState<'2048' | 'films'>('2048');
 
@@ -219,6 +221,9 @@ export function Break() {
                 </button>
             </div>
             {game === '2048' ? <Game2048 /> : <FilmGame />}
+
+            {/* منافسة العملاء: صاحب المحل بس، وجنبها اللعبة المحلية. */}
+            {store && store.role === 'owner' ? <GamePanel /> : null}
         </section>
     );
 }
