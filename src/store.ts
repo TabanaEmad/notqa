@@ -4,6 +4,8 @@ import type { Account, Balance, Customer, Entry, Role, Shop, ShopData } from './
 import { CUSTOMER_LIMIT, balanceOf, codeFor, entryText, formatDay, id, invoiceKey, normalizePhone, pointsFor, pointsLabel, roleLabel, seedShopData, stampFor, stampsLabel, validPhone } from './lib/model';
 import type { Action } from './lib/perms';
 import { can } from './lib/perms';
+import { activeLang, formatMoney, num, say } from './lib/i18n';
+import { countWord, entryWord } from './i18n/counts';
 import {
     advancesInMonth,
     cashBalance,
@@ -20,6 +22,7 @@ import {
     monthKey,
     netSalary,
     nextInvoiceNumber,
+    clock,
     openShift as currentShift,
     parseClock,
     PAY_LABEL,
@@ -34,6 +37,15 @@ import { liveSession } from './lib/supabase';
 import type { CashEntry, CashKind, Invoice, InvoiceLine, Item, MessageLog, Move, Note, NoteTarget, Ops, PayMethod, Punch, Shift, Staff, StaffDoc, Supplier, SupplierDoc } from './lib/ops';
 import { dayKey } from './lib/model';
 import type { Result } from './ui';
+
+// The result bar under every button is read by the same person who reads the
+// screen, so the store answers in the shop's language. Money comes out with its
+// currency, counts with the language's numerals and its counting words.
+const moneyText = (value: number) => formatMoney(activeLang(), value);
+const payWord = (method: PayMethod) => say(`labels.pay.${method}`, PAY_LABEL[method]);
+const pointsWord = (value: number) => countWord('points', value, say, num);
+const stampsWord = (value: number) => countWord('stamps', value, say, num);
+const roleWord = (role: Role) => say(`labels.role.${role}`, roleLabel(role));
 
 export type Store = {
     me: Account;
@@ -115,7 +127,7 @@ export function makeStore(args: StoreArgs): Store {
     const { me, data, accounts, selfTest, storage, ops, saveData, saveOps, onLogout, onDeleteShop } = args;
     const shop = data.shop;
     const role = me.role;
-    const deny = (action: Action, what: string): Result => ({ ok: false, text: `مش من صلاحيتك: ${what}. الحساب ده ${roleLabel(role)}.` });
+    const deny = (action: Action, what: string): Result => ({ ok: false, text: say('store.deny', 'مش من صلاحيتك: {what}. الحساب ده {role}.', { what, role: roleWord(role) }) });
 
     const balance = (customerId: string): Balance => balanceOf(data.carry, data.ledger, customerId);
 
@@ -127,33 +139,33 @@ export function makeStore(args: StoreArgs): Store {
     // has a card, the cash row, and the stock it took off the shelf. Every report
     // reads these same rows, so a receipt and the cash box cannot disagree.
     function sellRow(input: { customerId?: string | null; lines: InvoiceLine[]; discount: number; method: PayMethod; note?: string }): Result {
-        if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', 'تسجيل فاتورة');
+        if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', say('act.sale', 'تسجيل فاتورة'));
         const lines = input.lines
             .map((line) => ({ ...line, name: line.name.trim(), qty: Math.max(0, Math.round(line.qty)), price: money(line.price) }))
             .filter((line) => line.name.length > 0 && line.qty > 0);
-        if (lines.length === 0) return { ok: false, text: 'ضيف صنف واحد على الأقل للفاتورة.' };
+        if (lines.length === 0) return { ok: false, text: say('store.err.no_lines', 'ضيف صنف واحد على الأقل للفاتورة.') };
         for (const line of lines) {
             if (!line.itemId) continue;
             const item = ops.stock.items.find((row) => row.id === line.itemId);
-            if (!item) return { ok: false, text: 'فيه صنف في الفاتورة مش موجود في المخزون.' };
+            if (!item) return { ok: false, text: say('store.err.line_missing', 'فيه صنف في الفاتورة مش موجود في المخزون.') };
             const need = lines.filter((row) => row.itemId === line.itemId).reduce((sum, row) => sum + row.qty, 0);
-            if (need > item.qty) return { ok: false, text: `المتاح من ${item.name} ${item.qty} بس.` };
+            if (need > item.qty) return { ok: false, text: say('store.err.stock_short', 'المتاح من {item} {qty} بس.', { item: item.name, qty: num(item.qty) }) };
         }
         const totals = invoiceTotals(lines, input.discount || 0);
-        if (totals.total <= 0) return { ok: false, text: 'إجمالي الفاتورة لازم يكون أكبر من صفر.' };
+        if (totals.total <= 0) return { ok: false, text: say('store.err.total_zero', 'إجمالي الفاتورة لازم يكون أكبر من صفر.') };
         const customer = input.customerId ? data.customers.find((item) => item.id === input.customerId) || null : null;
-        if (input.customerId && !customer) return { ok: false, text: 'العميل مش موجود.' };
+        if (input.customerId && !customer) return { ok: false, text: say('store.err.customer_missing', 'العميل مش موجود.') };
         const points = pointsFor(totals.total, shop);
         const stamps = stampFor(totals.total, shop);
         if (customer && points <= 0 && stamps <= 0) {
-            return { ok: false, text: `الفاتورة دي أقل من ${shop.pointsPerEgp} جنيه، فمش هتاخد نقطة ولا ختم. تقدر تسجلها كفاتورة زائر من غير كارت.` };
+            return { ok: false, text: say('store.err.below_points_min', 'الفاتورة دي أقل من {min} جنيه، فمش هتاخد نقطة ولا ختم. تقدر تسجلها كفاتورة زائر من غير كارت.', { min: num(shop.pointsPerEgp) }) };
         }
         if (customer) {
             const duplicate = data.ledger.find(
                 (entry) => entry.customerId === customer.id && entry.kind === 'earn' && entry.key === invoiceKey(customer.id, totals.total) && Date.now() - entry.at < 90000,
             );
             if (duplicate) {
-                return { ok: false, text: 'الفاتورة دي متسجلة قبل كده من أقل من دقيقة ونص، فمش هتتسجل مرتين. لو دي فاتورة تانية بنفس المبلغ، استنى دقيقة ونص.' };
+                return { ok: false, text: say('store.err.duplicate_sale', 'الفاتورة دي متسجلة قبل كده من أقل من دقيقة ونص، فمش هتتسجل مرتين. لو دي فاتورة تانية بنفس المبلغ، استنى دقيقة ونص.') };
             }
         }
         const now = Date.now();
@@ -254,8 +266,8 @@ export function makeStore(args: StoreArgs): Store {
             })();
         }
 
-        const receipt = `فاتورة ${invoiceLabel(invoice)} بـ ${egp(totals.total)} ج.م (${PAY_LABEL[input.method]}).`;
-        if (!entry || !customer) return { ok: true, ref: invoice.id, text: `${receipt} زائر من غير كارت، فمفيش نقاط، والفاتورة اتسجلت في الخزينة.` };
+        const receipt = say('store.sale.receipt', 'فاتورة {invoice} بـ {total} ({method}).', { invoice: invoiceLabel(invoice), total: moneyText(totals.total), method: payWord(input.method) });
+        if (!entry || !customer) return { ok: true, ref: invoice.id, text: say('store.sale.guest', '{receipt} زائر من غير كارت، فمفيش نقاط، والفاتورة اتسجلت في الخزينة.', { receipt }) };
         const next = balanceOf(data.carry, [entry, ...data.ledger], customer.id);
         const first = customer.name.split(' ')[0];
         const milestone = next.stamps > 0 && next.stamps % shop.stampsForFree === 0;
@@ -263,8 +275,8 @@ export function makeStore(args: StoreArgs): Store {
             ok: true,
             ref: invoice.id,
             text: milestone
-                ? `${receipt} ${first} بقى عنده ${pointsLabel(next.points)} و${stampsLabel(next.stamps)}، وكمّل ${shop.stampsForFree} أختام: ${data.rewards.find((reward) => reward.costStamps > 0)?.name || 'مكافأة'} جاهزة.`
-                : `${receipt} ${first} بقى عنده ${pointsLabel(next.points)} و${stampsLabel(next.stamps)}.`,
+                ? say('store.sale.points_reward', '{receipt} {name} بقى عنده {points} و{stamps}، وكمّل {need} أختام: {reward} جاهزة.', { receipt, name: first, points: pointsWord(next.points), stamps: stampsWord(next.stamps), need: num(shop.stampsForFree), reward: data.rewards.find((reward) => reward.costStamps > 0)?.name || say('store.reward_word', 'مكافأة') })
+                : say('store.sale.points', '{receipt} {name} بقى عنده {points} و{stamps}.', { receipt, name: first, points: pointsWord(next.points), stamps: stampsWord(next.stamps) }),
         };
     }
 
@@ -272,7 +284,7 @@ export function makeStore(args: StoreArgs): Store {
     // box, and the goods return to the shelf. Nothing is deleted, so the day's
     // report still shows the receipt and its reversal.
     function voidInvoiceRow(invoice: Invoice, reason: string): Result {
-        if (invoice.voidedAt) return { ok: false, text: 'الفاتورة دي ملغية أصلاً.' };
+        if (invoice.voidedAt) return { ok: false, text: say('store.err.invoice_voided', 'الفاتورة دي ملغية أصلاً.') };
         const at = Date.now();
         const entry = invoice.entryId ? data.ledger.find((row) => row.id === invoice.entryId) : null;
         let ledger = data.ledger;
@@ -323,7 +335,7 @@ export function makeStore(args: StoreArgs): Store {
         });
         return {
             ok: true,
-            text: `اتلغت ${invoiceLabel(invoice)} (${egp(invoice.total)} ج.م). النقاط رجعت، والفلوس اتعملت حركة عكسية في الخزينة، والبضاعة رجعت للمخزون.`,
+            text: say('store.sale.voided', 'اتلغت {invoice} ({total}). النقاط رجعت، والفلوس اتعملت حركة عكسية في الخزينة، والبضاعة رجعت للمخزون.', { invoice: invoiceLabel(invoice), total: moneyText(invoice.total) }),
         };
     }
 
@@ -352,30 +364,30 @@ export function makeStore(args: StoreArgs): Store {
         },
 
         voidInvoice(invoiceId: string, reason: string): Result {
-            if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', 'إلغاء فاتورة');
+            if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', say('act.void_sale', 'إلغاء فاتورة'));
             const invoice = ops.front.invoices.find((row) => row.id === invoiceId);
-            if (!invoice) return { ok: false, text: 'الفاتورة دي مش موجودة.' };
-            if (invoice.voidedAt) return { ok: false, text: 'الفاتورة دي ملغية أصلاً.' };
+            if (!invoice) return { ok: false, text: say('store.err.invoice_missing', 'الفاتورة دي مش موجودة.') };
+            if (invoice.voidedAt) return { ok: false, text: say('store.err.invoice_voided', 'الفاتورة دي ملغية أصلاً.') };
             const young = Date.now() - invoice.at < 900000;
             const sameDay = dayKey(invoice.at) === dayKey(Date.now());
             if (!young && !(sameDay && can(role, 'cash.undo'))) {
-                return { ok: false, text: 'فات أكتر من ربع ساعة على الفاتورة، وإلغاء فواتير اليوم كله من صلاحية صاحب المحل بس.' };
+                return { ok: false, text: say('store.err.void_window', 'فات أكتر من ربع ساعة على الفاتورة، وإلغاء فواتير اليوم كله من صلاحية صاحب المحل بس.') };
             }
-            if (!reason.trim()) return { ok: false, text: 'اكتب سبب الإلغاء، عشان يفضل مكتوب في الفاتورة.' };
+            if (!reason.trim()) return { ok: false, text: say('store.err.void_reason', 'اكتب سبب الإلغاء، عشان يفضل مكتوب في الفاتورة.') };
             return voidInvoiceRow(invoice, reason.trim());
         },
 
         redeem(customerId: string, rewardId: string): Result {
-            if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', 'استبدال مكافأة');
+            if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', say('act.redeem', 'استبدال مكافأة'));
             const reward = data.rewards.find((item) => item.id === rewardId);
-            if (!reward) return { ok: false, text: 'المكافأة دي مش موجودة.' };
+            if (!reward) return { ok: false, text: say('store.err.reward_missing', 'المكافأة دي مش موجودة.') };
             const current = balance(customerId);
-            if (reward.costStamps > 0 && current.stamps < reward.costStamps) return { ok: false, text: 'الأختام مش كفاية.' };
-            if (reward.costPoints > 0 && current.points < reward.costPoints) return { ok: false, text: 'النقاط مش كفاية.' };
+            if (reward.costStamps > 0 && current.stamps < reward.costStamps) return { ok: false, text: say('store.err.stamps_short', 'الأختام مش كفاية.') };
+            if (reward.costPoints > 0 && current.points < reward.costPoints) return { ok: false, text: say('store.err.points_short', 'النقاط مش كفاية.') };
             const duplicate = data.ledger.find(
                 (entry) => entry.customerId === customerId && entry.kind === 'redeem' && entry.reward === reward.id && Date.now() - entry.at < 120000,
             );
-            if (duplicate) return { ok: false, text: 'المكافأة دي اتخصمت من دقيقتين. لو العميل عايزها تاني، استنى دقيقتين.' };
+            if (duplicate) return { ok: false, text: say('store.err.reward_duplicate', 'المكافأة دي اتخصمت من دقيقتين. لو العميل عايزها تاني، استنى دقيقتين.') };
             const entry: Entry = {
                 id: id('r'),
                 customerId,
@@ -389,17 +401,17 @@ export function makeStore(args: StoreArgs): Store {
             };
             saveData({ ...data, ledger: [entry, ...data.ledger] });
             const next = balanceOf(data.carry, [entry, ...data.ledger], customerId);
-            return { ok: true, ref: entry.id, text: `تم استبدال «${reward.name}». الباقي: ${pointsLabel(next.points)} و${stampsLabel(next.stamps)}.` };
+            return { ok: true, ref: entry.id, text: say('store.redeem.done', 'تم استبدال «{reward}». الباقي: {points} و{stamps}.', { reward: reward.name, points: pointsWord(next.points), stamps: stampsWord(next.stamps) }) };
         },
 
         undoEntry(entryId: string): Result {
-            if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', 'تراجع عن حركة');
+            if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', say('act.undo_move', 'تراجع عن حركة'));
             const entry = data.ledger.find((item) => item.id === entryId);
-            if (!entry) return { ok: false, text: 'الحركة دي مش موجودة في الدفتر.' };
-            if (entry.kind === 'undo') return { ok: false, text: 'الحركة دي ملغية أصلاً.' };
-            if (Date.now() - entry.at > 900000) return { ok: false, text: 'فات أكتر من ربع ساعة على الحركة، فمش هتتلغي من هنا.' };
+            if (!entry) return { ok: false, text: say('store.err.move_missing', 'الحركة دي مش موجودة في الدفتر.') };
+            if (entry.kind === 'undo') return { ok: false, text: say('store.err.move_voided', 'الحركة دي ملغية أصلاً.') };
+            if (Date.now() - entry.at > 900000) return { ok: false, text: say('store.err.undo_window', 'فات أكتر من ربع ساعة على الحركة، فمش هتتلغي من هنا.') };
             const already = data.ledger.find((item) => item.kind === 'undo' && item.key === `undo:${entry.id}`);
-            if (already) return { ok: false, text: 'الحركة دي اتلغت قبل كده.' };
+            if (already) return { ok: false, text: say('store.err.undo_done', 'الحركة دي اتلغت قبل كده.') };
             // A sale now has a receipt behind it, so reversing it goes through the
             // receipt: points, cash and stock come back together.
             const invoice = ops.front.invoices.find((row) => row.entryId === entry.id && !row.voidedAt);
@@ -416,7 +428,7 @@ export function makeStore(args: StoreArgs): Store {
                 key: `undo:${entry.id}`,
             };
             saveData({ ...data, ledger: [reversal, ...data.ledger] });
-            return { ok: true, text: `اتلغت: ${entryText(entry)}. الحركة العكسية اتكتبت في الدفتر، والأصل باقي مكانه.` };
+            return { ok: true, text: say('store.undo.done', 'اتلغت: {entry}. الحركة العكسية اتكتبت في الدفتر، والأصل باقي مكانه.', { entry: entryWord(entry, say, num) }) };
         },
 
         // Notes: one list for the whole shop, filtered by what it hangs on. The
@@ -424,9 +436,9 @@ export function makeStore(args: StoreArgs): Store {
         // oldest note in the background.
         addNote(input): Result {
             const text = input.text.trim();
-            if (text.length < 2) return { ok: false, text: 'اكتب الملاحظة الأول.' };
+            if (text.length < 2) return { ok: false, text: say('store.err.note_empty', 'اكتب الملاحظة الأول.') };
             const notes = ops.front.notes || [];
-            if (notes.length >= NOTE_CAP) return { ok: false, text: `الجهاز بيشيل ${NOTE_CAP} ملاحظة. امسح ملاحظة قديمة الأول، ومفيش حاجة بتتشال لوحدها.` };
+            if (notes.length >= NOTE_CAP) return { ok: false, text: say('store.err.note_cap', 'الجهاز بيشيل {cap} ملاحظة. امسح ملاحظة قديمة الأول، ومفيش حاجة بتتشال لوحدها.', { cap: num(NOTE_CAP) }) };
             const note: Note = {
                 id: id('nt'),
                 at: Date.now(),
@@ -439,23 +451,23 @@ export function makeStore(args: StoreArgs): Store {
                 visibility: input.visibility,
             };
             saveOps({ front: fitFront({ ...ops.front, notes: [note, ...notes] }) });
-            return { ok: true, text: 'الملاحظة اتحفظت.' };
+            return { ok: true, text: say('store.note.saved', 'الملاحظة اتحفظت.') };
         },
         setNoteDone(noteId: string, done: boolean): Result {
             const notes = (ops.front.notes || []).map((note) => (note.id === noteId ? { ...note, done: done ? Date.now() : undefined, snoozeUntil: undefined } : note));
             saveOps({ front: fitFront({ ...ops.front, notes }) });
-            return { ok: true, text: done ? 'اتقفلت.' : 'رجعت مفتوحة.' };
+            return { ok: true, text: done ? say('store.note.closed', 'اتقفلت.') : say('store.note.reopened', 'رجعت مفتوحة.') };
         },
         snoozeNote(noteId: string, days: number): Result {
             const until = Date.now() + days * 86400000;
             const notes = (ops.front.notes || []).map((note) => (note.id === noteId ? { ...note, snoozeUntil: until } : note));
             saveOps({ front: fitFront({ ...ops.front, notes }) });
-            return { ok: true, text: `هترجع بعد ${days} يوم.` };
+            return { ok: true, text: say('store.note.snoozed', 'هترجع بعد {days} يوم.', { days: num(days) }) };
         },
         deleteNote(noteId: string): Result {
             const notes = (ops.front.notes || []).filter((note) => note.id !== noteId);
             saveOps({ front: fitFront({ ...ops.front, notes }) });
-            return { ok: true, text: 'الملاحظة اتشالت.' };
+            return { ok: true, text: say('store.note.deleted', 'الملاحظة اتشالت.') };
         },
         notesFor(target: NoteTarget, ref?: string): Note[] {
             return (ops.front.notes || []).filter((note) => {
@@ -466,14 +478,14 @@ export function makeStore(args: StoreArgs): Store {
             });
         },
         addCustomer(name: string, phone: string, consent: boolean, extra?: { birthday?: string; notes?: string; tags?: string[] }): Result {
-            if (!can(role, 'loyalty.customers')) return deny('loyalty.customers', 'إضافة عميل');
-            if (name.trim().length < 2) return { ok: false, text: 'اكتب اسم العميل.' };
-            if (!validPhone(phone)) return { ok: false, text: 'الرقم لازم يكون موبايل مصري صح، زي 01012345678.' };
-            if (data.customers.length >= CUSTOMER_LIMIT) return { ok: false, text: `النسخة دي بتشيل ${CUSTOMER_LIMIT} عميل. امسح عميل قديم أو استخدم النسخة اللي على سيرفر.` };
+            if (!can(role, 'loyalty.customers')) return deny('loyalty.customers', say('act.add_customer', 'إضافة عميل'));
+            if (name.trim().length < 2) return { ok: false, text: say('store.err.customer_name', 'اكتب اسم العميل.') };
+            if (!validPhone(phone)) return { ok: false, text: say('store.err.phone_example', 'الرقم لازم يكون موبايل مصري صح، زي 01012345678.') };
+            if (data.customers.length >= CUSTOMER_LIMIT) return { ok: false, text: say('store.err.customer_cap', 'النسخة دي بتشيل {cap} عميل. امسح عميل قديم أو استخدم النسخة اللي على سيرفر.', { cap: num(CUSTOMER_LIMIT) }) };
             const normalized = normalizePhone(phone);
-            if (data.customers.some((item) => item.phone === normalized)) return { ok: false, text: 'الرقم ده متسجل لعميل تاني عندك.' };
+            if (data.customers.some((item) => item.phone === normalized)) return { ok: false, text: say('store.err.phone_taken', 'الرقم ده متسجل لعميل تاني عندك.') };
             const birthday = extra && extra.birthday ? extra.birthday.trim() : '';
-            if (birthday && !/^(\d{4}-)?\d{1,2}-\d{1,2}$/.test(birthday)) return { ok: false, text: 'تاريخ الميلاد بالشكل 14-03 أو 1997-03-14.' };
+            if (birthday && !/^(\d{4}-)?\d{1,2}-\d{1,2}$/.test(birthday)) return { ok: false, text: say('store.err.birthday_shape', 'تاريخ الميلاد بالشكل 14-03 أو 1997-03-14.') };
             const customerId = id('c');
             const customer: Customer = {
                 id: customerId,
@@ -487,69 +499,71 @@ export function makeStore(args: StoreArgs): Store {
                 tags: extra && extra.tags ? extra.tags.filter((tag) => tag.trim().length > 0) : undefined,
             };
             saveData({ ...data, customers: [customer, ...data.customers] });
-            return { ok: true, ref: customer.id, text: `تم. ${customer.name} اتضاف بكود ${customer.code}.` };
+            return { ok: true, ref: customer.id, text: say('store.customer.added', 'تم. {name} اتضاف بكود {code}.', { name: customer.name, code: customer.code }) };
         },
 
         setCustomerInfo(customerId: string, patch: Partial<Customer>): Result {
-            if (!can(role, 'loyalty.customers')) return deny('loyalty.customers', 'تعديل بيانات العميل');
+            if (!can(role, 'loyalty.customers')) return deny('loyalty.customers', say('act.edit_customer', 'تعديل بيانات العميل'));
             const customer = data.customers.find((row) => row.id === customerId);
-            if (!customer) return { ok: false, text: 'العميل مش موجود.' };
+            if (!customer) return { ok: false, text: say('store.err.customer_missing', 'العميل مش موجود.') };
             const next: Customer = { ...customer, ...patch };
             if (patch.name !== undefined) {
-                if (patch.name.trim().length < 2) return { ok: false, text: 'اكتب اسم العميل.' };
+                if (patch.name.trim().length < 2) return { ok: false, text: say('store.err.customer_name', 'اكتب اسم العميل.') };
                 next.name = patch.name.trim();
             }
             if (patch.birthday !== undefined) {
                 const text = patch.birthday.trim();
-                if (text && !/^(\d{4}-)?\d{1,2}-\d{1,2}$/.test(text)) return { ok: false, text: 'تاريخ الميلاد بالشكل 14-03 أو 1997-03-14.' };
+                if (text && !/^(\d{4}-)?\d{1,2}-\d{1,2}$/.test(text)) return { ok: false, text: say('store.err.birthday_shape', 'تاريخ الميلاد بالشكل 14-03 أو 1997-03-14.') };
                 next.birthday = text || undefined;
             }
             if (patch.phone !== undefined) {
-                if (!validPhone(patch.phone)) return { ok: false, text: 'الرقم لازم يكون موبايل مصري صح.' };
+                if (!validPhone(patch.phone)) return { ok: false, text: say('store.err.phone_invalid', 'الرقم لازم يكون موبايل مصري صح.') };
                 const normalized = normalizePhone(patch.phone);
-                if (data.customers.some((row) => row.id !== customerId && row.phone === normalized)) return { ok: false, text: 'الرقم ده متسجل لعميل تاني عندك.' };
+                if (data.customers.some((row) => row.id !== customerId && row.phone === normalized)) return { ok: false, text: say('store.err.phone_taken', 'الرقم ده متسجل لعميل تاني عندك.') };
                 next.phone = normalized;
             }
             if (patch.notes !== undefined) next.notes = patch.notes.trim() || undefined;
             if (patch.address !== undefined) next.address = patch.address.trim() || undefined;
             if (patch.tags !== undefined) next.tags = patch.tags.map((tag) => tag.trim()).filter((tag) => tag.length > 0);
             saveData({ ...data, customers: data.customers.map((row) => (row.id === customerId ? next : row)) });
-            return { ok: true, text: 'اتحفظت بيانات العميل.' };
+            return { ok: true, text: say('store.customer.saved', 'اتحفظت بيانات العميل.') };
         },
 
         // ---------- the counter ----------
 
         openShift(float: number): Result {
-            if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', 'فتح وردية');
-            if (currentShift(ops.front)) return { ok: false, text: 'فيه وردية مفتوحة بالفعل. اقفلها الأول، وبعدها افتح واحدة جديدة.' };
+            if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', say('act.open_shift', 'فتح وردية'));
+            if (currentShift(ops.front)) return { ok: false, text: say('store.err.shift_open', 'فيه وردية مفتوحة بالفعل. اقفلها الأول، وبعدها افتح واحدة جديدة.') };
             const value = money(float);
-            if (!Number.isFinite(value) || value < 0) return { ok: false, text: 'اكتب الفكة اللي في الدرج الأول.' };
+            if (!Number.isFinite(value) || value < 0) return { ok: false, text: say('store.err.drawer_float', 'اكتب الفكة اللي في الدرج الأول.') };
             const shift: Shift = { id: id('sh'), openedAt: Date.now(), openedBy: me.name, openingFloat: value };
             saveOps({ front: fitFront({ ...ops.front, shifts: [shift, ...ops.front.shifts] }) });
-            return { ok: true, text: `الوردية فتحت بفكة ${egp(value)} ج.م. كل فاتورة وحركة من دلوقتي بتتحسب عليها.` };
+            return { ok: true, text: say('store.shift.opened', 'الوردية فتحت بفكة {amount}. كل فاتورة وحركة من دلوقتي بتتحسب عليها.', { amount: moneyText(value) }) };
         },
 
         closeShift(counted: number, note: string): Result {
-            if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', 'تقفيل وردية');
+            if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', say('act.close_shift', 'تقفيل وردية'));
             const shift = currentShift(ops.front);
-            if (!shift) return { ok: false, text: 'مفيش وردية مفتوحة تقفلها.' };
+            if (!shift) return { ok: false, text: say('store.err.no_shift', 'مفيش وردية مفتوحة تقفلها.') };
             const value = money(counted);
-            if (!Number.isFinite(value) || value < 0) return { ok: false, text: 'اكتب المبلغ اللي عدّيته في الدرج.' };
+            if (!Number.isFinite(value) || value < 0) return { ok: false, text: say('store.err.counted', 'اكتب المبلغ اللي عدّيته في الدرج.') };
             const totals = shiftTotals(ops.cash, shift);
             const closed: Shift = { ...shift, closedAt: Date.now(), closedBy: me.name, counted: value, expected: totals.expected, note: note.trim() };
             saveOps({ front: fitFront({ ...ops.front, shifts: ops.front.shifts.map((row) => (row.id === shift.id ? closed : row)) }) });
             const diff = Math.round((value - totals.expected) * 100) / 100;
-            if (diff === 0) return { ok: true, text: `الوردية اتقفلت متطابقة: ${egp(value)} ج.م في الدرج زي المتوقع بالظبط.` };
+            if (diff === 0) return { ok: true, text: say('store.shift.closed_even', 'الوردية اتقفلت متطابقة: {amount} في الدرج زي المتوقع بالظبط.', { amount: moneyText(value) }) };
             return {
                 ok: true,
-                text: diff > 0 ? `الوردية اتقفلت بزيادة ${egp(diff)} ج.م عن المتوقع (${egp(totals.expected)} ج.م).` : `الوردية اتقفلت بعجز ${egp(-diff)} ج.م عن المتوقع (${egp(totals.expected)} ج.م).`,
+                text: diff > 0
+                    ? say('store.shift.closed_over', 'الوردية اتقفلت بزيادة {diff} عن المتوقع ({expected}).', { diff: moneyText(diff), expected: moneyText(totals.expected) })
+                    : say('store.shift.closed_short', 'الوردية اتقفلت بعجز {diff} عن المتوقع ({expected}).', { diff: moneyText(-diff), expected: moneyText(totals.expected) }),
             };
         },
 
         logMessages(input: { templateId: string; label: string; customerIds: string[]; text: string }): Result {
-            if (!can(role, 'loyalty.settings')) return deny('loyalty.settings', 'تجهيز رسايل');
+            if (!can(role, 'loyalty.settings')) return deny('loyalty.settings', say('act.messages', 'تجهيز رسايل'));
             const ids = input.customerIds.filter((customerId) => data.customers.some((row) => row.id === customerId));
-            if (ids.length === 0) return { ok: false, text: 'مفيش عميل موافق على الرسايل في القايمة دي.' };
+            if (ids.length === 0) return { ok: false, text: say('store.err.no_consent', 'مفيش عميل موافق على الرسايل في القايمة دي.') };
             const names = ids.map((customerId) => (data.customers.find((row) => row.id === customerId) as Customer).name).slice(0, 40);
             const cost = Math.round(ids.length * shop.messageCostEgp * 100) / 100;
             const log: MessageLog = {
@@ -564,7 +578,7 @@ export function makeStore(args: StoreArgs): Store {
                 by: me.name,
             };
             saveOps({ front: fitFront({ ...ops.front, messages: [log, ...ops.front.messages] }) });
-            return { ok: true, text: `اتسجلت في سجل الرسايل: ${ids.length} رسالة بتكلفة تقديرية ${egp(cost)} ج.م. النص جاهز للنسخ.` };
+            return { ok: true, text: say('store.messages.logged', 'اتسجلت في سجل الرسايل: {count} رسالة بتكلفة تقديرية {cost}. النص جاهز للنسخ.', { count: num(ids.length), cost: moneyText(cost) }) };
         },
 
         setConsent(customerId: string, consent: boolean) {
@@ -572,9 +586,9 @@ export function makeStore(args: StoreArgs): Store {
         },
 
         removeCustomer(customerId: string): Result {
-            if (!can(role, 'shop.delete')) return deny('shop.delete', 'حذف بيانات عميل');
+            if (!can(role, 'shop.delete')) return deny('shop.delete', say('act.delete_customer', 'حذف بيانات عميل'));
             const customer = data.customers.find((item) => item.id === customerId);
-            if (!customer) return { ok: false, text: 'العميل مش موجود.' };
+            if (!customer) return { ok: false, text: say('store.err.customer_missing', 'العميل مش موجود.') };
             const carry = { ...data.carry };
             delete carry[customerId];
             saveData({
@@ -583,33 +597,33 @@ export function makeStore(args: StoreArgs): Store {
                 ledger: data.ledger.filter((entry) => entry.customerId !== customerId),
                 carry,
             });
-            return { ok: true, text: `اتمسح: ${customer.name} وكل حركاته.` };
+            return { ok: true, text: say('store.customer.deleted', 'اتمسح: {name} وكل حركاته.', { name: customer.name }) };
         },
 
         addReward(name: string, costPoints: number, costStamps: number): Result {
-            if (!can(role, 'loyalty.settings')) return deny('loyalty.settings', 'تعديل المكافآت');
-            if (name.trim().length < 2) return { ok: false, text: 'اكتب اسم المكافأة.' };
-            if (costPoints <= 0 && costStamps <= 0) return { ok: false, text: 'التكلفة لازم تكون أكبر من صفر.' };
+            if (!can(role, 'loyalty.settings')) return deny('loyalty.settings', say('act.rewards', 'تعديل المكافآت'));
+            if (name.trim().length < 2) return { ok: false, text: say('store.err.reward_name', 'اكتب اسم المكافأة.') };
+            if (costPoints <= 0 && costStamps <= 0) return { ok: false, text: say('store.err.cost_zero', 'التكلفة لازم تكون أكبر من صفر.') };
             saveData({
                 ...data,
                 rewards: [...data.rewards, { id: id('rw'), name: name.trim(), costPoints: Math.max(0, costPoints), costStamps: Math.max(0, costStamps) }],
             });
-            return { ok: true, text: `تم. «${name.trim()}» اتضافت.` };
+            return { ok: true, text: say('store.reward.added', 'تم. «{name}» اتضافت.', { name: name.trim() }) };
         },
 
         saveShop(patch: Partial<Shop>): Result {
-            if (!can(role, 'loyalty.settings')) return deny('loyalty.settings', 'تعديل إعدادات المحل');
+            if (!can(role, 'loyalty.settings')) return deny('loyalty.settings', say('act.shop_settings', 'تعديل إعدادات المحل'));
             saveData({ ...data, shop: { ...shop, ...patch } });
-            return { ok: true, text: 'تم الحفظ. القواعد الجديدة بتتحسب من الحركة الجاية.' };
+            return { ok: true, text: say('store.settings.saved', 'تم الحفظ. القواعد الجديدة بتتحسب من الحركة الجاية.') };
         },
 
         async addAccount(input: { name: string; phone: string; role: Role; password: string }): Promise<Result> {
-            if (!can(role, 'loyalty.team')) return deny('loyalty.team', 'إضافة حساب');
-            if (input.name.trim().length < 2) return { ok: false, text: 'اكتب اسم الموظف.' };
-            if (!validPhone(input.phone)) return { ok: false, text: 'الرقم لازم يكون موبايل مصري صح.' };
-            if (input.password.length < 8) return { ok: false, text: 'كلمة السر ٨ حروف أو أرقام على الأقل.' };
+            if (!can(role, 'loyalty.team')) return deny('loyalty.team', say('act.add_account', 'إضافة حساب'));
+            if (input.name.trim().length < 2) return { ok: false, text: say('store.err.staff_name', 'اكتب اسم الموظف.') };
+            if (!validPhone(input.phone)) return { ok: false, text: say('store.err.phone_invalid', 'الرقم لازم يكون موبايل مصري صح.') };
+            if (input.password.length < 8) return { ok: false, text: say('store.err.password_short', 'كلمة السر ٨ حروف أو أرقام على الأقل.') };
             const normalized = normalizePhone(input.phone);
-            if (accounts.some((account) => account.phone === normalized)) return { ok: false, text: 'الرقم ده متسجل لحساب تاني.' };
+            if (accounts.some((account) => account.phone === normalized)) return { ok: false, text: say('store.err.phone_account', 'الرقم ده متسجل لحساب تاني.') };
             const salt = randomSaltB64();
             const hash = await hashPassword(input.password, salt, PBKDF2_ITERATIONS);
             args.addAccountRow({
@@ -627,18 +641,18 @@ export function makeStore(args: StoreArgs): Store {
                 mustChange: true,
                 createdBy: me.id,
             });
-            return { ok: true, text: `تم. ${input.name.trim()} يدخل برقمه وكلمة السر دي، وأول دخول هيطلب منه يغيّرها.` };
+            return { ok: true, text: say('store.account.added', 'تم. {name} يدخل برقمه وكلمة السر دي، وأول دخول هيطلب منه يغيّرها.', { name: input.name.trim() }) };
         },
 
         resetShop(): Result {
-            if (!can(role, 'loyalty.settings')) return deny('loyalty.settings', 'إعادة ضبط المحل');
+            if (!can(role, 'loyalty.settings')) return deny('loyalty.settings', say('act.reset_shop', 'إعادة ضبط المحل'));
             if (shop.id === 'shop-demo') {
                 const seed = seedShopData(shop.id, shop.name, shop.area, me.name);
                 saveData({ ...seed, shop });
-                return { ok: true, text: 'رجعت بيانات العرض زي الأول.' };
+                return { ok: true, text: say('store.reset.demo', 'رجعت بيانات العرض زي الأول.') };
             }
             saveData({ ...data, customers: [], ledger: [], carry: {} });
-            return { ok: true, text: 'اتمسح كل العملاء والحركات من المحل ده.' };
+            return { ok: true, text: say('store.reset.cleared', 'اتمسح كل العملاء والحركات من المحل ده.') };
         },
 
         deleteShop() {
@@ -652,38 +666,38 @@ export function makeStore(args: StoreArgs): Store {
         // ---------- the cash box ----------
 
         addCash(kind: CashKind, amount: number, note: string, category?: string): Result {
-            if (!can(role, 'cash.add')) return deny('cash.add', 'تسجيل حركة في الخزينة');
+            if (!can(role, 'cash.add')) return deny('cash.add', say('act.cash_add', 'تسجيل حركة في الخزينة'));
             const value = money(amount);
-            if (!Number.isFinite(value) || value <= 0) return { ok: false, text: 'اكتب مبلغ أكبر من صفر.' };
-            if (!note.trim()) return { ok: false, text: 'اكتب الحركة دي إيه، عشان تفتكرها بعدين.' };
+            if (!Number.isFinite(value) || value <= 0) return { ok: false, text: say('store.err.amount_positive', 'اكتب مبلغ أكبر من صفر.') };
+            if (!note.trim()) return { ok: false, text: say('store.err.cash_note', 'اكتب الحركة دي إيه، عشان تفتكرها بعدين.') };
             const cashId = id('cx');
             pushCash({ id: cashId, at: Date.now(), kind, amount: value, note: note.trim(), by: me.name, category: kind === 'expense' ? category || 'أخرى' : undefined });
-            return { ok: true, ref: cashId, text: `تم. ${value} ج.م اتسجلوا في الخزينة، والرصيد بقى ${cashBalance({ ...ops.cash, entries: [{ id: 'tmp', at: Date.now(), kind, amount: value, note: '', by: '' }, ...ops.cash.entries] })} ج.م.` };
+            return { ok: true, ref: cashId, text: say('store.cash.added', 'تم. {amount} اتسجلوا في الخزينة، والرصيد بقى {balance}.', { amount: moneyText(value), balance: moneyText(cashBalance({ ...ops.cash, entries: [{ id: 'tmp', at: Date.now(), kind, amount: value, note: '', by: '' }, ...ops.cash.entries] })) }) };
         },
 
         undoCash(entryId: string): Result {
-            if (!can(role, 'cash.undo')) return deny('cash.undo', 'التراجع عن حركة خزينة');
+            if (!can(role, 'cash.undo')) return deny('cash.undo', say('act.cash_undo', 'التراجع عن حركة خزينة'));
             const entry = ops.cash.entries.find((row) => row.id === entryId);
-            if (!entry) return { ok: false, text: 'الحركة دي مش موجودة في الخزينة.' };
-            if (entry.kind === 'adjust') return { ok: false, text: 'الحركة دي تسوية أصلاً.' };
-            if (entry.ref) return { ok: false, text: 'الحركة دي جاية من فاتورة أو مورد أو راتب، فبتتلغي من مكانها الأصلي مش من الخزينة.' };
-            if (dayKey(entry.at) !== dayKey(Date.now())) return { ok: false, text: 'الحركة دي من يوم تاني، فمينفعش تتلغي من هنا. سجّل حركة تسوية بالمبلغ.' };
+            if (!entry) return { ok: false, text: say('store.err.cash_missing', 'الحركة دي مش موجودة في الخزينة.') };
+            if (entry.kind === 'adjust') return { ok: false, text: say('store.err.cash_adjust', 'الحركة دي تسوية أصلاً.') };
+            if (entry.ref) return { ok: false, text: say('store.err.cash_linked', 'الحركة دي جاية من فاتورة أو مورد أو راتب، فبتتلغي من مكانها الأصلي مش من الخزينة.') };
+            if (dayKey(entry.at) !== dayKey(Date.now())) return { ok: false, text: say('store.err.cash_other_day', 'الحركة دي من يوم تاني، فمينفعش تتلغي من هنا. سجّل حركة تسوية بالمبلغ.') };
             pushCash({ id: id('cx'), at: Date.now(), kind: 'adjust', amount: -signedAmount(entry), note: `عكس حركة: ${entry.note}`, by: me.name, ref: entry.id });
-            return { ok: true, text: 'اتكتبت حركة عكسية في الخزينة، والأصل باقي مكانه في السجل.' };
+            return { ok: true, text: say('store.cash.undone', 'اتكتبت حركة عكسية في الخزينة، والأصل باقي مكانه في السجل.') };
         },
 
         setOpening(value: number): Result {
-            if (!can(role, 'cash.add')) return deny('cash.add', 'تعديل رصيد أول المدة');
-            if (!Number.isFinite(value)) return { ok: false, text: 'اكتب رقم.' };
+            if (!can(role, 'cash.add')) return deny('cash.add', say('act.cash_opening', 'تعديل رصيد أول المدة'));
+            if (!Number.isFinite(value)) return { ok: false, text: say('store.err.number', 'اكتب رقم.') };
             saveOps({ cash: { ...ops.cash, opening: money(value) } });
-            return { ok: true, text: `رصيد أول المدة بقى ${money(value)} ج.م.` };
+            return { ok: true, text: say('store.cash.opening_set', 'رصيد أول المدة بقى {amount}.', { amount: moneyText(value) }) };
         },
 
         // ---------- suppliers ----------
 
         addSupplier(input: { name: string; phone: string; kind: string; note: string }): Result {
-            if (!can(role, 'suppliers.manage')) return deny('suppliers.manage', 'إضافة مورد');
-            if (input.name.trim().length < 2) return { ok: false, text: 'اكتب اسم المورد.' };
+            if (!can(role, 'suppliers.manage')) return deny('suppliers.manage', say('act.add_supplier', 'إضافة مورد'));
+            if (input.name.trim().length < 2) return { ok: false, text: say('store.err.supplier_name', 'اكتب اسم المورد.') };
             const supplier: Supplier = {
                 id: id('sp'),
                 name: input.name.trim(),
@@ -694,15 +708,15 @@ export function makeStore(args: StoreArgs): Store {
                 createdAt: Date.now(),
             };
             saveOps({ partners: fitPartners({ ...ops.partners, suppliers: [supplier, ...ops.partners.suppliers] }) });
-            return { ok: true, ref: supplier.id, text: `تم. ${supplier.name} اتضاف للموردين.` };
+            return { ok: true, ref: supplier.id, text: say('store.supplier.added', 'تم. {name} اتضاف للموردين.', { name: supplier.name }) };
         },
 
         addInvoice(supplierId: string, amount: number, note: string, dueAt?: number): Result {
-            if (!can(role, 'suppliers.manage')) return deny('suppliers.manage', 'تسجيل فاتورة مورد');
+            if (!can(role, 'suppliers.manage')) return deny('suppliers.manage', say('act.supplier_invoice', 'تسجيل فاتورة مورد'));
             const supplier = ops.partners.suppliers.find((item) => item.id === supplierId);
-            if (!supplier) return { ok: false, text: 'المورد مش موجود.' };
+            if (!supplier) return { ok: false, text: say('store.err.supplier_missing', 'المورد مش موجود.') };
             const value = money(amount);
-            if (!Number.isFinite(value) || value <= 0) return { ok: false, text: 'اكتب قيمة الفاتورة.' };
+            if (!Number.isFinite(value) || value <= 0) return { ok: false, text: say('store.err.invoice_value', 'اكتب قيمة الفاتورة.') };
             const doc: SupplierDoc = {
                 id: id('sd'),
                 supplierId,
@@ -717,18 +731,23 @@ export function makeStore(args: StoreArgs): Store {
             const owed = supplierOwed({ ...ops.partners, docs: [doc, ...ops.partners.docs] }, supplierId);
             return {
                 ok: true,
-                text: `تم. فاتورة ${value} ج.م على ${supplier.name}${doc.dueAt ? `، تستحق ${formatDay(doc.dueAt)}` : ''}. المستحق بقى ${owed} ج.م.`,
+                text: say('store.supplier.invoice', 'تم. فاتورة {value} على {supplier}{due}. المستحق بقى {owed}.', {
+                    value: moneyText(value),
+                    supplier: supplier.name,
+                    due: doc.dueAt ? say('store.supplier.due', '، تستحق {day}', { day: formatDay(doc.dueAt) }) : '',
+                    owed: moneyText(owed),
+                }),
             };
         },
 
         paySupplier(supplierId: string, amount: number, note: string): Result {
-            if (!can(role, 'suppliers.manage')) return deny('suppliers.manage', 'دفعة لمورد');
+            if (!can(role, 'suppliers.manage')) return deny('suppliers.manage', say('act.supplier_payment', 'دفعة لمورد'));
             const supplier = ops.partners.suppliers.find((item) => item.id === supplierId);
-            if (!supplier) return { ok: false, text: 'المورد مش موجود.' };
+            if (!supplier) return { ok: false, text: say('store.err.supplier_missing', 'المورد مش موجود.') };
             const value = money(amount);
-            if (!Number.isFinite(value) || value <= 0) return { ok: false, text: 'اكتب مبلغ الدفعة.' };
+            if (!Number.isFinite(value) || value <= 0) return { ok: false, text: say('store.err.payment_amount', 'اكتب مبلغ الدفعة.') };
             const owed = supplierOwed(ops.partners, supplierId);
-            if (value > owed + 0.01) return { ok: false, text: `المستحق لـ${supplier.name} ${owed} ج.م بس. لو دفعت أكتر، سجّل الفرق كمصروف.` };
+            if (value > owed + 0.01) return { ok: false, text: say('store.err.payment_over', 'المستحق لـ{name} {owed} بس. لو دفعت أكتر، سجّل الفرق كمصروف.', { name: supplier.name, owed: moneyText(owed) }) };
             const cash: CashEntry = { id: id('cx'), at: Date.now(), kind: 'supplier', amount: value, note: `دفعة لـ${supplier.name}`, by: me.name };
             const doc: SupplierDoc = { id: id('sd'), supplierId, kind: 'payment', amount: value, at: cash.at, note: note.trim() || 'دفعة', by: me.name, cashRef: cash.id };
             cash.ref = doc.id;
@@ -736,17 +755,17 @@ export function makeStore(args: StoreArgs): Store {
                 partners: fitPartners({ ...ops.partners, docs: [doc, ...ops.partners.docs] }),
                 cash: fitCash({ ...ops.cash, entries: [cash, ...ops.cash.entries] }),
             });
-            return { ok: true, text: `تم. ${value} ج.م اتدفعت لـ${supplier.name} واتسجلت في الخزينة. الباقي ${money(owed - value)} ج.م.` };
+            return { ok: true, text: say('store.supplier.paid', 'تم. {value} اتدفعت لـ{name} واتسجلت في الخزينة. الباقي {left}.', { value: moneyText(value), name: supplier.name, left: moneyText(owed - value) }) };
         },
 
         // ---------- staff and payroll ----------
 
         addStaff(input: { name: string; phone: string; job: string; salary: number; shiftStart: string; shiftEnd: string }): Result {
-            if (!can(role, 'staff.manage')) return deny('staff.manage', 'إضافة موظف');
-            if (input.name.trim().length < 2) return { ok: false, text: 'اكتب اسم الموظف.' };
+            if (!can(role, 'staff.manage')) return deny('staff.manage', say('act.add_staff', 'إضافة موظف'));
+            if (input.name.trim().length < 2) return { ok: false, text: say('store.err.staff_name', 'اكتب اسم الموظف.') };
             const salary = money(input.salary);
-            if (!Number.isFinite(salary) || salary <= 0) return { ok: false, text: 'اكتب الراتب.' };
-            if (parseClock(input.shiftStart) === null || parseClock(input.shiftEnd) === null) return { ok: false, text: 'وقت الشيفت لازم يكون بالشكل ١٠:٠٠.' };
+            if (!Number.isFinite(salary) || salary <= 0) return { ok: false, text: say('store.err.salary', 'اكتب الراتب.') };
+            if (parseClock(input.shiftStart) === null || parseClock(input.shiftEnd) === null) return { ok: false, text: say('store.err.shift_shape', 'وقت الشيفت لازم يكون بالشكل ١٠:٠٠.') };
             const staff: Staff = {
                 id: id('st'),
                 name: input.name.trim(),
@@ -760,24 +779,24 @@ export function makeStore(args: StoreArgs): Store {
                 active: true,
             };
             saveOps({ people: fitPeople({ ...ops.people, staff: [...ops.people.staff, staff] }) });
-            return { ok: true, ref: staff.id, text: `تم. ${staff.name} اتضاف بمرتب ${salary} ج.م وشيفت ${staff.shiftStart}–${staff.shiftEnd}.` };
+            return { ok: true, ref: staff.id, text: say('store.staff.added', 'تم. {name} اتضاف بمرتب {salary} وشيفت {from}–{to}.', { name: staff.name, salary: moneyText(salary), from: staff.shiftStart, to: staff.shiftEnd }) };
         },
 
         setSalary(staffId: string, salary: number): Result {
-            if (!can(role, 'staff.manage')) return deny('staff.manage', 'تعديل الراتب');
+            if (!can(role, 'staff.manage')) return deny('staff.manage', say('act.salary', 'تعديل الراتب'));
             const value = money(salary);
-            if (!Number.isFinite(value) || value <= 0) return { ok: false, text: 'اكتب الراتب.' };
+            if (!Number.isFinite(value) || value <= 0) return { ok: false, text: say('store.err.salary', 'اكتب الراتب.') };
             saveOps({ people: { ...ops.people, staff: ops.people.staff.map((item) => (item.id === staffId ? { ...item, salary: value } : item)) } });
-            return { ok: true, text: `الراتب بقى ${value} ج.م.` };
+            return { ok: true, text: say('store.staff.salary_set', 'الراتب بقى {value}.', { value: moneyText(value) }) };
         },
 
         payAdvance(staffId: string, amount: number, note: string): Result {
-            if (!can(role, 'payroll.pay')) return deny('payroll.pay', 'قبض سلفة');
+            if (!can(role, 'payroll.pay')) return deny('payroll.pay', say('act.advance', 'قبض سلفة'));
             const staff = ops.people.staff.find((item) => item.id === staffId);
-            if (!staff) return { ok: false, text: 'الموظف مش موجود.' };
+            if (!staff) return { ok: false, text: say('store.err.staff_missing', 'الموظف مش موجود.') };
             const value = money(amount);
-            if (!Number.isFinite(value) || value <= 0) return { ok: false, text: 'اكتب مبلغ السلفة.' };
-            if (value > staff.salary) return { ok: false, text: `السلفة أكبر من الراتب (${staff.salary} ج.م).` };
+            if (!Number.isFinite(value) || value <= 0) return { ok: false, text: say('store.err.advance_amount', 'اكتب مبلغ السلفة.') };
+            if (value > staff.salary) return { ok: false, text: say('store.err.advance_over', 'السلفة أكبر من الراتب ({salary}).', { salary: moneyText(staff.salary) }) };
             const month = monthKey(Date.now());
             const cash: CashEntry = { id: id('cx'), at: Date.now(), kind: 'advance', amount: value, note: `سلفة ${staff.name}`, by: me.name };
             const doc: StaffDoc = { id: id('sdoc'), staffId, kind: 'advance', amount: value, at: cash.at, month, note: note.trim() || 'سلفة', by: me.name, cashRef: cash.id };
@@ -787,15 +806,15 @@ export function makeStore(args: StoreArgs): Store {
                 cash: fitCash({ ...ops.cash, entries: [cash, ...ops.cash.entries] }),
             });
             const people = { ...ops.people, docs: [doc, ...ops.people.docs] };
-            return { ok: true, text: `تم. سلفة ${value} ج.م لـ${staff.name}. الباقي من الشهر ده ${money(staff.salary - advancesInMonth(people, staffId, month))} ج.م.` };
+            return { ok: true, text: say('store.staff.advance', 'تم. سلفة {value} لـ{name}. الباقي من الشهر ده {left}.', { value: moneyText(value), name: staff.name, left: moneyText(staff.salary - advancesInMonth(people, staffId, month)) }) };
         },
 
         paySalary(staffId: string, month: string): Result {
-            if (!can(role, 'payroll.pay')) return deny('payroll.pay', 'قبض راتب');
+            if (!can(role, 'payroll.pay')) return deny('payroll.pay', say('act.pay_salary', 'قبض راتب'));
             const staff = ops.people.staff.find((item) => item.id === staffId);
-            if (!staff) return { ok: false, text: 'الموظف مش موجود.' };
+            if (!staff) return { ok: false, text: say('store.err.staff_missing', 'الموظف مش موجود.') };
             const net = netSalary(ops.people, staff, month);
-            if (net <= 0) return { ok: false, text: `مفيش متبقي لـ${staff.name} في الشهر ده. الراتب ${staff.salary} ج.م والسلف والمدفوع اتخصموا.` };
+            if (net <= 0) return { ok: false, text: say('store.err.nothing_left', 'مفيش متبقي لـ{name} في الشهر ده. الراتب {salary} والسلف والمدفوع اتخصموا.', { name: staff.name, salary: moneyText(staff.salary) }) };
             const cash: CashEntry = { id: id('cx'), at: Date.now(), kind: 'salary', amount: net, note: `راتب ${staff.name}`, by: me.name };
             const doc: StaffDoc = { id: id('sdoc'), staffId, kind: 'salary', amount: net, at: cash.at, month, note: `راتب ${month}`, by: me.name, cashRef: cash.id };
             cash.ref = doc.id;
@@ -803,31 +822,31 @@ export function makeStore(args: StoreArgs): Store {
                 people: fitPeople({ ...ops.people, docs: [doc, ...ops.people.docs] }),
                 cash: fitCash({ ...ops.cash, entries: [cash, ...ops.cash.entries] }),
             });
-            return { ok: true, text: `تم. ${net} ج.م اتدفعوا لـ${staff.name} واتسجلوا في الخزينة.` };
+            return { ok: true, text: say('store.staff.paid', 'تم. {value} اتدفعوا لـ{name} واتسجلوا في الخزينة.', { value: moneyText(net), name: staff.name }) };
         },
 
         addDeduction(staffId: string, amount: number, note: string, month: string): Result {
-            if (!can(role, 'payroll.pay')) return deny('payroll.pay', 'خصم على الموظف');
+            if (!can(role, 'payroll.pay')) return deny('payroll.pay', say('act.deduction', 'خصم على الموظف'));
             const staff = ops.people.staff.find((item) => item.id === staffId);
-            if (!staff) return { ok: false, text: 'الموظف مش موجود.' };
+            if (!staff) return { ok: false, text: say('store.err.staff_missing', 'الموظف مش موجود.') };
             const value = money(amount);
-            if (!Number.isFinite(value) || value <= 0) return { ok: false, text: 'اكتب مبلغ الخصم.' };
-            if (value > staff.salary) return { ok: false, text: `الخصم أكبر من الراتب (${staff.salary} ج.م).` };
+            if (!Number.isFinite(value) || value <= 0) return { ok: false, text: say('store.err.deduction_amount', 'اكتب مبلغ الخصم.') };
+            if (value > staff.salary) return { ok: false, text: say('store.err.deduction_over', 'الخصم أكبر من الراتب ({salary}).', { salary: moneyText(staff.salary) }) };
             const doc: StaffDoc = { id: id('sdoc'), staffId, kind: 'deduction', amount: value, at: Date.now(), month, note: note.trim() || 'خصم', by: me.name };
             saveOps({ people: fitPeople({ ...ops.people, docs: [doc, ...ops.people.docs] }) });
             const left = netSalary({ ...ops.people, docs: [doc, ...ops.people.docs] }, staff, month);
-            return { ok: true, text: `اتسجل خصم ${value} ج.م على ${staff.name}. المتبقي في الشهر ${left} ج.م. الخصم مش بيطلع فلوس من الخزينة، بيقلل المتبقي بس.` };
+            return { ok: true, text: say('store.staff.deduction', 'اتسجل خصم {value} على {name}. المتبقي في الشهر {left}. الخصم مش بيطلع فلوس من الخزينة، بيقلل المتبقي بس.', { value: moneyText(value), name: staff.name, left: moneyText(left) }) };
         },
 
         // ---------- attendance ----------
 
         punchIn(staffId: string): Result {
             const staff = ops.people.staff.find((item) => item.id === staffId);
-            if (!staff) return { ok: false, text: 'الموظف مش موجود.' };
-            if (!can(role, 'attendance.all') && staff.phone !== me.phone) return { ok: false, text: 'إنت بتسجل حضورك إنت بس.' };
+            if (!staff) return { ok: false, text: say('store.err.staff_missing', 'الموظف مش موجود.') };
+            if (!can(role, 'attendance.all') && staff.phone !== me.phone) return { ok: false, text: say('store.err.own_punch_in', 'إنت بتسجل حضورك إنت بس.') };
             const day = dayKey(Date.now());
             const existing = punchOf(ops.people, staffId, day);
-            if (existing) return { ok: false, text: `${staff.name.split(' ')[0]} مسجل حضور النهاردة الساعة ${String(Math.floor(existing.i / 60)).padStart(2, '0')}:${String(existing.i % 60).padStart(2, '0')}.` };
+            if (existing) return { ok: false, text: say('store.err.punch_exists', '{name} مسجل حضور النهاردة الساعة {time}.', { name: staff.name.split(' ')[0], time: clock(existing.i) }) };
             const now = minutesOfDay(Date.now());
             const punch: Punch = { id: id('pn'), s: staffId, d: day, i: now, o: null, by: me.name };
             saveOps({ people: fitPeople({ ...ops.people, punches: [punch, ...ops.people.punches] }) });
@@ -837,57 +856,62 @@ export function makeStore(args: StoreArgs): Store {
             return {
                 ok: true,
                 text: late > 0
-                    ? `تم تسجيل حضور ${staff.name.split(' ')[0]} الساعة ${clockText}، متأخر ${late} دقيقة عن الشيفت.`
-                    : `تم تسجيل حضور ${staff.name.split(' ')[0]} الساعة ${clockText}، في ميعاد الشيفت.`,
+                    ? say('store.punch.in_late', 'تم تسجيل حضور {name} الساعة {time}، متأخر {late} دقيقة عن الشيفت.', { name: staff.name.split(' ')[0], time: clockText, late: num(late) })
+                    : say('store.punch.in', 'تم تسجيل حضور {name} الساعة {time}، في ميعاد الشيفت.', { name: staff.name.split(' ')[0], time: clockText }),
             };
         },
 
         punchOut(staffId: string): Result {
             const staff = ops.people.staff.find((item) => item.id === staffId);
-            if (!staff) return { ok: false, text: 'الموظف مش موجود.' };
-            if (!can(role, 'attendance.all') && staff.phone !== me.phone) return { ok: false, text: 'إنت بتسجل انصرافك إنت بس.' };
+            if (!staff) return { ok: false, text: say('store.err.staff_missing', 'الموظف مش موجود.') };
+            if (!can(role, 'attendance.all') && staff.phone !== me.phone) return { ok: false, text: say('store.err.own_punch_out', 'إنت بتسجل انصرافك إنت بس.') };
             const day = dayKey(Date.now());
             const existing = punchOf(ops.people, staffId, day);
-            if (!existing) return { ok: false, text: `${staff.name.split(' ')[0]} مسجلش حضور النهاردة، فمفيش انصراف.` };
-            if (existing.o !== null) return { ok: false, text: 'الانصراف متسجل بالفعل النهاردة.' };
+            if (!existing) return { ok: false, text: say('store.err.no_punch_out', '{name} مسجلش حضور النهاردة، فمفيش انصراف.', { name: staff.name.split(' ')[0] }) };
+            if (existing.o !== null) return { ok: false, text: say('store.err.punch_out_exists', 'الانصراف متسجل بالفعل النهاردة.') };
             const now = minutesOfDay(Date.now());
-            if (now <= existing.i) return { ok: false, text: 'وقت الانصراف لازم يكون بعد الحضور. لو الشيفت بيخلص بعد نص الليل، عدّل الوقت من كشف الحضور.' };
+            if (now <= existing.i) return { ok: false, text: say('store.err.punch_order', 'وقت الانصراف لازم يكون بعد الحضور. لو الشيفت بيخلص بعد نص الليل، عدّل الوقت من كشف الحضور.') };
             saveOps({ people: fitPeople({ ...ops.people, punches: ops.people.punches.map((punch) => (punch.id === existing.id ? { ...punch, o: now, by: me.name } : punch)) }) });
             const end = parseClock(staff.shiftEnd);
             const overtime = end === null ? 0 : Math.max(0, now - end);
             return {
                 ok: true,
-                text: `تم تسجيل انصراف ${staff.name.split(' ')[0]}. اشتغل ${Math.floor((now - existing.i) / 60)} ساعة و${(now - existing.i) % 60} دقيقة${overtime > 0 ? `، منهم ${overtime} دقيقة إضافي` : ''}.`,
+                text: say('store.punch.out', 'تم تسجيل انصراف {name}. اشتغل {hours} ساعة و{minutes} دقيقة{extra}.', {
+                    name: staff.name.split(' ')[0],
+                    hours: num(Math.floor((now - existing.i) / 60)),
+                    minutes: num((now - existing.i) % 60),
+                    extra: overtime > 0 ? say('store.punch.overtime', '، منهم {minutes} دقيقة إضافي', { minutes: num(overtime) }) : '',
+                }),
             };
         },
 
         setPunch(staffId: string, day: string, inText: string, outText: string): Result {
-            if (!can(role, 'attendance.manage')) return deny('attendance.manage', 'تعديل حضور');
+            if (!can(role, 'attendance.manage')) return deny('attendance.manage', say('act.attendance_edit', 'تعديل حضور'));
             const staff = ops.people.staff.find((item) => item.id === staffId);
-            if (!staff) return { ok: false, text: 'الموظف مش موجود.' };
+            if (!staff) return { ok: false, text: say('store.err.staff_missing', 'الموظف مش موجود.') };
             const inMin = parseClock(inText);
             const outMin = outText.trim() ? parseClock(outText) : null;
-            if (inMin === null) return { ok: false, text: 'وقت الحضور لازم يكون بالشكل ١٠:١٥.' };
-            if (outText.trim() && outMin === null) return { ok: false, text: 'وقت الانصراف لازم يكون بالشكل ١٩:٣٠.' };
-            if (outMin !== null && outMin <= inMin) return { ok: false, text: 'الانصراف لازم يكون بعد الحضور.' };
+            if (inMin === null) return { ok: false, text: say('store.err.in_shape', 'وقت الحضور لازم يكون بالشكل ١٠:١٥.') };
+            if (outText.trim() && outMin === null) return { ok: false, text: say('store.err.out_shape', 'وقت الانصراف لازم يكون بالشكل ١٩:٣٠.') };
+            if (outMin !== null && outMin <= inMin) return { ok: false, text: say('store.err.punch_order_short', 'الانصراف لازم يكون بعد الحضور.') };
             const existing = punchOf(ops.people, staffId, day);
             const punches = existing
                 ? ops.people.punches.map((punch) => (punch.id === existing.id ? { ...punch, i: inMin, o: outMin, by: me.name } : punch))
                 : [{ id: id('pn'), s: staffId, d: day, i: inMin, o: outMin, by: me.name }, ...ops.people.punches];
             saveOps({ people: fitPeople({ ...ops.people, punches }) });
-            return { ok: true, text: `تم تعديل حضور ${staff.name.split(' ')[0]} يوم ${day}.` };
+            return { ok: true, text: say('store.punch.edited', 'تم تعديل حضور {name} يوم {day}.', { name: staff.name.split(' ')[0], day }) };
         },
 
         // ---------- stock ----------
 
         addItem(input: { name: string; sku: string; qty: number; cost: number; price: number; minQty: number; supplierId?: string; barcode?: string; shelf?: string; unit?: string }): Result {
-            if (!can(role, 'stock.manage')) return deny('stock.manage', 'إضافة صنف');
-            if (input.name.trim().length < 2) return { ok: false, text: 'اكتب اسم الصنف.' };
+            if (!can(role, 'stock.manage')) return deny('stock.manage', say('act.add_item', 'إضافة صنف'));
+            if (input.name.trim().length < 2) return { ok: false, text: say('store.err.item_name', 'اكتب اسم الصنف.') };
             const cost = money(input.cost);
             const price = money(input.price);
             const qty = Math.round(input.qty);
-            if (!Number.isFinite(cost) || cost < 0 || !Number.isFinite(price) || price <= 0) return { ok: false, text: 'اكتب تكلفة وسعر بيع صح.' };
-            if (!Number.isFinite(qty) || qty < 0) return { ok: false, text: 'اكتب كمية صح.' };
+            if (!Number.isFinite(cost) || cost < 0 || !Number.isFinite(price) || price <= 0) return { ok: false, text: say('store.err.cost_price', 'اكتب تكلفة وسعر بيع صح.') };
+            if (!Number.isFinite(qty) || qty < 0) return { ok: false, text: say('store.err.qty_valid', 'اكتب كمية صح.') };
             const item: Item = {
                 id: id('it'),
                 name: input.name.trim(),
@@ -904,17 +928,17 @@ export function makeStore(args: StoreArgs): Store {
             };
             const moves = qty > 0 ? [{ id: id('mv'), it: item.id, at: Date.now(), q: qty, r: 'رصيد افتتاحي', by: me.name } as Move] : [];
             saveOps({ stock: fitStock({ ...ops.stock, items: [item, ...ops.stock.items], moves: [...moves, ...ops.stock.moves] }) });
-            return { ok: true, ref: item.id, text: `تم. ${item.name} اتضاف بكمية ${qty} وتكلفة ${cost} ج.م.` };
+            return { ok: true, ref: item.id, text: say('store.item.added', 'تم. {name} اتضاف بكمية {qty} وتكلفة {cost}.', { name: item.name, qty: num(qty), cost: moneyText(cost) }) };
         },
 
         buyStock(itemId: string, qty: number, cost: number, note: string): Result {
-            if (!can(role, 'stock.manage')) return deny('stock.manage', 'شراء مخزون');
+            if (!can(role, 'stock.manage')) return deny('stock.manage', say('act.stock_buy', 'شراء مخزون'));
             const item = ops.stock.items.find((row) => row.id === itemId);
-            if (!item) return { ok: false, text: 'الصنف مش موجود.' };
+            if (!item) return { ok: false, text: say('store.err.item_missing', 'الصنف مش موجود.') };
             const count = Math.round(qty);
             const unit = money(cost);
-            if (!Number.isFinite(count) || count <= 0) return { ok: false, text: 'اكتب كمية أكبر من صفر.' };
-            if (!Number.isFinite(unit) || unit <= 0) return { ok: false, text: 'اكتب تكلفة الوحدة.' };
+            if (!Number.isFinite(count) || count <= 0) return { ok: false, text: say('store.err.qty_positive', 'اكتب كمية أكبر من صفر.') };
+            if (!Number.isFinite(unit) || unit <= 0) return { ok: false, text: say('store.err.unit_cost', 'اكتب تكلفة الوحدة.') };
             const total = money(count * unit);
             const move: Move = { id: id('mv'), it: itemId, at: Date.now(), q: count, r: 'شراء', by: me.name };
             const cash: CashEntry = { id: id('cx'), at: move.at, kind: 'purchase', amount: total, note: `شراء ${count} × ${item.name}${note.trim() ? ` — ${note.trim()}` : ''}`, by: me.name, ref: move.id };
@@ -922,25 +946,25 @@ export function makeStore(args: StoreArgs): Store {
                 stock: fitStock({ ...ops.stock, items: ops.stock.items.map((row) => (row.id === itemId ? { ...row, qty: row.qty + count, cost: unit } : row)), moves: [move, ...ops.stock.moves] }),
                 cash: fitCash({ ...ops.cash, entries: [cash, ...ops.cash.entries] }),
             });
-            return { ok: true, text: `تم. ${count} × ${item.name} اتضافوا للمخزون، و${total} ج.م خرجوا من الخزينة. الكمية بقت ${item.qty + count}.` };
+            return { ok: true, text: say('store.item.bought', 'تم. {count} × {name} اتضافوا للمخزون، و{total} خرجوا من الخزينة. الكمية بقت {left}.', { count: num(count), name: item.name, total: moneyText(total), left: num(item.qty + count) }) };
         },
 
         takeStock(itemId: string, qty: number, reason: string): Result {
-            if (!can(role, 'stock.manage')) return deny('stock.manage', 'صرف من المخزون');
+            if (!can(role, 'stock.manage')) return deny('stock.manage', say('act.stock_take', 'صرف من المخزون'));
             const item = ops.stock.items.find((row) => row.id === itemId);
-            if (!item) return { ok: false, text: 'الصنف مش موجود.' };
+            if (!item) return { ok: false, text: say('store.err.item_missing', 'الصنف مش موجود.') };
             const count = Math.round(qty);
-            if (!Number.isFinite(count) || count <= 0) return { ok: false, text: 'اكتب كمية أكبر من صفر.' };
-            if (count > item.qty) return { ok: false, text: `المتاح ${item.qty} بس.` };
+            if (!Number.isFinite(count) || count <= 0) return { ok: false, text: say('store.err.qty_positive', 'اكتب كمية أكبر من صفر.') };
+            if (count > item.qty) return { ok: false, text: say('store.err.qty_short', 'المتاح {qty} بس.', { qty: num(item.qty) }) };
             const move: Move = { id: id('mv'), it: itemId, at: Date.now(), q: -count, r: reason.trim() || 'صرف', by: me.name };
             saveOps({ stock: fitStock({ ...ops.stock, items: ops.stock.items.map((row) => (row.id === itemId ? { ...row, qty: row.qty - count } : row)), moves: [move, ...ops.stock.moves] }) });
-            return { ok: true, text: `تم. ${count} من ${item.name} خرجوا من المخزون (${move.r}). الباقي ${item.qty - count}.` };
+            return { ok: true, text: say('store.item.taken', 'تم. {count} من {name} خرجوا من المخزون ({reason}). الباقي {left}.', { count: num(count), name: item.name, reason: move.r, left: num(item.qty - count) }) };
         },
 
         setItem(itemId: string, patch: Partial<Item>): Result {
-            if (!can(role, 'stock.manage')) return deny('stock.manage', 'تعديل صنف');
+            if (!can(role, 'stock.manage')) return deny('stock.manage', say('act.edit_item', 'تعديل صنف'));
             saveOps({ stock: { ...ops.stock, items: ops.stock.items.map((row) => (row.id === itemId ? { ...row, ...patch } : row)) } });
-            return { ok: true, text: 'تم تعديل الصنف.' };
+            return { ok: true, text: say('store.item.edited', 'تم تعديل الصنف.') };
         },
     };
 }
