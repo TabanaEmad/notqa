@@ -6,8 +6,8 @@ import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
 import { createProduct, deleteProduct, dropReplacedPhoto, findStockColumn, isAuthError, isShopError, listShopProducts, productImageUrl, updateProduct, uploadProductImage } from './lib/storefront';
 import type { Product } from './lib/storefront';
-import { linkShop, linkedShop } from './lib/sync';
-import { liveSession, loadProfile, saveSession, sessionState } from './lib/supabase';
+import { ensureLinkedShop, linkedShop } from './lib/sync';
+import { liveSession, saveSession, sessionState } from './lib/supabase';
 import { ServerSignIn } from './ServerAuth';
 import type { ServerSession } from './lib/supabase';
 import type { Store } from './store';
@@ -90,7 +90,7 @@ export function Products({ store }: { store: Store }) {
                 setProducts([]);
                 return;
             }
-            const shop = linkedShop() || '';
+            const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
             const column = live && shop ? await findStockColumn(live, shop) : null;
             if (!alive) return;
             setSession(live);
@@ -115,14 +115,7 @@ export function Products({ store }: { store: Store }) {
         setProducts(null);
         const live = await liveSession();
         setSession(live);
-        let shop = linkedShop() || '';
-        if (live && !shop) {
-            const profile = await loadProfile(live);
-            if (!('error' in profile) && profile.shops.length === 1) {
-                shop = profile.shops[0].id;
-                linkShop(shop);
-            }
-        }
+        const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
         setShopId(shop);
         if (shop && live) await load(shop, live);
     }

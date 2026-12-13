@@ -12,7 +12,7 @@
 // Nothing here deletes the device's own record: the server copy is added next to
 // it, and the two are compared on the server screen.
 
-import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
+import { SUPABASE_KEY, SUPABASE_URL, loadProfile } from './supabase';
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
 
@@ -64,6 +64,45 @@ function write(key: string, value: unknown) {
 export function linkedShop(): string | null {
     const value = read<string | null>(LINK_KEY, null);
     return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+// The shop this device belongs to, discovered instead of assumed.
+//
+// A device that signed in with a server account has the shop on the account, but
+// nothing on the device said which one: the server tab was the only place that
+// wrote the link, so a fresh browser opened the offers tab, found no shop id, and
+// said the account had no branch yet. Here the memberships are read from the
+// server and one shop on the account is linked. With more than one shop nothing
+// is guessed: the cashier's own pick on the server tab stays the answer.
+export async function ensureLinkedShop(session: ServerSession): Promise<string | null> {
+    const already = linkedShop();
+    if (already) return already;
+    const profile = await loadProfile(session);
+    if ('error' in profile) return null;
+    const shops = profile.shops.filter((shop) => shop.id);
+    if (shops.length !== 1) return null;
+    linkShop(shops[0].id);
+    return shops[0].id;
+}
+
+// The shop this device opened by itself, once, for a server account. Without it
+// the same account would open a second empty shop every time somebody signs out
+// and back in: the device remembers that it already did this for that shop.
+const OPENED_KEY = 'notqa.autoopen.v1';
+
+// Both ids, because the two are different things: the server's shop and the
+// book this device made for it. The pair is what lets a sign-out and a new
+// sign-in land back in the same book instead of opening a second empty one.
+export type AutoOpened = { server: string; local: string };
+
+export function autoOpenedShop(): AutoOpened | null {
+    const value = read<AutoOpened | null>(OPENED_KEY, null);
+    if (!value || typeof value !== 'object') return null;
+    return value.server && value.local ? value : null;
+}
+
+export function markAutoOpened(serverShopId: string, localShopId: string) {
+    write(OPENED_KEY, { server: serverShopId, local: localShopId });
 }
 
 export function linkShop(shopId: string | null) {

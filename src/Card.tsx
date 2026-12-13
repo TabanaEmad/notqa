@@ -1,11 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CopyButton } from './kit';
 import { Avatar, Stamp } from './ui';
 import { formatMoney, formatNumber } from './lib/i18n';
 import { daysSince, formatDay, pointsLabel, renderMessage, shopInfo, stampsLabel } from './lib/model';
 import { encodeQr, qrPath } from './lib/qr';
 import { encodeSnapshot, followLink, snapshotFor } from './lib/snapshot';
-import { linkedShop } from './lib/sync';
+import { ensureLinkedShop, linkedShop } from './lib/sync';
+import { liveSession } from './lib/supabase';
 import type { Snapshot } from './lib/snapshot';
 import type { Customer } from './lib/model';
 import type { Store } from './store';
@@ -70,10 +71,30 @@ export function cardSnapshot(store: Store, customer: Customer): Snapshot {
 // product link and every public read carries, and it opens nothing that the
 // shop's public functions do not already hand to anyone who asks. A shop that is
 // not on the server makes a link without it, and that card works as it always did.
-export function cardFollowLink(store: Store, customer: Customer): string {
+export function cardFollowLink(store: Store, customer: Customer, shop = linkedShop()): string {
     const base = followLink(SITE_URL, customer.code, encodeSnapshot(cardSnapshot(store, customer)));
-    const shop = linkedShop();
     return shop ? `${base}&s=${shop}` : base;
+}
+
+// The shop's id on the server, discovered the same way every other screen finds
+// it. A device that signed in with a server account used to have nothing written
+// down, so the card and its QR went out without the shop id and the customer's
+// page could not ask the shop anything.
+function useLinkedShop(): string {
+    const [shop, setShop] = useState(() => linkedShop() || '');
+    useEffect(() => {
+        if (shop) return;
+        let alive = true;
+        void (async () => {
+            const live = await liveSession();
+            const found = live ? await ensureLinkedShop(live) : null;
+            if (alive && found) setShop(found);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [shop]);
+    return shop;
 }
 
 export function QrSvg({ value, size = 128 }: { value: string; size?: number }) {
@@ -100,7 +121,8 @@ export function CustomerCard({ store, customer }: { store: Store; customer: Cust
     const balance = store.balance(customer.id);
     const worth = Math.floor(balance.points * shop.pointValueEgp);
     const left = Math.max(0, shop.stampsForFree - balance.stamps);
-    const link = cardFollowLink(store, customer);
+    const shopLink = useLinkedShop();
+    const link = cardFollowLink(store, customer, shopLink);
     // The card is Arabic whatever language the shop picked, so every number on it
     // is written with the Arabic numerals too: a card that says «13 نوفمبر» next
     // to «٥٨١ نقطة» reads like two different cards.
@@ -175,7 +197,8 @@ export function CustomerCard({ store, customer }: { store: Store; customer: Cust
 // ships as a separate PDF made from this same layout.
 export function PrintCard({ store, customer }: { store: Store; customer: Customer }) {
     const { shop } = store.data;
-    const link = cardFollowLink(store, customer);
+    const shopLink = useLinkedShop();
+    const link = cardFollowLink(store, customer, shopLink);
     return (
         <div className="nq-printcard">
             <div className="nq-printcard-top">

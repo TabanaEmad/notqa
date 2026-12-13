@@ -6,7 +6,7 @@ import type { Result } from './ui';
 import { formatDay, formatTime } from './lib/model';
 import { createOffer, deleteOffer, isOfferError, listOffers, offerImageUrl, updateOffer, uploadOfferImage } from './lib/offers';
 import type { Offer } from './lib/offers';
-import { linkedShop } from './lib/sync';
+import { ensureLinkedShop, linkedShop } from './lib/sync';
 import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
 import { liveSession } from './lib/supabase';
@@ -121,7 +121,7 @@ export function Offers({ store }: { store: Store }) {
         let alive = true;
         (async () => {
             const live = await liveSession();
-            const shop = linkedShop() || '';
+            const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
             if (!alive) return;
             setSession(live);
             setShopId(shop);
@@ -211,7 +211,7 @@ export function Offers({ store }: { store: Store }) {
                                         setOffers(null);
                                         const live = await liveSession();
                                         setSession(live);
-                                        const shop = linkedShop() || '';
+                                        const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
                                         setShopId(shop);
                                         if (shop) await load(shop, live);
                                     }}

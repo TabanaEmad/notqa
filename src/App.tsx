@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Callout, Closing, FileCard, Header, useLocalState } from './kit';
 import { Login } from './Login';
 import { Workspace } from './Workspace';
@@ -17,6 +17,8 @@ import { decodeSnapshot } from './lib/snapshot';
 import { CustomerPage } from './Customer';
 import { LangProvider, useLang } from './lib/lang';
 import { ScreenBoundary } from './ErrorBoundary';
+import { SESSION_EVENT, liveSession, loadProfile } from './lib/supabase';
+import { autoOpenedShop, linkShop, markAutoOpened } from './lib/sync';
 import type { Result } from './ui';
 
 type Saved = { ready?: boolean; message?: string };
@@ -394,7 +396,7 @@ export function App() {
         return { ok: true, text: t('app.ok.developer', 'تم. إنت دلوقتي مبرمج المشروع على الجهاز ده.') };
     }
 
-    function handleCreateShop(input: { shopName: string; area: string; ownerName: string; phone: string; password: string; salt: string; iter: number; hash: string }): Result {
+    function handleCreateShop(input: { shopName: string; area: string; ownerName: string; phone: string; password: string; salt: string; iter: number; hash: string }): Result & { shopId?: string; accountId?: string } {
         const newShopId = id('shop');
         const account: Account = {
             id: id('acc'),
@@ -409,8 +411,69 @@ export function App() {
         };
         setAccounts([...accounts, account]);
         setSession({ accountId: account.id, shopId: newShopId, at: Date.now(), create: { shopName: input.shopName, area: input.area } });
-        return { ok: true, text: t('app.ok.shop', 'تم. المحل اتعمل وإنت جوّاه دلوقتي.') };
+        return { ok: true, text: t('app.ok.shop', 'تم. المحل اتعمل وإنت جوّاه دلوقتي.'), shopId: newShopId, accountId: account.id };
     }
+
+    // A device that signed in with a server account and has no shop of its own
+    // opens on that account's shop instead of stopping at the sign-in screen.
+    // The books start empty here and carry the server shop's name, and the link
+    // that tells the counter where its sales go is written at the same moment,
+    // so the offers, the ads and the customer card know the shop without anyone
+    // opening the server tab first. Only an account with a single shop opens this
+    // way: with two shops the device cannot know which one, and must not guess.
+    const openingRef = useRef(false);
+    // The sign-in happens on the screen in front of this one, in the same tab, so
+    // the page is told about it rather than polling for it.
+    const [serverTick, setServerTick] = useState(0);
+    // Signing out of the shop lets the same account come back in, so the guard
+    // that stops two opens in the same breath is cleared once a shop is open.
+    useEffect(() => {
+        if (session) openingRef.current = false;
+    }, [session]);
+    useEffect(() => {
+        const heard = () => setServerTick((tick) => tick + 1);
+        window.addEventListener(SESSION_EVENT, heard);
+        return () => window.removeEventListener(SESSION_EVENT, heard);
+    }, []);
+    useEffect(() => {
+        if (session || branches.length > 0 || card || openingRef.current) return;
+        let alive = true;
+        void (async () => {
+            const live = await liveSession();
+            if (!live) return;
+            const profile = await loadProfile(live);
+            if ('error' in profile) return;
+            const shops = profile.shops.filter((shop) => shop.id);
+            if (shops.length !== 1) return;
+            // This device already made a book for this shop: open that one, so a
+            // sign-out and a new sign-in never leaves a second empty shop behind.
+            const opened = autoOpenedShop();
+            if (opened && opened.server === shops[0].id) {
+                const mine = accounts.find((item) => item.shopId === opened.local);
+                if (mine) setSession({ accountId: mine.id, shopId: mine.shopId, at: Date.now() });
+                return;
+            }
+            const cred = await makeCredential(tempPassword());
+            if (!alive || openingRef.current) return;
+            openingRef.current = true;
+            linkShop(shops[0].id);
+            const made = handleCreateShop({
+                shopName: shops[0].name || t('app.shop_word', 'المحل'),
+                area: shops[0].area || '',
+                ownerName: t('app.owner_word', 'صاحب المحل'),
+                phone: '',
+                password: '',
+                salt: cred.salt,
+                iter: cred.iter,
+                hash: cred.hash,
+            });
+            if (made.shopId) markAutoOpened(shops[0].id, made.shopId);
+        })();
+        return () => {
+            alive = false;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [session, branches.length, card, serverTick, accounts]);
 
     function handleDeleteShop() {
         if (session) setAccounts(accounts.filter((account) => account.shopId !== session.shopId));

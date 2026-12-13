@@ -20,6 +20,8 @@ export const SUPABASE_KEY = 'sb_publishable__trNksfS7sHHooCOvpdUgw_lfAFOulO';
 export const AUTH_REDIRECT = 'https://tabanaemad.github.io/notqa/';
 
 const SESSION_KEY = 'notqa.supa.session.v1';
+// Fired whenever the server session is written or cleared, so the page can react.
+export const SESSION_EVENT = 'notqa:server-session';
 
 export type ServerUser = {
     id: string;
@@ -65,6 +67,14 @@ export function saveSession(session: ServerSession | null) {
         else window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
     } catch {
         // a browser that blocks storage just means the session lasts this visit
+    }
+    // The rest of the page needs to hear the door open: on a device with no shop
+    // of its own, the account's shop is opened from that moment, not on the next
+    // reload. A storage write tells nobody in the same tab, so this says it.
+    try {
+        window.dispatchEvent(new Event(SESSION_EVENT));
+    } catch {
+        // nothing to tell anybody
     }
 }
 
@@ -201,11 +211,11 @@ export async function sessionState(session: ServerSession): Promise<'ok' | 'refu
     }
 }
 
-export type ServerProfile = { userId: string; shops: { id: string; name: string; role: string }[] };
+export type ServerProfile = { userId: string; shops: { id: string; name: string; area: string; role: string }[] };
 
 // The account's own memberships, which the policies already limit to this user.
 export async function loadProfile(session: ServerSession): Promise<ServerProfile | { error: string }> {
-    const { status, body } = await call('/rest/v1/shop_members?select=shop_id,role,shops(id,name)', {
+    const { status, body } = await call('/rest/v1/shop_members?select=shop_id,role,shops(id,name,area)', {
         method: 'GET',
         headers: { Authorization: `Bearer ${session.accessToken}` },
     });
@@ -214,8 +224,8 @@ export async function loadProfile(session: ServerSession): Promise<ServerProfile
     return {
         userId: session.user.id,
         shops: rows.map((row) => {
-            const item = row as { role?: string; shops?: { id?: string; name?: string } | null };
-            return { id: item.shops?.id || '', name: item.shops?.name || '', role: item.role || '' };
+            const item = row as { role?: string; shops?: { id?: string; name?: string; area?: string } | null };
+            return { id: item.shops?.id || '', name: item.shops?.name || '', area: item.shops?.area || '', role: item.role || '' };
         }),
     };
 }
