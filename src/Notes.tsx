@@ -407,3 +407,59 @@ export function NoteCatchUp({ store }: { store: Store }) {
         </Sheet>
     );
 }
+
+// The notes that belong to one record, shown where that record is used. This is
+// the half of the notes feature that makes them worth writing: the note about a
+// supplier appears on the supplier, not in a list three tabs away.
+export function NoteLines({ store, target, ref: recordRef, name }: { store: Store; target: NoteTarget; ref?: string; name?: string }) {
+    const [text, setText] = useState('');
+    const [result, setResult] = useState<Result | null>(null);
+    const notes = store.notesFor(target, recordRef).filter((note) => (store.role === 'owner' ? true : note.visibility === 'cashier'));
+    const [open, setOpen] = useState(false);
+
+    return (
+        <div className="nq-notelines">
+            {notes.length > 0 ? (
+                <ul className="nq-notelist">
+                    {notes.map((note) => (
+                        <li key={note.id} className={note.due && note.due <= Date.now() ? 'is-due' : ''}>
+                            <div className="nq-note-main">
+                                <b>{note.text}</b>
+                                <i>
+                                    {note.visibility === 'cashier' ? 'للكاشير' : 'لصاحب المحل'} · {note.by}
+                                    {note.due ? ` · ${dueText(note)}` : ''}
+                                </i>
+                            </div>
+                            <div className="nq-note-act">
+                                <button type="button" onClick={() => store.setNoteDone(note.id, true)}>تم</button>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <p className="nq-fine">مفيش ملاحظات على {name || TARGET_LABEL[target]}.</p>
+            )}
+            {open ? (
+                <div className="nq-notelines-add">
+                    <input value={text} onChange={(event) => setText(event.target.value)} placeholder="ملاحظة على الحاجة دي" aria-label="ملاحظة جديدة" />
+                    <button
+                        type="button"
+                        onClick={() => {
+                            const next = store.addNote({ text, target, ref: recordRef, refName: name, visibility: 'owner' });
+                            setResult(next);
+                            if (next.ok) {
+                                setText('');
+                                setOpen(false);
+                            }
+                        }}
+                    >
+                        احفظ
+                    </button>
+                </div>
+            ) : (
+                <button type="button" className="nq-notelines-open" onClick={() => setOpen(true)}>ضيف ملاحظة</button>
+            )}
+            {result ? <Note result={result} /> : null}
+        </div>
+    );
+}

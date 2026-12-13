@@ -10,6 +10,7 @@ import type { Store } from './store';
 import { CountUp } from './motion';
 import { printReport } from './lib/report';
 import { invoiceDoc } from './lib/docs';
+import { NoteLines } from './Notes';
 
 type Line = { key: string; itemId?: string; name: string; qty: number; price: number };
 
@@ -304,6 +305,8 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                     <p className="nq-sub">
                         {customer ? `${customer.phone} · كود ${customer.code} · ${lastVisitText(store, customer)}` : 'فاتورة من غير كارت: مفيش نقاط ولا أختام'}
                     </p>
+                    {/* The note about this customer, where the cashier meets them. */}
+                    {customer ? <NoteLines store={store} target="customer" ref={customer.id} name={customer.name} /> : null}
                 </div>
                 <Btn
                     kind="ghost"

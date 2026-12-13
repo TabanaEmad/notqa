@@ -27,6 +27,7 @@ import { PAY_LABEL, egp, invoiceLabel } from './lib/ops';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { customerDoc } from './lib/docs';
+import { NoteLines } from './Notes';
 
 export function CustomerFile({ store, customer, onBack }: { store: Store; customer: Customer; onBack: () => void }) {
     const { shop } = store.data;
@@ -120,6 +121,8 @@ export function CustomerFile({ store, customer, onBack }: { store: Store; custom
                     <span style={{ width: `${progress.pct}%` }} />
                 </div>
             </div>
+
+            <NoteLines store={store} target="customer" ref={customer.id} name={customer.name} />
 
             <CustomerCard store={store} customer={customer} />
 

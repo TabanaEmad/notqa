@@ -7,6 +7,7 @@ import { INVOICE_CAP, PAY_LABEL, dayLabel, egp, invoiceLabel, invoiceText, openS
 import type { Invoice } from './lib/ops';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
+import { NoteLines } from './Notes';
 import { invoiceDoc, invoicesDoc } from './lib/docs';
 
 type Scope = 'today' | 'week' | 'all';
@@ -69,6 +70,8 @@ export function Invoices({ store }: { store: Store }) {
                     </div>
                     <Btn kind="ghost" small onClick={() => { setOpenId(null); setShowSheet(false); setShowVoid(false); setResult(null); }}>رجوع للفواتير</Btn>
                 </div>
+
+                <NoteLines store={store} target="invoice" ref={invoice.id} name={invoiceLabel(invoice)} />
 
                 <div className="nq-kpis">
                     <Kpi value={`${egp(invoice.total)}`} label="الإجمالي (ج.م)" />

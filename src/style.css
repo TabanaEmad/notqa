@@ -1564,3 +1564,9 @@ body,
 .nq-switch-two button { min-height: 40px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: var(--nq-fs-small); font-weight: 700; color: var(--ds-ink-2); cursor: pointer; }
 .nq-switch-two button.is-on { background: #fff; color: var(--ds-ink); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
 .nq-serverbox { display: grid; gap: 2px; }
+
+.nq-notelines { margin: 8px 0 12px; }
+.nq-notelines-add { display: flex; gap: 6px; margin-top: 8px; }
+.nq-notelines-add input { flex: 1 1 auto; min-height: 40px; padding: 0 10px; border: 1px solid var(--ds-hairline); border-radius: 10px; font: inherit; font-size: var(--nq-fs-small); }
+.nq-notelines-add button, .nq-notelines-open { min-height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--ds-hairline); background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; cursor: pointer; }
+.nq-notelines-open { margin-top: 8px; }

@@ -6,6 +6,7 @@ import { formatDay, formatTime } from './lib/model';
 import type { Supplier, SupplierDoc } from './lib/ops';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
+import { NoteLines } from './Notes';
 import { suppliersDoc } from './lib/docs';
 
 function runningRows(partners: Store['ops']['partners'], supplier: Supplier): { doc: SupplierDoc; balance: number }[] {
@@ -59,6 +60,8 @@ export function Suppliers({ store }: { store: Store }) {
                     </div>
                     <Btn kind="ghost" small onClick={() => { setOpenId(null); setShowSheet(false); setInvoiceResult(null); setPayResult(null); }}>رجوع للقائمة</Btn>
                 </div>
+
+                <NoteLines store={store} target="supplier" ref={supplier.id} name={supplier.name} />
 
                 <div className="nq-kpis">
                     <Kpi value={egp(owed)} label="مستحق للمورد (ج.م)" />
