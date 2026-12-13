@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLang } from './lib/lang';
 import { downloadXlsx, printReport } from './lib/report';
 import type { ReportDoc } from './lib/report';
 
@@ -6,6 +7,7 @@ import type { ReportDoc } from './lib/report';
 // a sheet for the printer. Both read the same document object, so they always
 // carry the same numbers.
 export function ReportBar({ doc, note }: { doc: ReportDoc; note?: string }) {
+    const { t } = useLang();
     const [saved, setSaved] = useState(false);
 
     function save() {
@@ -24,7 +26,7 @@ export function ReportBar({ doc, note }: { doc: ReportDoc; note?: string }) {
                         <path d="M8 12h8M8 16h5" />
                     </svg>
                 </span>
-                {saved ? 'اتنزّل' : 'Excel'}
+                {saved ? t('reportbar.saved', 'اتنزّل') : 'Excel'}
             </button>
             <button type="button" className="nq-reportbtn is-print" onClick={() => printReport(doc)}>
                 <span className="nq-reportbtn-icon" aria-hidden="true">
@@ -33,7 +35,7 @@ export function ReportBar({ doc, note }: { doc: ReportDoc; note?: string }) {
                         <path d="M5 9h14a2 2 0 0 1 2 2v5h-4v4H7v-4H3v-5a2 2 0 0 1 2-2z" />
                     </svg>
                 </span>
-                طباعة
+                {t('reportbar.print', 'طباعة')}
             </button>
             {note ? <span className="nq-reportbar-note">{note}</span> : null}
         </div>

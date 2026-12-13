@@ -159,7 +159,8 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
     const isOwner = me.role === 'owner' || me.role === 'developer';
     const asDeveloper = me.role === 'developer';
     const groups = isOwner ? OWNER_GROUPS : CASHIER_GROUPS;
-    const { t } = useLang();
+    const { t, num, lang, money } = useLang();
+    const roleText = asDeveloper ? t('app.role.developer', 'مبرمج المشروع') : isOwner ? t('app.role.owner', 'صاحب المحل') : t('app.role.cashier', 'كاشير');
     const [group, setGroup] = useState(isOwner ? 'dashboard' : 'sales');
     const [sub, setSub] = useState<Record<string, string>>({});
     const [focusId, setFocusId] = useState<string | null>(null);
@@ -203,10 +204,10 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {support || asDeveloper ? (
                 <div className="nq-support">
                     <span>
-                        إنت داخل <b>{data.shop.name}</b> كدعم — أي حركة بتتسجل باسمك ({me.name}).
+                        {t('ws.support_banner', `إنت داخل ${data.shop.name} كدعم — أي حركة بتتسجل باسمك (${me.name}).`, { shop: data.shop.name, me: me.name })}
                     </span>
                     <button type="button" onClick={onExitSupport}>
-                        خروج للفروع
+                        {t('ws.exit_support', 'خروج للفروع')}
                     </button>
                 </div>
             ) : null}
@@ -215,13 +216,13 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
                 <div>
                     <p className="nq-name">{data.shop.name}</p>
                     <p className="nq-sub">
-                        {me.name} · {asDeveloper ? 'مبرمج المشروع' : isOwner ? 'صاحب المحل' : 'كاشير'} · {customersLabel(data.customers.length)}
+                        {t('app.identity_line', `${me.name} · ${roleText}`, { shop: me.name, role: roleText })} · {t('ws.customers_count', `${num(data.customers.length)} عميل`, { count: num(data.customers.length) })}
                     </p>
                 </div>
                 <div className="nq-act nq-act-row">
                     <LangSwitch />
-                    <Btn kind="ghost" small onClick={onChangePassword}>كلمة السر</Btn>
-                    <Btn kind="ghost" small onClick={store.logout}>خروج</Btn>
+                    <Btn kind="ghost" small onClick={onChangePassword}>{t('ws.change_password', 'كلمة السر')}</Btn>
+                    <Btn kind="ghost" small onClick={store.logout}>{t('ws.sign_out', 'خروج')}</Btn>
                 </div>
             </div>
 
@@ -232,14 +233,14 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
                     </svg>
                     {draft && draft.count > 0 ? (
                         <>
-                            فاتورة مفتوحة · <b>{draft.count}</b> صنف · <b>{Math.round(draft.total)}</b> ج.م
+                            {t('ws.sale.open_draft', `فاتورة مفتوحة · ${num(draft.count)} صنف · ${money(Math.round(draft.total))}`, { count: num(draft.count), total: num(Math.round(draft.total)) })}
                         </>
                     ) : (
-                        'بيعة جديدة'
+                        t('ws.sale.new', 'بيعة جديدة')
                     )}
                 </span>
                 <span className="nq-sale-side">
-                    الكاشير
+                    {t('ws.sale.side', 'الكاشير')}
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M14 6l-6 6 6 6" />
                     </svg>

@@ -15,7 +15,7 @@ import type { CashBook, Front, Ops, Partners, People, Stock } from './lib/ops';
 import { recordForCode } from './lib/record';
 import { decodeSnapshot } from './lib/snapshot';
 import { CustomerPage } from './Customer';
-import { LangProvider } from './lib/lang';
+import { LangProvider, useLang } from './lib/lang';
 import type { Result } from './ui';
 
 type Saved = { ready?: boolean; message?: string };
@@ -52,6 +52,42 @@ function readCardLink(): CardLink | null {
         lang: lang ? lang[1].toLowerCase() : null,
         shop: shop ? shop[1].toLowerCase() : null,
     };
+}
+
+// The page's own frame follows the language: direction and the words of the
+// header. App itself sits above the language provider, so these two read it.
+function Shell({ children }: { children: React.ReactNode }) {
+    const { lang, dir } = useLang();
+    return (
+        <FileCard lang={lang} dir={dir}>
+            {children}
+        </FileCard>
+    );
+}
+
+function AppHeader({ me, core, loggedIn }: { me: Account | null; core: ShopData | null; loggedIn: boolean }) {
+    const { t, brand } = useLang();
+    const roleText = me
+        ? me.role === 'owner'
+            ? t('app.role.owner', 'صاحب المحل')
+            : me.role === 'developer'
+              ? t('app.role.developer', 'مبرمج المشروع')
+              : t('app.role.cashier', 'كاشير')
+        : '';
+    return (
+        <Header
+            title={brand}
+            compact={Boolean(me)}
+            fact={
+                loggedIn && me && core
+                    ? t('app.identity_line', `${core.shop.name} · ${roleText}`, { shop: core.shop.name, role: roleText })
+                    : me && me.role === 'developer'
+                      ? t('app.fact.developer_branches', 'فروع نقطة · مبرمج المشروع')
+                      : t('app.fact.full_system', 'سيستم محل كامل')
+            }
+            intro={me ? undefined : t('app.intro', 'فواتير، ولاء عملاء، خزينة، موردين، ومخزون — على الجهاز ده، ومحمية بكلمة سر.')}
+        />
+    );
 }
 
 export function App() {
@@ -382,17 +418,8 @@ export function App() {
     return (
         <LangProvider shopId={session?.shopId || me?.shopId || 'local'}>
         <Splash />
-        <FileCard lang="ar" dir="rtl">
-            <Header
-                title="نقطة"
-                compact={Boolean(me)}
-                fact={loggedIn && me && core ? `${core.shop.name} · ${me.role === 'owner' ? 'صاحب المحل' : me.role === 'developer' ? 'مبرمج المشروع' : 'كاشير'}` : me && me.role === 'developer' ? 'فروع نقطة · مبرمج المشروع' : 'سيستم محل كامل'}
-                intro={
-                    me
-                        ? undefined
-                        : 'فواتير، ولاء عملاء، خزينة، موردين، ومخزون — على الجهاز ده، ومحمية بكلمة سر.'
-                }
-            />
+        <Shell>
+            <AppHeader me={me} core={core} loggedIn={loggedIn} />
 
             {previewNotice ? (
                 <Callout title="وضع معاينة: مفيش حفظ على الجهاز" tone="warning">
@@ -457,7 +484,7 @@ export function App() {
 
             <Closing />
             <ToastHost />
-        </FileCard>
+        </Shell>
         </LangProvider>
     );
 }

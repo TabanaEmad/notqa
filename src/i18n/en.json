@@ -2570,6 +2570,7 @@
   "ws.assistant.soon_sub": "It will answer questions about your numbers, explain a report, and write a message to a customer — without leaving the app.",
   "ws.cashier_note": "You are signed in as a cashier: you have sales, invoices, customers, your own attendance and the item stock. The cash box, suppliers, salaries, messages, reports and permissions are the shop owner's only.",
   "ws.change_password": "Password",
+  "ws.customers_count": "{count} customers",
   "ws.exit_support": "Exit to the branches",
   "ws.focus_missed": "The code {code} is not in this shop. Check that the card belongs to this shop, or look the customer up by name.",
   "ws.orders.point1": "Connect the shop email",

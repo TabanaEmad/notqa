@@ -2570,6 +2570,7 @@
   "ws.assistant.soon_sub": "Risponderà sulle tue cifre, spiegherà un report e scriverà un messaggio a un cliente — senza uscire dall'app.",
   "ws.cashier_note": "Sei entrato come cassiere: hai vendite, fatture, clienti, le tue presenze e il magazzino degli articoli. Cassa contanti, fornitori, stipendi, messaggi, report e permessi sono solo del titolare.",
   "ws.change_password": "Password",
+  "ws.customers_count": "{count} clienti",
   "ws.exit_support": "Torna alle filiali",
   "ws.focus_missed": "Il codice {code} non è in questo negozio. Controlla che la tessera sia di questo negozio, o cerca il cliente per nome.",
   "ws.orders.point1": "Collegare l'email del negozio",
