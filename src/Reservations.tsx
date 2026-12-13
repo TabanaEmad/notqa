@@ -67,12 +67,18 @@ export function Reservations({ store }: { store: Store }) {
             // Same rule as the products tab: a refused session is dropped and the
             // sign-in block comes back, rather than a screen that cannot read.
             if (isAuthError(rows)) {
+                // Same rule as the products tab: no raw token talk on a shop
+                // screen. One plain sentence, and the form to sign in again.
+                console.warn('server session refused', rows.code, rows.error);
                 saveSession(null);
                 setSession(null);
                 sessionRef.current = null;
                 setShopId('');
                 shopRef.current = '';
                 setSignIn(true);
+                setProblem('');
+                if (!quiet) setOrders([]);
+                return;
             }
             setProblem(rows.error);
             if (!quiet) setOrders([]);

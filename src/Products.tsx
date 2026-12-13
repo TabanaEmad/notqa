@@ -54,10 +54,17 @@ export function Products({ store }: { store: Store }) {
             // A session the server refuses is dropped, so the tab goes back to
             // the sign-in block instead of a form that cannot publish.
             if (isAuthError(rows)) {
+                // The server's words here are about tokens and JWT parts. A
+                // shopkeeper gets one plain sentence and the form; the raw text
+                // goes to the console, where a developer can find it.
+                console.warn('server session refused', rows.code, rows.error);
                 saveSession(null);
                 setSession(null);
                 setShopId('');
                 setSignIn(true);
+                setProblem('');
+                setProducts([]);
+                return;
             }
             setProblem(rows.error);
             setProducts([]);
