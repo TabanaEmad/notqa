@@ -214,7 +214,7 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
     }
 
     if (!ready) {
-        return <Panel title={t('login.preparing', 'بجهّز الصفحة')}><p className="nq-sub">{t('login.loading', 'لحظة واحدة…')}</p></Panel>;
+        return <Panel title={storeWord(lang, 'login.preparing', 'بجهّز الصفحة')}><p className="nq-sub">{t('login.loading', 'لحظة واحدة…')}</p></Panel>;
     }
 
     return (
