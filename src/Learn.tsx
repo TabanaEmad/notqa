@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { CopyButton } from './kit';
 import { Btn, Panel } from './ui';
 import { egp } from './lib/ops';
 import { balanceOf, daysSince, lifetimeOf } from './lib/model';
@@ -228,6 +229,9 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                     <input value={deadline} onChange={(event) => setDeadline(event.target.value)} placeholder="الجمعة 10 بالليل" />
                 </label>
                 <pre className="nq-learn-draft">{draft}</pre>
+                <div className="nq-act nq-act-row">
+                    <CopyButton text={draft} label="انسخ المسودة" />
+                </div>
             </div>
         </>
     );
@@ -307,9 +311,12 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
     const lessons = [
         { id: 'stock', title: 'فلوسك واقفة فين', why: 'الدوران: الصنف بيقعد كام أسبوع على الرف، وإيه اللي بيحوّل مخزون لفلوس.', body: stockLesson, go: () => onGo('stock') },
         { id: 'margin', title: 'الهامش مش المبيعات', why: 'اللي بيتباع أكتر مش دايمًا اللي بيجيب فلوس. الفرق بالجنيه.', body: marginLesson, go: () => onGo('stock') },
-        { id: 'discount', title: 'التخفيض من غير خسارة', why: 'الخصم بينزل من الهامش. احسب الزيادة المطلوبة قبل ما تعرض.', body: discountLesson, go: () => onGo('marketing') },
-        { id: 'email', title: 'إيميل يتقري', why: 'الموضوع وأول سطر وطلب واحد — وكاتب مسودة جاهز.', body: emailLesson, go: () => onGo('marketing') },
-        { id: 'hashtags', title: 'الهاشتاجات', why: 'إزاي بتشتغل، والفرق بين هاشتاج المنطقة والهاشتاج العام.', body: hashtagLesson, go: () => onGo('marketing') },
+        // Lessons 3 and 5 have no screen of their own yet, so they carry no
+        // «طبّقها» button: a button that opens a screen which does not do what the
+        // lesson says is worse than no button.
+        { id: 'discount', title: 'التخفيض من غير خسارة', why: 'الخصم بينزل من الهامش. احسب الزيادة المطلوبة قبل ما تعرض.', body: discountLesson },
+        { id: 'email', title: 'إيميل يتقري', why: 'الموضوع وأول سطر وطلب واحد — وكاتب مسودة جاهز.', body: emailLesson },
+        { id: 'hashtags', title: 'الهاشتاجات', why: 'إزاي بتشتغل، والفرق بين هاشتاج المنطقة والهاشتاج العام.', body: hashtagLesson },
         { id: 'lapsed', title: 'العميل اللي غاب', why: 'إمتى ترجع له، وتقول إيه، وتدي خصم ولا لأ.', body: lapsedLesson, go: () => onGo('marketing') },
     ];
 
@@ -350,11 +357,13 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                         {isOpen ? (
                             <div className="nq-lesson-body">
                                 {lesson.body}
-                                <div className="nq-act">
-                                    <Btn small kind="teal" onClick={lesson.go}>
-                                        طبّقها
-                                    </Btn>
-                                </div>
+                                {lesson.go ? (
+                                    <div className="nq-act">
+                                        <Btn small kind="teal" onClick={lesson.go}>
+                                            طبّقها
+                                        </Btn>
+                                    </div>
+                                ) : null}
                             </div>
                         ) : null}
                     </section>

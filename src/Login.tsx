@@ -17,6 +17,16 @@ import { storedSession } from './lib/supabase';
 // the counter, and someone with the device can edit it. The lock that cannot be
 // cleared needs the server, and it is one of the things the server work brings.
 const LOCK_KEY = 'notqa.login.lock.v1';
+
+// Arabic counts a small number of tries by name: one try, two tries, then the
+// plural. «فاضلك 1 محاولات» is the kind of line that makes the whole screen look
+// machine-written.
+function attemptsLeft(left: number): string {
+    if (left <= 0) return 'مفيش محاولات فاضلة.';
+    if (left === 1) return 'فاضلاك محاولة واحدة.';
+    if (left === 2) return 'فاضلاك محاولتين.';
+    return `فاضلاك ${left} محاولات.`;
+}
 const LOCK_TRIES = 5;
 const LOCK_MINUTES = 1;
 
@@ -130,7 +140,7 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
                 setResult({ ok: false, text: `${LOCK_TRIES} محاولات غلط. الجهاز مقفول ${LOCK_MINUTES} دقيقة، والعدّاد مش بيترجع بالريفريش.` });
             } else {
                 rememberFails({ count, until: 0 });
-                setResult({ ok: false, text: `الرقم أو كلمة السر مش مظبوطين. فاضلك ${LOCK_TRIES - count} محاولات.` });
+                setResult({ ok: false, text: `الرقم أو كلمة السر مش مظبوطين. ${attemptsLeft(LOCK_TRIES - count)}` });
             }
             return;
         }

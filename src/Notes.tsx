@@ -66,11 +66,16 @@ function icsFor(notes: NoteRow[], shopName: string): string {
             'BEGIN:VEVENT',
             `UID:${note.id}@notqa`,
             `DTSTAMP:${stamp(Date.now())}`,
-            `DTSTART;VALUE=DATE:${day(note.due)}`,
+            // 9am on the due day, in the phone's own local time (no Z, so the
+            // calendar does not shift it). The alarm fires at the start of the
+            // event: TRIGGER:-PT9H on an all-day event used to mean 3pm the day
+            // before, which is not what "remind me that day" means.
+            `DTSTART:${day(note.due)}T090000`,
+            `DTEND:${day(note.due)}T091500`,
             `SUMMARY:${text(`نقطة · ${shopName}`)}`,
             `DESCRIPTION:${text(`${what} — ${note.text}`)}`,
             'BEGIN:VALARM',
-            'TRIGGER:-PT9H',
+            'TRIGGER:-PT0M',
             'ACTION:DISPLAY',
             `DESCRIPTION:${text(note.text.slice(0, 60))}`,
             'END:VALARM',
@@ -341,14 +346,40 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
 
 // The sheet that opens once when the app opens: what came due while it was
 // closed, three at most, oldest first. The rest wait in the tab.
+// Once per browser session: the sheet belongs to opening the app, not to every
+// save. Without this it reappeared the moment a note with a date was saved, on
+// top of the form that was being filled.
+const CATCHUP_KEY = 'notqa.catchup.v1';
+
+function catchupSeen(): boolean {
+    try {
+        return window.sessionStorage.getItem(CATCHUP_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function markCatchupSeen() {
+    try {
+        window.sessionStorage.setItem(CATCHUP_KEY, '1');
+    } catch {
+        // storage blocked: it may show again this visit
+    }
+}
+
 export function NoteCatchUp({ store }: { store: Store }) {
-    const [closed, setClosed] = useState(false);
-    const now = Date.now();
-    const missed = (store.ops.front.notes || [])
-        .filter((note) => isDue(note, now))
-        .filter((note) => (store.role === 'owner' ? true : note.visibility === 'cashier'))
-        .sort((a, b) => a.due! - b.due!)
-        .slice(0, 3);
+    const [closed, setClosed] = useState(() => catchupSeen());
+    // The list is read once, when the app opens: this sheet is «what came due
+    // while you were away». A note saved five minutes ago is not that, and used
+    // to pop this open on top of the form that had just been filled.
+    const [missed] = useState(() => {
+        const now = Date.now();
+        return (store.ops.front.notes || [])
+            .filter((note) => isDue(note, now))
+            .filter((note) => (store.role === 'owner' ? true : note.visibility === 'cashier'))
+            .sort((a, b) => a.due! - b.due!)
+            .slice(0, 3);
+    });
     if (closed || missed.length === 0) return null;
     return (
         <Sheet title="اللي فات" meta="تنبيهات استحقت وإنت مش فاتح البرنامج">
@@ -371,7 +402,7 @@ export function NoteCatchUp({ store }: { store: Store }) {
             </ul>
             <p className="nq-fine">لو فيه أكتر من كده، الباقي في تبويب الملاحظات. البرنامج مش بيصحّي نفسه وهو مقفول، فالحاجات اللي مينفعش تتفوّت خدها للتقويم.</p>
             <div className="nq-act nq-act-row">
-                <Btn onClick={() => setClosed(true)}>تمام</Btn>
+                <Btn onClick={() => { markCatchupSeen(); setClosed(true); }}>تمام</Btn>
             </div>
         </Sheet>
     );

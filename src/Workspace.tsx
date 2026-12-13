@@ -233,6 +233,13 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
                 </div>
             ) : null}
 
+            {/* The strip and the catch-up sheet sit directly under the header, above
+                whichever screen is open. They used to be rendered after the screen,
+                which put a reminder 4700px down the dashboard: a reminder nobody
+                sees is not a reminder. */}
+            <NoteStrip store={store} />
+            <NoteCatchUp store={store} />
+
             {focusMissed ? (
                 <p className="nq-note is-err">الكود {focusMissed} مش موجود في المحل ده. اتأكد إن الكارت بتاع نفس المحل، أو دوّر على العميل بالاسم.</p>
             ) : null}
@@ -260,8 +267,6 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'stock' ? <Inventory store={store} /> : null}
             {active.id === 'marketing' ? <Messages store={store} /> : null}
             {active.id === 'reports' ? <Reports store={store} /> : null}
-            <NoteStrip store={store} />
-            <NoteCatchUp store={store} />
             {active.id === 'server' ? <ServerShop store={store} /> : null}
             {active.id === 'notes' ? (
                 <Notes

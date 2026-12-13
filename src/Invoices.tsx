@@ -161,6 +161,14 @@ export function Invoices({ store }: { store: Store }) {
     return (
         <>
             <ReportBar doc={invoicesDoc(store)} note="سجل الفواتير كله في ملف Excel أو ورقة للطباعة." />
+            {!store.ops.front.dropped && all.length >= INVOICE_CAP - 25 ? (
+                <Callout title={`فاضل ${INVOICE_CAP - all.length} فاتورة على حد الجهاز`} tone="note">
+                    <p className="nq-callout-p">
+                        الجهاز بيشيل {INVOICE_CAP} فاتورة. لما تتملى، أقدم فاتورة بتتشال من القايمة (مبلغها بيفضل في الخزينة). نزّل Excel من فوق دلوقتي يبقى عندك نسخة
+                        كاملة قبل ما توصل.
+                    </p>
+                </Callout>
+            ) : null}
             {store.ops.front.dropped ? (
                 <Callout title={`الجهاز شال ${store.ops.front.dropped} فاتورة قديمة من القايمة`} tone="warning">
                     <p className="nq-callout-p">

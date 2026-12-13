@@ -768,6 +768,10 @@ body.nq-splashing .kit-card { transform: translateY(8px); }
 .nq-tabs-icons {
     position: relative;
     display: flex;
+    /* One row, scrolling sideways if it must. The generic .nq-tabs rule wraps,
+       which on a 1280 screen pushed «الإدارة» onto a second line and left the
+       green underline floating away from its tab. */
+    flex-wrap: nowrap;
     gap: 2px;
     border-bottom: 1px solid var(--ds-hairline);
     padding: 0 0 4px;
