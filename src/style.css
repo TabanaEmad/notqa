@@ -1556,3 +1556,7 @@ body,
 .nq-datefield input[type='date'].is-empty::-webkit-datetime-edit-month-field,
 .nq-datefield input[type='date'].is-empty::-webkit-datetime-edit-day-field,
 .nq-datefield input[type='date'].is-empty::-webkit-datetime-edit-year-field { color: transparent; }
+.nq-switch-two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 12px; padding: 4px; border-radius: 12px; background: #f2f4f3; }
+.nq-switch-two button { min-height: 40px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: var(--nq-fs-small); font-weight: 700; color: var(--ds-ink-2); cursor: pointer; }
+.nq-switch-two button.is-on { background: #fff; color: var(--ds-ink); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+.nq-serverbox { display: grid; gap: 2px; }

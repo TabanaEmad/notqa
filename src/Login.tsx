@@ -5,7 +5,7 @@ import type { Result } from './ui';
 import { DEMO, normalizePhone, passwordIssue, validPhone } from './lib/model';
 import type { Account } from './lib/model';
 import { PBKDF2_ITERATIONS, hashPassword, randomSaltB64, verifyPassword } from './lib/hash';
-import { ServerAuth } from './ServerAuth';
+import { ServerNewShop, ServerSignIn } from './ServerAuth';
 
 // Wrong-password attempts are counted on the device, not in the form. A refresh
 // used to reset the count, which made the lock pointless: anyone could try five
@@ -44,6 +44,12 @@ function writeFails(next: Fails) {
     }
 }
 
+// Two doors for a shopkeeper: sign in, or open a new shop. The server account
+// sits inside both doors as a switch (on this device / on the server) instead of
+// its own tab, because a first-time user does not need to know the difference
+// before they have used the app once. The developer tab only appears when the
+// page is opened with ?dev=1, so the product does not look half-built to a shop.
+
 type Props = {
     accounts: Account[];
     ready: boolean;
@@ -51,10 +57,12 @@ type Props = {
     onCreateDeveloper: (input: { name: string; phone: string; password: string }) => Promise<Result>;
     onLogin: (account: Account) => void;
     storageMessage?: string;
+    devMode?: boolean;
 };
 
-export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogin, storageMessage }: Props) {
+export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogin, storageMessage, devMode = false }: Props) {
     const [mode, setMode] = useState('login');
+    const [where, setWhere] = useState<'device' | 'server'>('device');
     const [phone, setPhone] = useState('');
     const [password, setPassword] = useState('');
     const [shopName, setShopName] = useState('');
@@ -199,10 +207,23 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
                 label="الدخول"
                 value={mode}
                 onChange={(next) => { setMode(next); setResult(null); }}
-                items={[{ id: 'login', label: 'دخول' }, { id: 'new', label: 'محل جديد' }, { id: 'server', label: 'حساب السيرفر' }, { id: 'dev', label: 'مبرمج المشروع' }]}
+                items={devMode ? [{ id: 'login', label: 'دخول' }, { id: 'new', label: 'محل جديد' }, { id: 'dev', label: 'مبرمج المشروع' }] : [{ id: 'login', label: 'دخول' }, { id: 'new', label: 'محل جديد' }]}
             />
 
-            {mode === 'login' ? (
+            <div className="nq-switch nq-switch-two" role="tablist" aria-label="فين الحساب">
+                <button type="button" role="tab" aria-selected={where === 'device'} className={where === 'device' ? 'is-on' : ''} onClick={() => { setWhere('device'); setResult(null); }}>
+                    على الجهاز ده
+                </button>
+                <button type="button" role="tab" aria-selected={where === 'server'} className={where === 'server' ? 'is-on' : ''} onClick={() => { setWhere('server'); setResult(null); }}>
+                    على السيرفر
+                </button>
+            </div>
+
+            {mode === 'login' && where === 'server' ? (
+                <Panel title="دخول بحساب السيرفر" sub="إيميل وكلمة سر. بيفتح من أي جهاز.">
+                    <ServerSignIn />
+                </Panel>
+            ) : mode === 'login' ? (
                 <Panel title="دخول المحل" sub="الرقم وكلمة السر بتاعت حسابك. الكاشير بيدخل بحسابه هو، وبيشوف شغله هو بس.">
                     <Field label="رقم الموبايل" value={phone} onChange={setPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" autoComplete="username" />
                     <Field label="كلمة السر" value={password} onChange={setPassword} type="password" autoComplete="current-password" onEnter={() => { void login(phone, password); }} />
@@ -229,8 +250,6 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
                         <p className="nq-demo-fine">كلمتين السر مكتوبين في كود الصفحة للتجربة بس. أي محل حقيقي بيعمل كلمة سر بتاعته، ومش بتتخزن كنص.</p>
                     </div>
                 </Panel>
-            ) : mode === 'server' ? (
-                <ServerAuth />
             ) : mode === 'dev' ? (
                 developer ? (
                     <Panel title="حساب المبرمج على الجهاز ده" sub={`${developer.name} · ${developer.phone}`}>
@@ -259,6 +278,10 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
                         </Callout>
                     </Panel>
                 )
+            ) : where === 'server' ? (
+                <Panel title="محل جديد على السيرفر" sub="حساب وفرع مع بعض، وبيفتح من أي جهاز.">
+                    <ServerNewShop />
+                </Panel>
             ) : (
                 <Panel title="محل جديد" sub="بيتعمل على الجهاز ده، ببيانات فاضية ومكافآت جاهزة تقدر تعدّلها.">
                     <Field label="اسم المحل" value={shopName} onChange={setShopName} placeholder="مثال: موبايلات النخلة" />

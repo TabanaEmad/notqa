@@ -201,3 +201,17 @@ export async function loadProfile(session: ServerSession): Promise<ServerProfile
         }),
     };
 }
+
+// Create the shop on the server for the signed-in account. The function does the
+// two writes that must happen together (the shop and the owner's membership) in
+// one transaction, so a half-made shop cannot be left behind.
+export async function createShopOnServer(session: ServerSession, input: { name: string; area: string; ownerName: string }): Promise<{ ok: true; shopId: string } | { ok: false; text: string }> {
+    const { status, body } = await call('/rest/v1/rpc/create_shop', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.accessToken}` },
+        body: JSON.stringify({ p_name: input.name, p_area: input.area, p_owner_name: input.ownerName }),
+    });
+    if (status >= 400) return { ok: false, text: explain(status, body) };
+    if (typeof body !== 'string') return { ok: false, text: 'السيرفر مرجّعش رقم الفرع.' };
+    return { ok: true, shopId: body };
+}

@@ -61,6 +61,14 @@ export function App() {
     const [seedingAccounts, setSeedingAccounts] = useState(false);
     const [slowStore, setSlowStore] = useState(false);
     const [card, setCard] = useState<CardLink | null>(readCardLink());
+    // The developer door: open the page with ?dev=1 to see the developer tab on
+    // the sign-in screen. Shopkeepers never see it, so the product does not look
+    // half-built; the developer can still reach it from any browser.
+    const [devMode] = useState(() => {
+        if (typeof window === 'undefined' || !window.location) return false;
+        const text = `${window.location.search}${window.location.hash}`;
+        return /(?:[?&#]dev=1)(?:[&#]|$)/.test(text);
+    });
     const [shopLogin, setShopLogin] = useState(false);
     const [changePass, setChangePass] = useState(false);
 
@@ -390,6 +398,7 @@ export function App() {
                     onCreateDeveloper={handleCreateDeveloper}
                     onLogin={handleLogin}
                     storageMessage={storageMessage}
+                    devMode={devMode}
                 />
             ) : me.mustChange ? (
                 <ChangePassword account={me} reason="first" onDone={(salt, iter, hash) => handleSetPassword(me.id, salt, iter, hash)} onCancel={() => setSession(null)} />
