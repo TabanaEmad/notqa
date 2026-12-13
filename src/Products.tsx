@@ -7,7 +7,7 @@ import { storeWord } from './i18n/store';
 import { createProduct, deleteProduct, dropReplacedPhoto, findStockColumn, isAuthError, isShopError, listShopProducts, productImageUrl, updateProduct, uploadProductImage } from './lib/storefront';
 import type { Product } from './lib/storefront';
 import { linkShop, linkedShop } from './lib/sync';
-import { liveSession, loadProfile, saveSession } from './lib/supabase';
+import { liveSession, loadProfile, saveSession, sessionState } from './lib/supabase';
 import { ServerSignIn } from './ServerAuth';
 import type { ServerSession } from './lib/supabase';
 import type { Store } from './store';
@@ -78,6 +78,18 @@ export function Products({ store }: { store: Store }) {
         let alive = true;
         void (async () => {
             const live = await liveSession();
+            // A stored session the server no longer accepts is dropped before
+            // anything is drawn, so the tab opens on the sign-in block rather
+            // than on a form that cannot publish.
+            if (live && (await sessionState(live)) === 'refused') {
+                saveSession(null);
+                if (!alive) return;
+                setSession(null);
+                setShopId('');
+                setSignIn(true);
+                setProducts([]);
+                return;
+            }
             const shop = linkedShop() || '';
             const column = live && shop ? await findStockColumn(live, shop) : null;
             if (!alive) return;
@@ -140,12 +152,12 @@ export function Products({ store }: { store: Store }) {
         if (!session || !shopId || busy) return;
         const name = title.trim();
         if (name.length < 2) {
-            setResult({ ok: false, text: 'اكتب اسم المنتج.' });
+            setResult({ ok: false, text: t('products.needName', 'اكتب اسم المنتج.') });
             return;
         }
         const amount = Number(price.replace(/[^\d.]/g, ''));
         if (!Number.isFinite(amount) || amount <= 0) {
-            setResult({ ok: false, text: 'اكتب سعر أكبر من صفر.' });
+            setResult({ ok: false, text: t('products.needPrice', 'اكتب سعر أكبر من صفر.') });
             return;
         }
         const count = stockKnown && qty.trim() !== '' ? Math.max(0, Math.floor(Number(qty.replace(/[^\d]/g, '')))) : null;
@@ -185,7 +197,7 @@ export function Products({ store }: { store: Store }) {
         }
         // A new photo replaces the old one, and the old file does not stay behind.
         if (imagePath && previousImage && previousImage !== imagePath) await dropReplacedPhoto(session, previousImage);
-        setResult({ ok: true, text: editing ? 'المنتج اتعدّل، والعميل هيشوف التغيير على طول.' : 'المنتج اتنشر، وبقى ظاهر على كارت العميل.' });
+        setResult({ ok: true, text: editing ? t('products.saved', 'المنتج اتعدّل، والعميل هيشوف التغيير على طول.') : t('products.published', 'المنتج اتنشر، وبقى ظاهر على كارت العميل.') });
         resetForm();
         await load(shopId, session);
     }
@@ -195,7 +207,7 @@ export function Products({ store }: { store: Store }) {
         const done = await updateProduct(session, product.id, { available: !product.available });
         if (isShopError(done)) setResult({ ok: false, text: done.error });
         else {
-            setResult({ ok: true, text: product.available ? 'المنتج اتخبّى، ومش هيبان للعميل.' : 'المنتج رجع يبان للعميل.' });
+            setResult({ ok: true, text: product.available ? t('products.hiddenOk', 'المنتج اتخبّى، ومش هيبان للعميل.') : t('products.shownOk', 'المنتج رجع يبان للعميل.') });
             await load(shopId, session);
         }
     }
@@ -206,7 +218,7 @@ export function Products({ store }: { store: Store }) {
         const done = await deleteProduct(session, product);
         if (isShopError(done)) setResult({ ok: false, text: done.error });
         else {
-            setResult({ ok: true, text: done.imageWarning || 'المنتج اتمسح، وصورته اتمسحت معاه.' });
+            setResult({ ok: true, text: done.photoKept ? t('products.photoLeft', 'المنتج اتمسح، بس صورته لسه في المخزن (كود {code}).', { code: done.photoKept }) : t('products.deleted', 'المنتج اتمسح، وصورته اتمسحت معاه.') });
             if (editing === product.id) resetForm();
             await load(shopId, session);
         }
@@ -241,7 +253,7 @@ export function Products({ store }: { store: Store }) {
                 ) : null}
                 {session && !shopId ? (
                     <Callout title={t('products.noShop', 'الحساب ده لسه مالوش فرع على السيرفر، فمفيش مكان يتخزن فيه المنتج.')} tone="note">
-                        <p className="nq-callout-p">افتح تاب «السيرفر» واربط المحل، وبعدها ارجع هنا.</p>
+                        <p className="nq-callout-p">{t('products.noShopWhy', 'افتح تاب «السيرفر» واربط المحل، وبعدها ارجع هنا.')}</p>
                     </Callout>
                 ) : null}
                 {problem ? (
@@ -257,14 +269,14 @@ export function Products({ store }: { store: Store }) {
                     title={editing ? t('products.editTitle', 'تعديل منتج') : t('products.newTitle', 'منتج جديد')}
                     sub={editing ? t('products.editSub', 'التغيير بيبان على كارت العميل على طول.') : t('products.newSub', 'الاسم والسعر والصورة، وهل هو معروض للعميل النهاردة.')}
                 >
-                    <Field label={t('products.name', 'اسم المنتج')} value={title} onChange={setTitle} placeholder="مثال: شاحن ٢٠ وات سريع" />
+                    <Field label={t('products.name', 'اسم المنتج')} value={title} onChange={setTitle} placeholder={t('products.namePlaceholder', 'مثال: شاحن ٢٠ وات سريع')} />
                     <div className="nq-shop-two">
                         <Field label={t('products.price', 'السعر (ج.م)')} value={price} onChange={setPrice} inputMode="decimal" placeholder="150" />
                         {stockKnown ? (
                             <Field label={t('products.qty', 'الكمية المتاحة')} value={qty} onChange={setQty} inputMode="numeric" placeholder="5" hint={t('products.qtyHint', 'عدد القطع اللي تقدر تسلّمها. العميل بيشوفها متاحة لحد ما تخلص.')} />
                         ) : null}
                     </div>
-                    <Field label={t('products.description', 'وصف قصير (اختياري)')} value={description} onChange={setDescription} placeholder="سطر واحد: المقاس أو اللون أو الميزة." />
+                    <Field label={t('products.description', 'وصف قصير (اختياري)')} value={description} onChange={setDescription} placeholder={t('products.descPlaceholder', 'سطر واحد: المقاس أو اللون أو الميزة.')} />
                     <label className="nq-field">
                         <span>{t('products.photo', 'صورة (اختياري)')}</span>
                         <input
@@ -297,7 +309,7 @@ export function Products({ store }: { store: Store }) {
                         ) : null}
                     </div>
                     {result ? (
-                        <Callout title={result.ok ? 'تم' : 'مش اتعمل'} tone={result.ok ? 'note' : 'warning'}>
+                        <Callout title={result.ok ? t('products.done', 'تم') : t('products.failed', 'مش اتعمل')} tone={result.ok ? 'note' : 'warning'}>
                             <p className="nq-callout-p">{result.text}</p>
                         </Callout>
                     ) : null}

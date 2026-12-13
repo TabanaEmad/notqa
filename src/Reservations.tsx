@@ -3,10 +3,10 @@ import { Callout } from './kit';
 import { Btn, Empty, Panel } from './ui';
 import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
-import { isAuthError, isShopError, listOrders, readCustomerCodes, setOrderStatus } from './lib/storefront';
+import { isAuthError, isShopError, listOrders, readCustomerCodes, setOrderArchived, setOrderStatus } from './lib/storefront';
 import type { Order, OrderStatus } from './lib/storefront';
 import { linkShop, linkedShop } from './lib/sync';
-import { liveSession, loadProfile, saveSession } from './lib/supabase';
+import { liveSession, loadProfile, saveSession, sessionState } from './lib/supabase';
 import { ServerSignIn } from './ServerAuth';
 import type { ServerSession } from './lib/supabase';
 import type { Store } from './store';
@@ -55,14 +55,19 @@ export function Reservations({ store }: { store: Store }) {
     // A reservation is never deleted: it is somebody's order. The list shows the
     // live work by default and keeps the finished ones one tap away, so a shop
     // that has been open a year is not scrolling through last winter.
-    const [scope, setScope] = useState<'live' | 'all'>('live');
+    const [scope, setScope] = useState<'live' | 'all' | 'archived'>('live');
+    // Finished reservations the owner has put away. They are still rows, still in
+    // the shop's history, and still readable when he asks for them.
+    const [archived, setArchived] = useState<Order[] | null>(null);
     const shopRef = useRef('');
     const sessionRef = useRef<ServerSession | null>(null);
 
     async function load(shop: string, live: ServerSession | null, quiet?: boolean) {
         if (!live) return;
         if (!quiet) setProblem('');
-        const rows = await listOrders(live, shop);
+        const rows = await listOrders(live, shop, 'active');
+        const putAway = await listOrders(live, shop, 'archived');
+        if (!isShopError(putAway)) setArchived(putAway);
         if (isShopError(rows)) {
             // Same rule as the products tab: a refused session is dropped and the
             // sign-in block comes back, rather than a screen that cannot read.
@@ -96,6 +101,17 @@ export function Reservations({ store }: { store: Store }) {
         let alive = true;
         void (async () => {
             const live = await liveSession();
+            if (live && (await sessionState(live)) === 'refused') {
+                saveSession(null);
+                if (!alive) return;
+                setSession(null);
+                sessionRef.current = null;
+                setShopId('');
+                shopRef.current = '';
+                setSignIn(true);
+                setOrders([]);
+                return;
+            }
             const shop = linkedShop() || '';
             if (!alive) return;
             setSession(live);
@@ -162,10 +178,30 @@ export function Reservations({ store }: { store: Store }) {
         await load(shopId, session, true);
     }
 
+    // Archiving and taking back out. The screen only offers them to the owner,
+    // and only on a finished reservation; the database enforces the same, so a
+    // refusal is shown as it came.
+    async function putAway(order: Order, archived: boolean) {
+        if (!session || busyId) return;
+        setBusyId(order.id);
+        const done = await setOrderArchived(session, order.id, archived);
+        setBusyId('');
+        if (isShopError(done)) {
+            setNote(done.error);
+            await load(shopId, session, true);
+            return;
+        }
+        setNote('');
+        if (!archived) setScope('all');
+        await load(shopId, session, true);
+    }
+
     const list = orders || [];
     const isLive = (status: OrderStatus) => status === 'pending' || status === 'confirmed' || status === 'ready';
-    const shown = scope === 'live' ? list.filter((order) => isLive(order.status)) : list;
+    const away = archived || [];
+    const shown = scope === 'archived' ? away : scope === 'live' ? list.filter((order) => isLive(order.status)) : list;
     const hidden = list.length - shown.length;
+    const finished = (status: OrderStatus) => status === 'collected' || status === 'rejected' || status === 'cancelled';
 
     return (
         <>
@@ -194,7 +230,7 @@ export function Reservations({ store }: { store: Store }) {
                 ) : null}
                 {session && !shopId ? (
                     <Callout title={t('products.noShop', 'الحساب ده لسه مالوش فرع على السيرفر.')} tone="note">
-                        <p className="nq-callout-p">افتح تاب «السيرفر» واربط المحل، وبعدها ارجع هنا.</p>
+                        <p className="nq-callout-p">{t('products.noShopWhy', 'افتح تاب «السيرفر» واربط المحل، وبعدها ارجع هنا.')}</p>
                     </Callout>
                 ) : null}
                 {problem ? (
@@ -203,7 +239,7 @@ export function Reservations({ store }: { store: Store }) {
                     </Callout>
                 ) : null}
                 {note ? (
-                    <Callout title="ملاحظة" tone="warning">
+                    <Callout title={t('res.noteTitle', 'ملاحظة')} tone="warning">
                         <p className="nq-callout-p">{note}</p>
                     </Callout>
                 ) : null}
@@ -219,19 +255,28 @@ export function Reservations({ store }: { store: Store }) {
                     <Empty title={t('res.empty', 'مفيش حجوزات لسه')} sub={t('res.emptySub', 'لما عميل يحجز من كارتة، الحجز هيبان هنا.')} />
                 ) : (
                     <>
-                        <div className="nq-chips" role="tablist" aria-label="الحجوزات اللي تتعرض">
+                        <div className="nq-chips" role="tablist" aria-label={t('res.scopeLabel', 'الحجوزات اللي تتعرض')}>
                             <button type="button" role="tab" aria-selected={scope === 'live'} className={scope === 'live' ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setScope('live')}>
                                 {t('res.scopeLive', 'الشغال')} ({num(list.filter((order) => isLive(order.status)).length)})
                             </button>
                             <button type="button" role="tab" aria-selected={scope === 'all'} className={scope === 'all' ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setScope('all')}>
                                 {t('res.scopeAll', 'الكل')} ({num(list.length)})
                             </button>
+                            {store.role === 'owner' ? (
+                                <button type="button" role="tab" aria-selected={scope === 'archived'} className={scope === 'archived' ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setScope('archived')}>
+                                    {t('res.scopeArchived', 'المؤرشف')} ({num(away.length)})
+                                </button>
+                            ) : null}
                         </div>
                         {scope === 'live' && hidden > 0 ? (
                             <p className="nq-fine">{t('res.hiddenOlder', 'فيه {count} حجز خلص أو اتلغى، مش مخفي ولا متمسوح — اضغط «الكل» تشوفهم.', { count: num(hidden) })}</p>
                         ) : null}
                         {shown.length === 0 ? (
-                            <p className="nq-sub">{t('res.noLive', 'مفيش حجز شغال دلوقتي. اللي خلص موجود تحت «الكل».')}</p>
+                            <p className="nq-sub">
+                                {scope === 'archived'
+                                    ? t('res.noArchived', 'مفيش حجز مؤرشف. الأرشيف بيتمسحش لوحده، وبيتحط فيه اللي خلص خلاص.')
+                                    : t('res.noLive', 'مفيش حجز شغال دلوقتي. اللي خلص موجود تحت «الكل».')}
+                            </p>
                         ) : null}
                     <ul className="nq-res-list">
                         {shown.map((order) => {
@@ -261,7 +306,7 @@ export function Reservations({ store }: { store: Store }) {
                                     </div>
                                     <p className="nq-res-who">
                                         <b>{order.customer_name}</b>
-                                        {card ? <span className="nq-res-card">كارت {card}</span> : null}
+                                        {card ? <span className="nq-res-card">{t('res.cardPrefix', 'كارت {code}', { code: card })}</span> : null}
                                     </p>
                                     <p className="nq-res-line">
                                         {(order.lines || []).map((line) => (
@@ -274,6 +319,13 @@ export function Reservations({ store }: { store: Store }) {
                                         <span dir="ltr">{order.customer_phone}</span> · {whenText(order.created_at, day, time)}
                                     </p>
                                     {order.note ? <p className="nq-res-note">{t('res.note', 'ملاحظة من العميل')}: {order.note}</p> : null}
+                                    {store.role === 'owner' && scope === 'archived' ? (
+                                        <div className="nq-res-act">
+                                            <button type="button" disabled={busyId === order.id} onClick={() => { void putAway(order, false); }}>
+                                                {t('res.restore', 'رجّعه')}
+                                            </button>
+                                        </div>
+                                    ) : null}
                                     {moves.length > 0 && store.role === 'owner' ? (
                                         <div className="nq-res-act">
                                             {moves.map((step) => (
@@ -287,6 +339,15 @@ export function Reservations({ store }: { store: Store }) {
                                                     {step.label}
                                                 </button>
                                             ))}
+                                        </div>
+                                    ) : null}
+                                    {/* Archiving is offered only where the database allows it: the
+                                        owner, a finished reservation, and not from inside the archive. */}
+                                    {store.role === 'owner' && scope !== 'archived' && finished(order.status) ? (
+                                        <div className="nq-res-act">
+                                            <button type="button" className="is-quiet" disabled={busyId === order.id} onClick={() => { void putAway(order, true); }}>
+                                                {t('res.archive', 'أرشف')}
+                                            </button>
                                         </div>
                                     ) : null}
                                 </li>

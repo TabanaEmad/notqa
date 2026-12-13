@@ -183,6 +183,21 @@ export async function liveSession(): Promise<ServerSession | null> {
     return refreshSession(stored);
 }
 
+// Is the session in storage still one the server accepts? A token that has
+// expired or been revoked must not leave a screen looking signed in: the shop
+// would fill a form that can never publish. 'offline' is not a refusal, so a
+// dropped connection never throws a good session away.
+export async function sessionState(session: ServerSession): Promise<'ok' | 'refused' | 'offline'> {
+    try {
+        const { status } = await call('/auth/v1/user', { method: 'GET', headers: { Authorization: `Bearer ${session.accessToken}` } });
+        if (status === 200) return 'ok';
+        if (status === 401 || status === 403) return 'refused';
+        return 'ok';
+    } catch {
+        return 'offline';
+    }
+}
+
 export type ServerProfile = { userId: string; shops: { id: string; name: string; role: string }[] };
 
 // The account's own memberships, which the policies already limit to this user.

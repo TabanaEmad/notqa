@@ -78,6 +78,9 @@ export type Order = {
     note: string | null;
     created_at: string;
     updated_at?: string;
+    // Set when the owner puts a finished reservation away. The row stays, and
+    // nothing in the books moves: archiving tidies a list, it does not undo.
+    archived_at?: string | null;
     status_history?: { status: string; at: string; by: string | null }[];
 };
 
@@ -244,7 +247,7 @@ function imageTarget(path: string): { bucket: string; key: string } {
 // One file in the shop's bucket, gone. Best effort on purpose: a picture that
 // will not delete is a stray file, and a product that will not delete is a
 // wrong shelf. The caller says so on screen instead of failing the whole act.
-async function deletePhoto(session: ServerSession, path: string): Promise<{ ok: true } | { warning: string }> {
+async function deletePhoto(session: ServerSession, path: string): Promise<{ ok: true } | { kept: string }> {
     const { bucket, key } = imageTarget(path);
     try {
         const response = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${key}`, {
@@ -255,16 +258,16 @@ async function deletePhoto(session: ServerSession, path: string): Promise<{ ok: 
         const detail = await response.text();
         // Kept for whoever reads the console: the row is gone, the file is not.
         console.warn('product photo not deleted', bucket, key, response.status, detail.slice(0, 200));
-        return { warning: `المنتج اتمسح، بس صورته لسه في المخزن (كود ${response.status}).` };
+        return { kept: String(response.status) };
     } catch {
-        return { warning: 'المنتج اتمسح، بس مش قادر أوصل للمخزن عشان أمسح الصورة.' };
+        return { kept: 'network' };
     }
 }
 
 // A product and its picture leave together. The row goes first: it is the thing
 // that must disappear, so a refused or missing file never keeps a product on the
 // shelf. What the picture did is reported back and shown, not swallowed.
-export async function deleteProduct(session: ServerSession, product: { id: string; image_path?: string | null }): Promise<{ ok: true; imageWarning?: string } | ShopError> {
+export async function deleteProduct(session: ServerSession, product: { id: string; image_path?: string | null }): Promise<{ ok: true; photoKept?: string } | ShopError> {
     try {
         const response = await fetch(`${SUPABASE_URL}/rest/v1/published_products?id=eq.${product.id}`, {
             method: 'DELETE',
@@ -276,7 +279,7 @@ export async function deleteProduct(session: ServerSession, product: { id: strin
     }
     if (!product.image_path) return { ok: true };
     const photo = await deletePhoto(session, product.image_path);
-    return 'warning' in photo ? { ok: true, imageWarning: photo.warning } : { ok: true };
+    return 'kept' in photo ? { ok: true, photoKept: photo.kept } : { ok: true };
 }
 
 // A replaced picture is the same stray file as a deleted one, so the old one
@@ -284,7 +287,7 @@ export async function deleteProduct(session: ServerSession, product: { id: strin
 export async function dropReplacedPhoto(session: ServerSession, previous: string | null | undefined) {
     if (!previous) return;
     const photo = await deletePhoto(session, previous);
-    if ('warning' in photo) console.warn('old product photo kept', previous);
+    if ('kept' in photo) console.warn('old product photo kept', previous, photo.kept);
 }
 
 // One photo per product, in the shop's own folder. The file name is a fresh
@@ -351,10 +354,14 @@ export async function placeOrder(input: {
 
 // ---------- the owner's reservations ----------
 
-export async function listOrders(session: ServerSession, shopId: string): Promise<Order[] | ShopError> {
+// Two lists, never one page: archived rows must not push live work out of the
+// limit. The database hides archived rows from anyone but the owner, so a
+// cashier's read comes back without them whatever this asks for.
+export async function listOrders(session: ServerSession, shopId: string, scope: 'active' | 'archived' = 'active'): Promise<Order[] | ShopError> {
+    const filter = scope === 'archived' ? 'archived_at=not.is.null' : 'archived_at=is.null';
     try {
         const response = await fetch(
-            `${SUPABASE_URL}/rest/v1/orders?select=id,customer_id,customer_name,customer_phone,lines,total,status,note,created_at,updated_at,status_history&shop_id=eq.${shopId}&order=created_at.desc&limit=100`,
+            `${SUPABASE_URL}/rest/v1/orders?select=id,customer_id,customer_name,customer_phone,lines,total,status,note,created_at,updated_at,archived_at,status_history&shop_id=eq.${shopId}&${filter}&order=created_at.desc&limit=100`,
             { headers: headers(session) },
         );
         if (!response.ok) return await readError(response);
@@ -362,6 +369,23 @@ export async function listOrders(session: ServerSession, shopId: string): Promis
         return Array.isArray(rows) ? rows : [];
     } catch {
         return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
+    }
+}
+
+// Putting a finished reservation away, and taking it back out. The database
+// decides both: only the owner may archive, and only a finished order can go in.
+// Coming back out has no such rule, so nothing here adds one.
+export async function setOrderArchived(session: ServerSession, orderId: string, archived: boolean): Promise<{ ok: true } | ShopError> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${orderId}`, {
+            method: 'PATCH',
+            headers: { ...headers(session), Prefer: 'return=minimal' },
+            body: JSON.stringify({ archived_at: archived ? new Date().toISOString() : null }),
+        });
+        if (!response.ok) return await readError(response);
+        return { ok: true };
+    } catch {
+        return { error: 'مش قادر أوصل للسيرفر. اتأكد والنت وجرب تاني.' };
     }
 }
 
