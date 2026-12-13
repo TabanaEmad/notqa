@@ -94,6 +94,35 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
     const [devRepeat, setDevRepeat] = useState('');
     const developer = accounts.find((account) => account.role === 'developer') || null;
 
+    // «1 minuti» is the kind of line that makes a screen look machine-written, and
+    // the lock starts at one minute, so every sentence that carries a unit has a
+    // form for one and a form for more.
+    const lockTryAgain = (tries: number, minutes: number) =>
+        minutes === 1
+            ? storeWord(lang, 'login.lock.try_again_minute', 'الجهاز مقفول بعد {tries} محاولات غلط. جرب تاني بعد دقيقة.', { tries: num(tries) })
+            : t('login.lock.try_again_minutes', 'الجهاز مقفول بعد {tries} محاولات غلط. جرب تاني بعد {minutes} دقيقة.', { tries: num(tries), minutes: num(minutes) });
+    const lockWait = (tries: number, seconds: number) =>
+        seconds === 1
+            ? storeWord(lang, 'login.lock.wait_second', 'الجهاز مقفول بعد {tries} محاولات غلط. استنى ثانية واحدة.', { tries: num(tries) })
+            : t('login.lock.wait_seconds', 'الجهاز مقفول بعد {tries} محاولات غلط. استنى {seconds} ثانية.', { tries: num(tries), seconds: num(seconds) });
+    const lockNow = (tries: number, minutes: number) =>
+        minutes === 1
+            ? storeWord(lang, 'login.error.locked_now_one', '{tries} محاولات غلط. الجهاز مقفول دقيقة واحدة، والعدّاد مش بيترجع بالريفريش.', { tries: num(tries) })
+            : t('login.error.locked_now', '{tries} محاولات غلط. الجهاز مقفول {minutes} دقيقة، والعدّاد مش بيترجع بالريفريش.', { tries: num(tries), minutes: num(minutes) });
+    const lockFine = (tries: number, minutes: number) =>
+        minutes === 1
+            ? storeWord(
+                  lang,
+                  'login.fine_print_one',
+                  'بعد {tries} محاولات غلط الجهاز بيقفل دقيقة واحدة، والقفل بيفضل لو عملت ريفريش. القفل ده على الجهاز ده: اللي بيمسح بيانات المتصفح بيرجّع العدّاد، والقفل اللي ميتخطاش محتاج سيرفر.',
+                  { tries: num(tries) },
+              )
+            : t(
+                  'login.fine_print',
+                  'بعد {tries} محاولات غلط الجهاز بيقفل {minutes} دقيقة، والقفل بيفضل لو عملت ريفريش. القفل ده على الجهاز ده: اللي بيمسح بيانات المتصفح بيرجّع العدّاد، والقفل اللي ميتخطاش محتاج سيرفر.',
+                  { tries: num(tries), minutes: num(minutes) },
+              );
+
     function rememberFails(next: Fails) {
         setFails(next);
         writeFails(next);
@@ -104,7 +133,7 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
     // lock's end time is on disk, so a reload lands on the same countdown.
     useEffect(() => {
         if (fails.until <= Date.now()) return undefined;
-        setResult({ ok: false, text: t('login.lock.try_again_minutes', 'الجهاز مقفول بعد {tries} محاولات غلط. جرب تاني بعد {minutes} دقيقة.', { tries: num(LOCK_TRIES), minutes: num(LOCK_MINUTES) }) });
+        setResult({ ok: false, text: lockTryAgain(LOCK_TRIES, LOCK_MINUTES) });
         const tick = window.setInterval(() => setNow(Date.now()), 1000);
         const done = window.setTimeout(() => {
             rememberFails({ count: 0, until: 0 });
@@ -119,10 +148,7 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
     async function login(phoneValue: string, passwordValue: string) {
         if (busy) return;
         if (Date.now() < fails.until) {
-            setResult({ ok: false, text: t('login.lock.wait_seconds', 'الجهاز مقفول بعد {tries} محاولات غلط. استنى {seconds} ثانية.', {
-                tries: num(LOCK_TRIES),
-                seconds: num(Math.max(1, Math.ceil((fails.until - Date.now()) / 1000))),
-            }) });
+            setResult({ ok: false, text: lockWait(LOCK_TRIES, Math.max(1, Math.ceil((fails.until - Date.now()) / 1000))) });
             return;
         }
         const normalized = normalizePhone(phoneValue);
@@ -138,7 +164,7 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
             const count = fails.count + 1;
             if (count >= LOCK_TRIES) {
                 rememberFails({ count: 0, until: Date.now() + LOCK_MINUTES * 60000 });
-                setResult({ ok: false, text: t('login.error.locked_now', '{tries} محاولات غلط. الجهاز مقفول {minutes} دقيقة، والعدّاد مش بيترجع بالريفريش.', { tries: num(LOCK_TRIES), minutes: num(LOCK_MINUTES) }) });
+                setResult({ ok: false, text: lockNow(LOCK_TRIES, LOCK_MINUTES) });
             } else {
                 rememberFails({ count, until: 0 });
                 setResult({ ok: false, text: t('login.error.wrong_left', 'الرقم أو كلمة السر مش مظبوطين. فاضل {left} محاولة.', { left: num(LOCK_TRIES - count) }) });
@@ -271,10 +297,7 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
                     </div>
                     <Note result={result} />
                     <p className="nq-fine">
-                        {t('login.fine_print', 'بعد {tries} محاولات غلط الجهاز بيقفل {minutes} دقيقة، والقفل بيفضل لو عملت ريفريش. القفل ده على الجهاز ده: اللي بيمسح بيانات المتصفح بيرجّع العدّاد، والقفل اللي ميتخطاش محتاج سيرفر.', {
-                            tries: num(LOCK_TRIES),
-                            minutes: num(LOCK_MINUTES),
-                        })}
+                        {lockFine(LOCK_TRIES, LOCK_MINUTES)}
                     </p>
                     <div className="nq-demo">
                         <p>{t('login.demo.title', 'تجربة سريعة بحساب جاهز:')}</p>
