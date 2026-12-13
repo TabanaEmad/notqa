@@ -31,6 +31,7 @@ const ALLOW = [
     /\bname@example\.com\b/,
     /\bhttps?:\/\//,
     /\b\d+[A-Za-z]{2,}\b/, // a model number inside a product name
+    /(?:قانون|لسنة|مادة)\s*\d+/, // a legal citation: قانون 151 لسنة 2020، مادة 17
 ];
 
 // Files another agent owns right now. The guard still reports them, marked, but

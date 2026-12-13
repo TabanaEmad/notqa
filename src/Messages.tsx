@@ -3,12 +3,18 @@ import { activeLang, num, translate } from './lib/i18n';
 import { Callout, CopyButton } from './kit';
 import { Btn, Empty, Field, Kpi, Note, Panel } from './ui';
 import type { Result } from './ui';
-import { MESSAGE_TEMPLATES, birthdayDays, customersLabel, daysSince, lifetimeOf, renderMessage, waLink } from './lib/model';
+import { MESSAGE_TEMPLATES, birthdayDays, daysSince, lifetimeOf, renderMessage, waLink } from './lib/model';
 import type { Customer } from './lib/model';
 import { egp, monthKey, monthLabel } from './lib/ops';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { messagesDoc } from './lib/docs';
+import { countWord } from './i18n/counts';
+
+// The screen speaks the page's language. The Arabic below is the fallback,
+// exactly like t() on the other screens: English and Italian come from the
+// dictionary, and a missing key falls back to the Arabic sentence.
+const tr = (key: string, arabic: string, values?: Record<string, string | number>) => translate(activeLang(), key, arabic, values);
 
 type Segment = 'lapsed' | 'near' | 'birthday' | 'big' | 'all';
 
@@ -67,7 +73,7 @@ export function Messages({ store }: { store: Store }) {
     function log() {
         const outcome = store.logMessages({
             templateId,
-            label: MESSAGE_TEMPLATES.find((item) => item.id === templateId)?.label || 'رسالة',
+            label: MESSAGE_TEMPLATES.find((item) => item.id === templateId)?.label || tr('messages.one_message', 'رسالة'),
             customerIds: allowed.map((row) => row.customer.id),
             text,
         });
@@ -78,18 +84,18 @@ export function Messages({ store }: { store: Store }) {
         <>
             <ReportBar doc={messagesDoc(store)} note={translate(activeLang(), 'messages.reportbar', 'سجل الرسايل وتكلفتها، ملف أو ورقة.')} />
             <div className="nq-kpis">
-                <Kpi value={num(allowed.length)} label="عميل موافق على الرسايل" />
-                <Kpi value={num(customers.length - allowed.length)} label="مش موافق" />
-                <Kpi value={`${egp(shop.messageCostEgp)}`} label="تكلفة الرسالة (ج.م)" />
-                <Kpi value={`${egp(monthCost)}`} label={`تكلفة ${monthLabel(month)}`} />
+                <Kpi value={num(allowed.length)} label={tr('messages.kpi.allowed', 'عميل موافق على الرسايل')} />
+                <Kpi value={num(customers.length - allowed.length)} label={tr('messages.kpi.blocked', 'مش موافق')} />
+                <Kpi value={`${egp(shop.messageCostEgp)}`} label={tr('messages.kpi.cost', 'تكلفة الرسالة (ج.م)')} />
+                <Kpi value={`${egp(monthCost)}`} label={tr('messages.kpi.month_cost', `تكلفة ${monthLabel(month)}`, { month: monthLabel(month) })} />
             </div>
 
-            <Callout title="الرسالة بتتجهز هنا، ومبتخرجش لوحدها" tone="note">
-                الصفحة دي بتجهز النص وتحسب التكلفة وتسجله في سجل الرسايل. الإرسال نفسه بيمشي من واتساب بيزنس بتاعك أو من موبايلك، بعد ما تنسخ النص. مفيش رسالة بتتبعت من الصفحة دي، ومفيش رقم واتساب متوصل بيها.
+            <Callout title={tr('messages.callout_title', 'الرسالة بتتجهز هنا، ومبتخرجش لوحدها')} tone="note">
+                {tr('messages.callout_body', 'الصفحة دي بتجهز النص وتحسب التكلفة وتسجله في سجل الرسايل. الإرسال نفسه بيمشي من واتساب بيزنس بتاعك أو من موبايلك، بعد ما تنسخ النص. مفيش رسالة بتتبعت من الصفحة دي، ومفيش رقم واتساب متوصل بيها.')}
             </Callout>
 
-            <Panel title="اختار نوع الرسالة" sub="كل قالب فيه سطر إلغاء في آخره، ومتغيرات بتتملا من ملف العميل.">
-                <div className="nq-chips" role="tablist" aria-label="نوع الرسالة">
+            <Panel title={tr('messages.template.title', 'اختار نوع الرسالة')} sub={tr('messages.template.sub', 'كل قالب فيه سطر إلغاء في آخره، ومتغيرات بتتملا من ملف العميل.')}>
+                <div className="nq-chips" role="tablist" aria-label={tr('messages.template.kind_label', 'نوع الرسالة')}>
                     {MESSAGE_TEMPLATES.map((template) => (
                         <button
                             key={template.id}
@@ -99,40 +105,40 @@ export function Messages({ store }: { store: Store }) {
                             className={templateId === template.id ? 'nq-chip is-on' : 'nq-chip'}
                             onClick={() => pickTemplate(template.id)}
                         >
-                            {template.label}
+                            {tr(`templates.${template.id}.label`, template.label)}
                         </button>
                     ))}
                 </div>
-                <p className="nq-fine">{MESSAGE_TEMPLATES.find((item) => item.id === templateId)?.why}</p>
+                <p className="nq-fine">{(() => { const item = MESSAGE_TEMPLATES.find((row) => row.id === templateId); return item ? tr(`templates.${item.id}.why`, item.why) : ''; })()}</p>
                 <label className="nq-field">
-                    <span>نص الرسالة</span>
+                    <span>{tr('messages.template.text_label', 'نص الرسالة')}</span>
                     <textarea rows={5} value={text} onChange={(event) => setText(event.target.value)} />
                     <i className="nq-hint">
-                        المتغيرات: {'{{الاسم}}'} {'{{النقاط}}'} {'{{الأختام}}'} {'{{المحل}}'}. سيب سطر الإلغاء في آخر الرسالة.
+                        {tr('messages.template.vars_hint', 'المتغيرات: {{الاسم}} {{النقاط}} {{الأختام}} {{المحل}}. سيب سطر الإلغاء في آخر الرسالة.')}
                     </i>
                 </label>
             </Panel>
 
-            <Panel title="المستلمين" sub="الرسالة بتتحسب على اللي موافقين على واتساب بس.">
-                <div className="nq-chips" role="tablist" aria-label="الفئة">
+            <Panel title={tr('messages.audience.title', 'المستلمين')} sub={tr('messages.audience.sub', 'الرسالة بتتحسب على اللي موافقين على واتساب بس.')}>
+                <div className="nq-chips" role="tablist" aria-label={tr('messages.audience.filter_label', 'الفئة')}>
                     {SEGMENTS.map((item) => (
                         <button key={item.id} type="button" role="tab" aria-selected={segment === item.id} className={segment === item.id ? 'nq-chip is-on' : 'nq-chip'} onClick={() => { setSegment(item.id); setResult(null); }}>
-                            {item.label}
+                            {tr(`messages.seg.${item.id}`, item.label)}
                         </button>
                     ))}
                 </div>
-                <p className="nq-fine">{SEGMENTS.find((item) => item.id === segment)?.rule}</p>
+                <p className="nq-fine">{tr(`messages.seg.${segment}_rule`, SEGMENTS.find((item) => item.id === segment)?.rule || '')}</p>
                 <ul className="nq-list">
-                    <li><span>الفئة فيها</span><b>{customersLabel(audience.length, num)}</b></li>
-                    <li><span>منهم موافقين على الرسايل</span><b>{num(allowed.length)}</b></li>
-                    {blocked > 0 ? <li><span>مش موافقين (خارج الحساب)</span><b>{num(blocked)}</b></li> : null}
-                    <li><span>التكلفة التقديرية</span><b>{egp(cost)} ج.م</b></li>
+                    <li><span>{tr('messages.audience.size', 'الفئة فيها')}</span><b>{countWord('customers', audience.length, tr, num)}</b></li>
+                    <li><span>{tr('messages.audience.allowed', 'منهم موافقين على الرسايل')}</span><b>{num(allowed.length)}</b></li>
+                    {blocked > 0 ? <li><span>{tr('messages.audience.blocked', 'مش موافقين (خارج الحساب)')}</span><b>{num(blocked)}</b></li> : null}
+                    <li><span>{tr('messages.audience.cost', 'التكلفة التقديرية')}</span><b>{egp(cost)} {tr('labels.money.unit', 'ج.م')}</b></li>
                 </ul>
-                {allowed.length === 0 ? <p className="nq-sub">مفيش عميل موافق في الفئة دي.</p> : null}
+                {allowed.length === 0 ? <p className="nq-sub">{tr('messages.audience.empty', 'مفيش عميل موافق في الفئة دي.')}</p> : null}
             </Panel>
 
             {allowed.length > 0 ? (
-                <Panel title={`قايمة المستلمين (${num(allowed.length)})`} sub="كل واحد برقمه ولينك واتساب جاهز برسالته هو: اسمه ونقاطه وأختامه. اللينك بيفتح واتساب بالرسالة مكتوبة، وإنت بتدوس إرسال.">
+                <Panel title={tr('messages.list.title', `قايمة المستلمين (${num(allowed.length)})`, { count: num(allowed.length) })} sub={tr('messages.list.sub', 'كل واحد برقمه ولينك واتساب جاهز برسالته هو: اسمه ونقاطه وأختامه. اللينك بيفتح واتساب بالرسالة مكتوبة، وإنت بتدوس إرسال.')}>
                     <ul className="nq-pick">
                         {allowed.map((row) => {
                             const mine = renderMessage(text, row.customer, row.balance, shop);
@@ -142,12 +148,18 @@ export function Messages({ store }: { store: Store }) {
                                         <span>
                                             <b>{num(row.customer.name)}</b>
                                             <i>
-                                                {row.customer.phone} · {num(row.balance.points)} نقطة · {num(row.balance.stamps)} ختم
-                                                {row.lastDays !== null && row.lastDays > 0 ? ` · آخر زيارة من ${num(row.lastDays)} يوم` : ''}
+                                                {tr('messages.list.row', `${row.customer.phone} · ${num(row.balance.points)} نقطة · ${num(row.balance.stamps)} ختم`, {
+                                                    phone: row.customer.phone,
+                                                    points: num(row.balance.points),
+                                                    stamps: num(row.balance.stamps),
+                                                    last: row.lastDays !== null && row.lastDays > 0
+                                                        ? tr('messages.list.row_last', ` · آخر زيارة من ${num(row.lastDays)} يوم`, { days: num(row.lastDays) })
+                                                        : '',
+                                                })}
                                             </i>
                                         </span>
                                         <a className="nq-btn is-ghost is-small" href={waLink(row.customer.phone, mine)} target="_blank" rel="noreferrer">
-                                            افتح واتساب
+                                            {tr('messages.list.open_wa', 'افتح واتساب')}
                                         </a>
                                     </div>
                                 </li>
@@ -155,71 +167,78 @@ export function Messages({ store }: { store: Store }) {
                         })}
                     </ul>
                     <p className="nq-fine">
-                        اللينك ده بيفتح واتساب ويب على الكمبيوتر، أو تطبيق واتساب على الموبايل، والرسالة مكتوبة في الخانة. مفيش رسالة بتتبعت من الصفحة دي: إنت اللي بتدوس إرسال.
+                        {tr('messages.list.note1', 'اللينك ده بيفتح واتساب ويب على الكمبيوتر، أو تطبيق واتساب على الموبايل، والرسالة مكتوبة في الخانة. مفيش رسالة بتتبعت من الصفحة دي: إنت اللي بتدوس إرسال.')}
                     </p>
                     <p className="nq-fine">
-                        لو واتساب ويب مش متفتح على الجهاز، اللينك بيطلب منك تفتحه بمسح كود من الموبايل. الرسالة نفسها مش بتتحفظ على أي سيرفر.
+                        {tr('messages.list.note2', 'لو واتساب ويب مش متفتح على الجهاز، اللينك بيطلب منك تفتحه بمسح كود من الموبايل. الرسالة نفسها مش بتتحفظ على أي سيرفر.')}
                     </p>
                 </Panel>
             ) : null}
 
             {first ? (
-                <Panel title="معاينة الرسالة" sub={`زي ما هتوصل لـ${first.customer.name.split(' ')[0]} بالظبط.`}>
+                <Panel title={tr('messages.preview.title', 'معاينة الرسالة')} sub={tr('messages.preview.sub', `زي ما هتوصل لـ${first.customer.name.split(' ')[0]} بالظبط.`, { name: first.customer.name.split(' ')[0] })}>
                     <div className="nq-wa">
                         <div className="nq-wa-head">
                             <div>
                                 <p className="nq-name">{num(shop.name)}</p>
-                                <p className="nq-wa-sub">واتساب بيزنس</p>
+                                <p className="nq-wa-sub">{tr('messages.preview.business', 'واتساب بيزنس')}</p>
                             </div>
                         </div>
                         <div className="nq-bubble">{preview}</div>
                     </div>
                     <div className="nq-act nq-act-row">
-                        <CopyButton text={preview} label="انسخ الرسالة" />
-                        <Btn kind="ghost" small onClick={log}>سجّل إنها اتجهزت</Btn>
+                        <CopyButton text={preview} label={tr('messages.preview.copy', 'انسخ الرسالة')} />
+                        <Btn kind="ghost" small onClick={log}>{tr('messages.preview.log', 'سجّل إنها اتجهزت')}</Btn>
                     </div>
                     <Note result={result} />
                     <p className="nq-fine">
-                        «سجّل إنها اتجهزت» بيكتب في السجل: النوع، وعدد المستلمين، والنص، والتكلفة التقديرية. مش بيسجل إنها وصلت، لأن الصفحة مبتبعتش.
+                        {tr('messages.preview.note', '«سجّل إنها اتجهزت» بيكتب في السجل: النوع، وعدد المستلمين، والنص، والتكلفة التقديرية. مش بيسجل إنها وصلت، لأن الصفحة مبتبعتش.')}
                     </p>
                 </Panel>
             ) : null}
 
-            <Panel title="سجل الرسايل" sub="كل دفعة اتجهزت، بتاريخها وتكلفتها. ده سجل المحل، مش سجل واتساب.">
+            <Panel title={tr('messages.log.title', 'سجل الرسايل')} sub={tr('messages.log.sub', 'كل دفعة اتجهزت، بتاريخها وتكلفتها. ده سجل المحل، مش سجل واتساب.')}>
                 <ul className="nq-list">
-                    {logs.map((row) => (
+                    {logs.map((row) => {
+                        // The log keeps the kind's name as it was when the batch was
+                        // prepared. When that name is one of the templates, the page
+                        // shows it in the language the page is in.
+                        const kind = MESSAGE_TEMPLATES.find((item) => item.label === row.label);
+                        const label = kind ? tr(`templates.${kind.id}.label`, row.label) : row.label;
+                        return (
                         <li key={row.id}>
                             <span>
-                                {row.label} · {num(row.count)} رسالة
+                                {tr('messages.log.row', `${label} · ${num(row.count)} رسالة`, { label, count: num(row.count) })}
                                 <br />
                                 <i>
-                                    {monthLabel(monthKey(row.at))} · {row.by} · {egp(row.cost)} ج.م
+                                    {monthLabel(monthKey(row.at))} · {row.by} · {egp(row.cost)} {tr('labels.money.unit', 'ج.م')}
                                 </i>
                             </span>
                             <span className="nq-row-end">
                                 <b>{row.names.slice(0, 3).join(' · ')}{row.names.length > 3 ? '…' : ''}</b>
-                                <Btn kind="ghost" small onClick={() => setOpenLog(openLog === row.id ? null : row.id)}>{openLog === row.id ? 'اقفل' : 'النص'}</Btn>
+                                <Btn kind="ghost" small onClick={() => setOpenLog(openLog === row.id ? null : row.id)}>{openLog === row.id ? tr('messages.log.close', 'اقفل') : tr('messages.log.text', 'النص')}</Btn>
                             </span>
                         </li>
-                    ))}
+                        );
+                    })}
                 </ul>
-                {logs.length === 0 ? <Empty title="مفيش رسايل مسجلة لسه" sub="كل دفعة تجهزها وتنسخها بتتسجل هنا بتكلفتها." /> : null}
+                {logs.length === 0 ? <Empty title={tr('messages.log.empty_title', 'مفيش رسايل مسجلة لسه')} sub={tr('messages.log.empty_sub', 'كل دفعة تجهزها وتنسخها بتتسجل هنا بتكلفتها.')} /> : null}
                 {openLog ? <div className="nq-bubble is-preview">{logs.find((row) => row.id === openLog)?.text}</div> : null}
                 <p className="nq-fine">
-                    التكلفة تقديرية على {egp(shop.messageCostEgp)} ج.م للرسالة، وبتتغير من إعدادات المحل. الفاتورة الحقيقية بتيجي من مزود الواتساب.
+                    {tr('messages.log.note', `التكلفة تقديرية على ${egp(shop.messageCostEgp)} ج.م للرسالة، وبتتغير من إعدادات المحل. الفاتورة الحقيقية بتيجي من مزود الواتساب.`, { cost: egp(shop.messageCostEgp) })}
                 </p>
             </Panel>
 
-            <Panel title="قبل ما تبعت" sub="الحاجات اللي بتفرق بين رسالة مقبولة ورقم بيتقفل.">
+            <Panel title={tr('messages.rules.title', 'قبل ما تبعت')} sub={tr('messages.rules.sub', 'الحاجات اللي بتفرق بين رسالة مقبولة ورقم بيتقفل.')}>
                 <ul className="nq-list">
-                    <li><span>الموافقة</span><b>مطلوبة قبل أول رسالة تسويقية</b></li>
-                    <li><span>سطر الإلغاء</span><b>في آخر كل رسالة</b></li>
-                    <li><span>هوية المرسل</span><b>اسم المحل ظاهر في أول الرسالة</b></li>
-                    <li><span>الوقت</span><b>من ١٠ الصبح لـ ٨ بالليل</b></li>
-                    <li><span>التكرار</span><b>رسالة واحدة كل أسبوعين للعميل</b></li>
+                    <li><span>{tr('messages.rules.consent', 'الموافقة')}</span><b>{tr('messages.rules.consent_value', 'مطلوبة قبل أول رسالة تسويقية')}</b></li>
+                    <li><span>{tr('messages.rules.optout', 'سطر الإلغاء')}</span><b>{tr('messages.rules.optout_value', 'في آخر كل رسالة')}</b></li>
+                    <li><span>{tr('messages.rules.identity', 'هوية المرسل')}</span><b>{tr('messages.rules.identity_value', 'اسم المحل ظاهر في أول الرسالة')}</b></li>
+                    <li><span>{tr('messages.rules.time', 'الوقت')}</span><b>{tr('messages.rules.time_value', 'من ١٠ الصبح لـ ٨ بالليل')}</b></li>
+                    <li><span>{tr('messages.rules.frequency', 'التكرار')}</span><b>{tr('messages.rules.frequency_value', 'رسالة واحدة كل أسبوعين للعميل')}</b></li>
                 </ul>
                 <p className="nq-fine">
-                    قانون 151 لسنة 2020 (مادة 17) بيطلب موافقة العميل، وهوية المرسل، ومخرج واضح يلغي بيه، وسجل بالموافقات 3 سنين من آخر إرسال. البرنامج بيحفظ حالة الموافقة في ملف كل عميل، ومخرج الرسالة في آخر كل قالب.
+                    {tr('messages.rules.note', 'قانون 151 لسنة 2020 (مادة 17) بيطلب موافقة العميل، وهوية المرسل، ومخرج واضح يلغي بيه، وسجل بالموافقات 3 سنين من آخر إرسال. البرنامج بيحفظ حالة الموافقة في ملف كل عميل، ومخرج الرسالة في آخر كل قالب.')}
                 </p>
             </Panel>
         </>
