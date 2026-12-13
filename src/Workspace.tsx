@@ -19,6 +19,7 @@ import { Learn } from './Learn';
 import { NoteCatchUp, NoteStrip, Notes } from './Notes';
 import { ServerShop } from './ServerShop';
 import { Offers } from './Offers';
+import { useLang } from './lib/lang';
 import { storedSession } from './lib/supabase';
 import { Permissions } from './Permissions';
 import { Invoices } from './Invoices';
@@ -138,6 +139,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
     const isOwner = me.role === 'owner' || me.role === 'developer';
     const asDeveloper = me.role === 'developer';
     const groups = isOwner ? OWNER_GROUPS : CASHIER_GROUPS;
+    const { t } = useLang();
     const [group, setGroup] = useState(isOwner ? 'dashboard' : 'sales');
     const [sub, setSub] = useState<Record<string, string>>({});
     const [focusId, setFocusId] = useState<string | null>(null);
@@ -239,7 +241,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
                                 setCustomerFile(null);
                             }}
                         >
-                            {item.label}
+                            {t(`sub.${item.id}`, item.label)}
                         </button>
                     ))}
                 </div>

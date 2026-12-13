@@ -15,6 +15,7 @@ import type { CashBook, Front, Ops, Partners, People, Stock } from './lib/ops';
 import { recordForCode } from './lib/record';
 import { decodeSnapshot } from './lib/snapshot';
 import { CustomerPage } from './Customer';
+import { LangProvider } from './lib/lang';
 import type { Result } from './ui';
 
 type Saved = { ready?: boolean; message?: string };
@@ -366,7 +367,7 @@ export function App() {
     }
 
     return (
-        <>
+        <LangProvider shopId={session?.shopId || me?.shopId || 'local'}>
         <Splash />
         <FileCard lang="ar" dir="rtl">
             <Header
@@ -444,6 +445,6 @@ export function App() {
             <Closing />
             <ToastHost />
         </FileCard>
-        </>
+        </LangProvider>
     );
 }

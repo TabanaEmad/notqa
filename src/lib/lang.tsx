@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { dirOf, dictionaryReady, formatDay as fmtDay, formatMoney as fmtMoney, formatNumber as fmtNumber, formatTime as fmtTime, loadDictionary, plural as pluralOf, translate } from './lib/i18n';
-import type { Lang } from './lib/i18n';
+import { dirOf, dictionaryReady, formatDay as fmtDay, formatMoney as fmtMoney, formatNumber as fmtNumber, formatTime as fmtTime, loadDictionary, plural as pluralOf, translate } from './i18n';
+import type { Lang } from './i18n';
 
 // The language of the whole app: one provider, one hook, one stored choice.
 //

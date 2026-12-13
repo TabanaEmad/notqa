@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLang } from './lib/lang';
 
 // The section bar. On a phone it sits at the bottom of the screen where a thumb
 // reaches it; on a wide screen it stays under the shop name. One indicator
@@ -139,6 +140,11 @@ export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: 
     }, [active]);
 
     const activeGroup = groups.find((item) => item.id === active) || groups[0];
+    // A section's name is one dictionary key per section, so a new language is a
+    // file, not a code change. Unknown sections keep their Arabic name.
+    const nameOf = (item: { id: string; label: string }) => t(`group.${item.id}`, item.label);
+
+    const { t } = useLang();
 
     const mark = (id: string) => (
         <span className="nq-tab-icon" aria-hidden="true">
@@ -163,8 +169,8 @@ export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: 
                         onClick={() => onPick(item.id)}
                     >
                         {mark(item.id)}
-                        <span className="nq-tab-label">{item.label}</span>
-                        {item.soon ? <span className="nq-soon-dot" aria-label="قريباً" /> : null}
+                        <span className="nq-tab-label">{nameOf(item)}</span>
+                        {item.soon ? <span className="nq-soon-dot" aria-label={t('nav.soon', 'قريباً')} /> : null}
                     </button>
                 ))}
             </nav>
@@ -174,7 +180,7 @@ export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: 
             <div className="nq-navbar">
                 <button type="button" className="nq-navbar-here" onClick={() => setOpen(true)} aria-expanded={open} aria-label="الأقسام">
                     {mark(activeGroup.id)}
-                    <span className="nq-navbar-label">{activeGroup.label}</span>
+                    <span className="nq-navbar-label">{nameOf(activeGroup)}</span>
                     {activeGroup.soon ? <em className="nq-soon-tag">قريباً</em> : null}
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M6 15l6-6 6 6" />
@@ -198,7 +204,7 @@ export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: 
                                     }}
                                 >
                                     {mark(item.id)}
-                                    <span>{item.label}</span>
+                                    <span>{nameOf(item)}</span>
                                     {item.soon ? <em className="nq-soon-tag">قريباً</em> : null}
                                 </button>
                             ))}

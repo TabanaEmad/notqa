@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useLang } from './lib/lang';
+import { LANGS } from './lib/i18n';
 import { Btn, Field, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { roleLabel, shopInfo } from './lib/model';
@@ -6,6 +8,7 @@ import type { Store } from './store';
 
 export function ShopPanel({ store }: { store: Store }) {
     const { shop } = store.data;
+    const { lang, setLang, t } = useLang();
     const info = shopInfo(shop);
     const [name, setName] = useState(shop.name);
     const [area, setArea] = useState(shop.area);
@@ -89,6 +92,20 @@ export function ShopPanel({ store }: { store: Store }) {
 
     return (
         <>
+            <Panel title={t('settings.language.title', 'اللغة')} sub={t('settings.language.sub', 'لغة البرنامج في المحل ده. العربي هو الافتراضي.')}>
+                <label className="nq-field">
+                    <span>{t('settings.language.field', 'اللغة')}</span>
+                    <select value={lang} onChange={(event) => setLang(event.target.value as 'ar' | 'en' | 'it')}>
+                        {LANGS.map((item) => (
+                            <option key={item.id} value={item.id}>{item.native}</option>
+                        ))}
+                    </select>
+                </label>
+                <p className="nq-fine">
+                    {t('settings.language.note', 'الاختيار بيتخزن مع المحل، فأي جهاز يفتح المحل ده بيلاقيه بنفس اللغة. العربي زي ما هو، والإنجليزي والإيطالي من القاموس المعتمد.')}
+                </p>
+            </Panel>
+
             <Panel title="بيانات المحل" sub="الأرقام دي هي قواعد اللعبة: عليها بيتحسب كل رصيد.">
                 <Field label="اسم المحل" value={name} onChange={setName} />
                 <Field label="المنطقة" value={area} onChange={setArea} />
