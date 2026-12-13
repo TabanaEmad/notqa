@@ -7,6 +7,7 @@ import type { Account } from './lib/model';
 import { PBKDF2_ITERATIONS, hashPassword, randomSaltB64, verifyPassword } from './lib/hash';
 import { ServerNewShop, ServerSignIn } from './ServerAuth';
 import { LangSwitch } from './LangSwitch';
+import { useLang } from './lib/lang';
 import { storedSession } from './lib/supabase';
 
 // Wrong-password attempts are counted on the device, not in the form. A refresh
@@ -73,6 +74,7 @@ type Props = {
 };
 
 export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogin, storageMessage, devMode = false }: Props) {
+    const { t } = useLang();
     const [mode, setMode] = useState('login');
     // A device that already holds a server session opens on that door: someone
     // signed in to their server account should not be shown the local form first
@@ -319,7 +321,15 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
                 </Panel>
             )}
 
-            {storageMessage ? <p className="nq-fine">{storageMessage}</p> : null}
+            {/* A program message, not data: a dictionary key comes through here
+                and is translated; anything else is shown as it arrived. */}
+            {storageMessage ? (
+                <p className="nq-fine">
+                    {storageMessage.startsWith('app.')
+                        ? t(storageMessage, 'البيانات محفوظة على الجهاز ده، وبترجع لما تفتح الصفحة تاني بنفس الحساب.')
+                        : storageMessage}
+                </p>
+            ) : null}
         </>
     );
 }

@@ -2082,6 +2082,11 @@ body,
    tabs are past the inline-start edge, it moves there, or it does the right
    thing while pointing the wrong way. */
 .nq-tabswrap-more.is-start { inset-inline-end: auto; inset-inline-start: -4px; }
+/* The chevron is drawn pointing right and turned to face the hidden tabs: 180°
+   when the hidden side is the inline-start, and in a right-to-left bar the
+   inline-end is the left, so it turns there too. */
+[dir='ltr'] .nq-tabswrap-more.is-start svg { transform: rotate(180deg); }
+[dir='rtl'] .nq-tabswrap-more.is-end svg { transform: rotate(180deg); }
 [dir='rtl'] .nq-tabswrap::after { --nq-fade-dir: left; }
 [dir='ltr'] .nq-tabswrap::after { --nq-fade-dir: left; }
 

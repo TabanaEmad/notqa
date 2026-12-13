@@ -118,7 +118,7 @@ export function SalesLine({ points, title, caption }: { points: DayPoint[]; titl
 export type MethodRow = { label: string; value: number; count: number };
 
 export function MethodBars({ rows, title }: { rows: MethodRow[]; title: string }) {
-    const { t, num } = useLang();
+    const { t, money, num } = useLang();
     const reduced = useReducedMotion();
     const [drawn, setDrawn] = useState(false);
     const total = rows.reduce((sum, row) => sum + row.value, 0);
@@ -133,7 +133,7 @@ export function MethodBars({ rows, title }: { rows: MethodRow[]; title: string }
         <figure className="nq-chart">
             <figcaption>
                 <b>{title}</b>
-                <span>{total ? `${num(Math.round(total))} ج.م` : t('chart.no_sales', 'مفيش مبيعات')}</span>
+                <span>{total ? money(Math.round(total)) : t('chart.no_sales', 'مفيش مبيعات')}</span>
             </figcaption>
             <div className="nq-bars">
                 {rows.map((row) => (

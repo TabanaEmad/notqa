@@ -87,7 +87,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 detail:
                     overdueOld > 0.01
                         ? t('dash.alerts.supplier_late_old', `${aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ')} — منهم ${money(overdueOld)} فاتوا 30 يوم`, { names: aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · '), amount: money(overdueOld) })
-                        : t('dash.alerts.supplier_late_new', `${aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ')} — كلهم متأخرين أقل من 30 يوم`, { names: aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ') }),
+                        : t('dash.alerts.supplier_late_new', `${aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ')} — كلهم متأخرين أقل من ${num(30)} يوم`, { names: aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ') }),
                 group: 'money',
                 sub: 'suppliers',
                 action: t('dash.alerts.goto_suppliers', 'الموردين'),
@@ -126,7 +126,9 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
             });
         }
         return rows;
-    }, [lapsed.length, shift, store.ops.people.punches, store.ops.partners, store.ops.stock, today]);
+        // The words are part of the result, so a language change has to rebuild
+        // them: without t here the alerts kept the language they were built in.
+    }, [lapsed.length, shift, store.ops.people.punches, store.ops.partners, store.ops.stock, today, t, num, money]);
 
     const change = summary.yesterdayRevenue > 0 ? Math.round(((summary.revenue - summary.yesterdayRevenue) / summary.yesterdayRevenue) * 100) : null;
     const top = summary.top ? summary.top.amount : 0;
@@ -157,7 +159,10 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     caption={t('dash.chart.sales_caption', `${num(Math.round(week.total))} ج.م في الأسبوع`, { total: num(Math.round(week.total)) })}
                     points={week.days.map((row) => ({ day: row.day, label: dayLabel(row.day, lang), value: row.sales }))}
                 />
-                <MethodBars title={t('dash.chart.methods_title', 'الدفع النهاردة')} rows={day.methods.map((row) => ({ label: PAY_LABEL[row.method], value: row.total, count: row.count }))} />
+                <MethodBars
+                    title={t('dash.chart.methods_title', 'الدفع النهاردة')}
+                    rows={day.methods.map((row) => ({ label: t(`labels.pay.${row.method}`, PAY_LABEL[row.method]), value: row.total, count: row.count }))}
+                />
                 <StampsRing
                     title={t('dash.chart.stamps_title', 'أختام قربت من المكافأة')}
                     caption={t('dash.chart.stamps_caption', `${num(numbers.stamps)} ختم مفتوح`, { count: num(numbers.stamps) })}
@@ -223,7 +228,12 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                         .filter((row) => row.total > 0)
                         .map((row) => (
                             <li key={row.method}>
-                                <span>{t('dash.today.method_row', `${PAY_LABEL[row.method]} (${num(row.count)} فاتورة)`, { method: PAY_LABEL[row.method], count: num(row.count) })}</span>
+                                <span>
+                                    {t('dash.today.method_row', `${t(`labels.pay.${row.method}`, PAY_LABEL[row.method])} (${num(row.count)} فاتورة)`, {
+                                        method: t(`labels.pay.${row.method}`, PAY_LABEL[row.method]),
+                                        count: num(row.count),
+                                    })}
+                                </span>
                                 <b>{money(row.total)}</b>
                             </li>
                         ))}

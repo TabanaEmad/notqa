@@ -245,7 +245,7 @@ export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: 
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                             {/* The chevron points at the tabs that are out of sight: at the inline-end
                             edge in a right-to-left bar that is the left side. */}
-                        <path d={edge === 'end' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} />
+                        <path d="M9 6l6 6-6 6" />
                         </svg>
                     </button>
                 ) : null}

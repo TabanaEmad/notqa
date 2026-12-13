@@ -143,7 +143,7 @@ export function App() {
     const rawMessage = [(coreSaved as unknown as Saved | undefined)?.message, (accountsSaved as unknown as Saved | undefined)?.message].find((message) => Boolean(message));
     const storeSaved = storeStatus === 'saved';
     const storageMessage = storeSaved
-        ? 'البيانات محفوظة على الجهاز ده، وبترجع لما تفتح الصفحة تاني بنفس الحساب.'
+        ? 'app.storage_saved'
         : rawMessage && /[\u0600-\u06FF]/.test(rawMessage)
           ? rawMessage
           : undefined;

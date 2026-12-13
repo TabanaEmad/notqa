@@ -1,3 +1,4 @@
+import { useLang } from './lib/lang';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import './kit.css';
 import { Logo } from './Logo';
@@ -76,7 +77,13 @@ export function Callout({ title, tone = 'note', children }: { title?: string; to
 // page wants to explain lives inside the page, above it.
 export function Closing({ children }: { children?: React.ReactNode }) {
     void children;
-    return <footer className="kit-closing">نقطة © ٢٠٢٦</footer>;
+    // The footer is part of the page's words, not a fixed stamp: it follows the
+    // chosen language, year included.
+    const { t, num, brand } = useLang();
+    // A year is not a quantity: it gets the language's digits but never a
+    // thousands separator («٢٬٠٢٦» reads as a wrong number).
+    const year = num(2026, { useGrouping: false });
+    return <footer className="kit-closing">{t('app.copyright', `${brand} © ${year}`, { brand, year })}</footer>;
 }
 
 async function copyText(text: string): Promise<boolean> {
