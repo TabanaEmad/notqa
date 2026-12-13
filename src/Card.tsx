@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { CopyButton } from './kit';
 import { Avatar, Stamp } from './ui';
+import { formatMoney, formatNumber } from './lib/i18n';
 import { daysSince, formatDay, pointsLabel, renderMessage, shopInfo, stampsLabel } from './lib/model';
 import { encodeQr, qrPath } from './lib/qr';
 import { encodeSnapshot, followLink, snapshotFor } from './lib/snapshot';
@@ -100,6 +101,11 @@ export function CustomerCard({ store, customer }: { store: Store; customer: Cust
     const worth = Math.floor(balance.points * shop.pointValueEgp);
     const left = Math.max(0, shop.stampsForFree - balance.stamps);
     const link = cardFollowLink(store, customer);
+    // The card is Arabic whatever language the shop picked, so every number on it
+    // is written with the Arabic numerals too: a card that says «13 نوفمبر» next
+    // to «٥٨١ نقطة» reads like two different cards.
+    const cardNum = (value: number) => formatNumber('ar', value);
+    const cardDay = (at: number) => formatDay(at).replace(/\d+/g, (digits) => cardNum(Number(digits)));
 
     return (
         <div className="nq-card">
@@ -108,15 +114,15 @@ export function CustomerCard({ store, customer }: { store: Store; customer: Cust
                 <div>
                     <p className="nq-name">{customer.name}</p>
                     <p className="nq-sub">
-                        عضو من {formatDay(customer.createdAt)} · {customer.consent ? 'موافق على رسايل واتساب' : 'مش موافق على رسايل واتساب'}
+                        عضو من {cardDay(customer.createdAt)} · {customer.consent ? 'موافق على رسايل واتساب' : 'مش موافق على رسايل واتساب'}
                     </p>
                 </div>
             </div>
 
             <div className="nq-points">
-                <p className="nq-points-num">{balance.points}</p>
+                <p className="nq-points-num">{cardNum(balance.points)}</p>
                 <p className="nq-points-label">نقطة</p>
-                <p className="nq-points-sub">تساوي خصم {worth} ج.م على أي فاتورة</p>
+                <p className="nq-points-sub">تساوي خصم {formatMoney('ar', worth)} على أي فاتورة</p>
             </div>
 
             <div className="nq-block">
@@ -125,9 +131,9 @@ export function CustomerCard({ store, customer }: { store: Store; customer: Cust
                     {Array.from({ length: shop.stampsForFree }, (_, i) => <Stamp key={i} on={i < balance.stamps} />)}
                 </div>
                 <p className="nq-sub">
-                    {left === 0 ? 'كمّل الأختام: عنده مكافأة جاهزة.' : `فاضل ${stampsLabel(left)} وتاخد ${store.data.rewards.find((r) => r.costStamps > 0)?.name || 'مكافأة'}.`}
+                    {left === 0 ? 'كمّل الأختام: عنده مكافأة جاهزة.' : `فاضل ${stampsLabel(left, cardNum)} وتاخد ${store.data.rewards.find((r) => r.costStamps > 0)?.name || 'مكافأة'}.`}
                 </p>
-                <p className="nq-sub">{pointsLabel(balance.points)} و{stampsLabel(balance.stamps)}.</p>
+                <p className="nq-sub">{pointsLabel(balance.points, cardNum)} و{stampsLabel(balance.stamps, cardNum)}.</p>
             </div>
 
             <div className="nq-codebox">
