@@ -139,6 +139,33 @@ function fitBlock(
     return { size: min, lines, height: lines.length * min * ratio };
 }
 
+// Long titles on a tall poster have room to breathe, but breaking "باور بانك
+// 10000" into "باور بانك" and "10000" leaves the model number stranded. So on a
+// tall picture the headline first tries to hold one line, shrinking only as far
+// as 55% of the size that would otherwise be used; if it still will not hold,
+// the normal fit wins and the widow rule takes care of the last line.
+function fitHeadline(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    maxWidth: number,
+    maxHeight: number,
+    start: number,
+    min: number,
+    ratio: number,
+    weight: number,
+    keepTogether: boolean,
+): Block {
+    const fit = fitBlock(ctx, text, maxWidth, maxHeight, start, min, ratio, weight);
+    if (!keepTogether || fit.lines.length <= 1) return fit;
+    const floor = Math.max(min, Math.round(fit.size * 0.55));
+    for (let size = fit.size; size >= floor; size -= 2) {
+        setFont(ctx, weight, size);
+        const lines = wrap(ctx, text.trim(), maxWidth);
+        if (lines.length === 1) return { size, lines, height: size * ratio };
+    }
+    return fit;
+}
+
 // One block of text. Arabic is drawn right-to-left and centred on cx, so a mixed
 // line keeps its numbers in the right order.
 function drawBlock(
@@ -229,10 +256,12 @@ export async function paintPoster(canvas: HTMLCanvasElement, input: PosterInput)
         const priceH = priceBlock ? priceBlock.height + 26 : 0;
         const bodyBlock = body ? fitBlock(ctx, body, width * 0.92, (areaBottom - areaTop) * 0.24, tall ? 64 : 52, 26, 1.6, 500) : null;
         const bodyH = bodyBlock ? bodyBlock.height + 30 : 0;
-        const head = fitBlock(ctx, headline, width, areaBottom - areaTop - priceH - bodyH, tall ? 230 : 150, 44, 1.3, 800);
+        const head = fitHeadline(ctx, headline, width, areaBottom - areaTop - priceH - bodyH, tall ? 230 : 150, 44, 1.3, 800, tall);
 
         const total = head.height + priceH + bodyH;
-        let y = areaTop + Math.max(0, (areaBottom - areaTop - total) / 2);
+        // On a tall picture the block sits a little below the middle: a title
+        // card that hugs the top leaves the foot of the frame empty.
+        let y = areaTop + Math.max(0, (areaBottom - areaTop - total) * (tall ? 0.62 : 0.5));
         drawBlock(ctx, head, cx, y, 1.3, 800, INK);
         y += head.height;
         if (priceBlock) {
@@ -242,11 +271,25 @@ export async function paintPoster(canvas: HTMLCanvasElement, input: PosterInput)
         }
         if (bodyBlock) drawBlock(ctx, bodyBlock, cx, y + 8, 1.6, 500, INK_2);
 
-        rule(ctx, left, right, footerTop, HAIR, 2);
         const shopBlock = fitBlock(ctx, shop, width, 60, 44, 26, 1.3, 700);
-        drawBlock(ctx, shopBlock, cx, footerTop + 24, 1.3, 700, INK);
         const contactBlock = fitBlock(ctx, contact, width, 54, 36, 22, 1.4, 500);
-        drawBlock(ctx, contactBlock, cx, footerTop + 24 + shopBlock.height + 6, 1.4, 500, INK_2);
+        if (tall) {
+            // A tall frame needs a base or the whole thing reads top-heavy, so
+            // the foot becomes a solid band inside the safe area, with the shop
+            // name and the number to call on it.
+            ctx.fillStyle = INK;
+            ctx.fillRect(0, footerTop, w, h - footerTop);
+            // The name sits at the top of the band, inside the safe area: the
+            // rest of the band is under the platform's own controls, and words
+            // there would be covered by them.
+            const footTop = footerTop + 26;
+            drawBlock(ctx, shopBlock, cx, footTop, 1.3, 700, WHITE);
+            drawBlock(ctx, contactBlock, cx, footTop + shopBlock.height + 12, 1.4, 500, SAND);
+        } else {
+            rule(ctx, left, right, footerTop, HAIR, 2);
+            drawBlock(ctx, shopBlock, cx, footerTop + 24, 1.3, 700, INK);
+            drawBlock(ctx, contactBlock, cx, footerTop + 24 + shopBlock.height + 6, 1.4, 500, INK_2);
+        }
     } else if (variant === 1) {
         // The green band: a solid top strip and a solid foot, words in between.
         ctx.fillStyle = SAND;
@@ -263,7 +306,7 @@ export async function paintPoster(canvas: HTMLCanvasElement, input: PosterInput)
         const priceH = priceBlock ? priceBlock.height + 20 : 0;
         const bodyBlock = body ? fitBlock(ctx, body, width, (areaBottom - areaTop) * 0.2, tall ? 62 : 50, 26, 1.6, 500) : null;
         const bodyH = bodyBlock ? bodyBlock.height + 24 : 0;
-        const head = fitBlock(ctx, headline, width, areaBottom - areaTop - priceH - bodyH, tall ? 200 : 120, 40, 1.34, 700);
+        const head = fitHeadline(ctx, headline, width, areaBottom - areaTop - priceH - bodyH, tall ? 200 : 120, 40, 1.34, 700, tall);
 
         let y = areaTop;
         drawBlock(ctx, head, right, y, 1.34, 700, INK, 'right');
@@ -299,7 +342,7 @@ export async function paintPoster(canvas: HTMLCanvasElement, input: PosterInput)
         const priceH = priceBlock ? priceBlock.height + 24 : 0;
         const bodyBlock = body ? fitBlock(ctx, body, width, (areaBottom - areaTop) * 0.18, tall ? 62 : 50, 26, 1.6, 500) : null;
         const bodyH = bodyBlock ? bodyBlock.height + 20 : 0;
-        const head = fitBlock(ctx, headline, width, areaBottom - areaTop - priceH - bodyH, tall ? 240 : 165, 46, 1.26, 900);
+        const head = fitHeadline(ctx, headline, width, areaBottom - areaTop - priceH - bodyH, tall ? 240 : 165, 46, 1.26, 900, tall);
 
         let y = areaTop;
         drawBlock(ctx, head, right, y, 1.26, 900, INK, 'right');
@@ -332,7 +375,7 @@ export async function paintPoster(canvas: HTMLCanvasElement, input: PosterInput)
         const priceH = priceBlock ? priceBlock.height + 26 : 0;
         const bodyBlock = body ? fitBlock(ctx, body, width, (areaBottom - areaTop) * 0.2, tall ? 64 : 52, 26, 1.6, 500) : null;
         const bodyH = bodyBlock ? bodyBlock.height + 22 : 0;
-        const head = fitBlock(ctx, headline, width, areaBottom - areaTop - priceH - bodyH, tall ? 220 : 140, 44, 1.32, 800);
+        const head = fitHeadline(ctx, headline, width, areaBottom - areaTop - priceH - bodyH, tall ? 220 : 140, 44, 1.32, 800, tall);
 
         const total = head.height + priceH + bodyH;
         let y = areaTop + Math.max(0, (areaBottom - areaTop - total) / 2);
