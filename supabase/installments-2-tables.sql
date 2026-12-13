@@ -260,6 +260,11 @@ begin
 
     select coalesce(sum(amount), 0) into v_paid from public.installment_payments where part_id = p_part;
     v_left := round((v_part.amount - v_paid) * 100) / 100;
+    -- A part that is already settled says so; «the amount is bigger than what is
+    -- left» is only true when something is actually left.
+    if v_left <= 0.005 then
+        raise exception 'القسط ده خلص خلاص.' using errcode = '22023';
+    end if;
     if round(p_amount * 100) > round(v_left * 100) then
         raise exception 'المبلغ أكبر من المتبقي على القسط (%)', v_left using errcode = '22023';
     end if;

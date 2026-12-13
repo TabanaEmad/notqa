@@ -10,6 +10,7 @@
 import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
+import { dayText, standingOf } from './installments';
 import type { InstallmentPart, InstallmentPayment, InstallmentPlan, ShopPost } from './installments';
 
 type ErrorBody = { message?: string; error?: string; hint?: string; details?: string };
@@ -212,7 +213,9 @@ export async function payInstallment(session: ServerSession, input: NewPayment):
             headers: headers(session),
             body: JSON.stringify({
                 p_part: input.partId,
-                p_amount: input.amount,
+                // The money box reads an instalment as money coming in, so the
+                // amount is always positive here, whatever the form handed over.
+                p_amount: Math.abs(input.amount),
                 p_method: input.method,
                 p_note: input.note || null,
                 p_id: input.id,
@@ -298,6 +301,43 @@ export async function flushPayments(session: ServerSession): Promise<{ sent: num
     return { sent, left: left.length, lastError };
 }
 
+// ---------- the whole shop at a glance ----------
+
+export type ShopTotals = {
+    openPlans: number;
+    customersInArrears: number;
+    outstanding: number;
+    late: number;
+    dueThisMonth: number;
+    collectedThisMonth: number;
+};
+
+// Everything a header or a KPI row needs, worked out from the three lists the
+// screen already holds: no extra request, and no number the server did not send.
+export function shopTotals(read: PlansRead, today: string): ShopTotals {
+    const month = today.slice(0, 7);
+    const totals: ShopTotals = { openPlans: 0, customersInArrears: 0, outstanding: 0, late: 0, dueThisMonth: 0, collectedThisMonth: 0 };
+    const lateCustomers = new Set<string>();
+    for (const plan of read.plans) {
+        const mine = read.parts.filter((part) => part.planId === plan.id);
+        const paid = read.payments.filter((payment) => payment.planId === plan.id);
+        const standing = standingOf(plan, mine, paid, today);
+        if (standing.remaining > 0 && plan.status !== 'cancelled') {
+            totals.openPlans += 1;
+            totals.outstanding += standing.remaining;
+        }
+        totals.late += standing.late;
+        totals.dueThisMonth += standing.dueThisMonth;
+        if (standing.lateParts > 0) lateCustomers.add(plan.customerId);
+        totals.collectedThisMonth += paid.filter((payment) => dayText(payment.at).slice(0, 7) === month).reduce((sum, payment) => sum + payment.amount, 0);
+    }
+    totals.customersInArrears = lateCustomers.size;
+    for (const key of Object.keys(totals) as (keyof ShopTotals)[]) {
+        if (key !== 'openPlans' && key !== 'customersInArrears') totals[key] = Math.round(totals[key] * 100) / 100;
+    }
+    return totals;
+}
+
 // ---------- posts ----------
 
 type PostRow = {
@@ -362,6 +402,23 @@ export async function createPost(session: ServerSession, input: { shopId: string
         const rows = (await response.json()) as PostRow[];
         if (!rows[0]) return { ok: false, error: say('inst.err.post_missing', 'المنشور مش موجود، أو مش من صلاحيتك.') };
         return { ok: true, id: rows[0].id };
+    } catch {
+        return { ok: false, error: NO_NET() };
+    }
+}
+
+// Removing a post the owner does not want at all. The soft state above keeps the
+// row and its history; this is for a draft that should never have existed.
+export async function deletePost(session: ServerSession, postId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/shop_posts?id=eq.${postId}`, {
+            method: 'DELETE',
+            headers: { ...headers(session), Prefer: 'return=representation' },
+        });
+        if (!response.ok) return { ok: false, error: await readError(response) };
+        const rows = (await response.json()) as PostRow[];
+        if (rows.length === 0) return { ok: false, error: say('inst.err.post_missing', 'المنشور مش موجود، أو مش من صلاحيتك.') };
+        return { ok: true };
     } catch {
         return { ok: false, error: NO_NET() };
     }
