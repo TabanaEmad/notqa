@@ -76,7 +76,7 @@ export function Callout({ title, tone = 'note', children }: { title?: string; to
 // page wants to explain lives inside the page, above it.
 export function Closing({ children }: { children?: React.ReactNode }) {
     void children;
-    return <footer className="kit-closing">copyright@noqta</footer>;
+    return <footer className="kit-closing">نقطة © ٢٠٢٦</footer>;
 }
 
 async function copyText(text: string): Promise<boolean> {
