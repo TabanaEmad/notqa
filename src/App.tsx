@@ -91,6 +91,42 @@ function AppHeader({ me, core, loggedIn }: { me: Account | null; core: ShopData 
     );
 }
 
+
+// Three small pieces that say the app's own state. They read the language
+// themselves so the words follow the switch like everything else.
+function PreviewNotice() {
+    const { t } = useLang();
+    return (
+        <Callout title={t('app.preview.title', 'وضع معاينة: مفيش حفظ على الجهاز')} tone="warning">
+            {t('app.preview.body', 'كل حاجة في الصفحة شغالة، بس التغييرات مش بتتحفظ على الجهاز في الفتحة دي، وهتضيع لما تقفلها. افتح اللينك من حسابك عشان البيانات تتسجل.')}
+        </Callout>
+    );
+}
+
+function LoadingPanel() {
+    const { t } = useLang();
+    return (
+        <Panel title={t('app.loading.title', 'بجهّز الصفحة')}>
+            <Skeleton rows={4} />
+        </Panel>
+    );
+}
+
+function MissingShopPanel({ onBack, onWipe }: { onBack: () => void; onWipe: () => void }) {
+    const { t } = useLang();
+    return (
+        <Panel
+            title={t('app.missing_data.title', 'بيانات المحل مش موجودة')}
+            sub={t('app.missing_data.sub', 'الحساب موجود على الجهاز ده، بس بيانات المحل مش موجودة. ده بيحصل لو اتمسحت بيانات المتصفح.')}
+        >
+            <div className="nq-act">
+                <Btn onClick={onBack}>{t('app.missing_data.back', 'رجوع لشاشة الدخول')}</Btn>
+                <Btn kind="ghost" onClick={onWipe}>{t('app.missing_data.wipe', 'امسح الحساب وابدأ من الأول')}</Btn>
+            </div>
+        </Panel>
+    );
+}
+
 export function App() {
     const [accounts, setAccounts, accountsSaved] = useLocalState<Account[]>(KEY.accounts, []);
     const [session, setSession, sessionSaved] = useLocalState<Session>(KEY.session, null);
@@ -422,16 +458,10 @@ export function App() {
             <ScreenBoundary>
             <AppHeader me={me} core={core} loggedIn={loggedIn} />
 
-            {previewNotice ? (
-                <Callout title="وضع معاينة: مفيش حفظ على الجهاز" tone="warning">
-                    كل حاجة في الصفحة شغالة، بس التغييرات مش بتتحفظ على الجهاز في الفتحة دي، وهتضيع لما تقفلها. افتح اللينك من حسابك عشان البيانات تتسجل.
-                </Callout>
-            ) : null}
+            {previewNotice ? <PreviewNotice /> : null}
 
             {!shellReady ? (
-                <Panel title="بجهّز الصفحة">
-                    <Skeleton rows={4} />
-                </Panel>
+                <LoadingPanel />
             ) : !me ? (
                 <Login
                     accounts={accounts}
@@ -458,12 +488,7 @@ export function App() {
                     onLogout={() => setSession(null)}
                 />
             ) : !core || !ops ? (
-                <Panel title="بيانات المحل مش موجودة" sub="الحساب موجود على الجهاز ده، بس بيانات المحل مش موجودة. ده بيحصل لو اتمسحت بيانات المتصفح.">
-                    <div className="nq-act">
-                        <Btn onClick={() => setSession(null)}>رجوع لشاشة الدخول</Btn>
-                        <Btn kind="ghost" onClick={handleDeleteShop}>امسح الحساب وابدأ من الأول</Btn>
-                    </div>
-                </Panel>
+                <MissingShopPanel onBack={() => setSession(null)} onWipe={handleDeleteShop} />
             ) : (
                 <Workspace
                     me={me}
