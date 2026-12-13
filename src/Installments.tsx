@@ -41,6 +41,25 @@ const dayLabel = (day: string) => new Intl.DateTimeFormat(LOCALE[activeLang()] |
 // القراءة من السيرفر: الجلسة والمحل المربوط بيتقروا من الجهاز، والشاشة بتجيب
 // العقود والأقساط والدفعات بنفسها وبتعيد الجلب بعد أي عملية. لو مفيش جلسة سيرفر
 // (محل على الجهاز لوحده) بترجع فاضية وبتقول إن الأقساط على السيرفر.
+async function createPlanOnServer(session: NonNullable<ReturnType<typeof storedSession>>, shopId: string, store: Store, plan: InstallmentPlan): Promise<Result> {
+    // The customer goes up whole, not just the device's id: the server finds
+    // their row or makes it, so somebody new can still open a plan.
+    const local = store.data.customers.find((row) => row.id === plan.customerId);
+    const out = await createInstallment(session, {
+        id: newId(),
+        shopId,
+        customer: local ? { id: local.id, name: local.name, phone: local.phone, code: local.code } : undefined,
+        customerId: plan.customerId,
+        total: plan.total,
+        downPayment: plan.downPayment,
+        parts: plan.parts,
+        startsOn: plan.startsOn,
+        everyMonths: plan.everyMonths,
+    });
+    if ('error' in out) return { ok: false, text: arabicError(out.error) };
+    return { ok: true, text: sw('inst.new.saved', 'العقد اتفتح، والأقساط اتكتبت.') };
+}
+
 const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `id-${Date.now()}-${Math.round(Math.random() * 1e6)}`);
 
 function useInstallmentsLive() {
@@ -138,19 +157,9 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
         onCreate ||
         (source.session && source.shopId
             ? async (plan) => {
-                  const out = await createInstallment(source.session as NonNullable<typeof source.session>, {
-                      id: newId(),
-                      shopId: source.shopId as string,
-                      customerId: plan.customerId,
-                      total: plan.total,
-                      downPayment: plan.downPayment,
-                      parts: plan.parts,
-                      startsOn: plan.startsOn,
-                      everyMonths: plan.everyMonths,
-                  });
-                  if ('error' in out) return { ok: false, text: arabicError(out.error) };
-                  await source.reload();
-                  return { ok: true, text: sw('inst.new.saved', 'العقد اتفتح، والأقساط اتكتبت.') };
+                  const out = await createPlanOnServer(source.session as NonNullable<typeof source.session>, source.shopId as string, store, plan);
+                  if (out.ok) await source.reload();
+                  return out;
               }
             : undefined);
     const [query, setQuery] = useState('');
@@ -735,6 +744,8 @@ export function PlanForm({
     const [everyMonths, setEveryMonths] = useState(1);
     const [result, setResult] = useState<Result | null>(null);
     const [busy, setBusy] = useState(false);
+    const own = useInstallmentsLive();
+    const write: InstallmentsProps['onCreate'] = onCreate || (own.session && own.shopId ? (plan) => createPlanOnServer(own.session as NonNullable<typeof own.session>, own.shopId as string, store, plan) : undefined);
 
     const customerRow = customer && customer.id === picked ? customer : store.data.customers.find((row) => row.id === picked) || null;
     const matches = useMemo(() => {
@@ -782,12 +793,12 @@ export function PlanForm({
             setResult({ ok: false, text: sw('inst.new.err_day', `اكتب تاريخ أول قسط بالشكل ${dayShape()}.`) });
             return;
         }
-        if (!onCreate) {
+        if (!write) {
             setResult({ ok: false, text: sw('inst.new.not_wired', 'الحفظ على السيرفر لسه مش موصول من الشاشة دي، فالعقد مش هيتكتب.') });
             return;
         }
         setBusy(true);
-        const out = await onCreate({ ...draft, id: '', createdAt: Date.now() });
+        const out = await write({ ...draft, id: '', createdAt: Date.now() });
         setBusy(false);
         setResult(out);
         if (out.ok) {
