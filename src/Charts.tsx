@@ -181,7 +181,7 @@ export function StampsRing({ value, target, title, caption }: { value: number; t
                 <b>{title}</b>
                 {caption ? <span>{caption}</span> : null}
             </figcaption>
-            <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${title}: ${filled} من ${safeTarget}`}>
+            <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${title}: ${t('chart.ring_aria', `${num(filled)} من ${num(safeTarget)}`, { filled: num(filled), total: num(safeTarget) })}`}>
                 <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#eae9ea" strokeWidth={stroke} />
                 <circle
                     cx={size / 2}

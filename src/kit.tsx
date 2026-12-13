@@ -112,6 +112,7 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 export function CopyButton({ text, label }: { text: string; label: string }) {
+    const { t } = useLang();
     const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle');
     const timer = useRef<number | null>(null);
 
@@ -126,8 +127,8 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
     }, [text]);
 
     return <span className="kit-copy">
-        <button type="button" className="kit-button" onClick={onClick}>{state === 'done' ? 'اتنسخ' : state === 'failed' ? 'انسخ بإيدك' : label}</button>
-        {state === 'failed' ? <span className="kit-copy-note">المتصفح رفض النسخ التلقائي، اختار النص وانسخه.</span> : null}
+        <button type="button" className="kit-button" onClick={onClick}>{state === 'done' ? t('kit.copied', 'اتنسخ') : state === 'failed' ? t('kit.copy_manual', 'انسخ بإيدك') : label}</button>
+        {state === 'failed' ? <span className="kit-copy-note">{t('kit.copy_failed', 'المتصفح رفض النسخ التلقائي، اختار النص وانسخه.')}</span> : null}
     </span>;
 }
 
@@ -150,6 +151,7 @@ function readStored<T>(key: string, initial: T): T {
  * showing the shop that was open a moment ago.
  */
 export function useLocalState<T>(key: string, initial: T): [T, (value: T) => void, StoreState] {
+    const { t } = useLang();
     const [slot, setSlot] = useState<{ key: string; value: T }>(() => ({ key, value: readStored<T>(key, initial) }));
     const [state, setState] = useState<StoreState>({ ready: true, status: 'saved' });
 
@@ -165,9 +167,9 @@ export function useLocalState<T>(key: string, initial: T): [T, (value: T) => voi
             window.localStorage.setItem(key, JSON.stringify(next));
             setState({ ready: true, status: 'saved' });
         } catch {
-            setState({ ready: true, status: 'failed', message: 'المتصفح مش بيسمح بالحفظ على الجهاز في الفتحة دي.' });
+            setState({ ready: true, status: 'failed', message: t('kit.store_blocked', 'المتصفح مش بيسمح بالحفظ على الجهاز في الفتحة دي.') });
         }
-    }, [key]);
+    }, [key, t]);
 
     return [value, set, state];
 }

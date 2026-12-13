@@ -128,6 +128,9 @@ function MissingShopPanel({ onBack, onWipe }: { onBack: () => void; onWipe: () =
 }
 
 export function App() {
+    // App sits above the provider, but its own messages are the app's words, so
+    // it reads the language the same way the screens do.
+    const { t } = useLang();
     const [accounts, setAccounts, accountsSaved] = useLocalState<Account[]>(KEY.accounts, []);
     const [session, setSession, sessionSaved] = useLocalState<Session>(KEY.session, null);
     const [branches, setBranches] = useLocalState<Branch[]>(KEY.branches, []);
@@ -335,7 +338,7 @@ export function App() {
             window.localStorage.setItem(OPS_KEY.stock(branchId), JSON.stringify(ops.stock));
             window.localStorage.setItem(OPS_KEY.front(branchId), JSON.stringify(ops.front));
         } catch {
-            return { ok: false, text: 'المتصفح رفض يحفظ بيانات الفرع على الجهاز.' };
+            return { ok: false, text: t('app.error.branch_save', 'المتصفح رفض يحفظ بيانات الفرع على الجهاز.') };
         }
 
         const branch: Branch = {
@@ -349,12 +352,12 @@ export function App() {
         };
         setBranches([...branches, branch]);
         setAccounts([...accounts, ownerAccount, ...(cashierAccount ? [cashierAccount] : [])]);
-        return { ok: true, text: `الفرع اتعمل. سلّم كلمة السر لصاحب المحل، وهو هيغيّرها أول دخول.`, ownerPassword: ownerPass, cashierPassword: cashierAccount ? cashierPass : undefined };
+        return { ok: true, text: t('app.ok.branch', 'الفرع اتعمل. سلّم كلمة السر لصاحب المحل، وهو هيغيّرها أول دخول.'), ownerPassword: ownerPass, cashierPassword: cashierAccount ? cashierPass : undefined };
     }
 
     async function handleResetPassword(accountId: string) {
         const account = accounts.find((item) => item.id === accountId);
-        if (!account) return { ok: false, text: 'الحساب مش موجود على الجهاز ده.' };
+        if (!account) return { ok: false, text: t('app.error.account_missing', 'الحساب مش موجود على الجهاز ده.') };
         const password = tempPassword();
         const cred = await makeCredential(password);
         setAccounts(accounts.map((item) => (item.id === accountId ? { ...item, ...cred, mustChange: true } : item)));
@@ -374,7 +377,7 @@ export function App() {
     // The first person on a device can take the developer seat by choosing its
     // password. It is a one-time setup on that device, and the screen says so.
     async function handleCreateDeveloper(input: { name: string; phone: string; password: string }) {
-        if (accounts.some((item) => item.role === 'developer')) return { ok: false, text: 'فيه حساب مبرمج على الجهاز ده بالفعل.' };
+        if (accounts.some((item) => item.role === 'developer')) return { ok: false, text: t('app.error.developer_exists', 'فيه حساب مبرمج على الجهاز ده بالفعل.') };
         const cred = await makeCredential(input.password);
         const account: Account = {
             id: id('acc'),
@@ -388,7 +391,7 @@ export function App() {
         };
         setAccounts([...accounts, account]);
         setSession({ accountId: account.id, shopId: '', at: Date.now() });
-        return { ok: true, text: 'تم. إنت دلوقتي مبرمج المشروع على الجهاز ده.' };
+        return { ok: true, text: t('app.ok.developer', 'تم. إنت دلوقتي مبرمج المشروع على الجهاز ده.') };
     }
 
     function handleCreateShop(input: { shopName: string; area: string; ownerName: string; phone: string; password: string; salt: string; iter: number; hash: string }): Result {
@@ -406,7 +409,7 @@ export function App() {
         };
         setAccounts([...accounts, account]);
         setSession({ accountId: account.id, shopId: newShopId, at: Date.now(), create: { shopName: input.shopName, area: input.area } });
-        return { ok: true, text: 'تم. المحل اتعمل وإنت جوّاه دلوقتي.' };
+        return { ok: true, text: t('app.ok.shop', 'تم. المحل اتعمل وإنت جوّاه دلوقتي.') };
     }
 
     function handleDeleteShop() {
