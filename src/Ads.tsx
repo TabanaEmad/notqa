@@ -334,7 +334,9 @@ export function Ads({ store }: { store: Store }) {
                                 <p className="nq-adcard-engage">{words['ads.engage']}</p>
                                 <p className="nq-adcard-cap">{caption.split('\n')[0]}</p>
                             </div>
-                            <p className="nq-adcard-size">{fillWords(words['ads.size'], { w: CANVASES.feed.w, h: CANVASES.feed.h })}</p>
+                            <p className="nq-adcard-size">
+                                <bdi dir="ltr">{fillWords(words['ads.size'], { w: CANVASES.feed.w, h: CANVASES.feed.h })}</bdi>
+                            </p>
                         </article>
 
                         <article className="nq-adcard">
@@ -365,9 +367,9 @@ export function Ads({ store }: { store: Store }) {
                                 <i className="nq-adstory-note">{words['ads.safe']}</i>
                             </div>
                             <p className="nq-adcard-size">
-                                {words['ads.form.feed']} {fillWords(words['ads.size'], { w: CANVASES.feed.w, h: CANVASES.feed.h })}
+                                {words['ads.form.feed']} <bdi dir="ltr">{fillWords(words['ads.size'], { w: CANVASES.feed.w, h: CANVASES.feed.h })}</bdi>
                                 {' · '}
-                                {words['ads.form.story']} {fillWords(words['ads.size'], { w: CANVASES.story.w, h: CANVASES.story.h })}
+                                {words['ads.form.story']} <bdi dir="ltr">{fillWords(words['ads.size'], { w: CANVASES.story.w, h: CANVASES.story.h })}</bdi>
                             </p>
                         </article>
 
@@ -394,7 +396,9 @@ export function Ads({ store }: { store: Store }) {
                                     <span>{caption.split('\n')[0]}</span>
                                 </div>
                             </div>
-                            <p className="nq-adcard-size">{fillWords(words['ads.size'], { w: CANVASES.tiktok.w, h: CANVASES.tiktok.h })}</p>
+                            <p className="nq-adcard-size">
+                                <bdi dir="ltr">{fillWords(words['ads.size'], { w: CANVASES.tiktok.w, h: CANVASES.tiktok.h })}</bdi>
+                            </p>
                         </article>
                     </div>
                 )}
