@@ -242,11 +242,8 @@ declare
     v_cash uuid;
     v_left numeric;
 begin
-    -- A retry with the same id returns the same payment and writes nothing twice.
-    if exists (select 1 from public.installment_payments where id = p_id) then
-        return p_id;
-    end if;
-
+    -- The part comes first, because the shop is what decides everything else: who
+    -- may take the money, and whether this id was already used in this shop.
     select * into v_part from public.installment_parts where id = p_part for update;
     if v_part.id is null then
         raise exception 'القسط مش موجود.' using errcode = '22023';
@@ -254,6 +251,14 @@ begin
     if not public.is_shop_member(v_part.shop_id) then
         raise exception 'المحل ده مش بتاعك.' using errcode = '42501';
     end if;
+
+    -- A retry with the same id, inside the same shop, returns the same payment and
+    -- writes nothing twice. The shop is part of the lookup, so an id that belongs
+    -- to another shop can never be answered from here.
+    if exists (select 1 from public.installment_payments where id = p_id and shop_id = v_part.shop_id) then
+        return p_id;
+    end if;
+
     if p_amount <= 0 then
         raise exception 'المبلغ لازم يكون أكبر من صفر.' using errcode = '22023';
     end if;
@@ -266,7 +271,7 @@ begin
         raise exception 'القسط ده خلص خلاص.' using errcode = '22023';
     end if;
     if round(p_amount * 100) > round(v_left * 100) then
-        raise exception 'المبلغ أكبر من المتبقي على القسط (%)', v_left using errcode = '22023';
+        raise exception 'المبلغ أكبر من المتبقي على القسط (%)', to_char(v_left, 'FM999999990.00') using errcode = '22023';
     end if;
 
     -- The money box row first: a payment that is not in the box is not a payment.
