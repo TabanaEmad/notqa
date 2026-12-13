@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { num } from './lib/i18n';
 import { Callout } from './kit';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
@@ -67,7 +68,7 @@ export function Inventory({ store }: { store: Store }) {
             <>
                 <div className="nq-bar">
                     <div>
-                        <p className="nq-name">{item.name}</p>
+                        <p className="nq-name">{num(item.name)}</p>
                         <p className="nq-sub">
                             {item.sku || 'من غير كود'} · المتاح {item.qty} · سعر البيع {egp(item.price)} ج.م{item.shelf ? ` · رف ${item.shelf}` : ''}
                         </p>
@@ -98,7 +99,7 @@ export function Inventory({ store }: { store: Store }) {
                         <li><span>قيمة المتاح بتكلفة</span><b>{egp(item.qty * item.cost)} ج.م</b></li>
                         <li><span>قيمته بسعر البيع</span><b>{egp(item.qty * item.price)} ج.م</b></li>
                         <li><span>اتبيع منه</span><b>{stats.soldQty} بقيمة {egp(stats.soldValue)} ج.م</b></li>
-                        <li><span>اتشرى منه</span><b>{stats.boughtQty}</b></li>
+                        <li><span>اتشرى منه</span><b>{num(stats.boughtQty)}</b></li>
                         <li><span>يغطي كام أسبوع</span><b>{cover === null ? 'مفيش حركة بيع' : `${cover} أسبوع`}</b></li>
                         <li><span>آخر بيع</span><b>{stats.lastSoldAt ? `${formatDay(stats.lastSoldAt)} ${formatTime(stats.lastSoldAt)}` : 'مفيش'}</b></li>
                     </ul>
@@ -226,7 +227,7 @@ export function Inventory({ store }: { store: Store }) {
                         <li key={row.id}>
                             <button type="button" className="nq-pick-row" onClick={() => { setOpenId(row.id); setEditPrice(''); setEditMin(''); setEditShelf(''); }}>
                                 <span>
-                                    <b>{row.name}</b>
+                                    <b>{num(row.name)}</b>
                                     <i>
                                         {row.sku || 'من غير كود'} · سعر البيع {egp(row.price)} ج.م{canCost ? ` · تكلفة ${egp(row.cost)}` : ''}
                                         {row.shelf ? ` · رف ${row.shelf}` : ''}
@@ -308,7 +309,7 @@ export function Inventory({ store }: { store: Store }) {
                     <li><span>قيمة المخزون بتكلفة</span><b>{egp(stockValue(stock))} ج.م</b></li>
                     <li><span>قيمته بسعر البيع</span><b>{egp(retailValue(stock))} ج.م</b></li>
                     <li><span>الربح المتوقع لو اتباع كله</span><b>{egp(retailValue(stock) - stockValue(stock))} ج.م</b></li>
-                    <li><span>أصناف تحت الحد</span><b>{low.length}</b></li>
+                    <li><span>أصناف تحت الحد</span><b>{num(low.length)}</b></li>
                 </ul>
                 <p className="nq-fine">الجهاز بيحفظ آخر 90 حركة مخزون. الكميات نفسها بتفضل صح، لأن كل حركة بتتطبق على الكمية مباشرة.</p>
             </Panel>

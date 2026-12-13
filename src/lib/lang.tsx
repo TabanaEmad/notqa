@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { dirOf, dictionaryReady, formatDay as fmtDay, formatMoney as fmtMoney, formatNumber as fmtNumber, formatTime as fmtTime, loadDictionary, plural as pluralOf, translate } from './i18n';
+import { setActiveLang, dirOf, dictionaryReady, formatDay as fmtDay, formatMoney as fmtMoney, formatNumber as fmtNumber, formatTime as fmtTime, loadDictionary, plural as pluralOf, translate } from './i18n';
 import type { Lang } from './i18n';
 
 // The language of the whole app: one provider, one hook, one stored choice.
@@ -23,7 +23,7 @@ export type LangApi = {
     ready: boolean;
     t: (key: string, arabic: string, values?: Record<string, string | number>) => string;
     money: (value: number) => string;
-    num: (value: number, options?: Intl.NumberFormatOptions) => string;
+    num: (value: unknown, options?: Intl.NumberFormatOptions) => string;
     day: (at: number) => string;
     time: (at: number) => string;
     plural: (count: number, forms: { ar: [string, string, string]; en: [string, string]; it: [string, string] }) => string;
@@ -72,6 +72,7 @@ export function LangProvider({ shopId, children }: { shopId: string; children: R
     // The page itself follows the language: direction, and the document title so
     // the browser tab and a phone's task switcher read the right language.
     useEffect(() => {
+        setActiveLang(lang);
         const root = document.documentElement;
         root.setAttribute('lang', lang);
         root.setAttribute('dir', dirOf(lang));
@@ -94,7 +95,7 @@ export function LangProvider({ shopId, children }: { shopId: string; children: R
             ready,
             t: (key, arabic, values) => translate(lang, key, arabic, values),
             money: (value) => fmtMoney(lang, value),
-            num: (value, options) => fmtNumber(lang, value, options),
+            num: (value, options) => (typeof value === 'number' ? fmtNumber(lang, value, options) : String(value ?? '')),
             day: (at) => fmtDay(lang, at),
             time: (at) => fmtTime(lang, at),
             plural: (count, forms) => pluralOf(lang, count, forms),
@@ -120,7 +121,7 @@ export function useLang(): LangApi {
         ready: true,
         t: (_key, arabic, values) => translate('ar', _key, arabic, values),
         money: (value) => fmtMoney('ar', value),
-        num: (value, options) => fmtNumber('ar', value, options),
+        num: (value, options) => (typeof value === 'number' ? fmtNumber('ar', value, options) : String(value ?? '')),
         day: (at) => fmtDay('ar', at),
         time: (at) => fmtTime('ar', at),
         plural: (count, forms) => pluralOf('ar', count, forms),

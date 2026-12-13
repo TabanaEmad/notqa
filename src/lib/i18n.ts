@@ -38,6 +38,26 @@ export const LANGS: { id: Lang; label: string; native: string; dir: 'rtl' | 'ltr
 
 const LOCALE: Record<Lang, string> = { ar: 'ar-EG', en: 'en-GB', it: 'it-IT' };
 
+// The language the whole app is showing. Screens read it through the provider,
+// but the helpers that take no language (egp in the books, for one) read it from
+// here, so a number never comes out in the other language's numerals.
+let active: Lang = 'ar';
+export function setActiveLang(next: Lang): void {
+    active = next;
+}
+export function activeLang(): Lang {
+    return active;
+}
+
+// The same numerals the screens print, for code that has no hook at hand.
+// A string that is not a number (a name, a code) passes through untouched: the
+// call site asked for "print this the way the page prints numbers", and the
+// answer for a name is the name.
+export function num(value: unknown, options?: Intl.NumberFormatOptions): string {
+    if (typeof value === 'number') return formatNumber(active, value, options);
+    return typeof value === 'string' ? value : String(value ?? '');
+}
+
 type Dict = Record<string, string>;
 
 const cache: Partial<Record<Lang, Dict>> = {};

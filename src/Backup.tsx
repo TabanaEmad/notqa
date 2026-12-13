@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { num } from './lib/i18n';
 import { Callout, CopyButton } from './kit';
 import { Kpi, Panel, Table } from './ui';
 import { formatDay } from './lib/model';

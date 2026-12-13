@@ -1511,6 +1511,7 @@
   "notes.where.sub": "Una nota compare dove ti serve, non solo qui.",
   "notes.where.supplier": "La schermata fornitore accanto al saldo, e prima di registrare un pagamento",
   "notes.where.title": "Dove compare",
+  "offers.count": "{count} offerte",
   "ops.receipt.customer": "Cliente: {name}",
   "ops.tieout_line": "Cassa {cash} EGP e fatture {invoices} EGP",
   "password.callout_1": "La password iniziale la conosce chi l'ha creata. Appena la cambi è solo tua: l'app la salva cifrata, quindi nessuno può leggerla o mandartela.",

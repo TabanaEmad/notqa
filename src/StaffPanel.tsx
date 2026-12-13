@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { num } from './lib/i18n';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
 import { advancesInMonth, dayLines, deductionsInMonth, egp, hoursLabel, monthKey, monthLabel, monthTotals, netSalary, paidInMonth, staffDocsOf } from './lib/ops';
@@ -47,7 +48,7 @@ export function StaffPanel({ store }: { store: Store }) {
             <>
                 <div className="nq-bar">
                     <div>
-                        <p className="nq-name">{staff.name}</p>
+                        <p className="nq-name">{num(staff.name)}</p>
                         <p className="nq-sub">{staff.job} · شيفت {staff.shiftStart}–{staff.shiftEnd} · مرتب {egp(staff.salary)} ج.م</p>
                     </div>
                     <Btn kind="ghost" small onClick={() => { setOpenId(null); setShowSlip(false); setAdvanceResult(null); setPayResult(null); }}>رجوع للقائمة</Btn>
@@ -180,7 +181,7 @@ export function StaffPanel({ store }: { store: Store }) {
                             <li key={item.id}>
                                 <button type="button" className="nq-pick-row" onClick={() => setOpenId(item.id)}>
                                     <span>
-                                        <b>{item.name}</b>
+                                        <b>{num(item.name)}</b>
                                         <i>{item.job} · شيفت {item.shiftStart}–{item.shiftEnd} · {item.phone || 'من غير رقم'}</i>
                                     </span>
                                     <span className="nq-pick-bal">{net > 0 ? `باقي ${egp(net)}` : 'اتقبض'}</span>

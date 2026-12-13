@@ -1,4 +1,5 @@
 // Everything the shop system adds on top of the loyalty book: the cash box,
+import { activeLang, formatNumber } from './i18n';
 // suppliers, staff and payroll, attendance, and stock. Every number a screen
 // shows is computed from the rows below, so a report and a statement can only
 // disagree if a row is missing, and the reports tab checks exactly that.
@@ -7,7 +8,10 @@ import { dayKey, formatDay, formatTime } from './model';
 
 // ---------- money ----------
 
-export const egp = (value: number): string => `${Math.round(value * 100) / 100}`;
+// Money without its currency word, written in the language the app is showing:
+// the screens that print «ج.م» next to it, and the receipts, all get the same
+// numerals as the rest of the page.
+export const egp = (value: number): string => formatNumber(activeLang(), Math.round(value * 100) / 100, { maximumFractionDigits: 2 });
 
 export const CAIRO = 'Africa/Cairo';
 

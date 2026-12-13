@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { num } from './lib/i18n';
 import { Callout, CopyButton } from './kit';
 import { Btn, Empty, Field, Kpi, Note, Panel } from './ui';
 import type { Result } from './ui';
@@ -123,8 +124,8 @@ export function Messages({ store }: { store: Store }) {
                 <p className="nq-fine">{SEGMENTS.find((item) => item.id === segment)?.rule}</p>
                 <ul className="nq-list">
                     <li><span>الفئة فيها</span><b>{customersLabel(audience.length)}</b></li>
-                    <li><span>منهم موافقين على الرسايل</span><b>{allowed.length}</b></li>
-                    {blocked > 0 ? <li><span>مش موافقين (خارج الحساب)</span><b>{blocked}</b></li> : null}
+                    <li><span>منهم موافقين على الرسايل</span><b>{num(allowed.length)}</b></li>
+                    {blocked > 0 ? <li><span>مش موافقين (خارج الحساب)</span><b>{num(blocked)}</b></li> : null}
                     <li><span>التكلفة التقديرية</span><b>{egp(cost)} ج.م</b></li>
                 </ul>
                 {allowed.length === 0 ? <p className="nq-sub">مفيش عميل موافق في الفئة دي.</p> : null}
@@ -139,7 +140,7 @@ export function Messages({ store }: { store: Store }) {
                                 <li key={row.customer.id}>
                                     <div className="nq-wa-row">
                                         <span>
-                                            <b>{row.customer.name}</b>
+                                            <b>{num(row.customer.name)}</b>
                                             <i>
                                                 {row.customer.phone} · {row.balance.points} نقطة · {row.balance.stamps} ختم
                                                 {row.lastDays !== null && row.lastDays > 0 ? ` · آخر زيارة من ${row.lastDays} يوم` : ''}
@@ -167,11 +168,11 @@ export function Messages({ store }: { store: Store }) {
                     <div className="nq-wa">
                         <div className="nq-wa-head">
                             <div>
-                                <p className="nq-name">{shop.name}</p>
+                                <p className="nq-name">{num(shop.name)}</p>
                                 <p className="nq-wa-sub">واتساب بيزنس</p>
                             </div>
                         </div>
-                        <div className="nq-bubble">{preview}</div>
+                        <div className="nq-bubble">{num(preview)}</div>
                     </div>
                     <div className="nq-act nq-act-row">
                         <CopyButton text={preview} label="انسخ الرسالة" />

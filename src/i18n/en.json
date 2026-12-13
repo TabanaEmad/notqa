@@ -1511,6 +1511,7 @@
   "notes.where.sub": "A note shows where you will need it, not only here.",
   "notes.where.supplier": "The supplier screen next to the balance, and before you record a payment",
   "notes.where.title": "Where it shows",
+  "offers.count": "{count} offers",
   "ops.receipt.customer": "Customer: {name}",
   "ops.tieout_line": "Cash box {cash} EGP and invoices {invoices} EGP",
   "password.callout_1": "The starting password is known to whoever created it. Once you change it, it is yours alone — the app stores it encrypted, so nobody can read it or send it to you.",

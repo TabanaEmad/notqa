@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { num } from './lib/i18n';
 import { Btn } from './ui';
 import { continueAfterWin, emptyBoard, loadBoard, saveBoard, slide } from './lib/game2048';
 import type { Board, Dir } from './lib/game2048';
@@ -95,11 +96,11 @@ export function Break() {
                 <div className="nq-g2048-top">
                     <div className="nq-g2048-score">
                         <span>النقط</span>
-                        <b>{board.score}</b>
+                        <b>{num(board.score)}</b>
                     </div>
                     <div className="nq-g2048-score">
                         <span>أحسن نتيجة</span>
-                        <b>{board.best}</b>
+                        <b>{num(board.best)}</b>
                     </div>
                     <Btn kind="ghost" small onClick={restart}>
                         لعبة جديدة
@@ -157,7 +158,7 @@ export function Break() {
                         <div className="nq-g2048-over">
                             <p className="nq-g2048-over-title">مفيش حركة تانية</p>
                             <p className="nq-g2048-over-sub">
-                                خلصت بـ<b>{board.score}</b> نقطة.
+                                خلصت بـ<b>{num(board.score)}</b> نقطة.
                             </p>
                             <div className="nq-g2048-over-act">
                                 <Btn kind="teal" small onClick={restart}>

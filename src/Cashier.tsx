@@ -327,7 +327,7 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                         value={quickBirthday}
                         onChange={setQuickBirthday}
                         placeholder={t('cashier.new.birthday_placeholder', '14-03')}
-                        hint={t('cashier.new.birthday_hint', 'يوم-شهر، أو 1997-03-14 لو عايز السن.')}
+                        hint={t('cashier.new.birthday_hint', 'يوم-شهر، أو ١٩٩٧-٠٣-١٤ لو عايز السن.')}
                     />
                     <div className="nq-act">
                         <Btn kind="ghost" onClick={quickAdd} disabled={!quickName.trim() || !quickPhone.trim()}>{t('cashier.new.submit', 'سجّله وابدأ الفاتورة')}</Btn>

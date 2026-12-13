@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { num } from './lib/i18n';
 import { Callout } from './kit';
 import { Btn, Kpi, Panel, Table } from './ui';
 import { ReportBar } from './ReportBar';
@@ -97,7 +98,7 @@ export function Reports({ store }: { store: Store }) {
                     <Panel title={`تقرير ${formatDay(Date.now())}`} sub="كل رقم هنا من حركات الخزينة والفواتير. مفيش رقم مكتوب بإيد.">
                         <ul className="nq-list">
                             <li><span>مبيعات (فواتير)</span><b>{egp(day.sales)} ج.م</b></li>
-                            <li><span>عدد الفواتير</span><b>{day.salesCount}</b></li>
+                            <li><span>عدد الفواتير</span><b>{num(day.salesCount)}</b></li>
                             <li><span>إيراد تاني</span><b>{egp(day.otherIn)} ج.م</b></li>
                             <li><span>مصروفات</span><b>{egp(day.expenses)} ج.م</b></li>
                             <li><span>شراء مخزون</span><b>{egp(day.purchases)} ج.م</b></li>
@@ -114,9 +115,9 @@ export function Reports({ store }: { store: Store }) {
                             {change === null ? 'مفيش مبيعات مسجلة إمبارح، فمفيش نسبة.' : change === 0 ? 'النهاردة زي إمبارح بالظبط.' : change > 0 ? `النهاردة أعلى من إمبارح بـ${change}٪.` : `النهاردة أقل من إمبارح بـ${Math.abs(change)}٪.`}
                         </p>
                         <ul className="nq-list">
-                            <li><span>زيارات الولاء النهاردة</span><b>{loyaltyDay.visits}</b></li>
-                            <li><span>عملاء جداد</span><b>{loyaltyDay.newCustomers}</b></li>
-                            <li><span>مكافآت اتستبدلت</span><b>{loyaltyDay.rewards}</b></li>
+                            <li><span>زيارات الولاء النهاردة</span><b>{num(loyaltyDay.visits)}</b></li>
+                            <li><span>عملاء جداد</span><b>{num(loyaltyDay.newCustomers)}</b></li>
+                            <li><span>مكافآت اتستبدلت</span><b>{num(loyaltyDay.rewards)}</b></li>
                             <li><span>متوسط الفاتورة</span><b>{egp(loyaltyDay.average)} ج.م</b></li>
                         </ul>
                     </Panel>
@@ -155,7 +156,7 @@ export function Reports({ store }: { store: Store }) {
                                     <span>
                                         {check.name}
                                         <br />
-                                        <i>{check.detail}</i>
+                                        <i>{num(check.detail)}</i>
                                     </span>
                                     <b className={check.ok ? '' : 'is-out'}>{check.ok ? 'مطابق' : 'مش مطابق'}</b>
                                 </li>
@@ -200,10 +201,10 @@ export function Reports({ store }: { store: Store }) {
                     <Panel title="قيمة الولاء" sub="الالتزام اللي على المحل ناحية العملاء، محسوب من الأرصدة المفتوحة.">
                         <ul className="nq-list">
                             <li><span>عملاء مسجلين</span><b>{customersLabel(customers.length)}</b></li>
-                            <li><span>نقاط مفتوحة</span><b>{openPoints}</b></li>
+                            <li><span>نقاط مفتوحة</span><b>{num(openPoints)}</b></li>
                             <li><span>قيمتها بالجنيه</span><b>{egp(pointsLiability)} ج.م</b></li>
-                            <li><span>أختام مفتوحة</span><b>{openStamps}</b></li>
-                            <li><span>مكافآت استلموها</span><b>{rewardsTaken}</b></li>
+                            <li><span>أختام مفتوحة</span><b>{num(openStamps)}</b></li>
+                            <li><span>مكافآت استلموها</span><b>{num(rewardsTaken)}</b></li>
                             <li><span>غايبين 30 يوم</span><b>{customers.filter((row) => row.lastDays !== null && row.lastDays >= 30).length}</b></li>
                         </ul>
                         <p className="nq-fine">قيمة النقاط = النقاط المفتوحة × {store.data.shop.pointValueEgp} ج.م. الرقم ده التزام، مش ربح: العميل يقدر يستخدمه في أي وقت.</p>
@@ -244,12 +245,12 @@ export function Reports({ store }: { store: Store }) {
                 <>
                     <Panel title="المخزون" sub="القيمة بتكلفة الشراء، والقيمة بسعر البيع، والفرق بينهم.">
                         <ul className="nq-list">
-                            <li><span>عدد الأصناف</span><b>{store.ops.stock.items.length}</b></li>
+                            <li><span>عدد الأصناف</span><b>{num(store.ops.stock.items.length)}</b></li>
                             <li><span>قيمة المخزون بتكلفة</span><b>{egp(stockValue(store.ops.stock))} ج.م</b></li>
                             <li><span>قيمته بسعر البيع</span><b>{egp(retailValue(store.ops.stock))} ج.م</b></li>
                             <li><span>الربح المتوقع لو اتباع كله</span><b>{egp(retailValue(store.ops.stock) - stockValue(store.ops.stock))} ج.م</b></li>
                             <li><span>أصناف تحت الحد</span><b>{lowStock(store.ops.stock).length}</b></li>
-                            <li><span>أصناف من غير أي بيع</span><b>{dead.length}</b></li>
+                            <li><span>أصناف من غير أي بيع</span><b>{num(dead.length)}</b></li>
                             <li><span>قيمة اللي اتباع</span><b>{egp(soldValue)} ج.م</b></li>
                         </ul>
                     </Panel>
@@ -290,7 +291,7 @@ export function Reports({ store }: { store: Store }) {
                             <li><span>اتقبض في الشهر</span><b>{egp(paidMonth)} ج.م</b></li>
                             <li><span>سلف الشهر</span><b>{egp(advanceMonth)} ج.م</b></li>
                             <li><span>خصومات الشهر</span><b>{egp(deductionMonth)} ج.م</b></li>
-                            <li><span>تسجيلات حضور</span><b>{punchesMonth}</b></li>
+                            <li><span>تسجيلات حضور</span><b>{num(punchesMonth)}</b></li>
                         </ul>
                         <Table
                             head={['الموظف', 'الوظيفة', 'المرتب', 'سلف', 'خصم', 'اتقبض']}

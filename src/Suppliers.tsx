@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { num } from './lib/i18n';
 import { Btn, Empty, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
 import { SUPPLIER_TERMS_DAYS, agingOf, egp, supplierDocs, supplierOwed, totalOwed } from './lib/ops';
@@ -55,7 +56,7 @@ export function Suppliers({ store }: { store: Store }) {
             <>
                 <div className="nq-bar">
                     <div>
-                        <p className="nq-name">{supplier.name}</p>
+                        <p className="nq-name">{num(supplier.name)}</p>
                         <p className="nq-sub">{supplier.kind} · {supplier.phone || 'من غير رقم'} · مستحق {egp(owed)} ج.م</p>
                     </div>
                     <Btn kind="ghost" small onClick={() => { setOpenId(null); setShowSheet(false); setInvoiceResult(null); setPayResult(null); }}>رجوع للقائمة</Btn>
@@ -197,7 +198,7 @@ export function Suppliers({ store }: { store: Store }) {
                             <li key={item.id}>
                                 <button type="button" className="nq-pick-row" onClick={() => setOpenId(item.id)}>
                                     <span>
-                                        <b>{item.name}</b>
+                                        <b>{num(item.name)}</b>
                                         <i>
                                             {item.kind} · {item.phone || 'من غير رقم'}
                                             {aging.find((row) => row.supplierId === item.id && row.late + row.late30 > 0.01)

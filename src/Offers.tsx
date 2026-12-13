@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { num } from './lib/i18n';
 import { Callout } from './kit';
 import { Btn, Empty, Field, Panel } from './ui';
 import type { Result } from './ui';
@@ -6,6 +7,7 @@ import { formatDay, formatTime } from './lib/model';
 import { createOffer, deleteOffer, isOfferError, listOffers, offerImageUrl, updateOffer, uploadOfferImage } from './lib/offers';
 import type { Offer } from './lib/offers';
 import { linkedShop } from './lib/sync';
+import { useLang } from './lib/lang';
 import { liveSession } from './lib/supabase';
 import { ServerSignIn } from './ServerAuth';
 import type { ServerSession } from './lib/supabase';
@@ -66,6 +68,7 @@ function whenText(iso: string): string {
 }
 
 export function Offers({ store }: { store: Store }) {
+    const { t, num } = useLang();
     const [session, setSession] = useState<ServerSession | null>(null);
     const [shopId, setShopId] = useState<string>('');
     const [offers, setOffers] = useState<Offer[] | null>(null);
@@ -177,7 +180,7 @@ export function Offers({ store }: { store: Store }) {
                     // button to re-read the offers once signed in.
                     signIn ? (
                         <div className="nq-adsignin">
-                            <p className="nq-hint">{T.signInWhy}</p>
+                            <p className="nq-hint">{num(T.signInWhy)}</p>
                             <ServerSignIn />
                             <div className="nq-act nq-act-row">
                                 <Btn
@@ -199,11 +202,11 @@ export function Offers({ store }: { store: Store }) {
                         </div>
                     ) : (
                         <Callout title={T.title} tone="note">
-                            <p className="nq-callout-p">{T.noServerWhy}</p>
+                            <p className="nq-callout-p">{num(T.noServerWhy)}</p>
                             <div className="nq-act">
-                                <Btn small onClick={() => setSignIn(true)}>{T.signIn}</Btn>
+                                <Btn small onClick={() => setSignIn(true)}>{num(T.signIn)}</Btn>
                             </div>
-                            <p className="nq-callout-p">{T.byMessages}</p>
+                            <p className="nq-callout-p">{num(T.byMessages)}</p>
                         </Callout>
                     )
                 ) : null}
@@ -213,8 +216,8 @@ export function Offers({ store }: { store: Store }) {
                         <p className="nq-callout-p">الحساب ده متسجل، بس لسه مالوش فرع على السيرفر، فمفيش مكان يتخزن فيه العرض. اعمل فرع من «محل جديد» على السيرفر.</p>
                     </Callout>
                 ) : null}
-                {problem ? <Callout title="في حاجة مش مقروءة" tone="warning"><p className="nq-callout-p">{problem}</p></Callout> : null}
-                {!owner ? <p className="nq-fine">{T.cashierNote}</p> : null}
+                {problem ? <Callout title="في حاجة مش مقروءة" tone="warning"><p className="nq-callout-p">{num(problem)}</p></Callout> : null}
+                {!owner ? <p className="nq-fine">{num(T.cashierNote)}</p> : null}
             </Panel>
 
             {owner && session && shopId ? (
@@ -222,7 +225,7 @@ export function Offers({ store }: { store: Store }) {
                     <Field label={T.titleField} value={title} onChange={setTitle} placeholder="مثال: خصم ١٥٪ على الشواحن" />
                     <Field label={T.bodyField} value={body} onChange={setBody} placeholder="سطر أو سطرين: العرض على إيه ولحد إمتى." />
                     <label className="nq-field">
-                        <span>{T.imageField}</span>
+                        <span>{num(T.imageField)}</span>
                         <input
                             type="file"
                             accept="image/jpeg,image/png,image/webp,image/gif"
@@ -236,15 +239,15 @@ export function Offers({ store }: { store: Store }) {
                                 setFile(picked || null);
                             }}
                         />
-                        <i className="nq-hint">{T.imageHint}</i>
+                        <i className="nq-hint">{num(T.imageHint)}</i>
                     </label>
                     <div className="nq-notegrid">
                         <label className="nq-field">
-                            <span>{T.startsField}</span>
+                            <span>{num(T.startsField)}</span>
                             <input type="datetime-local" value={starts} onChange={(event) => setStarts(event.target.value)} />
                         </label>
                         <label className="nq-field">
-                            <span>{T.endsField}</span>
+                            <span>{num(T.endsField)}</span>
                             <input type="datetime-local" value={ends} onChange={(event) => setEnds(event.target.value)} />
                         </label>
                     </div>
@@ -252,13 +255,13 @@ export function Offers({ store }: { store: Store }) {
                         <Btn onClick={save} disabled={busy}>{busy ? T.saving : T.save}</Btn>
                     </div>
                     <p className="nq-fine">من غير تاريخ بداية، العرض بيبدأ دلوقتي. من غير تاريخ نهاية، بيفضل شغال لحد ما توقفه.</p>
-                    {result ? <Callout title={result.ok ? 'تم' : 'مش اتعمل'} tone={result.ok ? 'note' : 'warning'}><p className="nq-callout-p">{result.text}</p></Callout> : null}
+                    {result ? <Callout title={result.ok ? 'تم' : 'مش اتعمل'} tone={result.ok ? 'note' : 'warning'}><p className="nq-callout-p">{num(result.text)}</p></Callout> : null}
                 </Panel>
             ) : null}
 
-            <Panel title="العروض" sub={offers === null ? T.loading : `${visible.length} عرض`}>
+            <Panel title={T.title} sub={offers === null ? T.loading : t('offers.count', `${num(visible.length)} عرض`, { count: num(visible.length) })}>
                 {offers === null ? (
-                    <p className="nq-sub">{T.loading}</p>
+                    <p className="nq-sub">{num(T.loading)}</p>
                 ) : visible.length === 0 ? (
                     <Empty title={owner ? T.emptyOwner : T.emptyCashier} sub={owner ? T.emptyOwnerSub : T.emptyCashierSub} />
                 ) : (
@@ -270,8 +273,8 @@ export function Offers({ store }: { store: Store }) {
                                 <li key={offer.id} className={state === 'live' && offer.id ? 'nq-offer is-live' : 'nq-offer'}>
                                     {src ? <img className="nq-offer-img" src={src} alt="" loading="lazy" /> : null}
                                     <div className="nq-offer-body">
-                                        <b>{offer.title}</b>
-                                        {offer.body ? <p>{offer.body}</p> : null}
+                                        <b>{num(offer.title)}</b>
+                                        {offer.body ? <p>{num(offer.body)}</p> : null}
                                         <i>
                                             {state === 'live' ? T.liveNow : state === 'scheduled' ? T.scheduled : T.ended} · من {whenText(offer.starts_at)}
                                             {offer.ends_at ? ` · لحد ${whenText(offer.ends_at)}` : ''}
@@ -279,7 +282,7 @@ export function Offers({ store }: { store: Store }) {
                                         {owner && session ? (
                                             <div className="nq-note-act">
                                                 <button type="button" onClick={() => { void toggle(offer); }}>{state === 'live' ? T.stop : T.start}</button>
-                                                <button type="button" className="is-quiet" onClick={() => { if (window.confirm(T.confirmRemove)) void remove(offer); }}>{T.remove}</button>
+                                                <button type="button" className="is-quiet" onClick={() => { if (window.confirm(T.confirmRemove)) void remove(offer); }}>{num(T.remove)}</button>
                                             </div>
                                         ) : null}
                                     </div>

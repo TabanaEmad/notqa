@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { num } from './lib/i18n';
 import { Btn, Empty, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
 import { formatDay, formatTime } from './lib/model';
@@ -199,7 +200,7 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
                             {mine.map((note) => (
                                 <li key={note.id} className={isDue(note, now) ? 'is-due' : ''}>
                                     <div className="nq-note-main">
-                                        <b>{note.text}</b>
+                                        <b>{num(note.text)}</b>
                                         <i>
                                             {TARGET_LABEL[note.target]}
                                             {note.refName ? ` · ${note.refName}` : ''} · {dueText(note)} · {note.by} · {formatDay(note.at)} {formatTime(note.at)}
@@ -230,7 +231,7 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
                             <span>{TARGET_LABEL[target]}</span>
                             <select value={ref} onChange={(event) => setRef(event.target.value)}>
                                 <option value="">اختار {TARGET_LABEL[target]}</option>
-                                {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+                                {options.map((option) => <option key={option.id} value={option.id}>{num(option.label)}</option>)}
                             </select>
                         </label>
                     )}
@@ -279,7 +280,7 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
             >
                 <div className="nq-switch nq-switch-three" role="tablist" aria-label="الملاحظات">
                     {([['open', 'مفتوحة'], ['done', 'اتقفلت'], ['all', 'الكل']] as const).map(([id, label]) => (
-                        <button key={id} type="button" role="tab" aria-selected={filter === id} className={filter === id ? 'is-on' : ''} onClick={() => setFilter(id)}>{label}</button>
+                        <button key={id} type="button" role="tab" aria-selected={filter === id} className={filter === id ? 'is-on' : ''} onClick={() => setFilter(id)}>{num(label)}</button>
                     ))}
                 </div>
                 {shown.length === 0 ? (
@@ -289,7 +290,7 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
                         {shown.map((note) => (
                             <li key={note.id} className={isDue(note, now) ? 'is-due' : ''}>
                                 <div className="nq-note-main">
-                                    <b>{note.text}</b>
+                                    <b>{num(note.text)}</b>
                                     <i>
                                         {TARGET_LABEL[note.target]}
                                         {note.refName ? ` · ${note.refName}` : ''} · {dueText(note)} · {note.visibility === 'cashier' ? 'للكاشير' : 'لصاحب المحل'} · {note.by} · {formatDay(note.at)} {formatTime(note.at)}
@@ -387,7 +388,7 @@ export function NoteCatchUp({ store }: { store: Store }) {
                 {missed.map((note) => (
                     <li key={note.id} className="is-due">
                         <div className="nq-note-main">
-                            <b>{note.text}</b>
+                            <b>{num(note.text)}</b>
                             <i>
                                 {TARGET_LABEL[note.target]}
                                 {note.refName ? ` · ${note.refName}` : ''} · {dueText(note)}
@@ -424,7 +425,7 @@ export function NoteLines({ store, target, ref: recordRef, name }: { store: Stor
                     {notes.map((note) => (
                         <li key={note.id} className={note.due && note.due <= Date.now() ? 'is-due' : ''}>
                             <div className="nq-note-main">
-                                <b>{note.text}</b>
+                                <b>{num(note.text)}</b>
                                 <i>
                                     {note.visibility === 'cashier' ? 'للكاشير' : 'لصاحب المحل'} · {note.by}
                                     {note.due ? ` · ${dueText(note)}` : ''}

@@ -73,6 +73,7 @@ export function Treasury({ store }: { store: Store }) {
     const totals = cashTotals(book);
     const todayTotals = cashTotals(book, (entry) => dayKey(entry.at) === today);
     const month = useMemo(() => monthReport(store.ops, monthKey(Date.now())), [store.ops]);
+    const monthName = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : lang === 'it' ? 'it-IT' : 'en-GB', { month: 'long', year: 'numeric' }).format(new Date());
     const monthCats = useMemo(() => categoryTotals(book, (entry) => dayKey(entry.at).startsWith(monthKey(Date.now()))), [book]);
     const drawer = drawerBalance(book);
     const rows = book.entries.slice(0, 14);
@@ -123,7 +124,7 @@ export function Treasury({ store }: { store: Store }) {
                     <li><span>{t('treasury.balance.out', 'خارج كله')}</span><b>{money(totals.out)}</b></li>
                     <li><span>{t('treasury.balance.now', 'الرصيد دلوقتي')}</span><b>{money(balance)}</b></li>
                 </ul>
-                <p className="nq-fine">{t('treasury.balance.note', 'الرصيد الكلي بيشمل المحفظة والفيزا. اللي في الدرج كاش بس، وهو اللي بيتقفل عليه الوردية. الفواتير والدفعات والرواتب بتتسجل هنا لوحدها من شاشتها. الحركة اليدوية بتتكتب في نفس السجل، فمفيش رقمين لرصيد المحل. النسخة دي بتحفظ آخر 90 حركة على الجهاز، والأقدم بيتجمّع في رصيد أول المدة عشان الرصيد يفضل صح.')}</p>
+                <p className="nq-fine">{t('treasury.balance.note', 'الرصيد الكلي بيشمل المحفظة والفيزا. اللي في الدرج كاش بس، وهو اللي بيتقفل عليه الوردية. الفواتير والدفعات والرواتب بتتسجل هنا لوحدها من شاشتها. الحركة اليدوية بتتكتب في نفس السجل، فمفيش رقمين لرصيد المحل. النسخة دي بتحفظ آخر ٩٠ حركة على الجهاز، والأقدم بيتجمّع في رصيد أول المدة عشان الرصيد يفضل صح.')}</p>
             </Panel>
 
             <Panel title={t('treasury.new.title', 'حركة جديدة')} sub={t('treasury.new.sub', 'المصروف والإيراد والسحب الشخصي بس. الفواتير والدفعات والرواتب بتتسجل من شاشتها.')}>
@@ -212,7 +213,7 @@ export function Treasury({ store }: { store: Store }) {
                 </Panel>
             ) : null}
 
-            <Panel title={t('treasury.month.title', 'الشهر ده')} sub={t('treasury.month.sub', `من أول ${monthKey(Date.now())} لحد النهاردة، محسوب من نفس السجل.`, { month: monthKey(Date.now()) })}>
+            <Panel title={t('treasury.month.title', 'الشهر ده')} sub={t('treasury.month.sub', `من أول ${monthName} لحد النهاردة، محسوب من نفس السجل.`, { month: monthName })}>
                 <ul className="nq-list">
                     {(['sale', 'income', 'expense', 'purchase', 'supplier', 'salary', 'advance', 'draw', 'adjust'] as CashKind[])
                         .filter((item) => month.totals[item] !== 0)

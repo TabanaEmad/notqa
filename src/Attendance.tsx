@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { num } from './lib/i18n';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
 import { clock, dayLabel, dayLines, hoursLabel, monthKey, monthLabel, monthTotals, punchOf } from './lib/ops';
@@ -18,7 +19,7 @@ function TodayCard({ store, member, onResult }: { store: Store; member: Staff; o
         <div className="nq-attend">
             <div className="nq-attend-top">
                 <div>
-                    <p className="nq-name">{member.name}</p>
+                    <p className="nq-name">{num(member.name)}</p>
                     <p className="nq-sub">{member.job} · شيفت {member.shiftStart}–{member.shiftEnd}</p>
                 </div>
                 <span className={punch && punch.o !== null ? 'nq-flag is-done' : punch ? 'nq-flag is-in' : 'nq-flag'}>{punch ? (punch.o !== null ? 'خلص يومه' : 'حاضر') : 'لسه مجاش'}</span>
@@ -153,8 +154,8 @@ export function Attendance({ store }: { store: Store }) {
                                 <li key={member.id}>
                                     <button type="button" className={editId === member.id ? 'nq-pick-row is-on' : 'nq-pick-row'} onClick={() => { setEditId(member.id); const punch = punchOf(people, member.id, editDay); setEditIn(punch ? clock(punch.i) : member.shiftStart); setEditOut(punch && punch.o !== null ? clock(punch.o) : member.shiftEnd); }}>
                                         <span>
-                                            <b>{member.name}</b>
-                                            <i>{member.job}</i>
+                                            <b>{num(member.name)}</b>
+                                            <i>{num(member.job)}</i>
                                         </span>
                                         <span className="nq-pick-bal">{editId === member.id ? 'مختار' : 'اختار'}</span>
                                     </button>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { num } from './lib/i18n';
 import { Callout, Group, Paragraph, Text } from './kit';
 import { Kpi, Panel } from './ui';
 import { GRANTS, PERMISSION_ROWS } from './lib/perms';
@@ -34,13 +35,13 @@ export function Permissions({ store }: { store: Store }) {
                             {PERMISSION_ROWS.map((group) => (
                                 <React.Fragment key={group.group}>
                                     <tr className="nq-table-group">
-                                        <td colSpan={3}>{group.group}</td>
+                                        <td colSpan={3}>{num(group.group)}</td>
                                     </tr>
                                     {group.rows.map((row) => (
                                         <tr key={row.label}>
                                             <td>
                                                 {row.label}
-                                                <i className="nq-table-why">{row.why}</i>
+                                                <i className="nq-table-why">{num(row.why)}</i>
                                             </td>
                                             <td className="nq-table-mark">{GRANTS.owner.includes(row.action) ? '✓' : '—'}</td>
                                             <td className="nq-table-mark">{GRANTS.cashier.includes(row.action) ? '✓' : '—'}</td>

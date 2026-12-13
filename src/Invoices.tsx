@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { num } from './lib/i18n';
 import { Callout, CopyButton } from './kit';
 import { Btn, Empty, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
@@ -98,7 +99,7 @@ export function Invoices({ store }: { store: Store }) {
                         <li><span>طريقة الدفع</span><b>{PAY_LABEL[invoice.method]}</b></li>
                         <li><span>العميل</span><b>{invoice.customerName || 'زائر من غير كارت'}</b></li>
                         <li><span>الوردية</span><b>{shift ? `${formatTime(shift.openedAt)} — ${shift.closedAt ? formatTime(shift.closedAt) : 'مفتوحة'}` : 'من غير وردية'}</b></li>
-                        {invoice.note ? <li><span>ملاحظة</span><b>{invoice.note}</b></li> : null}
+                        {invoice.note ? <li><span>ملاحظة</span><b>{num(invoice.note)}</b></li> : null}
                     </ul>
                     <ReportBar doc={invoiceDoc(store, invoice)} note="الإيصال نفسه: ورقة تتطبع، أو ملف." />
                     <div className="nq-act nq-act-row">
@@ -130,7 +131,7 @@ export function Invoices({ store }: { store: Store }) {
                     <Sheet title="فاتورة بيع" meta={`${shop.name} · ${invoiceLabel(invoice)} · ${formatDay(invoice.at)} ${formatTime(invoice.at)}`}>
                         <ul className="nq-list">
                             <li><span>العميل</span><b>{invoice.customerName || 'زائر من غير كارت'}{customer ? ` · كود ${customer.code}` : ''}</b></li>
-                            <li><span>الكاشير</span><b>{invoice.by}</b></li>
+                            <li><span>الكاشير</span><b>{num(invoice.by)}</b></li>
                         </ul>
                         <Table
                             head={['الصنف', 'الكمية', 'السعر', 'الإجمالي']}
@@ -219,7 +220,7 @@ export function Invoices({ store }: { store: Store }) {
 
             <Panel title="ملخص المدة" sub="نفس الأرقام من الفواتير المحفوظة على الجهاز.">
                 <ul className="nq-list">
-                    <li><span>عدد الفواتير</span><b>{live.length}</b></li>
+                    <li><span>عدد الفواتير</span><b>{num(live.length)}</b></li>
                     <li><span>إجمالي المبيعات</span><b>{egp(total)} ج.م</b></li>
                     <li><span>متوسط الفاتورة</span><b>{egp(average)} ج.م</b></li>
                     <li><span>فواتير ملغية</span><b>{list.length - live.length}</b></li>

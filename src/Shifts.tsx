@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { num } from './lib/i18n';
 import { Callout } from './kit';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
@@ -76,7 +77,7 @@ export function Shifts({ store }: { store: Store }) {
                         <li><span>المتوقع في الدرج</span><b>{egp(rows.expected)} ج.م</b></li>
                         <li><span>اللي اتعدّ</span><b>{selected.counted === undefined ? 'لسه' : `${egp(selected.counted)} ج.م`}</b></li>
                         {diff !== null ? <li><span>الفرق</span><b className={diff === 0 ? '' : 'is-out'}>{diff > 0 ? `+${egp(diff)}` : egp(diff)} ج.م</b></li> : null}
-                        {selected.note ? <li><span>ملاحظة</span><b>{selected.note}</b></li> : null}
+                        {selected.note ? <li><span>ملاحظة</span><b>{num(selected.note)}</b></li> : null}
                     </ul>
                     <p className="nq-fine">المحفظة والفيزا مش في الدرج، فمش داخلين في العدّ. إجماليهم في التقرير اليومي لوحده.</p>
                 </Panel>
@@ -107,7 +108,7 @@ export function Shifts({ store }: { store: Store }) {
                     meta={`${store.data.shop.name} · ${formatDay(selected.openedAt)} · ${formatTime(selected.openedAt)} — ${selected.closedAt ? formatTime(selected.closedAt) : 'مفتوحة'}`}
                 >
                     <ul className="nq-list">
-                        <li><span>فتحها</span><b>{selected.openedBy}</b></li>
+                        <li><span>فتحها</span><b>{num(selected.openedBy)}</b></li>
                         <li><span>قفلها</span><b>{selected.closedBy || '—'}</b></li>
                     </ul>
                     <Table

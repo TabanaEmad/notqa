@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { num } from './lib/i18n';
 import { Btn, Field, Kpi, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { CustomerFile } from './CustomerFile';

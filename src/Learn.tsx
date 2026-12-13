@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { num } from './lib/i18n';
 import { CopyButton } from './kit';
 import { Btn, Panel } from './ui';
 import { egp } from './lib/ops';
@@ -12,13 +13,13 @@ import type { Store } from './store';
 type Go = (group: string, sub?: string) => void;
 
 function H({ children }: { children: React.ReactNode }) {
-    return <p className="nq-learn-h">{children}</p>;
+    return <p className="nq-learn-h">{num(children)}</p>;
 }
 function P({ children }: { children: React.ReactNode }) {
-    return <p className="nq-learn-p">{children}</p>;
+    return <p className="nq-learn-p">{num(children)}</p>;
 }
 function Rule({ children }: { children: React.ReactNode }) {
-    return <p className="nq-learn-rule">{children}</p>;
+    return <p className="nq-learn-rule">{num(children)}</p>;
 }
 
 const DAY = 86400000;
@@ -73,7 +74,7 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                     {data.dead.slice(0, 5).map((row) => (
                         <li key={row.item.id}>
                             <span>
-                                <b>{row.item.name}</b>
+                                <b>{num(row.item.name)}</b>
                                 <i>
                                     {row.item.qty} قطعة · {row.lastSale ? `آخر بيع من ${daysSince(row.lastSale)} يوم` : 'مبيعش خالص'}
                                 </i>
@@ -155,7 +156,7 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                 </p>
                 {sample ? (
                     <p className="nq-learn-p">
-                        على <b>{sample.item.name}</b>: سعره {egp(sample.item.price)} ج.م وتكلفته {egp(sample.item.cost)} ج.م. خصم {value}% بينزّل{' '}
+                        على <b>{num(sample.item.name)}</b>: سعره {egp(sample.item.price)} ج.م وتكلفته {egp(sample.item.cost)} ج.م. خصم {value}% بينزّل{' '}
                         {egp(Math.round((sample.item.price * value) / 100))} ج.م من أصل هامش {egp(sample.margin)} ج.م.
                     </p>
                 ) : null}
@@ -228,7 +229,7 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                     <span>لحد إمتى</span>
                     <input value={deadline} onChange={(event) => setDeadline(event.target.value)} placeholder="الجمعة 10 بالليل" />
                 </label>
-                <pre className="nq-learn-draft">{draft}</pre>
+                <pre className="nq-learn-draft">{num(draft)}</pre>
                 <div className="nq-act nq-act-row">
                     <CopyButton text={draft} label="انسخ المسودة" />
                 </div>
@@ -294,9 +295,9 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
             <div className="nq-learn-groups">
                 {groups.map((group) => (
                     <div key={group.id}>
-                        <span>{group.label}</span>
+                        <span>{num(group.label)}</span>
                         <b>{group.rows.length} عميل</b>
-                        <i>{group.message}</i>
+                        <i>{num(group.message)}</i>
                         {group.rows.length ? (
                             <p className="nq-learn-names">{group.rows.slice(0, 4).map((row) => `${row.customer.name} (${row.days} يوم)`).join(' · ')}</p>
                         ) : null}
@@ -334,7 +335,7 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                     </div>
                     <div>
                         <span>عملاء غايبين</span>
-                        <b>{data.lapsed.length}</b>
+                        <b>{num(data.lapsed.length)}</b>
                     </div>
                 </div>
             </Panel>
@@ -345,8 +346,8 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                     <section className={isOpen ? 'nq-lesson is-open' : 'nq-lesson'} key={lesson.id}>
                         <button type="button" className="nq-lesson-head" onClick={() => setOpen(isOpen ? null : lesson.id)} aria-expanded={isOpen}>
                             <span>
-                                <b>{lesson.title}</b>
-                                <i>{lesson.why}</i>
+                                <b>{num(lesson.title)}</b>
+                                <i>{num(lesson.why)}</i>
                             </span>
                             <span className="nq-lesson-meta">
                                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

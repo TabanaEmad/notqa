@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { num } from './lib/i18n';
 import { Callout, CopyButton } from './kit';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Stamp, Table } from './ui';
 import type { Result } from './ui';
@@ -92,7 +93,7 @@ export function CustomerFile({ store, customer, onBack }: { store: Store; custom
             <ReportBar doc={customerDoc(store, customer)} note="كشف حساب العميل كامل، ملف أو ورقة." />
             <div className="nq-bar">
                 <div>
-                    <p className="nq-name">{customer.name}</p>
+                    <p className="nq-name">{num(customer.name)}</p>
                     <p className="nq-sub">
                         {customer.phone} · كود {customer.code} · عضو من {formatDay(customer.createdAt)}
                     </p>
@@ -161,7 +162,7 @@ export function CustomerFile({ store, customer, onBack }: { store: Store; custom
                         const enough = byStamps ? balance.stamps >= reward.costStamps : balance.points >= reward.costPoints;
                         return (
                             <li key={reward.id}>
-                                <span>{reward.name}</span>
+                                <span>{num(reward.name)}</span>
                                 <b>{enough ? 'جاهزة' : byStamps ? `فاضل ${reward.costStamps - balance.stamps} ختم` : `فاضل ${reward.costPoints - balance.points} نقطة`}</b>
                             </li>
                         );
