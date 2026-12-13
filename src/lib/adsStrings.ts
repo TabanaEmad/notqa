@@ -41,6 +41,18 @@ export const ADS_STRINGS: Record<string, Row> = {
     'ads.src.itemEmpty': { ar: 'مفيش أصناف في المخزون.', en: 'No items in stock.', it: 'Nessun articolo in magazzino.' },
     'ads.src.pickOffer': { ar: 'اختار العرض', en: 'Pick the offer', it: 'Scegli l\'offerta' },
     'ads.src.pickItem': { ar: 'اختار الصنف', en: 'Pick the item', it: 'Scegli l\'articolo' },
+    'ads.src.signIn': { ar: 'سجّل دخول السيرفر', en: 'Sign in to the server', it: 'Accedi al server' },
+    'ads.src.signInWhy': {
+        ar: 'العروض بتتقرا من حساب المحل على السيرفر. دخولك هنا بيفتحها في نفس الشاشة، ومش بيمسح حاجة من الجهاز.',
+        en: 'Offers are read from the shop account on the server. Signing in here opens them on the same screen, and erases nothing on this device.',
+        it: 'Le offerte si leggono dall\'account del negozio sul server. Accedendo qui si aprono sulla stessa schermata e non cancella nulla su questo dispositivo.',
+    },
+    'ads.src.signInDone': { ar: 'دخلت — اقرا العروض', en: 'Signed in — read the offers', it: 'Accesso fatto — leggi le offerte' },
+    'ads.conn.unavailable': {
+        ar: 'الربط مش متاح لسه. لما الحساب يبقى جاهز، الزرار هيظهر مكان السطر ده.',
+        en: 'Connecting is not available yet. When the account is ready, the button appears here.',
+        it: 'Il collegamento non è ancora disponibile. Quando l\'account sarà pronto, il pulsante compare qui.',
+    },
     'ads.src.briefHead': { ar: 'العنوان', en: 'Headline', it: 'Titolo' },
     'ads.src.briefLine': { ar: 'سطر تحته', en: 'A line under it', it: 'Una riga sotto' },
     'ads.src.briefHint': {

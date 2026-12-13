@@ -11,6 +11,7 @@ import type { Offer } from './lib/offers';
 import { linkedShop } from './lib/sync';
 import { liveSession } from './lib/supabase';
 import { shopInfo } from './lib/model';
+import { ServerSignIn } from './ServerAuth';
 import type { Store } from './store';
 
 // Ads: one campaign, made here, then two ways out of the door.
@@ -42,6 +43,8 @@ export function Ads({ store }: { store: Store }) {
     const [kind, setKind] = useState<AdSourceKind>('offer');
     const [offers, setOffers] = useState<Offer[] | null>(null);
     const [offerProblem, setOfferProblem] = useState('');
+    const [serverSession, setServerSession] = useState(false);
+    const [signInOpen, setSignInOpen] = useState(false);
     const [offerId, setOfferId] = useState('');
     const [itemId, setItemId] = useState('');
     const [goal, setGoal] = useState<AdGoal>('offer');
@@ -65,15 +68,19 @@ export function Ads({ store }: { store: Store }) {
 
     // The offers come from the offers tab's own reader, so the ad always shows
     // the offer the customer is actually being shown today.
+    const [offersRound, setOffersRound] = useState(0);
+
     useEffect(() => {
         let alive = true;
         void (async () => {
             const shopId = linkedShop() || '';
+            const live = await liveSession();
+            if (!alive) return;
+            setServerSession(Boolean(live));
             if (!shopId) {
-                if (alive) setOffers([]);
+                setOffers([]);
                 return;
             }
-            const live = await liveSession();
             const rows = await listOffers(shopId, live);
             if (!alive) return;
             if (isOfferError(rows)) {
@@ -87,7 +94,7 @@ export function Ads({ store }: { store: Store }) {
         return () => {
             alive = false;
         };
-    }, []);
+    }, [offersRound]);
 
     // Picking a source or a goal lays the first draft of the words. A brief is
     // the owner's own typing, so it is never overwritten.
@@ -226,6 +233,36 @@ export function Ads({ store }: { store: Store }) {
                         {offerProblem ? <p className="nq-fine">{offerProblem}</p> : null}
                         {offers === null ? (
                             <p className="nq-sub">{words['ads.building']}</p>
+                        ) : offers.length === 0 && !serverSession ? (
+                            // The offers live on the server, so a device that is
+                            // not signed in has nothing to show. The way in sits
+                            // here instead of sending him off to find it.
+                            signInOpen ? (
+                                <div className="nq-adsignin">
+                                    <p className="nq-hint">{words['ads.src.signInWhy']}</p>
+                                    <ServerSignIn />
+                                    <div className="nq-act nq-act-row">
+                                        <Btn
+                                            small
+                                            kind="teal"
+                                            onClick={() => {
+                                                setSignInOpen(false);
+                                                setOffers(null);
+                                                setOffersRound((round) => round + 1);
+                                            }}
+                                        >
+                                            {words['ads.src.signInDone']}
+                                        </Btn>
+                                    </div>
+                                </div>
+                            ) : (
+                                <Empty
+                                    title={words['ads.src.offerEmpty']}
+                                    sub={words['ads.src.offerHint']}
+                                    action={words['ads.src.signIn']}
+                                    onAction={() => setSignInOpen(true)}
+                                />
+                            )
                         ) : offers.length === 0 ? (
                             <Empty title={words['ads.src.offerEmpty']} sub={words['ads.src.offerHint']} />
                         ) : (
@@ -290,6 +327,14 @@ export function Ads({ store }: { store: Store }) {
 
             {kind !== 'brief' ? (
                 <Panel title={words['ads.step.words']} sub={words['ads.w.hint']}>
+                    {images ? (
+                        <div className="nq-adsticky">
+                            <img src={images.feed} alt="" />
+                            <span>
+                                {words['ads.form.feed']} <bdi dir="ltr">{fillWords(words['ads.size'], { w: CANVASES.feed.w, h: CANVASES.feed.h })}</bdi>
+                            </span>
+                        </div>
+                    ) : null}
                     <Field label={words['ads.w.headline']} value={headline} onChange={setHeadline} />
                     <Field label={words['ads.w.price']} value={price} onChange={setPrice} />
                     <Field label={words['ads.w.body']} value={body} onChange={setBody} />
@@ -304,6 +349,14 @@ export function Ads({ store }: { store: Store }) {
                 </Panel>
             ) : (
                 <Panel title={words['ads.step.words']} sub={words['ads.w.hint']}>
+                    {images ? (
+                        <div className="nq-adsticky">
+                            <img src={images.feed} alt="" />
+                            <span>
+                                {words['ads.form.feed']} <bdi dir="ltr">{fillWords(words['ads.size'], { w: CANVASES.feed.w, h: CANVASES.feed.h })}</bdi>
+                            </span>
+                        </div>
+                    ) : null}
                     <div className="nq-act nq-act-row">
                         <Btn kind="ghost" onClick={() => setVariant((current) => (current + 1) % VARIANTS)} disabled={!ready}>
                             {words['ads.regen']}
@@ -392,7 +445,7 @@ export function Ads({ store }: { store: Store }) {
                                     <span>↗</span>
                                 </div>
                                 <div className="nq-adtiktok-cap">
-                                    <b>@{shop.name.replace(/\s+/g, '_')}</b>
+                                    <b dir="ltr">@{shop.name.replace(/\s+/g, '_')}</b>
                                     <span>{caption.split('\n')[0]}</span>
                                 </div>
                             </div>
@@ -489,12 +542,7 @@ export function Ads({ store }: { store: Store }) {
                             <p className="nq-adconn-needs">
                                 <em>{words['ads.conn.needs']}</em> {words[row.needsKey]}
                             </p>
-                            <div className="nq-act nq-act-row">
-                                <Btn small disabled>
-                                    {words['ads.conn.connect']}
-                                </Btn>
-                                <span className="nq-adsoon">{words['ads.paid.soon']}</span>
-                            </div>
+                            <p className="nq-adconn-off">{words['ads.conn.unavailable']}</p>
                         </div>
                     ))}
                 </div>

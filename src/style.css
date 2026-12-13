@@ -1959,3 +1959,36 @@ body,
 }
 .nq-adconn-needs { margin: 0 0 10px; font-size: var(--nq-fs-fine); line-height: 1.7; color: var(--ds-ink-2); }
 .nq-adconn-needs em { font-style: normal; font-weight: 700; color: var(--ds-ink); }
+
+/* The handle line: @ is a neutral character, so in an RTL line it drifts to the
+   wrong end. The line gets its own left-to-right run, and stays flush with the
+   caption under it. */
+.nq-adtiktok-cap b { font-size: 11px; direction: ltr; text-align: right; }
+
+/* While the words are being typed on a phone, the poster scrolls with them:
+   judging the picture is the whole point of the screen. */
+.nq-adsticky { display: none; }
+@media (max-width: 899px) {
+    .nq-adsticky {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        position: sticky;
+        top: 6px;
+        z-index: 3;
+        margin: 0 0 12px;
+        padding: 8px;
+        border: 1px solid var(--ds-hairline);
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 6px 18px rgba(37, 31, 33, 0.08);
+    }
+    .nq-adsticky img { width: 62px; height: 62px; flex: 0 0 62px; border-radius: 8px; object-fit: cover; background: var(--ds-sand); }
+    .nq-adsticky span { font-size: var(--nq-fs-fine); color: var(--ds-ink-2); }
+}
+
+/* The inline server sign-in, inside the offers source. */
+.nq-adsignin { border: 1px solid var(--ds-hairline); border-radius: 12px; padding: 12px; background: #fcfbfb; margin-bottom: 6px; }
+
+/* A connection that cannot be made yet is a sentence, not a dead button. */
+.nq-adconn-off { margin: 0; font-size: var(--nq-fs-fine); line-height: 1.7; color: var(--ds-ink-3); }
