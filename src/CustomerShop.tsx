@@ -47,8 +47,10 @@ function saveLast(code: string, done: Done) {
     }
 }
 
+// The shelf is on the customer's own page, which is Arabic in every language the
+// shop picks, so a price is written with the same numerals as the rest of it.
 function money(value: number): string {
-    return `${Math.round(value * 100) / 100} ج.م`;
+    return `${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100)} ج.م`;
 }
 
 export function CustomerShop({ code, shopId, customerName }: { code: string; shopId: string; customerName: string }) {

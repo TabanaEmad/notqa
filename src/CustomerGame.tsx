@@ -15,6 +15,8 @@ import type { BoardRow, GameAnswer, GameRound, GameResult } from './lib/gameServ
 
 type Stage = 'loading' | 'closed' | 'error' | 'ready' | 'played' | 'done';
 
+const arNum = (value: number) => new Intl.NumberFormat('ar-EG').format(value);
+
 export function CustomerGame({ shopId, code, customerName }: { shopId: string; code: string; customerName: string }) {
     const [stage, setStage] = useState<Stage>('loading');
     const [round, setRound] = useState<GameRound | null>(null);
@@ -189,7 +191,7 @@ export function CustomerGame({ shopId, code, customerName }: { shopId: string; c
             {result ? (
                 <div className="nq-cgame-result">
                     <p className="nq-cgame-score">
-                        نتيجتك <b>{result.score}</b> من ١٥
+                        نتيجتك <b>{arNum(result.score)}</b> من ١٥
                     </p>
                     <p className="nq-sub">
                         {result.of > 1 ? `إنت رقم ${result.rank} النهاردة من ${result.of}.` : 'إنت أول واحد يلعب النهاردة.'}
@@ -204,7 +206,7 @@ export function CustomerGame({ shopId, code, customerName }: { shopId: string; c
                         {board.slice(0, 5).map((row, i) => (
                             <li key={`${row.nickname}-${i}`}>
                                 <span>{row.nickname}</span>
-                                <b>{row.score}</b>
+                                <b>{arNum(row.score)}</b>
                             </li>
                         ))}
                     </ol>

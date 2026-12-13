@@ -293,7 +293,7 @@ export function ReviewsTab({
                               ? sw('reviews.done_approve', 'التقييم اتنشر.')
                               : action === 'remove'
                                 ? sw('reviews.done_remove', 'التقييم اتشال.')
-                                : sw('reviews.done_restore', 'التقييم رجع مستني موافقة.'),
+                                : sw('reviews.done_restore', 'التقييم رجع منشور.'),
                   };
               }
             : undefined);
