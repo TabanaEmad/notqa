@@ -70,10 +70,11 @@ type Props = {
     onCreateDeveloper: (input: { name: string; phone: string; password: string }) => Promise<Result>;
     onLogin: (account: Account) => void;
     storageMessage?: string;
+    storageSaved?: boolean;
     devMode?: boolean;
 };
 
-export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogin, storageMessage, devMode = false }: Props) {
+export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogin, storageMessage, storageSaved = false, devMode = false }: Props) {
     const { t } = useLang();
     const [mode, setMode] = useState('login');
     // A device that already holds a server session opens on that door: someone
@@ -323,13 +324,7 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
 
             {/* A program message, not data: a dictionary key comes through here
                 and is translated; anything else is shown as it arrived. */}
-            {storageMessage ? (
-                <p className="nq-fine">
-                    {storageMessage.startsWith('app.')
-                        ? t(storageMessage, 'البيانات محفوظة على الجهاز ده، وبترجع لما تفتح الصفحة تاني بنفس الحساب.')
-                        : storageMessage}
-                </p>
-            ) : null}
+            {storageSaved ? <p className="nq-fine">{t('app.saved', 'اتحفظ')}</p> : storageMessage ? <p className="nq-fine">{storageMessage}</p> : null}
         </>
     );
 }

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Btn, Field, Note } from './ui';
 import type { Result } from './ui';
 import { CONFIRM_EMAIL } from './lib/flags';
+import { useLang } from './lib/lang';
 import { createShopOnServer, loadProfile, liveSession, signIn, signOut, signUp, storedSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 
@@ -56,33 +57,36 @@ function useServerSession() {
     return { session, setSession, shops, setShops };
 }
 
-function shopsText(shops: Shops): string {
-    if (shops.status === 'loading') return 'بيتقرا…';
-    if (shops.status === 'error') return `مش قادر أجيب الفروع: ${shops.text}`;
-    if (shops.shops.length === 0) return 'مفيش فرع على السيرفر';
+function shopsText(shops: Shops, t: (key: string, arabic: string, values?: Record<string, string | number>) => string): string {
+    if (shops.status === 'loading') return t('auth.shops.loading', 'بيتقرا…');
+    if (shops.status === 'error') return t('auth.shops.error', `مش قادر أجيب الفروع: ${shops.text}`, { error: shops.text });
+    if (shops.shops.length === 0) return t('auth.shops.none', 'مفيش فرع على السيرفر');
     return shops.shops.map((shop) => shop.name || shop.id).join(' · ');
 }
 
 function SignedIn({ session, shops, onLeave }: { session: ServerSession; shops: Shops; onLeave: () => void }) {
+    const { t } = useLang();
     return (
         <div className="nq-serverbox">
-            <p className="nq-sub">إنت داخل بحساب السيرفر:</p>
+            <p className="nq-sub">{t('auth.in_as', 'إنت داخل بحساب السيرفر:')}</p>
             <ul className="nq-list">
-                <li><span>الحساب</span><b>{session.user.email}</b></li>
-                <li><span>الحالة</span><b>{session.user.confirmedAt ? 'متأكد' : 'مستني تأكيد الإيميل'}</b></li>
-                <li><span>الفرع</span><b>{shopsText(shops)}</b></li>
+                <li><span>{t('auth.account', 'الحساب')}</span><b>{session.user.email}</b></li>
+                <li>
+                    <span>{t('auth.status', 'الحالة')}</span>
+                    <b>{session.user.confirmedAt ? t('auth.confirmed', 'متأكد') : t('auth.waiting_confirm', 'مستني تأكيد الإيميل')}</b>
+                </li>
+                <li><span>{t('auth.branch', 'الفرع')}</span><b>{shopsText(shops, t)}</b></li>
             </ul>
-            <p className="nq-fine">
-                الجلسة محفوظة على الجهاز ده، وبترجع لوحدها بعد الريفريش، وبتتجدد قبل ما تنتهي. الخروج بيمسحها من الجهاز ومن السيرفر.
-            </p>
+            <p className="nq-fine">{t('auth.session.note', 'الجلسة محفوظة على الجهاز ده، وبترجع لوحدها بعد الريفريش، وبتتجدد قبل ما تنتهي. الخروج بيمسحها من الجهاز ومن السيرفر.')}</p>
             <div className="nq-act nq-act-row">
-                <Btn kind="ghost" small onClick={onLeave}>خروج من حساب السيرفر</Btn>
+                <Btn kind="ghost" small onClick={onLeave}>{t('auth.leave', 'خروج من حساب السيرفر')}</Btn>
             </div>
         </div>
     );
 }
 
 export function ServerSignIn() {
+    const { t } = useLang();
     const { session, setSession, shops, setShops } = useServerSession();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -92,11 +96,11 @@ export function ServerSignIn() {
     async function enter() {
         if (busy) return;
         if (!emailOk(email)) {
-            setResult({ ok: false, text: 'اكتب إيميل بالشكل الصح.' });
+            setResult({ ok: false, text: t('auth.email.bad', 'اكتب إيميل بالشكل الصح.') });
             return;
         }
         if (password.length < 6) {
-            setResult({ ok: false, text: 'كلمة السر 6 حروف على الأقل.' });
+            setResult({ ok: false, text: t('auth.password.short', 'كلمة السر 6 حروف على الأقل.') });
             return;
         }
         setBusy(true);
@@ -108,7 +112,7 @@ export function ServerSignIn() {
         }
         setSession(answer.session);
         setPassword('');
-        setResult({ ok: true, text: 'دخلت بحساب السيرفر.' });
+        setResult({ ok: true, text: t('auth.signed_in', 'دخلت بحساب السيرفر.') });
         const next = await loadProfile(answer.session);
         if ('error' in next) setShops({ status: 'error', text: next.error });
         else setShops({ status: 'ok', shops: next.shops });
@@ -118,7 +122,7 @@ export function ServerSignIn() {
         await signOut(session);
         setSession(null);
         setShops({ status: 'ok', shops: [] });
-        setResult({ ok: true, text: 'خرجت، والجلسة اتمسحت من الجهاز.' });
+        setResult({ ok: true, text: t('auth.left', 'خرجت، والجلسة اتمسحت من الجهاز.') });
     }
 
     if (session) {
@@ -132,11 +136,11 @@ export function ServerSignIn() {
 
     return (
         <div className="nq-serverbox">
-            <p className="nq-sub">عندك حساب على السيرفر؟ دخول بالإيميل. الحساب ده بيفتح من أي جهاز، والكتب اللي على الجهاز ده تفضل على الجهاز.</p>
-            <Field label="الإيميل" value={email} onChange={setEmail} type="text" placeholder="name@example.com" autoComplete="username" />
-            <Field label="كلمة السر" value={password} onChange={setPassword} type="password" autoComplete="current-password" onEnter={() => { void enter(); }} />
+            <p className="nq-sub">{t('auth.signin.sub', 'عندك حساب على السيرفر؟ دخول بالإيميل. الحساب ده بيفتح من أي جهاز، والكتب اللي على الجهاز ده تفضل على الجهاز.')}</p>
+            <Field label={t('auth.email', 'الإيميل')} value={email} onChange={setEmail} type="text" placeholder="name@example.com" autoComplete="username" />
+            <Field label={t('auth.password', 'كلمة السر')} value={password} onChange={setPassword} type="password" autoComplete="current-password" onEnter={() => { void enter(); }} />
             <div className="nq-act">
-                <Btn onClick={() => { void enter(); }} disabled={busy}>{busy ? 'بيفتح…' : 'دخول بحساب السيرفر'}</Btn>
+                <Btn onClick={() => { void enter(); }} disabled={busy}>{busy ? t('auth.signin.busy', 'بيفتح…') : t('auth.signin.submit', 'دخول بحساب السيرفر')}</Btn>
             </div>
             <Note result={result} />
         </div>
@@ -144,6 +148,7 @@ export function ServerSignIn() {
 }
 
 export function ServerNewShop() {
+    const { t } = useLang();
     const { session, setSession, shops, setShops } = useServerSession();
     const [shopName, setShopName] = useState('');
     const [area, setArea] = useState('');
@@ -169,7 +174,7 @@ export function ServerNewShop() {
             return;
         }
         if (password.length < 6) {
-            setResult({ ok: false, text: 'كلمة السر 6 حروف على الأقل.' });
+            setResult({ ok: false, text: t('auth.password.short', 'كلمة السر 6 حروف على الأقل.') });
             return;
         }
         setBusy(true);
@@ -182,19 +187,19 @@ export function ServerNewShop() {
         if (!account.session) {
             setBusy(false);
             setWaiting(true);
-            setResult({ ok: true, text: 'الحساب اتعمل. افتح الإيميل وأكد الحساب، وبعدها ادخل من «دخول» وأعمل المحل.' });
+            setResult({ ok: true, text: t('auth.new.done_wait', 'الحساب اتعمل. افتح الإيميل وأكد الحساب، وبعدها ادخل من «دخول» وأعمل المحل.') });
             return;
         }
         const shop = await createShopOnServer(account.session, { name: shopName.trim(), area: area.trim(), ownerName: ownerName.trim() });
         setBusy(false);
         if ('text' in shop) {
             setSession(account.session);
-            setResult({ ok: false, text: `الحساب اتعمل بس المحل مأتعملش: ${shop.text}` });
+            setResult({ ok: false, text: t('auth.new.failed', `الحساب اتعمل بس المحل مأتعملش: ${shop.text}`, { error: shop.text }) });
             return;
         }
         setSession(account.session);
         setPassword('');
-        setResult({ ok: true, text: `المحل اتعمل على السيرفر ودخلت على طول. رقمه ${shop.shopId.slice(0, 8)}…` });
+        setResult({ ok: true, text: t('auth.new.done', `المحل اتعمل على السيرفر ودخلت على طول. رقمه ${shop.shopId.slice(0, 8)}…`, { id: shop.shopId.slice(0, 8) }) });
         const next = await loadProfile(account.session);
         setShops('error' in next ? { status: 'error', text: next.error } : { status: 'ok', shops: next.shops });
     }
@@ -203,7 +208,7 @@ export function ServerNewShop() {
         await signOut(session);
         setSession(null);
         setShops({ status: 'ok', shops: [] });
-        setResult({ ok: true, text: 'خرجت، والجلسة اتمسحت من الجهاز.' });
+        setResult({ ok: true, text: t('auth.left', 'خرجت، والجلسة اتمسحت من الجهاز.') });
     }
 
     if (session) {
@@ -211,29 +216,37 @@ export function ServerNewShop() {
             <>
                 <SignedIn session={session} shops={shops} onLeave={() => { void leave(); }} />
                 <Note result={result} />
-                <p className="nq-fine">عايز محل تاني على نفس الحساب؟ اخرج الأول، وبعدين اعمل محل جديد بنفس الإيميل من هنا.</p>
+                <p className="nq-fine">{t('auth.another', 'عايز محل تاني على نفس الحساب؟ اخرج الأول، وبعدين اعمل محل جديد بنفس الإيميل من هنا.')}</p>
             </>
         );
     }
 
     return (
         <div className="nq-serverbox">
-            <p className="nq-sub">
-                المحل على السيرفر: بيتفتح من أي جهاز، والبيانات مش مربوطة بمتصفح واحد. اكتب اسم المحل واسمك، واعمل حساب بالإيميل — الحساب والفرع بيتعملوا مع بعض.
-            </p>
-            <Field label="اسم المحل" value={shopName} onChange={setShopName} placeholder="مثال: موبايلات النخلة" />
-            <Field label="المنطقة" value={area} onChange={setArea} placeholder="مثال: شبين الكوم، المنوفية" />
-            <Field label="اسمك" value={ownerName} onChange={setOwnerName} placeholder="اسم صاحب المحل" />
-            <Field label="الإيميل" value={email} onChange={setEmail} type="text" placeholder="name@example.com" autoComplete="username" />
-            <Field label="كلمة السر" value={password} onChange={setPassword} type="password" hint="6 حروف على الأقل." autoComplete="new-password" onEnter={() => { void create(); }} />
+            <p className="nq-sub">{t('auth.new.sub', 'المحل على السيرفر: بيتفتح من أي جهاز، والبيانات مش مربوطة بمتصفح واحد. اكتب اسم المحل واسمك، واعمل حساب بالإيميل — الحساب والفرع بيتعملوا مع بعض.')}</p>
+            <Field label={t('auth.shop.name', 'اسم المحل')} value={shopName} onChange={setShopName} placeholder={t('auth.shop.name_placeholder', 'مثال: موبايلات النخلة')} />
+            <Field label={t('auth.shop.area', 'المنطقة')} value={area} onChange={setArea} placeholder={t('auth.shop.area_placeholder', 'مثال: شبين الكوم، المنوفية')} />
+            <Field label={t('auth.owner.name', 'اسمك')} value={ownerName} onChange={setOwnerName} placeholder={t('auth.owner.name_placeholder', 'اسم صاحب المحل')} />
+            <Field label={t('auth.email', 'الإيميل')} value={email} onChange={setEmail} type="text" placeholder="name@example.com" autoComplete="username" />
+            <Field
+                label={t('auth.password', 'كلمة السر')}
+                value={password}
+                onChange={setPassword}
+                type="password"
+                hint={t('auth.password.short', 'كلمة السر 6 حروف على الأقل.')}
+                autoComplete="new-password"
+                onEnter={() => { void create(); }}
+            />
             <div className="nq-act">
-                <Btn onClick={() => { void create(); }} disabled={busy}>{busy ? 'بيعمل الحساب والفرع…' : 'اعمل الحساب والفرع'}</Btn>
+                <Btn onClick={() => { void create(); }} disabled={busy}>
+                    {busy ? t('auth.new.busy', 'بيعمل الحساب والفرع…') : t('auth.new.submit', 'اعمل الحساب والفرع')}
+                </Btn>
             </div>
             <Note result={result} />
             {waiting || CONFIRM_EMAIL ? (
-                <p className="nq-fine">تأكيد الإيميل شغال على السيرفر: الحساب بيستنى تأكيد قبل الدخول، وشاشة الانتظار دي هي اللي بتظهر.</p>
+                <p className="nq-fine">{t('auth.confirm.note', 'تأكيد الإيميل شغال على السيرفر: الحساب بيستنى تأكيد قبل الدخول، وشاشة الانتظار دي هي اللي بتظهر.')}</p>
             ) : null}
-            <p className="nq-fine">لو عايز محل على الجهاز ده بس من غير حساب، اقفل التبديل اللي فوق واملا «محل جديد» على الجهاز.</p>
+            <p className="nq-fine">{t('auth.local.note', 'لو عايز محل على الجهاز ده بس من غير حساب، اقفل التبديل اللي فوق واملا «محل جديد» على الجهاز.')}</p>
         </div>
     );
 }

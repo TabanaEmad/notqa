@@ -53,6 +53,7 @@ type Props = {
     addAccountRow: (account: Account) => void;
     selfTest: SelfTest | null;
     storageMessage?: string;
+    storageSaved?: boolean;
     focusCode?: string | null;
     onSave: (next: ShopData) => void;
     onSaveOps: (patch: Partial<Ops>) => void;
@@ -153,7 +154,7 @@ const CASHIER_GROUPS: Group[] = [
     { id: 'break', label: 'استراحة', subs: [] },
 ];
 
-export function Workspace({ me, data, ops, accounts, support, addAccountRow, selfTest, storageMessage, focusCode, onSave, onSaveOps, onChangePassword, onExitSupport, onLogout, onDeleteShop }: Props) {
+export function Workspace({ me, data, ops, accounts, support, addAccountRow, selfTest, storageMessage, storageSaved, focusCode, onSave, onSaveOps, onChangePassword, onExitSupport, onLogout, onDeleteShop }: Props) {
     // Inside a branch, the developer works with the owner's rights. Outside one
     // he has no shop at all, so this screen never renders for him without it.
     const isOwner = me.role === 'owner' || me.role === 'developer';
@@ -368,13 +369,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
 
             {/* The same rule as the login screen: a dictionary key is translated,
                 anything else is shown as it arrived. */}
-            {storageMessage ? (
-                <p className="nq-fine">
-                    {storageMessage.startsWith('app.')
-                        ? t(storageMessage, 'البيانات محفوظة على الجهاز ده، وبترجع لما تفتح الصفحة تاني بنفس الحساب.')
-                        : storageMessage}
-                </p>
-            ) : null}
+            {storageSaved ? <p className="nq-fine">{t('app.saved', 'اتحفظ')}</p> : storageMessage ? <p className="nq-fine">{storageMessage}</p> : null}
             {!isOwner ? <p className="nq-fine">إنت داخل كاشير: عندك البيع والفواتير والعملاء وحضورك ومخزون الأصناف. الخزينة والموردين والرواتب والرسايل والتقارير والصلاحيات لصاحب المحل بس.</p> : null}
         </>
     );

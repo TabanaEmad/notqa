@@ -142,11 +142,10 @@ export function App() {
     const storeStatus = (coreSaved as unknown as { status?: string } | undefined)?.status;
     const rawMessage = [(coreSaved as unknown as Saved | undefined)?.message, (accountsSaved as unknown as Saved | undefined)?.message].find((message) => Boolean(message));
     const storeSaved = storeStatus === 'saved';
-    const storageMessage = storeSaved
-        ? 'app.storage_saved'
-        : rawMessage && /[\u0600-\u06FF]/.test(rawMessage)
-          ? rawMessage
-          : undefined;
+    // The saved state is a flag, not a message: a key parked in a message field
+    // ends up on the screen as the key itself the first time nobody translates it.
+    const storageSaved = storeSaved;
+    const storageMessage = !storeSaved && rawMessage && /[\u0600-\u06FF]/.test(rawMessage) ? rawMessage : undefined;
     const previewNotice = storeStatus && !storeSaved;
 
     // If the viewer's device store never answers, the page still works in memory
@@ -439,6 +438,7 @@ export function App() {
                     onCreateDeveloper={handleCreateDeveloper}
                     onLogin={handleLogin}
                     storageMessage={storageMessage}
+                    storageSaved={storageSaved}
                     devMode={devMode}
                 />
             ) : me.mustChange ? (
@@ -472,6 +472,7 @@ export function App() {
                     addAccountRow={(account) => setAccounts([...accounts, account])}
                     selfTest={test}
                     storageMessage={storageMessage}
+                    storageSaved={storageSaved}
                     focusCode={card ? card.code : null}
                     onSave={setCore}
                     onSaveOps={saveOps}
