@@ -37,6 +37,7 @@ export function Field({
     inputMode,
     placeholder,
     hint,
+    error,
     onEnter,
     autoComplete,
 }: {
@@ -47,11 +48,14 @@ export function Field({
     inputMode?: 'text' | 'tel' | 'numeric' | 'decimal';
     placeholder?: string;
     hint?: string;
+    // The message under the field. A field with an error gets a red edge and
+    // shakes once when the message appears; the hint steps aside for it.
+    error?: string | null;
     onEnter?: () => void;
     autoComplete?: string;
 }) {
     return (
-        <label className="nq-field">
+        <label className={error ? 'nq-field is-err' : 'nq-field'}>
             <span>{label}</span>
             <input
                 type={type}
@@ -59,6 +63,7 @@ export function Field({
                 value={value}
                 placeholder={placeholder}
                 autoComplete={autoComplete}
+                aria-invalid={error ? true : undefined}
                 onChange={(event) => onChange(event.target.value)}
                 onKeyDown={(event) => {
                     if (event.key === 'Enter' && onEnter) {
@@ -67,7 +72,13 @@ export function Field({
                     }
                 }}
             />
-            {hint ? <i className="nq-hint">{hint}</i> : null}
+            {error ? (
+                <i className="nq-field-err" role="alert">
+                    {error}
+                </i>
+            ) : hint ? (
+                <i className="nq-hint">{hint}</i>
+            ) : null}
         </label>
     );
 }

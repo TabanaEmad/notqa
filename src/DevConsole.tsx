@@ -33,6 +33,7 @@ export function DevConsole({ me, accounts, branches, onCreate, onReset, onEnter,
     const [result, setResult] = useState<Result | null>(null);
     const [handed, setHanded] = useState<Handed[]>([]);
     const [confirmReset, setConfirmReset] = useState<string | null>(null);
+    const [errors, setErrors] = useState<Record<string, string>>({});
 
     const rows = useMemo(
         () =>
@@ -62,19 +63,41 @@ export function DevConsole({ me, accounts, branches, onCreate, onReset, onEnter,
     );
 
     function set<K extends keyof NewBranch>(key: K, value: string) {
-        setForm((current) => ({ ...current, [key]: value }));
+        const next = { ...form, [key]: value };
+        setForm(next);
+        // The message appears as soon as what was typed is wrong, not only when
+        // the button is pressed.
+        const found = check(next);
+        setErrors((current) => {
+            const copy = { ...current };
+            if (found[key]) copy[key] = found[key];
+            else delete copy[key];
+            return copy;
+        });
     }
+
+    // Every field says what is wrong under itself, and the button stays disabled
+    // until the required ones are filled. No alert boxes.
+    function check(source: NewBranch): Record<string, string> {
+        const next: Record<string, string> = {};
+        if (!source.name.trim()) next.name = 'اكتب اسم الفرع.';
+        if (!source.ownerName.trim()) next.ownerName = 'اكتب اسم صاحب المحل.';
+        if (source.ownerPhone && !validPhone(source.ownerPhone)) next.ownerPhone = 'رقم مصري صح، زي 01012345678.';
+        else if (validPhone(source.ownerPhone) && accounts.some((account) => account.phone === normalizePhone(source.ownerPhone))) next.ownerPhone = 'الرقم ده متسجل على حساب تاني.';
+        if (source.cashierName.trim() && source.cashierPhone && !validPhone(source.cashierPhone)) next.cashierPhone = 'رقم الكاشير مش مظبوط.';
+        else if (source.cashierName.trim() && validPhone(source.cashierPhone) && accounts.some((account) => account.phone === normalizePhone(source.cashierPhone))) {
+            next.cashierPhone = 'رقم الكاشير متسجل على حساب تاني.';
+        }
+        return next;
+    }
+
+    const formReady = Boolean(form.name.trim() && form.ownerName.trim() && validPhone(form.ownerPhone) && (!form.cashierName.trim() || validPhone(form.cashierPhone)));
 
     async function create() {
         if (busy) return;
-        if (!form.name.trim()) return setResult({ ok: false, text: 'اكتب اسم الفرع.' });
-        if (!form.ownerName.trim()) return setResult({ ok: false, text: 'اكتب اسم صاحب المحل.' });
-        if (!validPhone(form.ownerPhone)) return setResult({ ok: false, text: 'رقم صاحب المحل لازم يكون رقم مصري صح، زي 01012345678.' });
-        if (form.cashierName.trim() && !validPhone(form.cashierPhone)) return setResult({ ok: false, text: 'رقم الكاشير مش مظبوط. سيبه فاضي لو مش عايز كاشير دلوقتي.' });
-        if (accounts.some((account) => account.phone === normalizePhone(form.ownerPhone))) return setResult({ ok: false, text: 'الرقم ده متسجل قبل كده على حساب تاني.' });
-        if (form.cashierName.trim() && accounts.some((account) => account.phone === normalizePhone(form.cashierPhone))) {
-            return setResult({ ok: false, text: 'رقم الكاشير متسجل قبل كده على حساب تاني.' });
-        }
+        const found = check(form);
+        setErrors(found);
+        if (Object.keys(found).length) return;
         setBusy(true);
         const done = await onCreate(form);
         setBusy(false);
@@ -177,14 +200,14 @@ export function DevConsole({ me, accounts, branches, onCreate, onReset, onEnter,
 
             {tab === 'new' ? (
                 <Panel title="فرع جديد" sub="الفرع بيبدأ ببيانات فاضية، بيه صاحب محل وكاشير (لو عايز). كلمات السر بتتولد هنا وبتتسلم إنت.">
-                    <Field label="اسم الفرع / المحل" value={form.name} onChange={(value) => set('name', value)} placeholder="مثال: موبايلات النخلة — فرع طنطا" />
+                    <Field label="اسم الفرع / المحل" value={form.name} onChange={(value) => set('name', value)} placeholder="مثال: موبايلات النخلة — فرع طنطا" error={errors.name} />
                     <Field label="المنطقة" value={form.area} onChange={(value) => set('area', value)} placeholder="مثال: طنطا، الغربية" />
-                    <Field label="اسم صاحب المحل" value={form.ownerName} onChange={(value) => set('ownerName', value)} placeholder="اسمه زي ما هيظهر في البرنامج" />
-                    <Field label="موبايل صاحب المحل" value={form.ownerPhone} onChange={(value) => set('ownerPhone', value)} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" hint="هو اللي هيدخل بيه، ورقمه اللي هيوصله الريست." />
+                    <Field label="اسم صاحب المحل" value={form.ownerName} onChange={(value) => set('ownerName', value)} placeholder="اسمه زي ما هيظهر في البرنامج" error={errors.ownerName} />
+                    <Field label="موبايل صاحب المحل" value={form.ownerPhone} onChange={(value) => set('ownerPhone', value)} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" hint="هو اللي هيدخل بيه، ورقمه اللي هيوصله الريست." error={errors.ownerPhone} />
                     <Field label="اسم الكاشير (اختياري)" value={form.cashierName} onChange={(value) => set('cashierName', value)} placeholder="سيبه فاضي لو لسه" />
-                    <Field label="موبايل الكاشير" value={form.cashierPhone} onChange={(value) => set('cashierPhone', value)} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" />
+                    <Field label="موبايل الكاشير" value={form.cashierPhone} onChange={(value) => set('cashierPhone', value)} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" error={errors.cashierPhone} />
                     <div className="nq-act">
-                        <Btn onClick={() => { void create(); }} disabled={busy}>
+                        <Btn onClick={() => { void create(); }} disabled={busy || !formReady}>
                             {busy ? 'بيعمل الفرع…' : 'اعمل الفرع وطلّع كلمات السر'}
                         </Btn>
                     </div>

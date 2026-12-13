@@ -1014,3 +1014,26 @@ body.nq-splashing .kit-card { transform: translateY(8px); }
     .nq-toast { animation: none !important; }
     .nq-flash { animation-duration: 600ms !important; }
 }
+
+/* ---------- a field that is wrong, once ---------- */
+.nq-field.is-err input {
+    border-color: #c0392b;
+    background: #fffafa;
+    animation: nqShake 260ms var(--nq-curve) 1;
+}
+.nq-field-err {
+    display: block;
+    margin-top: 4px;
+    font-style: normal;
+    font-size: 12px;
+    color: #a3242c;
+}
+@keyframes nqShake {
+    0% { transform: translateX(0); }
+    30% { transform: translateX(-2px); }
+    60% { transform: translateX(2px); }
+    100% { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .nq-field.is-err input { animation: none; }
+}
