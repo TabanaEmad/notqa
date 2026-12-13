@@ -966,6 +966,7 @@ body.nq-splashing .kit-card { transform: translateY(8px); }
 .nq-bar-fill { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #2f6f5e, #4e9b86); }
 .nq-bar-value { text-align: end; font-variant-numeric: tabular-nums; font-weight: 600; }
 .nq-chart-ring { display: flex; flex-direction: column; align-items: center; }
+.nq-chart-ring svg { width: 156px; height: 156px; margin: 2px auto 0; display: block; }
 .nq-chart-ring figcaption { width: 100%; }
 .nq-ring-number { font-size: 30px; font-weight: 700; fill: #1f3a33; }
 .nq-ring-sub { font-size: 11px; fill: #585254; }

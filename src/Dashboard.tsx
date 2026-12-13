@@ -7,6 +7,7 @@ import { PAY_LABEL, agingOf, cashBalance, dayLabel, dayReport, drawerBalance, eg
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { dayDoc } from './lib/docs';
+import { MethodBars, SalesLine, StampsRing } from './Charts';
 
 const UNDO_WINDOW = 15 * 60 * 1000;
 
@@ -118,6 +119,21 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 <Kpi value={numbers.todayVisits} label="زيارة النهاردة" />
                 <Kpi value={numbers.points} label="نقاط مفتوحة" />
                 <Kpi value={numbers.stamps} label="أختام مفتوحة" />
+            </div>
+
+            <div className="nq-charts">
+                <SalesLine
+                    title="مبيعات آخر 7 أيام"
+                    caption={`${Math.round(week.total)} ج.م في الأسبوع`}
+                    points={week.days.map((row) => ({ day: row.day, label: dayLabel(row.day), value: row.sales }))}
+                />
+                <MethodBars title="الدفع النهاردة" rows={day.methods.map((row) => ({ label: PAY_LABEL[row.method], value: row.total, count: row.count }))} />
+                <StampsRing
+                    title="أختام قربت من المكافأة"
+                    caption={`${numbers.stamps} ختم مفتوح`}
+                    value={numbers.stamps}
+                    target={Math.max(1, customers.length * shop.stampsForFree)}
+                />
             </div>
 
             <Panel title="محتاج انتباهك" sub="الحاجات اللي لو سبتها بتتحول لخسارة: مخزون ناقص، ديون متأخرة، وردية مفتوحة، وناس غايبة.">
