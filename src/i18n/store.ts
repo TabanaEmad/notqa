@@ -586,6 +586,15 @@ export const STORE_EN: Record<string, string> = {
     'inst.new.err_day_field': 'That date is not clear. Write it like {shape}.',
     // The instalments report bar.
     'inst.reportbar': 'Every plan with its parts and what is left on each customer, as a file or a sheet.',
+    // Cancelling a plan, and a plan whose customer was deleted.
+    'inst.orphan': 'customer deleted',
+    'inst.state.cancelled': 'Cancelled',
+    'inst.cancel.button': 'Cancel the plan',
+    'inst.cancel.confirm': 'Sure? Tap again',
+    'inst.cancel.first': 'Cancelling stops the plan: the rest of its parts will not be collected, and it leaves the totals. Tap again if you mean it.',
+    'inst.cancel.done': 'This plan is cancelled: nothing is collected on it and it is out of the totals.',
+    'inst.cancel.paid_note': 'This plan already has payments. Cancelling leaves them in the cash box as they are and only stops the remaining parts.',
+    'inst.cancel.not_wired': 'Cancelling a plan needs a function from the server layer. Tell me and I will wire it.',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -1154,6 +1163,15 @@ export const STORE_IT: Record<string, string> = {
     'inst.new.err_day_field': 'La data non è chiara. Scrivila come {shape}.',
     // The instalments report bar.
     'inst.reportbar': 'Tutti i piani con le rate e quanto resta a ogni cliente, come file o foglio.',
+    // Cancelling a plan, and a plan whose customer was deleted.
+    'inst.orphan': 'cliente eliminato',
+    'inst.state.cancelled': 'Annullato',
+    'inst.cancel.button': 'Annulla il piano',
+    'inst.cancel.confirm': 'Sicuro? Tocca di nuovo',
+    'inst.cancel.first': 'Annullare ferma il piano: le rate restanti non si incassano e il piano esce dai totali. Tocca di nuovo se sei sicuro.',
+    'inst.cancel.done': 'Questo piano è annullato: non si incassa e non entra nei totali.',
+    'inst.cancel.paid_note': 'Questo piano ha già dei pagamenti. Annullarlo li lascia in cassa come sono e ferma solo le rate restanti.',
+    'inst.cancel.not_wired': 'Annullare un piano richiede una funzione dal livello server. Dimmi e la collego.',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows

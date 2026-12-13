@@ -123,6 +123,7 @@ function useInstallmentsLive() {
 
 const partsWord = (count: number) => (count === 1 ? sw('inst.parts.one', 'قسط واحد') : count === 2 ? sw('inst.parts.two', 'قسطين') : sw('inst.parts.many', `${num(count)} أقساط`, { count: num(count) }));
 const everyWord = (months: number) => (months === 1 ? sw('inst.every.one', 'كل شهر') : months === 2 ? sw('inst.every.two', 'كل شهرين') : sw('inst.every.many', `كل ${num(months)} شهور`, { months: num(months) }));
+const nameOfPlan = (row: Row) => (row.orphan ? `${row.plan.customerName} · ${sw('inst.orphan', 'العميل محذوف')}` : row.plan.customerName);
 const statusWord = (status: PartStatus) =>
     status === 'paid'
         ? sw('inst.part.paid', 'مدفوع')
@@ -158,7 +159,7 @@ export type InstallmentsProps = {
     onCreate?: (plan: InstallmentPlan) => Promise<Result> | Result;
 };
 
-type Row = { plan: InstallmentPlan; parts: InstallmentPart[]; standing: ReturnType<typeof standingOf>; done: boolean };
+type Row = { plan: InstallmentPlan; parts: InstallmentPart[]; standing: ReturnType<typeof standingOf>; done: boolean; orphan: boolean };
 
 export function Installments({ store, plans: plansProp, parts: partsProp, payments: paymentsProp, today = todayKey(), onCollect, onPostpone, onCreate }: InstallmentsProps) {
     const source = useInstallmentsLive();
@@ -216,9 +217,12 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
             plans.map((plan) => {
                 const mine = parts.filter((part) => part.planId === plan.id).sort((a, b) => a.seq - b.seq);
                 const standing = standingOf(plan, mine, payments, today);
-                return { plan, parts: mine, standing, done: planStatusOf(plan, payments) === 'done' };
+                // A customer deleted from the customers list does not take the
+                // plan with them: the plan stays, tied to their id, and says so.
+                const orphan = !store.data.customers.some((item) => item.id === plan.customerId);
+                return { plan, parts: mine, standing, done: planStatusOf(plan, payments) === 'done', orphan };
             }),
-        [plans, parts, payments, today],
+        [plans, parts, payments, today, store.data.customers],
     );
 
     const live = rows.filter((row) => planStatusOf(row.plan, payments) !== 'cancelled');
@@ -239,7 +243,7 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
         .sort((a, b) => a.part.dueOn.localeCompare(b.part.dueOn));
 
     const needle = query.trim().toLowerCase();
-    const listed = live.filter((row) => {
+    const listed = rows.filter((row) => {
         if (needle) {
             const customer = store.data.customers.find((item) => item.id === row.plan.customerId);
             const hay = `${row.plan.customerName} ${customer?.phone || ''} ${customer?.code || ''}`.toLowerCase();
@@ -345,7 +349,7 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
                                 <li key={item.part.id}>
                                     <button type="button" className="nq-pick-row" onClick={() => openCollect(item.row.plan.id, item.part.id, left)}>
                                         <span>
-                                            <b>{item.row.plan.customerName}</b>
+                                            <b>{nameOfPlan(item.row)}</b>
                                             <i>
                                                 {whenText(item.part.dueOn, today)} · {statusWord(item.status)} · {sw('inst.part.n', `القسط ${num(item.part.seq)}`, { seq: num(item.part.seq) })}
                                             </i>
@@ -395,10 +399,16 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
                             sw('inst.list.head_state', 'الحالة'),
                         ]}
                         rows={listed.map((row) => [
-                            row.plan.customerName,
+                            nameOfPlan(row),
                             egp(row.standing.remaining),
                             row.standing.nextDueOn ? dayLabel(row.standing.nextDueOn) : sw('inst.list.settled', 'خلص'),
-                            row.done ? sw('inst.state.done', 'مقفول') : row.standing.late > 0 ? sw('inst.state.late', 'متأخر') : sw('inst.state.open', 'ماشي'),
+                            row.plan.status === 'cancelled'
+                                ? sw('inst.state.cancelled', 'ملغي')
+                                : row.done
+                                  ? sw('inst.state.done', 'مقفول')
+                                  : row.standing.late > 0
+                                    ? sw('inst.state.late', 'متأخر')
+                                    : sw('inst.state.open', 'ماشي'),
                         ])}
                     />
                 )}
@@ -408,7 +418,7 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
                             <li key={row.plan.id}>
                                 <button type="button" className="nq-pick-row" onClick={() => { setOpenId(row.plan.id); setResult(null); }}>
                                     <span>
-                                        <b>{row.plan.customerName}</b>
+                                        <b>{nameOfPlan(row)}</b>
                                         <i>
                                             {sw('inst.list.row_parts', `${num(row.plan.parts)} قسط · بدأ ${dayLabel(row.plan.startsOn)}`, { parts: num(row.plan.parts), day: dayLabel(row.plan.startsOn) })}
                                         </i>
@@ -508,6 +518,7 @@ function ContractCard({
     onReceipt,
     cardNote,
     onNote,
+    onCancelPlan,
 }: {
     row: Row;
     cardNote: string | null;
@@ -519,8 +530,12 @@ function ContractCard({
     onCollect: (planId: string, partId: string, left: number) => void;
     onPostpone: (part: InstallmentPart) => void;
     onReceipt: () => void;
+    onCancelPlan?: (plan: InstallmentPlan) => Promise<Result> | Result;
 }) {
     const { plan, standing } = row;
+    const [confirmCancel, setConfirmCancel] = useState(0);
+    const [cancelNote, setCancelNote] = useState<Result | null>(null);
+    const paidAlready = standing.paid > plan.downPayment + 0.005;
     const customer = store.data.customers.find((item) => item.id === plan.customerId);
     const code = customer?.code || '';
     const nextPart = row.parts.find((part) => partStatus(part, payments, today) !== 'paid') || null;
@@ -602,7 +617,32 @@ function ContractCard({
                 {code ? <CopyButton text={code} label={sw('inst.card.code', `كود العميل: ${code}`, { code })} /> : null}
                 {link ? <CopyButton text={link} label={sw('inst.card.link', 'لينك القسط')} /> : null}
                 <Btn kind="ghost" onClick={onClose}>{sw('inst.card.close', 'اقفل الكارت')}</Btn>
+                {plan.status === 'cancelled' ? null : (
+                    <Btn
+                        kind="ghost"
+                        onClick={() => {
+                            if (confirmCancel === 0) {
+                                setConfirmCancel(1);
+                                setCancelNote({ ok: false, text: sw('inst.cancel.first', 'الإلغاء بيوقف العقد: أقساطه الباقية مش هتتحصل، ومش هيبان في المجاميع. دوس تاني لو متأكد.') });
+                                return;
+                            }
+                            if (!onCancelPlan) {
+                                setCancelNote({ ok: false, text: sw('inst.cancel.not_wired', 'إلغاء العقد محتاج دالة من طبقة السيرفر. قوللي وأنا أوصّلها.') });
+                                return;
+                            }
+                            void Promise.resolve(onCancelPlan(plan)).then((out) => {
+                                setCancelNote(out);
+                                setConfirmCancel(0);
+                            });
+                        }}
+                    >
+                        {confirmCancel === 0 ? sw('inst.cancel.button', 'إلغاء العقد') : sw('inst.cancel.confirm', 'متأكد؟ دوس تاني')}
+                    </Btn>
+                )}
             </div>
+            {plan.status === 'cancelled' ? <p className="nq-note is-err">{sw('inst.cancel.done', 'العقد ده ملغي: مابيتحصلش ومابيدخلش في المجاميع.')}</p> : null}
+            {paidAlready ? <p className="nq-fine">{sw('inst.cancel.paid_note', 'العقد عليه دفعات مدفوعة. الإلغاء بيسيبها في الخزينة زي ما هي، وبيوقف باقي الأقساط بس.')}</p> : null}
+            <Note result={cancelNote} />
             {cardNote ? <p className="nq-fine">{cardNote}</p> : null}
             <p className="nq-fine">{sw('card.send.soon', 'الإرسال التلقائي على واتساب محتاج واتساب API مربوط بالمحل — قريبًا. دلوقتي الصورة بتنزل على جهازك، وإنت بترفقها في المحادثة.')}</p>
             {plan.note ? <p className="nq-fine">{plan.note}</p> : null}
