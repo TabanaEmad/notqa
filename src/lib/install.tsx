@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { storeWord } from '../i18n/store';
+import type { Lang } from './i18n';
 
 // خطوات التثبيت، مكتوبة في مكان واحد بيقرأ منه تاب الدليل وكارت العميل.
 //
@@ -63,71 +65,76 @@ export function L({ children }: { children: React.ReactNode }) {
     return <i className="nq-glabel">{children}</i>;
 }
 
-export type Steps = { lead: string; steps: React.ReactNode[]; fine: React.ReactNode; warn?: React.ReactNode };
+// نفس فكرة t() في باقي الشاشات: المفتاح في i18n/store.ts، والعربي هنا هو
+// اللي بيظهر لما مفيش ترجمة. الخطوات نفسها بتفضل عربي على كارت العميل،
+// لأن الكارت بيتكلم عربي مع عميل المحل في أي لغة — عشان كده الترجمة بتمر
+// بالـ lang اللي الشاشة بتطلبه، ومش بتتغيّر من جوه.
+const g = (lang: Lang | undefined, key: string, arabic: React.ReactNode): React.ReactNode =>
+    lang && lang !== 'ar' ? storeWord(lang, key, '') || arabic : arabic;
 
-export function stepsFor(device: DeviceKind, browser: BrowserKind): Steps {
+export type Steps = { lead: React.ReactNode; steps: React.ReactNode[]; fine: React.ReactNode; warn?: React.ReactNode };
+
+export function stepsFor(device: DeviceKind, browser: BrowserKind, lang?: Lang): Steps {
     if (device === 'ios') {
         return {
-            lead: 'الإضافة على الآيفون بتتعمل من سفاري.',
+            lead: g(lang, 'guide.install.ios.lead', 'الإضافة على الآيفون بتتعمل من سفاري.'),
             steps: [
-                <>افتح لينك البرنامج في سفاري.</>,
-                <>
+                g(lang, 'guide.install.ios.s1', <>افتح لينك البرنامج في سفاري.</>),
+                g(lang, 'guide.install.ios.s2', <>
                     دوس زرار القائمة جنب العنوان <L>(Page Menu)</L>، وبعدين «مشاركة» <L>(Share)</L>. لو التابات تحت، زرار المشاركة هو اللي تحت.
-                </>,
-                <>
+                </>),
+                g(lang, 'guide.install.ios.s3', <>
                     انزل لآخر القائمة ودوس «إضافة إلى الشاشة الرئيسية» <L>(Add to Home Screen)</L>. لو مش لاقيها: انزل لآخر القائمة، «تعديل الإجراءات» <L>(Edit Actions)</L>، وضيفها.
-                </>,
-                <>
+                </>),
+                g(lang, 'guide.install.ios.s4', <>
                     سيب «فتح كتطبيق ويب» <L>(Open as Web App)</L> شغال.
-                </>,
-                <>
-                    دوس «إضافة» <L>(Add)</L>.
-                </>,
+                </>),
+                g(lang, 'guide.install.ios.s5', <>دوس «إضافة» <L>(Add)</L>.</>),
             ],
-            fine: 'أيقونة اسمها «نقطة» بتنزل على الشاشة الرئيسية، والبرنامج بيفتح من غير شريط المتصفح.',
+            fine: g(lang, 'guide.install.ios.fine', 'أيقونة اسمها «نقطة» بتنزل على الشاشة الرئيسية، والبرنامج بيفتح من غير شريط المتصفح.'),
             warn:
                 browser === 'safari'
-                    ? 'النسخة اللي على الشاشة الرئيسية بذاكرة لوحدها، غير سفاري: اللي مسجّل في سفاري مش بيبان جواها. يعني اختار مكان واحد — يا سفاري، يا الأيقونة — واشتغل منه.'
-                    : 'إنت فاتح من متصفح تاني. على الآيفون الإضافة بتتعمل من سفاري، فافتح نفس اللينك في سفاري الأول. وخد بالك: النسخة اللي على الشاشة الرئيسية بذاكرة لوحدها، غير سفاري.',
+                    ? g(lang, 'guide.install.ios.warn_safari', 'النسخة اللي على الشاشة الرئيسية بذاكرة لوحدها، غير سفاري: اللي مسجّل في سفاري مش بيبان جواها. يعني اختار مكان واحد — يا سفاري، يا الأيقونة — واشتغل منه.')
+                    : g(lang, 'guide.install.ios.warn_other', 'إنت فاتح من متصفح تاني. على الآيفون الإضافة بتتعمل من سفاري، فافتح نفس اللينك في سفاري الأول. وخد بالك: النسخة اللي على الشاشة الرئيسية بذاكرة لوحدها، غير سفاري.'),
         };
     }
     if (device === 'android') {
         return {
-            lead: 'الإضافة على الأندرويد بتتعمل من كروم.',
+            lead: g(lang, 'guide.install.android.lead', 'الإضافة على الأندرويد بتتعمل من كروم.'),
             steps: [
-                <>افتح لينك البرنامج في كروم.</>,
-                <>دوس ⋮ اللي على يمين شريط العنوان.</>,
-                <>
+                g(lang, 'guide.install.android.s1', <>افتح لينك البرنامج في كروم.</>),
+                g(lang, 'guide.install.android.s2', <>دوس ⋮ اللي على يمين شريط العنوان.</>),
+                g(lang, 'guide.install.android.s3', <>
                     دوس «تثبيت وإنشاء اختصار» <L>(Install and create shortcut)</L>، وبعدين «تثبيت» <L>(Install)</L>.
-                </>,
-                <>أكّد من الرسالة اللي بتظهر.</>,
+                </>),
+                g(lang, 'guide.install.android.s4', <>أكّد من الرسالة اللي بتظهر.</>),
             ],
-            fine: 'الأيقونة بتظهر على الشاشة الرئيسية وفي درج التطبيقات، والبرنامج بيفتح في نافذة لوحده. التطبيق بيستخدم بيانات كروم نفسه، فالمحل اللي على الجهاز بيفضل زي ما هو.',
+            fine: g(lang, 'guide.install.android.fine', 'الأيقونة بتظهر على الشاشة الرئيسية وفي درج التطبيقات، والبرنامج بيفتح في نافذة لوحده. التطبيق بيستخدم بيانات كروم نفسه، فالمحل اللي على الجهاز بيفضل زي ما هو.'),
         };
     }
     if (browser === 'edge') {
         return {
-            lead: 'التثبيت من إيدج على الكمبيوتر.',
+            lead: g(lang, 'guide.install.desktop_edge.lead', 'التثبيت من إيدج على الكمبيوتر.'),
             steps: [
-                <>افتح لينك البرنامج في إيدج.</>,
-                <>
+                g(lang, 'guide.install.desktop_edge.s1', <>افتح لينك البرنامج في إيدج.</>),
+                g(lang, 'guide.install.desktop_edge.s2', <>
                     دوس ⋯ «الإعدادات وأكثر» اللي فوق يمين، وبعدين «أدوات إضافية» <L>(More tools)</L> ← «تطبيقات» <L>(Apps)</L> ← «تثبيت هذا الموقع كتطبيق» <L>(Install this site as an app)</L>.
-                </>,
-                <>أكّد التثبيت.</>,
+                </>),
+                g(lang, 'guide.install.desktop_edge.s3', <>أكّد التثبيت.</>),
             ],
-            fine: 'البرنامج بيتلاقى في edge://apps، وتقدر تعمله Pin على شريط المهام أو اختصار على الديسكتوب.',
+            fine: g(lang, 'guide.install.desktop_edge.fine', 'البرنامج بيتلاقى في edge://apps، وتقدر تعمله Pin على شريط المهام أو اختصار على الديسكتوب.'),
         };
     }
     return {
-        lead: 'التثبيت من كروم على الكمبيوتر.',
+        lead: g(lang, 'guide.install.desktop_chrome.lead', 'التثبيت من كروم على الكمبيوتر.'),
         steps: [
-            <>افتح لينك البرنامج في كروم.</>,
-            <>
+            g(lang, 'guide.install.desktop_chrome.s1', <>افتح لينك البرنامج في كروم.</>),
+            g(lang, 'guide.install.desktop_chrome.s2', <>
                 دوس ⋮ «المزيد» اللي فوق يمين، وبعدين «بث وحفظ ومشاركة» <L>(Cast, save, and share)</L> ← «تثبيت الصفحة كتطبيق…» <L>(Install page as app…)</L>.
-            </>,
-            <>أكّد «تثبيت».</>,
+            </>),
+            g(lang, 'guide.install.desktop_chrome.s3', <>أكّد «تثبيت».</>),
         ],
-        fine: 'على بعض المواقع كروم بيحط أيقونة تثبيت جنب العنوان — لو ظهرت، دوسها وهي نفس الحكاية. البرنامج بيفتح في نافذة لوحده، وتقدر تعمله اختصار على الديسكتوب أو شريط المهام.',
+        fine: g(lang, 'guide.install.desktop_chrome.fine', 'على بعض المواقع كروم بيحط أيقونة تثبيت جنب العنوان — لو ظهرت، دوسها وهي نفس الحكاية. البرنامج بيفتح في نافذة لوحده، وتقدر تعمله اختصار على الديسكتوب أو شريط المهام.'),
     };
 }
 
@@ -182,8 +189,8 @@ export function StepList({ steps }: { steps: Steps }) {
 }
 
 // خطوات جهاز واحد، للبرنامج نفسه.
-export function InstallSteps({ device, browser }: { device: DeviceKind; browser: BrowserKind }) {
-    return <StepList steps={stepsFor(device, browser)} />;
+export function InstallSteps({ device, browser, lang }: { device: DeviceKind; browser: BrowserKind; lang?: Lang }) {
+    return <StepList steps={stepsFor(device, browser, lang)} />;
 }
 
 export function ChipRow<T extends string>({ items, value, onPick, label }: { items: { id: T; label: string }[]; value: T; onPick: (next: T) => void; label: string }) {
