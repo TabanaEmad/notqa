@@ -2190,3 +2190,15 @@ ul.nq-shop-grid > li.nq-shop-card { display: flex; flex-direction: column; borde
 .nq-shop-card button.is-out { border-color: var(--ds-hairline); background: #f4f6f5; color: var(--ds-ink-3); cursor: default; }
 /* الحجوزات: الكارت ميتفرشش على عرض الشاشة كله */
 .nq-res-list { max-width: 820px; }
+
+/* ---------- شاشة فشلت أو chunk ناقص وقت النشر ---------- */
+.nq-broken {
+    border: 1px solid var(--ds-hairline);
+    border-radius: 16px;
+    background: #fff;
+    padding: 18px 16px;
+    margin: 12px 0;
+    text-align: center;
+}
+.nq-broken-title { margin: 0 0 6px; font-size: var(--nq-fs-h3); font-weight: 600; color: var(--ds-ink); }
+.nq-broken-body { margin: 0 0 14px; font-size: var(--nq-fs-small); line-height: 1.7; color: var(--ds-ink-2); }

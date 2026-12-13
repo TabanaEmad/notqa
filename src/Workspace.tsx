@@ -5,6 +5,7 @@ import { Cashier } from './Cashier';
 import { Customers } from './Customers';
 import { Dashboard } from './Dashboard';
 import { ShopPanel } from './ShopPanel';
+import { ScreenBoundary } from './ErrorBoundary';
 import { LangSwitch } from './LangSwitch';
 import { Security } from './Security';
 import { Treasury } from './Treasury';
@@ -321,9 +322,11 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             ) : null}
             {active.id === 'guide' ? <Guide store={store} /> : null}
             {active.id === 'break' ? (
-                <React.Suspense fallback={<Panel title="استراحة"><Skeleton rows={3} /></Panel>}>
-                    <Break />
-                </React.Suspense>
+                <ScreenBoundary>
+                    <React.Suspense fallback={<Panel title="استراحة"><Skeleton rows={3} /></Panel>}>
+                        <Break />
+                    </React.Suspense>
+                </ScreenBoundary>
             ) : null}
             {active.id === 'learn' ? (
                 <Learn

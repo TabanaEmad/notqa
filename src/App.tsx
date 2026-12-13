@@ -16,6 +16,7 @@ import { recordForCode } from './lib/record';
 import { decodeSnapshot } from './lib/snapshot';
 import { CustomerPage } from './Customer';
 import { LangProvider, useLang } from './lib/lang';
+import { ScreenBoundary } from './ErrorBoundary';
 import type { Result } from './ui';
 
 type Saved = { ready?: boolean; message?: string };
@@ -418,6 +419,7 @@ export function App() {
         <LangProvider shopId={session?.shopId || me?.shopId || 'local'}>
         <Splash />
         <Shell>
+            <ScreenBoundary>
             <AppHeader me={me} core={core} loggedIn={loggedIn} />
 
             {previewNotice ? (
@@ -485,6 +487,7 @@ export function App() {
 
             <Closing />
             <ToastHost />
+            </ScreenBoundary>
         </Shell>
         </LangProvider>
     );
