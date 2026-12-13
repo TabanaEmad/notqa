@@ -11,6 +11,7 @@
 // and, if the token has expired, refreshed before anything else runs. Signing out
 // throws it away and revokes it on the server.
 
+import { num, say } from './i18n';
 export const SUPABASE_URL = 'https://tgduunwipsiqzkpgiqba.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable__trNksfS7sHHooCOvpdUgw_lfAFOulO';
 
@@ -89,13 +90,15 @@ function sessionFromBody(body: unknown): ServerSession | null {
 // The project's own words, translated only where the message is a known one.
 function explain(status: number, body: unknown): string {
     const message = String((body as { msg?: string; message?: string; error_description?: string } | null)?.msg || (body as { message?: string } | null)?.message || (body as { error_description?: string } | null)?.error_description || '');
-    if (/invalid login credentials/i.test(message)) return 'الإيميل أو كلمة السر مش مظبوطين.';
-    if (/already registered|already exists/i.test(message)) return 'الإيميل ده متسجل قبل كده. جرّب تدخل بيه.';
-    if (/email not confirmed/i.test(message)) return 'الحساب محتاج تأكيد الإيميل الأول.';
-    if (/rate limit|too many/i.test(message)) return 'محاولات كتير في وقت قصير. استنى شوية وجرب تاني.';
-    if (/password/i.test(message) && status === 422) return 'كلمة السر ضعيفة: ٦ حروف على الأقل.';
-    if (/invalid email|email address/i.test(message)) return 'الإيميل مش بالشكل الصح.';
-    return message ? `السيرفر رفض الطلب: ${message}` : `السيرفر رفض الطلب (كود ${status}).`;
+    if (/invalid login credentials/i.test(message)) return say('auth.err.credentials', 'الإيميل أو كلمة السر مش مظبوطين.');
+    if (/already registered|already exists/i.test(message)) return say('auth.err.registered', 'الإيميل ده متسجل قبل كده. جرّب تدخل بيه.');
+    if (/email not confirmed/i.test(message)) return say('auth.err.confirm_email', 'الحساب محتاج تأكيد الإيميل الأول.');
+    if (/rate limit|too many/i.test(message)) return say('auth.err.rate', 'محاولات كتير في وقت قصير. استنى شوية وجرب تاني.');
+    if (/password/i.test(message) && status === 422) return say('auth.err.weak_password', 'كلمة السر ضعيفة: ٦ حروف على الأقل.');
+    if (/invalid email|email address/i.test(message)) return say('auth.err.email_shape', 'الإيميل مش بالشكل الصح.');
+    return message
+        ? say('auth.err.refused', 'السيرفر رفض الطلب: {message}', { message })
+        : say('auth.err.refused_code', 'السيرفر رفض الطلب (كود {code}).', { code: num(status) });
 }
 
 async function call(path: string, init: RequestInit): Promise<{ status: number; body: unknown }> {
@@ -141,7 +144,7 @@ export async function signIn(email: string, password: string): Promise<AuthResul
     });
     if (status >= 400) return { ok: false, text: explain(status, body) };
     const session = sessionFromBody(body);
-    if (!session) return { ok: false, text: 'السيرفر قبل البيانات بس مرجّعش جلسة. جرّب تاني.' };
+    if (!session) return { ok: false, text: say('auth.err.no_session', 'السيرفر قبل البيانات بس مرجّعش جلسة. جرّب تاني.') };
     saveSession(session);
     return { ok: true, session };
 }
@@ -227,6 +230,6 @@ export async function createShopOnServer(session: ServerSession, input: { name: 
         body: JSON.stringify({ p_name: input.name, p_area: input.area, p_owner_name: input.ownerName }),
     });
     if (status >= 400) return { ok: false, text: explain(status, body) };
-    if (typeof body !== 'string') return { ok: false, text: 'السيرفر مرجّعش رقم الفرع.' };
+    if (typeof body !== 'string') return { ok: false, text: say('auth.err.no_shop_id', 'السيرفر مرجّعش رقم الفرع.') };
     return { ok: true, shopId: body };
 }

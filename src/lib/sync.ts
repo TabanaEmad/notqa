@@ -14,6 +14,7 @@
 
 import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
 import type { ServerSession } from './supabase';
+import { num, say } from './i18n';
 
 const QUEUE_KEY = 'notqa.supa.queue.v1';
 const LINK_KEY = 'notqa.supa.shop.v1';
@@ -140,7 +141,7 @@ export async function resolveCustomer(
         });
         if (!created.ok) {
             const text = await created.text();
-            let message = `كود ${created.status}`;
+            let message = say('lib.err.code', 'كود {code}', { code: num(created.status) });
             try {
                 const body = JSON.parse(text) as { message?: string };
                 if (body.message) message = body.message;
@@ -150,11 +151,11 @@ export async function resolveCustomer(
             return { ok: false, error: message };
         }
         const rows = (await created.json()) as { id: string }[];
-        if (!rows[0]) return { ok: false, error: 'السيرفر مرجّعش العميل الجديد.' };
+        if (!rows[0]) return { ok: false, error: say('lib.err.new_customer', 'السيرفر مرجّعش العميل الجديد.') };
         mapCustomer(local.id, rows[0].id);
         return { ok: true, id: rows[0].id };
     } catch {
-        return { ok: false, error: 'مش قادر أوصل للسيرفر' };
+        return { ok: false, error: say('lib.err.no_net_short', 'مش قادر أوصل للسيرفر') };
     }
 }
 
@@ -177,7 +178,7 @@ export async function flushQueue(session: ServerSession): Promise<FlushResult> {
             const resolved = await resolveCustomer(session, row.shopId, row.localCustomer);
             if ('error' in resolved) {
                 failed += 1;
-                lastError = `العميل لسه مااتعملش على السيرفر: ${resolved.error}`;
+                lastError = say('lib.err.customer_not_synced', 'العميل لسه مااتعملش على السيرفر: {error}', { error: resolved.error });
                 remaining.push({ ...row, lastError });
                 continue;
             }
@@ -209,7 +210,7 @@ export async function flushQueue(session: ServerSession): Promise<FlushResult> {
                 continue;
             }
             failed += 1;
-            let message = `كود ${response.status}`;
+            let message = say('lib.err.code', 'كود {code}', { code: num(response.status) });
             try {
                 const body = JSON.parse(text) as { message?: string };
                 if (body && body.message) message = body.message;
@@ -220,7 +221,7 @@ export async function flushQueue(session: ServerSession): Promise<FlushResult> {
             remaining.push({ ...row, lastError: message });
         } catch {
             failed += 1;
-            lastError = 'مش قادر أوصل للسيرفر';
+            lastError = say('lib.err.no_net_short', 'مش قادر أوصل للسيرفر');
             remaining.push({ ...row, lastError: lastError });
         }
     }

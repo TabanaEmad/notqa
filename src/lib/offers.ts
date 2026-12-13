@@ -12,6 +12,7 @@
 
 import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
 import type { ServerSession } from './supabase';
+import { num, say } from './i18n';
 
 export type Offer = {
     id: string;
@@ -49,15 +50,15 @@ async function readError(response: Response): Promise<string> {
     const text = await response.text();
     try {
         const body = JSON.parse(text) as { message?: string; error?: string };
-        return body.message || body.error || `كود ${response.status}`;
+        return body.message || body.error || say('lib.err.code', 'كود {code}', { code: num(response.status) });
     } catch {
-        return text.slice(0, 160) || `كود ${response.status}`;
+        return text.slice(0, 160) || say('lib.err.code', 'كود {code}', { code: num(response.status) });
     }
 }
 
 // Public read: no session needed, which is the point.
 export async function listOffers(shopId: string, session?: ServerSession | null): Promise<Offer[] | OfferError> {
-    if (!shopId) return { error: 'مفيش رقم محل.' };
+    if (!shopId) return { error: say('offer.err.no_shop', 'مفيش رقم محل.') };
     try {
         const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/shop_offers`, {
             method: 'POST',
@@ -68,7 +69,7 @@ export async function listOffers(shopId: string, session?: ServerSession | null)
         const rows = (await response.json()) as Offer[];
         return Array.isArray(rows) ? rows : [];
     } catch {
-        return { error: 'مش قادر أوصل للسيرفر.' };
+        return { error: say('lib.err.no_net_plain', 'مش قادر أوصل للسيرفر.') };
     }
 }
 
@@ -91,10 +92,10 @@ export async function createOffer(session: ServerSession, shopId: string, input:
         });
         if (!response.ok) return { error: await readError(response) };
         const rows = (await response.json()) as Offer[];
-        if (!rows[0]) return { error: 'السيرفر مرجّعش العرض.' };
+        if (!rows[0]) return { error: say('offer.err.not_returned', 'السيرفر مرجّعش العرض.') };
         return rows[0];
     } catch {
-        return { error: 'مش قادر أوصل للسيرفر.' };
+        return { error: say('lib.err.no_net_plain', 'مش قادر أوصل للسيرفر.') };
     }
 }
 
@@ -116,7 +117,7 @@ export async function updateOffer(session: ServerSession, offerId: string, patch
         if (!response.ok) return { error: await readError(response) };
         return { ok: true };
     } catch {
-        return { error: 'مش قادر أوصل للسيرفر.' };
+        return { error: say('lib.err.no_net_plain', 'مش قادر أوصل للسيرفر.') };
     }
 }
 
@@ -129,15 +130,15 @@ export async function deleteOffer(session: ServerSession, offerId: string): Prom
         if (!response.ok) return { error: await readError(response) };
         return { ok: true };
     } catch {
-        return { error: 'مش قادر أوصل للسيرفر.' };
+        return { error: say('lib.err.no_net_plain', 'مش قادر أوصل للسيرفر.') };
     }
 }
 
 // Upload one image and hand back the path to store in the row. The file name is
 // a fresh uuid, so uploading a replacement never overwrites an old picture.
 export async function uploadOfferImage(session: ServerSession, shopId: string, file: File): Promise<{ path: string } | OfferError> {
-    if (!OFFER_LIMITS.types.includes(file.type)) return { error: 'الصورة لازم تكون jpeg أو png أو webp أو gif.' };
-    if (file.size > OFFER_LIMITS.maxBytes) return { error: 'الصورة أكبر من ٥ ميجا.' };
+    if (!OFFER_LIMITS.types.includes(file.type)) return { error: say('offer.err.bad_image', 'الصورة لازم تكون jpeg أو png أو webp أو gif.') };
+    if (file.size > OFFER_LIMITS.maxBytes) return { error: say('offer.err.image_big', 'الصورة أكبر من ٥ ميجا.') };
     const extension = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
     const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
     const path = `${shopId}/${id}.${extension}`;
@@ -155,7 +156,7 @@ export async function uploadOfferImage(session: ServerSession, shopId: string, f
         if (!response.ok) return { error: await readError(response) };
         return { path };
     } catch {
-        return { error: 'مش قادر أرفع الصورة. اتأكد من النت وجرب تاني.' };
+        return { error: say('offer.err.upload', 'مش قادر أرفع الصورة. اتأكد من النت وجرب تاني.') };
     }
 }
 
@@ -164,7 +165,7 @@ export type PublicShop = { name: string; area: string | null; branch: string | n
 // The shop's own header, readable by anyone: the card page opens on a phone that
 // has never signed in, and it still has to say which shop the card belongs to.
 export async function shopPublic(shopId: string): Promise<PublicShop | OfferError> {
-    if (!shopId) return { error: 'مفيش رقم محل.' };
+    if (!shopId) return { error: say('offer.err.no_shop', 'مفيش رقم محل.') };
     try {
         const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/shop_public`, {
             method: 'POST',
@@ -173,9 +174,9 @@ export async function shopPublic(shopId: string): Promise<PublicShop | OfferErro
         });
         if (!response.ok) return { error: await readError(response) };
         const rows = (await response.json()) as PublicShop[];
-        if (!Array.isArray(rows) || rows.length === 0) return { error: 'المحل مش موجود.' };
+        if (!Array.isArray(rows) || rows.length === 0) return { error: say('offer.err.no_shop_row', 'المحل مش موجود.') };
         return rows[0];
     } catch {
-        return { error: 'مش قادر أوصل للسيرفر.' };
+        return { error: say('lib.err.no_net_plain', 'مش قادر أوصل للسيرفر.') };
     }
 }

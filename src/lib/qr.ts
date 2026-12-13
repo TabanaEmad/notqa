@@ -6,6 +6,7 @@
 // The tables and the steps follow ISO/IEC 18004. The result is checked against
 // a reference encoder module by module before it ships.
 
+import { say } from './i18n';
 const EC_CODEWORDS_PER_BLOCK = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26];
 const NUM_BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16];
 // Blocks in group 1 always exist; the second group (when present) carries one
@@ -68,7 +69,7 @@ export function pickVersion(byteLength: number): number {
         const capacity = dataCodewordsFor(version) * 8;
         if (4 + charCountBits(version) + byteLength * 8 <= capacity) return version;
     }
-    throw new Error('النص أطول من إنه يتحوّل لكود QR في النسخة دي.');
+    throw new Error(say('qr.too_long', 'النص أطول من إنه يتحوّل لكود QR في النسخة دي.'));
 }
 
 // ---- Reed-Solomon over GF(256), primitive polynomial 0x11d ----

@@ -94,6 +94,13 @@ export function translate(lang: Lang, key: string, arabic: string, values?: Reco
     return fill(text, values);
 }
 
+// The same translation the screens get, for the modules that have no hook at
+// hand: the store, the sync, the server calls. They answer in the language the
+// page is showing, so a result bar never mixes two languages.
+export function say(key: string, arabic: string, values?: Record<string, string | number>): string {
+    return translate(activeLang(), key, arabic, values);
+}
+
 export function dirOf(lang: Lang): 'rtl' | 'ltr' {
     return lang === 'ar' ? 'rtl' : 'ltr';
 }

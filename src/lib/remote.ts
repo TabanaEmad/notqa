@@ -16,6 +16,7 @@
 
 import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
 import type { ServerSession } from './supabase';
+import { num, say } from './i18n';
 
 export type RemoteError = { error: string };
 
@@ -31,12 +32,12 @@ async function get<T>(session: ServerSession, path: string): Promise<T | RemoteE
         const text = await response.text();
         const body = text ? JSON.parse(text) : null;
         if (!response.ok) {
-            const message = String((body as { message?: string; hint?: string } | null)?.message || `كود ${response.status}`);
+            const message = String((body as { message?: string; hint?: string } | null)?.message || say('lib.err.code', 'كود {code}', { code: num(response.status) }));
             return { error: message };
         }
         return body as T;
     } catch {
-        return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
+        return { error: say('lib.err.no_net', 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.') };
     }
 }
 
@@ -55,12 +56,12 @@ async function rpc<T>(session: ServerSession, name: string, args: Record<string,
         const text = await response.text();
         const body = text ? JSON.parse(text) : null;
         if (!response.ok) {
-            const message = String((body as { message?: string } | null)?.message || `كود ${response.status}`);
+            const message = String((body as { message?: string } | null)?.message || say('lib.err.code', 'كود {code}', { code: num(response.status) }));
             return { error: message };
         }
         return body as T;
     } catch {
-        return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
+        return { error: say('lib.err.no_net', 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.') };
     }
 }
 
@@ -158,7 +159,7 @@ export async function readShopSnapshot(session: ServerSession, shopId: string): 
 export async function readDayReport(session: ServerSession, shopId: string, day: string): Promise<DayReportRow | RemoteError> {
     const answer = await rpc<DayReportRow[]>(session, 'day_report', { p_shop: shopId, p_day: day });
     if (isError(answer)) return answer;
-    if (!Array.isArray(answer) || answer.length === 0) return { error: 'السيرفر مرجّعش تقرير اليوم.' };
+    if (!Array.isArray(answer) || answer.length === 0) return { error: say('lib.err.day_report', 'السيرفر مرجّعش تقرير اليوم.') };
     return answer[0];
 }
 
@@ -185,6 +186,6 @@ export async function createInvoiceOnServer(
         p_paid: input.paid === undefined ? null : input.paid,
     });
     if (isError(answer)) return answer;
-    if (typeof answer !== 'string') return { error: 'السيرفر مرجّعش رقم الفاتورة.' };
+    if (typeof answer !== 'string') return { error: say('lib.err.invoice_no', 'السيرفر مرجّعش رقم الفاتورة.') };
     return { ok: true, invoiceId: answer };
 }
