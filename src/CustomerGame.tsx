@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Btn, Panel } from './ui';
 import { FAIL_TEXT, gameBoard, gameQuestions, gameSubmit, isGameError, isGameFail, isNotOpenYet } from './lib/gameServer';
+import { customerMessage } from './lib/customerError';
 import type { BoardRow, GameAnswer, GameRound, GameResult } from './lib/gameServer';
 
 // منافسة العملاء على تخمين الأفلام، من كارت العميل.
@@ -36,7 +37,7 @@ export function CustomerGame({ shopId, code, customerName }: { shopId: string; c
                 // الدوال لسه مش على المشروع: الباب مقفول، مش المحل فاضي.
                 const shut = isNotOpenYet(data);
                 setStage(shut ? 'closed' : 'error');
-                setMessage(shut ? '' : data.error);
+                setMessage(shut ? '' : customerMessage(data.error));
                 return;
             }
             if (isGameFail(data)) {
@@ -89,7 +90,7 @@ export function CustomerGame({ shopId, code, customerName }: { shopId: string; c
         const answer = await gameSubmit(shopId, code, nickname.trim() || customerName, answers);
         setSending(false);
         if (isGameError(answer)) {
-            setMessage(answer.error);
+            setMessage(customerMessage(answer.error));
             setStage('error');
             return;
         }
