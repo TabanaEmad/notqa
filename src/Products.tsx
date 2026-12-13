@@ -6,8 +6,9 @@ import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
 import { createProduct, deleteProduct, findStockColumn, isShopError, listShopProducts, productImageUrl, updateProduct, uploadProductImage } from './lib/storefront';
 import type { Product } from './lib/storefront';
-import { linkedShop } from './lib/sync';
-import { liveSession } from './lib/supabase';
+import { linkShop, linkedShop } from './lib/sync';
+import { liveSession, loadProfile } from './lib/supabase';
+import { ServerSignIn } from './ServerAuth';
 import type { ServerSession } from './lib/supabase';
 import type { Store } from './store';
 
@@ -30,6 +31,11 @@ export function Products({ store }: { store: Store }) {
     const [result, setResult] = useState<Result | null>(null);
     const [busy, setBusy] = useState(false);
     const [stockKnown, setStockKnown] = useState(false);
+    // Signing in happens inside the tab, the same way the offers and ads tabs do
+    // it: the sentence, a button, the form opening right here, and one button to
+    // read the products again. A shopkeeper opening this tab for the first time
+    // to add a product must not be thrown out to the sign-in screen.
+    const [signIn, setSignIn] = useState(false);
 
     const [editing, setEditing] = useState<string | null>(null);
     const [title, setTitle] = useState('');
@@ -73,6 +79,26 @@ export function Products({ store }: { store: Store }) {
             alive = false;
         };
     }, []);
+
+    // After the form has signed in, the tab reads the products itself. A device
+    // that has never opened the server tab has no shop linked yet, so the one
+    // shop on the account is linked here rather than sending him somewhere else.
+    async function afterSignIn() {
+        setSignIn(false);
+        setProducts(null);
+        const live = await liveSession();
+        setSession(live);
+        let shop = linkedShop() || '';
+        if (live && !shop) {
+            const profile = await loadProfile(live);
+            if (!('error' in profile) && profile.shops.length === 1) {
+                shop = profile.shops[0].id;
+                linkShop(shop);
+            }
+        }
+        setShopId(shop);
+        if (shop && live) await load(shop, live);
+    }
 
     function resetForm() {
         setEditing(null);
@@ -174,9 +200,26 @@ export function Products({ store }: { store: Store }) {
         <>
             <Panel title={t('products.title', 'منتجات للبيع على النت')} sub={t('products.sub', 'اللي بتنشره هنا هو واجهة المحل: العميل بيشوفه على كارتة ويحجزه. ده مش مخزون التاب — المخزون هو اللي عندك فعلاً على الرف.')}>
                 {!session ? (
-                    <Callout title={t('products.noServer', 'المنتجات بتتخزن على السيرفر، والجهاز ده مش داخل بحساب سيرفر.')} tone="note">
-                        <p className="nq-callout-p">ادخل بحساب السيرفر من شاشة الدخول الأول، وبعدها ارجع هنا.</p>
-                    </Callout>
+                    signIn ? (
+                        <div className="nq-adsignin">
+                            <p className="nq-hint">{t('products.signInWhy', 'المنتجات بتتخزن على السيرفر، مش على الجهاز. دخول بحساب المحل على السيرفر، والنموذج بيفتح هنا.')}</p>
+                            <ServerSignIn />
+                            <div className="nq-act nq-act-row">
+                                <Btn small kind="teal" onClick={() => { void afterSignIn(); }}>
+                                    {t('products.signInDone', 'دخلت — اقرا المنتجات')}
+                                </Btn>
+                            </div>
+                        </div>
+                    ) : (
+                        <Callout title={t('products.noServer', 'المنتجات بتتخزن على السيرفر، والجهاز ده مش داخل بحساب سيرفر.')} tone="note">
+                            <p className="nq-callout-p">{t('products.noServerWhy', 'ادخل بحساب السيرفر هنا نفسه، والنموذج بيفتح جوه التاب من غير ما تسيب المنتجات.')}</p>
+                            <div className="nq-act">
+                                <Btn small onClick={() => setSignIn(true)}>
+                                    {t('products.signIn', 'سجّل دخول السيرفر')}
+                                </Btn>
+                            </div>
+                        </Callout>
+                    )
                 ) : null}
                 {session && !shopId ? (
                     <Callout title={t('products.noShop', 'الحساب ده لسه مالوش فرع على السيرفر، فمفيش مكان يتخزن فيه المنتج.')} tone="note">

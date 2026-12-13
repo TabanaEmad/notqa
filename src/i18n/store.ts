@@ -52,6 +52,9 @@ export const STORE_EN: Record<string, string> = {
     'products.noStock': 'No count kept',
     'products.ownerOnly': 'Only the shop owner adds and edits products.',
     'products.problem': 'Part of the list could not be read',
+    'products.signIn': 'Sign in to the server',
+    'products.signInWhy': 'Products are kept on the server, not on this device. Sign in with the shop\'s server account; the form opens right here.',
+    'products.signInDone': 'Signed in — read the products',
     'products.notice': 'Reservations made by customers show in Reservations, and nothing is charged for them.',
 
     'res.title': 'Reservations',
@@ -126,6 +129,9 @@ export const STORE_IT: Record<string, string> = {
     'products.noStock': 'Nessun conteggio',
     'products.ownerOnly': 'Solo il titolare aggiunge e modifica i prodotti.',
     'products.problem': 'Una parte dell\'elenco non si è potuta leggere',
+    'products.signIn': 'Accedi al server',
+    'products.signInWhy': 'I prodotti stanno sul server, non su questo dispositivo. Accedi con l\'account del negozio sul server; il modulo si apre qui.',
+    'products.signInDone': 'Accesso fatto — leggi i prodotti',
     'products.notice': 'Le prenotazioni dei clienti compaiono in Prenotazioni, e non si paga nulla.',
 
     'res.title': 'Prenotazioni',

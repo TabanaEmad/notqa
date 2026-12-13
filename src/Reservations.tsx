@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Callout } from './kit';
-import { Empty, Panel } from './ui';
+import { Btn, Empty, Panel } from './ui';
 import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
 import { isShopError, listOrders, readCustomerCodes, setOrderStatus } from './lib/storefront';
 import type { Order, OrderStatus } from './lib/storefront';
-import { linkedShop } from './lib/sync';
-import { liveSession } from './lib/supabase';
+import { linkShop, linkedShop } from './lib/sync';
+import { liveSession, loadProfile } from './lib/supabase';
+import { ServerSignIn } from './ServerAuth';
 import type { ServerSession } from './lib/supabase';
 import type { Store } from './store';
 
@@ -48,6 +49,9 @@ export function Reservations({ store }: { store: Store }) {
     const [problem, setProblem] = useState('');
     const [note, setNote] = useState('');
     const [busyId, setBusyId] = useState('');
+    // Same three beats as the offers and ads tabs: the sentence, a button, the
+    // form inside the tab, and one button to read the reservations again.
+    const [signIn, setSignIn] = useState(false);
     const shopRef = useRef('');
     const sessionRef = useRef<ServerSession | null>(null);
 
@@ -100,6 +104,25 @@ export function Reservations({ store }: { store: Store }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    async function afterSignIn() {
+        setSignIn(false);
+        setOrders(null);
+        const live = await liveSession();
+        setSession(live);
+        sessionRef.current = live;
+        let shop = linkedShop() || '';
+        if (live && !shop) {
+            const profile = await loadProfile(live);
+            if (!('error' in profile) && profile.shops.length === 1) {
+                shop = profile.shops[0].id;
+                linkShop(shop);
+            }
+        }
+        setShopId(shop);
+        shopRef.current = shop;
+        if (shop && live) await load(shop, live);
+    }
+
     async function move(order: Order, status: OrderStatus) {
         if (!session || busyId) return;
         if (status === 'rejected' && !window.confirm(t('res.askReject', 'ترفض الحجز ده؟ العميل هيشوفه مرفوض.'))) return;
@@ -125,9 +148,26 @@ export function Reservations({ store }: { store: Store }) {
         <>
             <Panel title={t('res.title', 'الحجوزات')} sub={t('res.sub', 'الحجوزات اللي العملاء عملوها من كروتهم. الحجز حجز مش دفع: مفيش فلوس بتتحرك لحد ما العميل يبقى عند الكاشير.')}>
                 {!session ? (
-                    <Callout title={t('products.noServer', 'الحجوزات بتتقرا من السيرفر، والجهاز ده مش داخل بحساب سيرفر.')} tone="note">
-                        <p className="nq-callout-p">ادخل بحساب السيرفر من شاشة الدخول الأول.</p>
-                    </Callout>
+                    signIn ? (
+                        <div className="nq-adsignin">
+                            <p className="nq-hint">{t('products.signInWhy', 'الحجوزات بتتقرا من السيرفر، مش من الجهاز. دخول بحساب المحل على السيرفر، والنموذج بيفتح هنا.')}</p>
+                            <ServerSignIn />
+                            <div className="nq-act nq-act-row">
+                                <Btn small kind="teal" onClick={() => { void afterSignIn(); }}>
+                                    {t('products.signInDone', 'دخلت — اقرا الحجوزات')}
+                                </Btn>
+                            </div>
+                        </div>
+                    ) : (
+                        <Callout title={t('products.noServer', 'الحجوزات بتتقرا من السيرفر، والجهاز ده مش داخل بحساب سيرفر.')} tone="note">
+                            <p className="nq-callout-p">{t('products.noServerWhy', 'ادخل بحساب السيرفر هنا نفسه، والنموذج بيفتح جوه التاب.')}</p>
+                            <div className="nq-act">
+                                <Btn small onClick={() => setSignIn(true)}>
+                                    {t('products.signIn', 'سجّل دخول السيرفر')}
+                                </Btn>
+                            </div>
+                        </Callout>
+                    )
                 ) : null}
                 {session && !shopId ? (
                     <Callout title={t('products.noShop', 'الحساب ده لسه مالوش فرع على السيرفر.')} tone="note">
