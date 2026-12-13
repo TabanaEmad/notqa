@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Btn } from './ui';
+import { Btn, Panel } from './ui';
 import { GroupNav } from './Nav';
 import { Cashier } from './Cashier';
 import { Customers } from './Customers';
@@ -13,6 +13,7 @@ import { Attendance } from './Attendance';
 import { Inventory } from './Inventory';
 import { Reports } from './Reports';
 import { Assistant } from './Assistant';
+import { ASSISTANT_LIVE } from './lib/flags';
 import { Permissions } from './Permissions';
 import { Invoices } from './Invoices';
 import { Shifts } from './Shifts';
@@ -45,7 +46,7 @@ type Props = {
 };
 
 type Sub = { id: string; label: string };
-type Group = { id: string; label: string; subs: Sub[] };
+type Group = { id: string; label: string; subs: Sub[]; soon?: boolean };
 
 // The shop is read in the order a day runs: the counter, then the money, then
 // the people, then the shelf, then what comes back out of all of it.
@@ -80,7 +81,7 @@ const OWNER_GROUPS: Group[] = [
     { id: 'stock', label: 'المخزون', subs: [] },
     { id: 'marketing', label: 'الرسايل', subs: [] },
     { id: 'reports', label: 'التقارير', subs: [] },
-    { id: 'assistant', label: 'المساعد', subs: [] },
+    { id: 'assistant', label: 'المساعد', subs: [], soon: !ASSISTANT_LIVE },
     {
         id: 'admin',
         label: 'الإدارة',
@@ -247,7 +248,23 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'stock' ? <Inventory store={store} /> : null}
             {active.id === 'marketing' ? <Messages store={store} /> : null}
             {active.id === 'reports' ? <Reports store={store} /> : null}
-            {active.id === 'assistant' ? <Assistant store={store} /> : null}
+            {active.id === 'assistant' ? (
+                ASSISTANT_LIVE ? (
+                    <Assistant store={store} />
+                ) : (
+                    <Panel title="المساعد" sub="هيسأل في أرقام محلك، ويشرح تقرير، ويكتب رسالة لعميل — من غير ما تسيب البرنامج.">
+                        <div className="nq-soon">
+                            <span className="nq-soon-badge">قريباً</span>
+                            <p>المساعد لسه مش مفتوح. أول ما يفتح هتلاقيه هنا، ومش محتاج تعمل حاجة.</p>
+                            <ul className="nq-list">
+                                <li><span>يسأل في مبيعاتك وعملائك ومخزونك وديونك</span><b>من بيانات المحل</b></li>
+                                <li><span>يشرح تقرير بكلام مفهوم</span><b>سطرين تلاتة</b></li>
+                                <li><span>يكتب رسالة جاهزة لعميل</span><b>تنسخها بنفسك</b></li>
+                            </ul>
+                        </div>
+                    </Panel>
+                )
+            ) : null}
             {active.id === 'admin' && activeSub === 'perms' ? <Permissions store={store} /> : null}
             {active.id === 'admin' && activeSub === 'shop' ? <ShopPanel store={store} /> : null}
             {active.id === 'admin' && activeSub === 'security' ? <Security store={store} /> : null}

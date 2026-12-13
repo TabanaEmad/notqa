@@ -5,7 +5,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 // slides between sections, and the active one grows a little, so the eye knows
 // where it is without reading.
 
-type Group = { id: string; label: string; subs: { id: string; label: string }[] };
+type Group = { id: string; label: string; subs: { id: string; label: string }[]; soon?: boolean };
 
 const ICONS: Record<string, React.ReactNode> = {
     dashboard: (
@@ -130,6 +130,7 @@ export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: 
                     >
                         {mark(item.id)}
                         <span className="nq-tab-label">{item.label}</span>
+                        {item.soon ? <span className="nq-soon-dot" aria-label="قريباً" /> : null}
                     </button>
                 ))}
             </nav>
@@ -140,6 +141,7 @@ export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: 
                 <button type="button" className="nq-navbar-here" onClick={() => setOpen(true)} aria-expanded={open} aria-label="الأقسام">
                     {mark(activeGroup.id)}
                     <span className="nq-navbar-label">{activeGroup.label}</span>
+                    {activeGroup.soon ? <em className="nq-soon-tag">قريباً</em> : null}
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M6 15l6-6 6 6" />
                     </svg>
@@ -163,6 +165,7 @@ export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: 
                                 >
                                     {mark(item.id)}
                                     <span>{item.label}</span>
+                                    {item.soon ? <em className="nq-soon-tag">قريباً</em> : null}
                                 </button>
                             ))}
                         </div>

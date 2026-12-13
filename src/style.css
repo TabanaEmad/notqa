@@ -1392,3 +1392,40 @@ body,
     white-space: pre-wrap;
     color: var(--ds-ink-2);
 }
+
+/* ---------- a section that is built but not open ---------- */
+.nq-soon { padding: 4px 0 0; }
+.nq-soon-badge {
+    display: inline-block;
+    margin-bottom: 10px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--nq-green-soft);
+    color: var(--nq-green);
+    border: 1px solid #cfe3d8;
+    font-size: var(--nq-fs-small);
+    font-weight: 700;
+}
+.nq-soon p { margin: 0 0 12px; font-size: var(--nq-fs-body); line-height: 1.8; color: var(--ds-ink-2); }
+.nq-soon-dot {
+    position: absolute;
+    top: 8px;
+    inset-inline-end: 10px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--nq-green);
+}
+.nq-tabs-icons .nq-tab { position: relative; }
+.nq-soon-tag {
+    font-style: normal;
+    font-size: 9.5px;
+    line-height: 1;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--nq-green-soft);
+    color: var(--nq-green);
+    font-weight: 700;
+}
+.nq-navsheet-item { position: relative; }
+.nq-navsheet-item .nq-soon-tag { position: absolute; top: 6px; inset-inline-end: 6px; }
