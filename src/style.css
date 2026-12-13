@@ -1342,3 +1342,53 @@ body,
 .nq-empty-title { margin: 0 0 4px; font-size: var(--nq-fs-body); font-weight: 700; color: var(--ds-ink); }
 .nq-empty-sub { margin: 0 0 12px; font-size: var(--nq-fs-small); color: var(--ds-ink-2); line-height: 1.7; }
 .nq-empty .nq-btn { margin: 0 auto; }
+
+/* ---------- the assistant ---------- */
+.nq-ai-state {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 12px;
+    background: #f8fbfa;
+    margin-bottom: 12px;
+}
+.nq-ai-state b { display: block; font-size: var(--nq-fs-small); }
+.nq-ai-state i { font-style: normal; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); }
+.nq-ai-chat { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 14px; max-height: 52vh; overflow-y: auto; }
+.nq-ai-turn { max-width: 92%; padding: 10px 12px; border-radius: 14px; background: #f4f6f5; border: 1px solid var(--ds-hairline); }
+.nq-ai-turn.is-me { align-self: flex-start; background: var(--nq-green-soft); border-color: #cfe3d8; }
+.nq-ai-turn p { margin: 0; font-size: var(--nq-fs-body); line-height: 1.8; white-space: pre-wrap; }
+.nq-ai-copy { margin-top: 8px; }
+.nq-ai-thinking { margin: 0; font-size: var(--nq-fs-small); color: var(--ds-ink-3); }
+.nq-ai-empty p { margin: 0 0 10px; font-size: var(--nq-fs-small); color: var(--ds-ink-2); }
+.nq-ai-starters { display: flex; flex-wrap: wrap; gap: 8px; }
+.nq-ai-starters button {
+    text-align: start;
+    padding: 9px 12px;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--ds-ink);
+    font: inherit;
+    font-size: var(--nq-fs-small);
+    line-height: 1.6;
+    cursor: pointer;
+    transition: border-color 160ms var(--nq-curve), transform 120ms var(--nq-curve);
+}
+.nq-ai-starters button:hover { border-color: #bfd4ca; }
+.nq-ai-starters button:active { transform: scale(0.985); }
+.nq-ai-brief {
+    margin: 0 0 10px;
+    padding: 12px;
+    border-radius: 12px;
+    background: #f8f8f7;
+    border: 1px solid var(--ds-hairline);
+    font-family: inherit;
+    font-size: var(--nq-fs-fine);
+    line-height: 1.9;
+    white-space: pre-wrap;
+    color: var(--ds-ink-2);
+}

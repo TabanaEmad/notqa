@@ -12,6 +12,7 @@ import { StaffPanel } from './StaffPanel';
 import { Attendance } from './Attendance';
 import { Inventory } from './Inventory';
 import { Reports } from './Reports';
+import { Assistant } from './Assistant';
 import { Permissions } from './Permissions';
 import { Invoices } from './Invoices';
 import { Shifts } from './Shifts';
@@ -79,6 +80,7 @@ const OWNER_GROUPS: Group[] = [
     { id: 'stock', label: 'المخزون', subs: [] },
     { id: 'marketing', label: 'الرسايل', subs: [] },
     { id: 'reports', label: 'التقارير', subs: [] },
+    { id: 'assistant', label: 'المساعد', subs: [] },
     {
         id: 'admin',
         label: 'الإدارة',
@@ -245,6 +247,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'stock' ? <Inventory store={store} /> : null}
             {active.id === 'marketing' ? <Messages store={store} /> : null}
             {active.id === 'reports' ? <Reports store={store} /> : null}
+            {active.id === 'assistant' ? <Assistant store={store} /> : null}
             {active.id === 'admin' && activeSub === 'perms' ? <Permissions store={store} /> : null}
             {active.id === 'admin' && activeSub === 'shop' ? <ShopPanel store={store} /> : null}
             {active.id === 'admin' && activeSub === 'security' ? <Security store={store} /> : null}
