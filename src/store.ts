@@ -34,7 +34,7 @@ import {
     supplierOwed,
 } from './lib/ops';
 import { NOTE_CAP } from './lib/ops';
-import { archiveCustomerInBackground, linkedShop, sendSaleInBackground } from './lib/sync';
+import { archiveCustomerInBackground, linkedShop, sendSaleInBackground, syncCustomerInBackground } from './lib/sync';
 import { liveSession } from './lib/supabase';
 import type { CashEntry, CashKind, Invoice, InvoiceLine, Item, MessageLog, Move, Note, NoteTarget, Ops, PayMethod, Punch, Shift, Staff, StaffDoc, Supplier, SupplierDoc } from './lib/ops';
 import { dayKey } from './lib/model';
@@ -512,6 +512,10 @@ export function makeStore(args: StoreArgs): Store {
                 tags: extra && extra.tags ? extra.tags.filter((tag) => tag.trim().length > 0) : undefined,
             };
             saveData({ ...data, customers: [customer, ...data.customers] });
+            // The card is printed from this phone, and the customer's own page asks
+            // the server about that code. So the customer goes to the server now,
+            // in the background, not on the first sale.
+            syncCustomerInBackground({ id: customer.id, name: customer.name, phone: customer.phone, code: customer.code });
             return { ok: true, ref: customer.id, text: say('store.customer.added', 'تم. {name} اتضاف بكود {code}.', { name: customer.name, code: customer.code }) };
         },
 

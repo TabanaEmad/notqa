@@ -20,6 +20,7 @@ const QUEUE_KEY = 'notqa.supa.queue.v1';
 const LINK_KEY = 'notqa.supa.shop.v1';
 const CUSTOMER_MAP_KEY = 'notqa.supa.customers.v1';
 const ARCHIVE_KEY = 'notqa.supa.archive.v1';
+const CUSTOMER_QUEUE_KEY = 'notqa.supa.customers.queue.v1';
 
 export type QueuedSale = {
     // The id sent as p_id. Chosen once, kept until the server accepts it.
@@ -177,6 +178,36 @@ export function queueSale(sale: Omit<QueuedSale, 'id' | 'queuedAt'> & { id?: str
     return row;
 }
 
+// Put this phone's code on an existing server row. A code already taken by
+// another customer is not ours to steal, so that comes back as a plain sentence.
+async function moveCode(
+    session: ServerSession,
+    serverId: string,
+    code: string,
+    headers: Record<string, string>,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/customers?id=eq.${serverId}`, {
+            method: 'PATCH',
+            headers: { ...headers, Prefer: 'return=minimal' },
+            body: JSON.stringify({ code: code.trim().toUpperCase() }),
+        });
+        if (response.ok) return { ok: true };
+        const text = await response.text();
+        let message = say('lib.err.code', 'كود {code}', { code: num(response.status) });
+        try {
+            const body = JSON.parse(text) as { message?: string; code?: string };
+            if (body.code === '23505') return { ok: false, error: say('lib.err.code_taken', 'الكود ده متسجل لعميل تاني في المحل. اعمل كارت جديد بكود تاني.') };
+            if (body.message) message = body.message;
+        } catch {
+            // keep the code
+        }
+        return { ok: false, error: message };
+    } catch {
+        return { ok: false, error: say('lib.err.no_net_short', 'مش قادر أوصل للسيرفر') };
+    }
+}
+
 // Find the customer on the server, or create them there, and remember the id.
 // Matching is by card code first (that is what the counter uses), then by phone.
 export async function resolveCustomer(
@@ -191,8 +222,20 @@ export async function resolveCustomer(
         const findUrl = `${SUPABASE_URL}/rest/v1/customers?select=id,code,phone&shop_id=eq.${shopId}&or=(code.eq.${encodeURIComponent(local.code)},phone.eq.${encodeURIComponent(local.phone)})&limit=1`;
         const found = await fetch(findUrl, { headers });
         if (found.ok) {
-            const rows = (await found.json()) as { id: string }[];
-            if (rows.length > 0) {
+            const rows = (await found.json()) as { id: string; code?: string; phone?: string }[];
+            const byCode = rows.find((row) => String(row.code || '').trim().toUpperCase() === local.code.trim().toUpperCase());
+            if (byCode) {
+                mapCustomer(local.id, byCode.id);
+                return { ok: true, id: byCode.id };
+            }
+            if (rows[0]) {
+                // Same person, different code: the row on the server carries an
+                // older code, and the card in the customer's hand carries the one
+                // this phone made. The card is what the counter and the customer's
+                // own page use, so the server's code is brought in line with it —
+                // otherwise the customer holds a card the server never heard of.
+                const moved = await moveCode(session, rows[0].id, local.code, headers);
+                if ('error' in moved) return { ok: false, error: moved.error };
                 mapCustomer(local.id, rows[0].id);
                 return { ok: true, id: rows[0].id };
             }
@@ -230,7 +273,13 @@ export async function flushQueue(session: ServerSession): Promise<FlushResult> {
     // A deletion that was waiting for a connection goes first: it is one small
     // request, and it stops a deleted customer coming back with the next sync.
     const shopId = linkedShop();
-    if (shopId) await flushCustomerArchives(session, shopId);
+    if (shopId) {
+        // Both queues are about customers, and both are one small request each:
+        // a new customer whose card has to exist on the server, and a deleted one
+        // whose row has to be put away.
+        await flushPendingCustomers(session, shopId);
+        await flushCustomerArchives(session, shopId);
+    }
     const rows = pendingSales();
     if (rows.length === 0) return { sent: 0, failed: 0 };
     let sent = 0;
@@ -294,6 +343,61 @@ export async function flushQueue(session: ServerSession): Promise<FlushResult> {
     }
     saveQueue(remaining);
     return { sent, failed, lastError };
+}
+
+// ---------- a customer who is added on the phone ----------
+//
+// The card is the customer's identity, and the code on it is what the customer's
+// own page sends when they reserve something. If that code never reaches the
+// server, the page answers «الكارت مش معرفوش في المحل ده» for a card the shop
+// just printed. So a new customer is put on the server as soon as there is a
+// connection, before any sale makes it happen by accident.
+
+function queuedCustomers(): CustomerRef[] {
+    return read<CustomerRef[]>(CUSTOMER_QUEUE_KEY, []);
+}
+
+function queueCustomer(local: CustomerRef) {
+    const rows = queuedCustomers().filter((row) => row.id !== local.id);
+    write(CUSTOMER_QUEUE_KEY, [...rows, local]);
+}
+
+export function pendingCustomers(): CustomerRef[] {
+    return queuedCustomers();
+}
+
+export async function flushPendingCustomers(session: ServerSession, shopId: string): Promise<{ sent: number; left: number }> {
+    const rows = queuedCustomers();
+    if (rows.length === 0) return { sent: 0, left: 0 };
+    const left: CustomerRef[] = [];
+    let sent = 0;
+    for (const row of rows) {
+        const answer = await resolveCustomer(session, shopId, row);
+        if ('error' in answer) {
+            left.push(row);
+            continue;
+        }
+        sent += 1;
+    }
+    write(CUSTOMER_QUEUE_KEY, left);
+    return { sent, left: left.length };
+}
+
+export function syncCustomerInBackground(local: CustomerRef): void {
+    void (async () => {
+        try {
+            const session = await liveSession();
+            const shopId = linkedShop();
+            if (!session || !shopId) {
+                queueCustomer(local);
+                return;
+            }
+            const answer = await resolveCustomer(session, shopId, local);
+            if ('error' in answer) queueCustomer(local);
+        } catch {
+            queueCustomer(local);
+        }
+    })();
 }
 
 // ---------- a customer who is deleted on the phone ----------
