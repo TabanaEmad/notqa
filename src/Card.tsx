@@ -3,7 +3,7 @@ import { CopyButton } from './kit';
 import { Avatar, Stamp } from './ui';
 import { daysSince, formatDay, pointsLabel, renderMessage, shopInfo, stampsLabel } from './lib/model';
 import { encodeQr, qrPath } from './lib/qr';
-import { snapshotFor } from './lib/snapshot';
+import { encodeSnapshot, followLink, snapshotFor } from './lib/snapshot';
 import type { Snapshot } from './lib/snapshot';
 import type { Customer } from './lib/model';
 import type { Store } from './store';
@@ -54,13 +54,16 @@ export function cardSnapshot(store: Store, customer: Customer): Snapshot {
     });
 }
 
-// The link carries the code and nothing else. An earlier version put a snapshot
-// of the balance in it, and the card page printed whatever the link said, so
-// editing the numbers in the address bar changed what the customer saw. Numbers
-// now come from the shop's own record, and a link can only name a customer.
+// The link carries the customer's code and a snapshot of their status stamped
+// with the minute it was made. Without a server the card has to work on the
+// customer's own phone, and the only way to do that is to carry the numbers
+// with it. The page says out loud that they are from that minute and that the
+// shop's record is the authority: redeeming happens on the shop's screen, from
+// the shop's books, so a card whose numbers were edited in the address bar
+// cannot take a reward. The version that cannot be edited at all is a signed
+// token from the server, and that is the next step.
 export function cardFollowLink(store: Store, customer: Customer): string {
-    void store;
-    return `${SITE_URL}?c=${customer.code}`;
+    return followLink(SITE_URL, customer.code, encodeSnapshot(cardSnapshot(store, customer)));
 }
 
 export function QrSvg({ value, size = 128 }: { value: string; size?: number }) {
@@ -125,8 +128,8 @@ export function CustomerCard({ store, customer }: { store: Store; customer: Cust
                         <p className="nq-label">كارت العميل</p>
                         <p className="nq-code">{customer.code}</p>
                         <p className="nq-fine">
-                            الكاشير بيمسح الكود بكاميرا الموبايل، والبرنامج بيفتح على العميل ده على طول. والكود اللي تحت الكود المربع بيتكتب لو الكاميرا مش شغالة.
-                            على موبايل العميل، الكارت بيفتح بالكود بس ومش بيوري أرقام، لأن الأرقام بتتقرا من سجل المحل.
+                            الكاشير بيمسح الكود بكاميرا الموبايل، والبرنامج بيفتح على العميل ده على طول. ولو العميل مسحه بموبايله، بيفتح على كارت حالته: نقاطه
+                            وأختامه ومكافآته وآخر زياراته، بتاريخ اللحظة اللي الكارت اتولد فيها. والكود اللي تحت الكود المربع بيتكتب لو الكاميرا مش شغالة.
                         </p>
                     </div>
                 </div>
@@ -139,12 +142,13 @@ export function CustomerCard({ store, customer }: { store: Store; customer: Cust
                     <i className="nq-hint">ده اللينك اللي في الكود المربع. ابعته للعميل على واتساب، أو اطبعه على الكارت.</i>
                 </label>
                 <p className="nq-fine">
-                    اللينك جواه كود العميل بس: مفيش فيه نقاط ولا أرقام ولا رقم موبايل ولا عنوان. عشان كده أي حد يعدّل فيه مش هيغيّر رقم، والكارت بيقرا الأرقام من
-                    سجل المحل نفسه.
+                    اللينك جواه حالة الكارت وقت ما اتعمل: النقاط والأختام والمكافآت وآخر الزيارات، ومكتوب عليه التاريخ والوقت. مفيش فيه رقم موبايل ولا عنوان.
+                    وكل ما حالة العميل تتغيّر، اعمل لينك جديد لو بعتّه على واتساب.
                 </p>
                 <p className="nq-fine">
-                    معناها كمان إن الكارت على موبايل العميل لوحده مش بيوري رصيد: الأرقام مش على الموبايل. اللي بيخلي الكارت يفتح على أي موبايل بالرصيد الحقيقي هو
-                    السيرفر، وده الشغل الجاي.
+                    الأرقام اللي في اللينك دي صورة وقت اللينك، والمحل هو المرجع: الكاشير بيفتح الكارت من سجل المحل، والاستبدال بيحصل على شاشته من السجل. يعني لو
+                    حد عدّل الأرقام في اللينك، هو بيغيّر اللي شايفه هو بس، ومش بياخد مكافأة ولا بيحوّل نقط. الكارت اللي ميتعدّلش أصلاً محتاج توقيع من السيرفر،
+                    وده الشغل الجاي.
                 </p>
             </div>
         </div>
@@ -166,9 +170,9 @@ export function PrintCard({ store, customer }: { store: Store; customer: Custome
             <QrSvg value={link} size={168} />
             <p className="nq-printcard-name">{customer.name}</p>
             <p className="nq-printcard-code">{customer.code}</p>
-            <p className="nq-printcard-fine">ورّي الكود ده للكاشير يفتح كارتك على شاشة المحل. من غير تطبيق.</p>
+            <p className="nq-printcard-fine">امسح الكود تشوف رصيدك ومكافآتك وقت الطباعة، أو ورّيه للكاشير. من غير تطبيق.</p>
             {shopInfo(shop).cardNote ? <p className="nq-printcard-fine">{shopInfo(shop).cardNote}</p> : null}
-            <p className="nq-printcard-fine">رصيدك بيتحسب من سجل المحل، فالكود بيوصلك لكارتك عند الكاشير.</p>
+            <p className="nq-printcard-fine">الحالة اللي على الكارت ده وقت الطباعة. للرصيد الحالي اطلب من الكاشير يعرضلك الكارت على شاشته.</p>
         </div>
     );
 }

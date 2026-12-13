@@ -1429,3 +1429,71 @@ body,
 }
 .nq-navsheet-item { position: relative; }
 .nq-navsheet-item .nq-soon-tag { position: absolute; top: 6px; inset-inline-end: 6px; }
+
+/* ---------- تعلّم ---------- */
+.nq-learn-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.nq-learn-summary > div { padding: 12px; border: 1px solid var(--ds-hairline); border-radius: 12px; text-align: center; }
+.nq-learn-summary span { display: block; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); margin-bottom: 4px; }
+.nq-learn-summary b { font-size: var(--nq-fs-h3); font-variant-numeric: tabular-nums; }
+.nq-lesson { border: 1px solid var(--ds-hairline); border-radius: 14px; background: #fff; margin-bottom: 10px; overflow: hidden; }
+.nq-lesson-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 14px 16px;
+    border: 0;
+    background: #fff;
+    text-align: start;
+    font: inherit;
+    cursor: pointer;
+}
+.nq-lesson-head b { display: block; font-size: var(--nq-fs-body); font-weight: 700; }
+.nq-lesson-head i { display: block; margin-top: 3px; font-style: normal; font-size: var(--nq-fs-small); color: var(--ds-ink-2); line-height: 1.7; }
+.nq-lesson-meta { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; font-size: var(--nq-fs-fine); color: var(--ds-ink-3); }
+.nq-lesson.is-open { border-color: #cfe3d8; }
+.nq-lesson-body { padding: 0 16px 16px; border-top: 1px solid var(--ds-hairline); }
+.nq-learn-h { margin: 16px 0 6px; font-size: var(--nq-fs-body); font-weight: 700; }
+.nq-learn-p { margin: 0 0 10px; font-size: var(--nq-fs-body); line-height: 1.9; color: var(--ds-ink); }
+.nq-learn-rule { margin: 12px 0; padding: 10px 12px; border-radius: 12px; background: var(--nq-green-soft); border: 1px solid #cfe3d8; font-size: var(--nq-fs-small); line-height: 1.8; }
+.nq-learn-list { margin: 0 0 12px; padding-inline-start: 18px; font-size: var(--nq-fs-body); line-height: 1.9; }
+.nq-learn-list li { margin-bottom: 8px; }
+.nq-learn-steps { margin: 12px 0 0; padding-inline-start: 20px; font-size: var(--nq-fs-body); line-height: 1.9; }
+.nq-learn-steps li { margin-bottom: 10px; }
+.nq-learn-lab { margin: 12px 0; padding: 12px; border: 1px dashed #d8d5d6; border-radius: 12px; background: #fcfbfb; }
+.nq-lab-out { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: var(--nq-green-soft); }
+.nq-lab-out.is-bad { background: #fdeef0; }
+.nq-lab-out span { font-size: var(--nq-fs-small); color: var(--ds-ink-2); }
+.nq-lab-out b { font-size: var(--nq-fs-h3); color: var(--nq-green); font-variant-numeric: tabular-nums; }
+.nq-lab-out.is-bad b { color: #a3242c; }
+.nq-learn-example { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.nq-learn-example > div { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ds-hairline); }
+.nq-learn-example .is-bad { background: #fdf7f7; }
+.nq-learn-example .is-good { background: #f6faf8; border-color: #cfe3d8; }
+.nq-learn-example span { display: block; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); margin-bottom: 4px; }
+.nq-learn-example p { margin: 0; font-size: var(--nq-fs-small); line-height: 1.85; white-space: pre-wrap; }
+.nq-learn-rows { list-style: none; margin: 8px 0 12px; padding: 0; }
+.nq-learn-rows li { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--ds-hairline); }
+.nq-learn-rows b { display: block; font-size: var(--nq-fs-small); }
+.nq-learn-rows i { display: block; margin-top: 2px; font-style: normal; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); }
+.nq-learn-num { flex: 0 0 auto; font-size: var(--nq-fs-small); font-weight: 700; font-variant-numeric: tabular-nums; color: #a3242c; }
+.nq-learn-compare { display: grid; gap: 10px; margin: 10px 0; }
+@media (min-width: 600px) { .nq-learn-compare { grid-template-columns: 1fr 1fr; } }
+.nq-learn-compare > div { padding: 12px; border: 1px solid var(--ds-hairline); border-radius: 12px; background: #fcfbfb; }
+.nq-learn-compare span { display: block; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); margin-bottom: 4px; }
+.nq-learn-compare b { display: block; font-size: var(--nq-fs-body); }
+.nq-learn-compare i { display: block; margin-top: 4px; font-style: normal; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); line-height: 1.7; }
+.nq-learn-tags { display: grid; gap: 8px; margin: 10px 0; }
+.nq-learn-tags > div { padding: 10px 12px; border-radius: 12px; background: #f8fbfa; border: 1px solid #dbe9e2; }
+.nq-learn-tags span { display: block; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); margin-bottom: 4px; }
+.nq-learn-tags p { margin: 0; font-size: var(--nq-fs-small); line-height: 1.8; direction: ltr; text-align: start; }
+.nq-learn-groups { display: grid; gap: 8px; margin: 10px 0; }
+.nq-learn-groups > div { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ds-hairline); background: #fcfbfb; }
+.nq-learn-groups span { display: block; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); }
+.nq-learn-groups b { display: block; margin: 2px 0 4px; font-size: var(--nq-fs-body); }
+.nq-learn-groups i { display: block; font-style: normal; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); line-height: 1.8; }
+.nq-learn-names { margin: 6px 0 0; font-size: var(--nq-fs-fine); color: var(--ds-ink); line-height: 1.8; }
+.nq-learn-draft { margin: 10px 0 0; padding: 12px; border-radius: 12px; background: #f6faf8; border: 1px solid #cfe3d8; font-family: inherit; font-size: var(--nq-fs-small); line-height: 1.9; white-space: pre-wrap; }
+.nq-learn-lab select { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid var(--ds-hairline); border-radius: 10px; font: inherit; font-size: var(--nq-fs-body); background: #fff; }
+.nq-cust-stamp { margin: 0 0 10px; padding: 9px 12px; border-radius: 10px; background: #f4f6f5; border: 1px solid var(--ds-hairline); font-size: var(--nq-fs-fine); color: var(--ds-ink-2); line-height: 1.7; }

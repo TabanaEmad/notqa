@@ -13,6 +13,7 @@ import { ChangePassword } from './ChangePassword';
 import { OPS_KEY, emptyFront, emptyOps, fitCash, seedOps } from './lib/ops';
 import type { CashBook, Front, Ops, Partners, People, Stock } from './lib/ops';
 import { recordForCode } from './lib/record';
+import { decodeSnapshot } from './lib/snapshot';
 import { CustomerPage } from './Customer';
 import type { Result } from './ui';
 
@@ -345,7 +346,15 @@ export function App() {
     // own page. No login form, no tabs, and no shop numbers.
     if (customerView && sessionReady && accountsReady) {
         const code = (card as CardLink).code;
-        return <CustomerPage code={code} snap={recordForCode(code)} onShopLogin={() => setShopLogin(true)} />;
+        const payload = (card as CardLink).payload;
+        return (
+            <CustomerPage
+                code={code}
+                record={recordForCode(code)}
+                link={payload ? decodeSnapshot(payload) : null}
+                onShopLogin={() => setShopLogin(true)}
+            />
+        );
     }
 
     return (

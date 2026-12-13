@@ -25,6 +25,9 @@ export type Snapshot = {
     stampsForFree: number;
     pointValue: number;
     day: number;
+    // When the numbers in this snapshot were true, in ms. Version 3 links carry
+    // it to the minute; older links and the on-device record fall back to the day.
+    at?: number;
     rewards: SnapReward[];
     visits: SnapVisit[];
     // The shop's own public details, so the card can say how to reach it. Not
@@ -45,6 +48,10 @@ const MAX_REWARD_NAME = 24;
 const LINK_BUDGET = 560;
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+// A card link is stamped in whole minutes counted from here, which keeps the
+// stamp to seven characters inside a payload that has to fit in a QR.
+const AT_BASE = Date.UTC(2020, 0, 1);
 
 export function dayNumber(ts: number): number {
     const key = dayKey(ts);
@@ -119,8 +126,9 @@ function whole(value: number, fallback = 0): number {
 }
 
 function payloadOf(snapshot: Snapshot, visits: SnapVisit[], rewards: SnapReward[]): string {
+    const at = Number.isFinite(snapshot.at) ? Math.max(0, Math.round((Number(snapshot.at) - AT_BASE) / 60000)) : 0;
     const body = [
-        '2',
+        '3',
         clean(snapshot.code, 8).toUpperCase(),
         clean(snapshot.name, MAX_NAME),
         clean(snapshot.shop, MAX_SHOP),
@@ -133,6 +141,7 @@ function payloadOf(snapshot: Snapshot, visits: SnapVisit[], rewards: SnapReward[
         visits.map((visit) => `${whole(visit.daysAgo)}~${whole(visit.amount)}`).join(';'),
         clean(snapshot.shopPhone || '', 16),
         clean(snapshot.shopHours || '', 44),
+        String(at),
     ].join('|');
     return `${body}|${checksum(body)}`;
 }
@@ -178,6 +187,8 @@ export function decodeSnapshot(raw: string): Snapshot | null {
         if (parts.length !== 12) return null;
     } else if (version === '2') {
         if (parts.length !== 14) return null;
+    } else if (version === '3') {
+        if (parts.length !== 15) return null;
     } else {
         return null;
     }
@@ -210,8 +221,9 @@ export function decodeSnapshot(raw: string): Snapshot | null {
         day: whole(day),
         rewards,
         visits,
-        shopPhone: version === '2' ? clean(parts[11], 16) || undefined : undefined,
-        shopHours: version === '2' ? clean(parts[12], 44) || undefined : undefined,
+        shopPhone: version !== '1' ? clean(parts[11], 16) || undefined : undefined,
+        shopHours: version !== '1' ? clean(parts[12], 44) || undefined : undefined,
+        at: version === '3' && Number.isFinite(Number(parts[13])) ? AT_BASE + Number(parts[13]) * 60000 : undefined,
     };
 }
 
@@ -244,6 +256,7 @@ export function snapshotFor(input: {
         stampsForFree: Math.max(1, Math.round(input.shop.stampsForFree)),
         pointValue: input.shop.pointValueEgp,
         day: today,
+        at: input.now,
         rewards,
         visits,
         shopPhone: input.shop.phone || undefined,

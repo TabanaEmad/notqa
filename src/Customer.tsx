@@ -1,7 +1,7 @@
 import React from 'react';
 import { Callout, Closing, FileCard, Header } from './kit';
 import { Btn, Panel, Stamp } from './ui';
-import { formatDay } from './lib/model';
+import { formatDay, formatTime } from './lib/model';
 import { dayStart } from './lib/snapshot';
 import type { Snapshot } from './lib/snapshot';
 
@@ -22,7 +22,25 @@ function visitDate(snapshot: Snapshot, daysAgo: number): string {
     return formatDay(dayStart(snapshot.day - daysAgo));
 }
 
-export function CustomerPage({ code, snap, onShopLogin }: { code: string; snap: Snapshot | null; onShopLogin: () => void }) {
+// Two sources can fill this page, and it says which one it used. On a device
+// that holds the shop's books the numbers are read live from the record. On the
+// customer's own phone they come from the link, stamped with the minute the link
+// was made, and the page says the till is the authority: a reward is handed over
+// on the shop's screen from the shop's record, so a card whose numbers were
+// edited in the address bar cannot take anything.
+export function CustomerPage({
+    code,
+    record,
+    link,
+    onShopLogin,
+}: {
+    code: string;
+    record: Snapshot | null;
+    link: Snapshot | null;
+    onShopLogin: () => void;
+}) {
+    const snap = record || link;
+    const live = Boolean(record);
     if (!snap) {
         return (
             <FileCard lang="ar" dir="rtl">
@@ -33,15 +51,11 @@ export function CustomerPage({ code, snap, onShopLogin }: { code: string; snap: 
                 />
                 <Panel title="الرصيد مش على الموبايل ده">
                     <p className="nq-sub">
-                        الكود <bdi>{code}</bdi> بيعرّف المحل عليك بس. النقاط والأختام محسوبة في سجل المحل على جهاز المحل، والصفحة دي بتقرا من السجل ده. مش
-                        هنوريك رقم مش مقروء من السجل، لأن أي رقم في اللينك أي حد يقدر يغيّره.
+                        الكود <bdi>{code}</bdi> بيعرّف المحل عليك بس، ومفيش معاه حالة الكارت. عشان تشوف نقاطك وأختامك ومكافآتك، اطلب من الكاشير يعرضلك كارتك
+                        على شاشة المحل، أو يبعتلك لينك الكارت على واتساب.
                     </p>
-                    <Callout title="تعمل إيه دلوقتي؟" tone="note">
-                        <p className="nq-callout-p">ورّي الكود ده للكاشير: بيفتح كارتك على شاشة المحل بالرصيد الحقيقي، وتقدر تاخد صورة منه.</p>
-                        <p className="nq-callout-p">
-                            ولو عايز تشوف رصيدك على موبايلك إنت، ده محتاج النظام يبقى على سيرفر — ساعتها الكود بيفتح رصيدك الحالي من أي موبايل. السيرفر لسه
-                            مش متوصل.
-                        </p>
+                    <Callout title="ليه؟" tone="note">
+                        <p className="nq-callout-p">الكارت اللي فيه الأرقام هو اللينك اللي المحل بيعمله، أو شاشة الكاشير. الكود لوحده بيعرّفك من غير رصيد.</p>
                     </Callout>
                     <div className="nq-act nq-act-row">
                         <Btn kind="ghost" small onClick={onShopLogin}>أنا من المحل: دخول</Btn>
@@ -74,6 +88,14 @@ export function CustomerPage({ code, snap, onShopLogin }: { code: string; snap: 
             />
 
             <p className="nq-cust-badge">كارت عميل · مش شاشة المحل</p>
+
+            <p className="nq-cust-stamp">
+                {live
+                    ? 'الأرقام دي متقراة من سجل المحل على الجهاز ده دلوقتي.'
+                    : snap.at
+                      ? `الأرقام دي حالة الكارت يوم ${formatDay(dayStart(snap.day))} الساعة ${formatTime(snap.at)}، وقت ما اللينك ده اتعمل.`
+                      : `الأرقام دي حالة الكارت يوم ${formatDay(dayStart(snap.day))}، وقت ما اللينك ده اتعمل.`}
+            </p>
 
             <div className="nq-cust-hero">
                 <b>{snap.points}</b>
@@ -151,13 +173,24 @@ export function CustomerPage({ code, snap, onShopLogin }: { code: string; snap: 
                 {snap.shopPhone ? <p className="nq-fine">لو محتاج تسأل عن رصيدك أو مكافأة، كلّم المحل على الرقم ده وقول كود الكارت.</p> : null}
             </Panel>
 
+            {live ? (
+                <p className="nq-fine">
+                    الأرقام دي متقراة من سجل المحل على الجهاز ده، من نفس الدفتر اللي الكاشير بيقرا منه، بتاريخ {formatDay(dayStart(snap.day))}.
+                </p>
+            ) : (
+                <Callout title="المحل هو المرجع" tone="note">
+                    <p className="nq-callout-p">
+                        الأرقام اللي فوق هي حالة الكارت وقت ما اللينك اتعمل، مش رصيدك دلوقتي. الكاشير بيفتح كارتك من سجل المحل على شاشته، والاستبدال بيحصل
+                        هناك من السجل.
+                    </p>
+                    <p className="nq-callout-p">
+                        لو عدّلت في اللينك، إنت بتغيّر اللي شايفه إنت بس: مش هتاخد مكافأة زيادة، ومش هتحوّل نقط. والكارت اللي ميتعدّلش أصلاً محتاج توقيع من
+                        السيرفر.
+                    </p>
+                </Callout>
+            )}
             <p className="nq-fine">
-                الأرقام دي متقراة من سجل المحل على الجهاز ده، من نفس الدفتر اللي الكاشير بيقرا منه، بتاريخ {formatDay(dayStart(snap.day))}. اللينك اللي فتح
-                الصفحة شايل الكود بس، ومش بيغيّر أي رقم فيها.
-            </p>
-            <p className="nq-fine">
-                الصفحة دي بتوري حالة الكارت من غير تسجيل دخول، ومفيش فيها رقم موبايل ولا عنوان. لو الموبايل ده مش بتاع المحل، الصفحة مش هتلاقي السجل وهتقولك
-                كده بدل ما تعرض أرقام من اللينك.
+                الصفحة دي بتوري حالة الكارت من غير تسجيل دخول، ومفيش فيها رقم موبايل ولا عنوان ولا أي بيانات عن المحل غير اللي فوق.
             </p>
 
             <div className="nq-act nq-act-row">
