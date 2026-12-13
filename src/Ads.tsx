@@ -1,3 +1,4 @@
+import { useLang } from './lib/lang';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Callout } from './kit';
 import { Btn, Empty, Field, Panel } from './ui';
@@ -35,7 +36,10 @@ const CONNECTIONS: { id: PlatformId; needsKey: string }[] = [
 ];
 
 export function Ads({ store }: { store: Store }) {
-    const words = useMemo(() => adsWords('ar'), []);
+    // The ads tab says what the rest of the page says: its words follow the
+    // language the shop picked, and the Arabic is the fallback inside adsWords.
+    const { lang } = useLang();
+    const words = useMemo(() => adsWords(lang), [lang]);
     const owner = store.role === 'owner';
     const shop = store.data.shop;
     const info = shopInfo(shop);
