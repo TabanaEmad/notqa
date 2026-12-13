@@ -8,14 +8,52 @@ import type { Store } from './store';
 import { toast } from './motion';
 import { ReportBar } from './ReportBar';
 import { cashDoc } from './lib/docs';
+import { useLang } from './lib/lang';
 
+// The three kinds, with the dictionary key each one reads. The words are not
+// kept here: this screen is one of the screens the shop's language covers.
 const KINDS: { id: CashKind; label: string; hint: string }[] = [
-    { id: 'expense', label: 'مصروف', hint: 'كهربا، إيجار، مواصلات، تغليف' },
-    { id: 'income', label: 'إيراد تاني', hint: 'أي فلوس داخلة مش فاتورة كاشير' },
-    { id: 'draw', label: 'سحب شخصي', hint: 'فلوس خدتها إنت من الدرج' },
+    { id: 'expense', label: 'treasury.kind.expense', hint: 'treasury.kind.expense_hint' },
+    { id: 'income', label: 'treasury.kind.income', hint: 'treasury.kind.income_hint' },
+    { id: 'draw', label: 'treasury.kind.draw', hint: 'treasury.kind.draw_hint' },
 ];
 
+const KIND_AR: Record<string, { label: string; hint: string }> = {
+    expense: { label: 'مصروف', hint: 'كهربا، إيجار، مواصلات، تغليف' },
+    income: { label: 'إيراد تاني', hint: 'أي فلوس داخلة مش فاتورة كاشير' },
+    draw: { label: 'سحب شخصي', hint: 'فلوس خدتها إنت من الدرج' },
+};
+
+// The expense categories are stored in Arabic in the book, so the chip shows the
+// translated word and saves the same stored one: the books do not change with
+// the language.
+const CAT_KEY: Record<string, string> = {
+    'كهربا ومياه': 'labels.expense.utilities',
+    'إيجار': 'labels.expense.rent',
+    'مواصلات ومشاوير': 'labels.expense.transport',
+    'تغليف وأكياس': 'labels.expense.packaging',
+    'إنترنت وتليفون': 'labels.expense.internet',
+    'صيانة ونضافة': 'labels.expense.maintenance',
+    'تسويق وإعلانات': 'labels.expense.marketing',
+    'بوفيه': 'labels.expense.buffet',
+    'أخرى': 'labels.expense.other',
+};
+
+const CAT_AR: Record<string, string> = {
+    'كهربا ومياه': 'كهربا ومياه',
+    'إيجار': 'إيجار',
+    'مواصلات ومشاوير': 'مواصلات ومشاوير',
+    'تغليف وأكياس': 'تغليف وأكياس',
+    'إنترنت وتليفون': 'إنترنت وتليفون',
+    'صيانة ونضافة': 'صيانة ونضافة',
+    'تسويق وإعلانات': 'تسويق وإعلانات',
+    'بوفيه': 'بوفيه',
+    'أخرى': 'أخرى',
+};
+
 export function Treasury({ store }: { store: Store }) {
+    const { t, money, num, lang, day: dayText, time: timeText } = useLang();
+    const catText = (name: string) => t(CAT_KEY[name] || 'labels.expense.other', CAT_AR[name] || name);
     const book = store.ops.cash;
     const today = dayKey(Date.now());
     const [kind, setKind] = useState<CashKind>('expense');
@@ -49,7 +87,7 @@ export function Treasury({ store }: { store: Store }) {
             if (entryId) {
                 toast(outcome.text, {
                     action: {
-                        label: 'تراجع',
+                        label: t('treasury.last.undo', 'تراجع'),
                         run: () => {
                             const back = storeRef.current.undoCash(entryId);
                             setUndoNote(back);
@@ -67,56 +105,59 @@ export function Treasury({ store }: { store: Store }) {
 
     return (
         <>
-            <ReportBar doc={cashDoc(store)} note="دفتر الخزينة كامل بكل حركة، ملف أو ورقة." />
+            <ReportBar doc={cashDoc(store)} note={t('treasury.reportbar', 'دفتر الخزينة كامل بكل حركة، ملف أو ورقة.')} />
             <div className="nq-kpis">
-                <Kpi value={`${egp(balance)}`} label="رصيد الخزينة (ج.م)" />
-                <Kpi value={`${egp(drawer)}`} label="منه كاش في الدرج" />
-                <Kpi value={`${egp(todayTotals.in)}`} label="داخل النهاردة" />
-                <Kpi value={`${egp(todayTotals.out)}`} label="خارج النهاردة" />
-                <Kpi value={`${egp(month.net)}`} label="صافي الشهر" />
+                <Kpi value={num(balance)} label={t('treasury.kpi.balance', 'رصيد الخزينة (ج.م)')} />
+                <Kpi value={num(drawer)} label={t('treasury.kpi.drawer', 'منه كاش في الدرج')} />
+                <Kpi value={num(todayTotals.in)} label={t('treasury.kpi.in_today', 'داخل النهاردة')} />
+                <Kpi value={num(todayTotals.out)} label={t('treasury.kpi.out_today', 'خارج النهاردة')} />
+                <Kpi value={num(month.net)} label={t('treasury.kpi.month_net', 'صافي الشهر')} />
             </div>
 
-            <Panel title="رصيد الخزينة" sub={`${totals.count} حركة في السجل، كلها بتاريخها واسم صاحبها. رصيد أول المدة ${egp(book.opening)} ج.م.`}>
+            <Panel
+                title={t('treasury.balance.title', 'رصيد الخزينة')}
+                sub={t('treasury.balance.sub', `${num(totals.count)} حركة في السجل، كلها بتاريخها واسم صاحبها. رصيد أول المدة ${money(book.opening)}.`, { count: num(totals.count), opening: money(book.opening) })}
+            >
                 <ul className="nq-list">
-                    <li><span>داخل كله</span><b>{egp(totals.in)} ج.م</b></li>
-                    <li><span>خارج كله</span><b>{egp(totals.out)} ج.م</b></li>
-                    <li><span>الرصيد دلوقتي</span><b>{egp(balance)} ج.م</b></li>
+                    <li><span>{t('treasury.balance.in', 'داخل كله')}</span><b>{money(totals.in)}</b></li>
+                    <li><span>{t('treasury.balance.out', 'خارج كله')}</span><b>{money(totals.out)}</b></li>
+                    <li><span>{t('treasury.balance.now', 'الرصيد دلوقتي')}</span><b>{money(balance)}</b></li>
                 </ul>
-                <p className="nq-fine">
-                    الرصيد الكلي بيشمل المحفظة والفيزا. اللي في الدرج كاش بس، وهو اللي بيتقفل عليه الوردية. الفواتير والدفعات والرواتب بتتسجل هنا لوحدها من شاشتها. الحركة اليدوية بتتكتب في نفس السجل، فمفيش رقمين لرصيد المحل. النسخة دي بتحفظ آخر 90 حركة على الجهاز، والأقدم بيتجمّع في رصيد أول المدة عشان الرصيد يفضل صح.
-                </p>
+                <p className="nq-fine">{t('treasury.balance.note', 'الرصيد الكلي بيشمل المحفظة والفيزا. اللي في الدرج كاش بس، وهو اللي بيتقفل عليه الوردية. الفواتير والدفعات والرواتب بتتسجل هنا لوحدها من شاشتها. الحركة اليدوية بتتكتب في نفس السجل، فمفيش رقمين لرصيد المحل. النسخة دي بتحفظ آخر 90 حركة على الجهاز، والأقدم بيتجمّع في رصيد أول المدة عشان الرصيد يفضل صح.')}</p>
             </Panel>
 
-            <Panel title="حركة جديدة" sub="المصروف والإيراد والسحب الشخصي بس. الفواتير والدفعات والرواتب بتتسجل من شاشتها.">
-                <div className="nq-switch nq-switch-three" role="tablist" aria-label="نوع الحركة">
+            <Panel title={t('treasury.new.title', 'حركة جديدة')} sub={t('treasury.new.sub', 'المصروف والإيراد والسحب الشخصي بس. الفواتير والدفعات والرواتب بتتسجل من شاشتها.')}>
+                <div className="nq-switch nq-switch-three" role="tablist" aria-label={t('treasury.new.kind_label', 'نوع الحركة')}>
                     {KINDS.map((item) => (
                         <button key={item.id} type="button" role="tab" aria-selected={kind === item.id} className={kind === item.id ? 'is-on' : ''} onClick={() => setKind(item.id)}>
-                            {item.label}
+                            {t(item.label, KIND_AR[item.id].label)}
                         </button>
                     ))}
                 </div>
-                <p className="nq-fine" style={{ marginTop: 0, marginBottom: 12 }}>{KINDS.find((item) => item.id === kind)?.hint}</p>
+                <p className="nq-fine" style={{ marginTop: 0, marginBottom: 12 }}>
+                    {t(KINDS.find((item) => item.id === kind)?.hint || '', KIND_AR[kind].hint)}
+                </p>
                 {kind === 'expense' ? (
                     <>
-                        <p className="nq-label">بند المصروف</p>
-                        <div className="nq-chips" role="tablist" aria-label="بند المصروف">
+                        <p className="nq-label">{t('treasury.new.category_label', 'بند المصروف')}</p>
+                        <div className="nq-chips" role="tablist" aria-label={t('treasury.new.category_label', 'بند المصروف')}>
                             {EXPENSE_CATS.map((item) => (
                                 <button key={item} type="button" role="tab" aria-selected={category === item} className={category === item ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setCategory(item)}>
-                                    {item}
+                                    {catText(item)}
                                 </button>
                             ))}
                         </div>
                     </>
                 ) : null}
-                <Field label="المبلغ (ج.م)" value={amount} onChange={setAmount} inputMode="decimal" placeholder="180" />
-                <Field label="الحركة دي إيه" value={note} onChange={setNote} placeholder="كهرباء المحل" onEnter={submit} />
+                <Field label={t('treasury.new.amount', 'المبلغ (ج.م)')} value={amount} onChange={setAmount} inputMode="decimal" placeholder={num(180)} />
+                <Field label={t('treasury.new.note', 'الحركة دي إيه')} value={note} onChange={setNote} placeholder={t('treasury.new.note_placeholder', 'كهرباء المحل')} onEnter={submit} />
                 <div className="nq-act">
-                    <Btn onClick={submit} disabled={!amount || !note.trim()}>سجّل في الخزينة</Btn>
+                    <Btn onClick={submit} disabled={!amount || !note.trim()}>{t('treasury.new.submit', 'سجّل في الخزينة')}</Btn>
                 </div>
                 <Note result={result} />
             </Panel>
 
-            <Panel title="آخر الحركات" sub="آخر 14 حركة. الحركة اليدوية بتتلغي بحركة عكسية في نفس اليوم، والحركة الجاية من فاتورة بتتلغي من مكانها.">
+            <Panel title={t('treasury.last.title', 'آخر الحركات')} sub={t('treasury.last.sub', `آخر ${num(14)} حركة. الحركة اليدوية بتتلغي بحركة عكسية في نفس اليوم، والحركة الجاية من فاتورة بتتلغي من مكانها.`, { count: num(14) })}>
                 <ul className="nq-list">
                     {rows.map((entry) => {
                         const signed = signedAmount(entry);
@@ -124,61 +165,75 @@ export function Treasury({ store }: { store: Store }) {
                         return (
                             <li key={entry.id}>
                                 <span>
-                                    {CASH_LABEL[entry.kind]}: {entry.note}
+                                    {t(`labels.cash.${entry.kind}`, CASH_LABEL[entry.kind])}: {entry.note}
                                     <br />
-                                    <i>{formatDay(entry.at)} · {formatTime(entry.at)} · {entry.by}{entry.ref ? ' · مربوطة بمصدرها' : ''}</i>
+                                    <i>
+                                        {dayText(entry.at)} · {timeText(entry.at)} · {entry.by}
+                                        {entry.ref ? ` · ${t('treasury.last.linked', 'مربوطة بمصدرها')}` : ''}
+                                    </i>
                                 </span>
                                 <span className="nq-row-end">
-                                    <b className={signed < 0 ? 'is-out' : ''}>{signed > 0 ? '+' : ''}{egp(signed)}</b>
-                                    {canUndo ? <Btn kind="ghost" small onClick={() => undo(entry)}>تراجع</Btn> : null}
+                                    <b className={signed < 0 ? 'is-out' : ''}>{signed > 0 ? '+' : ''}{money(signed)}</b>
+                                    {canUndo ? <Btn kind="ghost" small onClick={() => undo(entry)}>{t('treasury.last.undo', 'تراجع')}</Btn> : null}
                                 </span>
                             </li>
                         );
                     })}
                 </ul>
-                {rows.length === 0 ? <p className="nq-sub">مفيش حركات لسه.</p> : null}
+                {rows.length === 0 ? <p className="nq-sub">{t('treasury.last.empty', 'مفيش حركات لسه.')}</p> : null}
                 <Note result={undoNote} />
             </Panel>
 
-            <Panel title="رصيد أول المدة" sub="الفلوس اللي كانت في الدرج قبل ما تبدأ تستعمل البرنامج.">
-                <Field label="رصيد أول المدة (ج.م)" value={opening} onChange={setOpening} inputMode="decimal" onEnter={() => setResult(store.setOpening(Number(opening) || 0))} />
+            <Panel title={t('treasury.opening.title', 'رصيد أول المدة')} sub={t('treasury.opening.sub', 'الفلوس اللي كانت في الدرج قبل ما تبدأ تستعمل البرنامج.')}>
+                <Field label={t('treasury.opening.field', 'رصيد أول المدة (ج.م)')} value={opening} onChange={setOpening} inputMode="decimal" onEnter={() => setResult(store.setOpening(Number(opening) || 0))} />
                 <div className="nq-act">
-                    <Btn kind="ghost" onClick={() => setResult(store.setOpening(Number(opening) || 0))}>احفظ رصيد أول المدة</Btn>
+                    <Btn kind="ghost" onClick={() => setResult(store.setOpening(Number(opening) || 0))}>{t('treasury.opening.save', 'احفظ رصيد أول المدة')}</Btn>
                 </div>
-                <p className="nq-fine">ده مش حركة، ده نقطة البداية. كل حركة بعده بتتضاف أو تتخصم منه، والرصيد اللي فوق هو الناتج.</p>
+                <p className="nq-fine">{t('treasury.opening.note', 'ده مش حركة، ده نقطة البداية. كل حركة بعده بتتضاف أو تتخصم منه، والرصيد اللي فوق هو الناتج.')}</p>
             </Panel>
 
             {monthCats.length > 0 ? (
-                <Panel title="المصروفات في الشهر ده" sub="كل بند لوحده، من نفس حركات الخزينة.">
+                <Panel title={t('treasury.cats.title', 'المصروفات في الشهر ده')} sub={t('treasury.cats.sub', 'كل بند لوحده، من نفس حركات الخزينة.')}>
                     <ul className="nq-list">
                         {monthCats.map((row) => (
                             <li key={row.category}>
-                                <span>{row.category}<br /><i>{row.count} حركة</i></span>
-                                <b>{egp(row.total)} ج.م</b>
+                                <span>
+                                    {catText(row.category)}
+                                    <br />
+                                    <i>{t('treasury.cats.count', `${num(row.count)} حركة`, { count: num(row.count) })}</i>
+                                </span>
+                                <b>{money(row.total)}</b>
                             </li>
                         ))}
                     </ul>
-                    <p className="nq-fine">مجموع المصروفات في الشهر: {egp(monthCats.reduce((sum, row) => sum + row.total, 0))} ج.م.</p>
+                    <p className="nq-fine">
+                        {t('treasury.cats.total', `مجموع المصروفات في الشهر: ${money(monthCats.reduce((sum, row) => sum + row.total, 0))}.`, { total: money(monthCats.reduce((sum, row) => sum + row.total, 0)) })}
+                    </p>
                 </Panel>
             ) : null}
 
-            <Panel title="الشهر ده" sub={`من أول ${monthKey(Date.now())} لحد النهاردة، محسوب من نفس السجل.`}>
+            <Panel title={t('treasury.month.title', 'الشهر ده')} sub={t('treasury.month.sub', `من أول ${monthKey(Date.now())} لحد النهاردة، محسوب من نفس السجل.`, { month: monthKey(Date.now()) })}>
                 <ul className="nq-list">
                     {(['sale', 'income', 'expense', 'purchase', 'supplier', 'salary', 'advance', 'draw', 'adjust'] as CashKind[])
                         .filter((item) => month.totals[item] !== 0)
                         .map((item) => (
                             <li key={item}>
-                                <span>{CASH_LABEL[item]}</span>
-                                <b>{egp(month.totals[item])} ج.م</b>
+                                <span>{t(`labels.cash.${item}`, CASH_LABEL[item])}</span>
+                                <b>{money(month.totals[item])}</b>
                             </li>
                         ))}
                 </ul>
-                <p className="nq-calc">صافي الشهر: <b>{egp(month.net)} ج.م</b> على {month.days.length} يوم فيه حركة.</p>
+                <p className="nq-calc">
+                    {t('treasury.month.net', `صافي الشهر: ${money(month.net)} على ${num(month.days.length)} يوم فيه حركة.`, { net: money(month.net), days: num(month.days.length) })}
+                </p>
                 <ul className="nq-list">
                     {month.days.slice(0, 5).map((day) => (
                         <li key={day.day}>
-                            <span>{dayLabel(day.day)}</span>
-                            <span className="nq-row-end"><b className={day.net < 0 ? 'is-out' : ''}>{egp(day.net)} ج.م</b><i>مبيعات {egp(day.sales)}</i></span>
+                            <span>{dayLabel(day.day, lang)}</span>
+                            <span className="nq-row-end">
+                                <b className={day.net < 0 ? 'is-out' : ''}>{money(day.net)}</b>
+                                <i>{t('treasury.month.sales', `مبيعات ${money(day.sales)}`, { total: money(day.sales) })}</i>
+                            </span>
                         </li>
                     ))}
                 </ul>
