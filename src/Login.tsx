@@ -6,6 +6,7 @@ import { DEMO, normalizePhone, passwordIssue, validPhone } from './lib/model';
 import type { Account } from './lib/model';
 import { PBKDF2_ITERATIONS, hashPassword, randomSaltB64, verifyPassword } from './lib/hash';
 import { ServerNewShop, ServerSignIn } from './ServerAuth';
+import { storedSession } from './lib/supabase';
 
 // Wrong-password attempts are counted on the device, not in the form. A refresh
 // used to reset the count, which made the lock pointless: anyone could try five
@@ -62,7 +63,11 @@ type Props = {
 
 export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogin, storageMessage, devMode = false }: Props) {
     const [mode, setMode] = useState('login');
-    const [where, setWhere] = useState<'device' | 'server'>('device');
+    // A device that already holds a server session opens on that door: someone
+    // signed in to their server account should not be shown the local form first
+    // every time. It changes which screen opens, not what it may show: the
+    // session screen lists the account and its shops, and no shop data.
+    const [where, setWhere] = useState<'device' | 'server'>(() => (storedSession() ? 'server' : 'device'));
     const [phone, setPhone] = useState('');
     const [password, setPassword] = useState('');
     const [shopName, setShopName] = useState('');
