@@ -620,6 +620,8 @@ export const STORE_EN: Record<string, string> = {
     'reviews.done_approve': 'The review is published.',
     'reviews.done_remove': 'The review is taken down.',
     'reviews.done_restore': 'The review is back, waiting for approval.',
+    // A phone that cannot open a chat.
+    'card.send.bad_phone': 'The customer\'s number is not right, so the chat cannot be opened. Fix the number in their file first.',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -1222,6 +1224,8 @@ export const STORE_IT: Record<string, string> = {
     'reviews.done_approve': 'La recensione è pubblicata.',
     'reviews.done_remove': 'La recensione è rimossa.',
     'reviews.done_restore': 'La recensione è tornata, in attesa di approvazione.',
+    // A phone that cannot open a chat.
+    'card.send.bad_phone': 'Il numero del cliente non è corretto, quindi non posso aprire la chat. Correggi il numero nel suo file prima.',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows

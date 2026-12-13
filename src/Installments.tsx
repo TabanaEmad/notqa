@@ -614,22 +614,22 @@ function ContractCard({
                     }}
                     disabled={!code}
                 >
-                    {sw('card.send.download', 'نزّل كارت العميل')}
+                    {sw('card.send.download', 'نزّل الكارت')}
                 </Btn>
                 <Btn
                     kind="ghost"
                     disabled={!code}
                     onClick={() => {
-                        const text = sw('card.send.message', `أهلاً ${plan.customerName}، ده كود كارتك في ${store.data.shop.name}: ${code}. امسح الـ QR في الصورة، أو قول الكود ده في المحل.`, {
-                            name: plan.customerName,
-                            shop: store.data.shop.name,
-                            code,
-                        });
                         const phone = store.data.customers.find((item) => item.id === plan.customerId)?.phone || '';
-                        window.open(whatsappShareLink(phone, text), '_blank', 'noopener');
+                        const link = whatsappShareLink(phone);
+                        if (!link) {
+                            onNote(sw('card.send.bad_phone', 'رقم العميل مش مظبوط، فمش هينفع أفتح محادثة. صحّح الرقم من ملفه الأول.'));
+                            return;
+                        }
+                        window.open(link, '_blank', 'noopener');
                     }}
                 >
-                    {sw('card.send.whatsapp', 'ابعت على واتساب')}
+                    {sw('card.send.whatsapp', 'افتح واتساب العميل')}
                 </Btn>
                 {code ? <CopyButton text={code} label={sw('inst.card.code', `كود العميل: ${code}`, { code })} /> : null}
                 {link ? <CopyButton text={link} label={sw('inst.card.link', 'لينك القسط')} /> : null}

@@ -234,20 +234,20 @@ export function CustomerFile({ store, customer, onBack }: { store: Store; custom
                             );
                         }}
                     >
-                        {w('card.send.download', 'نزّل كارت العميل')}
+                        {w('card.send.download', 'نزّل الكارت')}
                     </Btn>
                     <Btn
                         kind="ghost"
                         onClick={() => {
-                            const text = w('card.send.message', `أهلاً ${customer.name}، ده كود كارتك في ${shop.name}: ${customer.code}. امسح الـ QR في الصورة، أو قول الكود ده في المحل.`, {
-                                name: customer.name,
-                                shop: shop.name,
-                                code: customer.code,
-                            });
-                            window.open(whatsappShareLink(customer.phone, text), '_blank', 'noopener');
+                            const link = whatsappShareLink(customer.phone);
+                            if (!link) {
+                                setCardResult({ ok: false, text: w('card.send.bad_phone', 'رقم العميل مش مظبوط، فمش هينفع أفتح محادثة. صحّح الرقم من ملفه الأول.') });
+                                return;
+                            }
+                            window.open(link, '_blank', 'noopener');
                         }}
                     >
-                        {w('card.send.whatsapp', 'ابعت على واتساب')}
+                        {w('card.send.whatsapp', 'افتح واتساب العميل')}
                     </Btn>
                 </div>
                 <p className="nq-fine">{w('card.send.soon', 'الإرسال التلقائي على واتساب محتاج واتساب API مربوط بالمحل — قريبًا. دلوقتي الصورة بتنزل على جهازك، وإنت بترفقها في المحادثة.')}</p>

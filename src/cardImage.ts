@@ -132,11 +132,24 @@ export async function downloadCardPicture(input: CardPicture): Promise<boolean> 
     return true;
 }
 
-// The shopkeeper sends the picture himself: wa.me opens with the code already
-// written, and the picture goes as an attachment from his own WhatsApp.
-export function whatsappShareLink(phone: string, text: string): string {
+// The number the chat opens on, or null when the number cannot be a phone.
+// A local Egyptian mobile is 01xxxxxxxxx: dropping the zero and putting 20 in
+// front of it is what the shop's own WhatsApp expects. Anything that does not
+// end up looking like a full international number is refused, so the button
+// never opens a chat with a stranger.
+export function whatsappPhone(phone: string): string | null {
     const digits = (phone || '').replace(/\D/g, '');
+    if (!digits) return null;
     const intl = digits.startsWith('00') ? digits.slice(2) : digits.startsWith('0') ? `20${digits.slice(1)}` : digits;
-    const body = encodeURIComponent(text);
-    return intl ? `https://wa.me/${intl}?text=${body}` : `https://wa.me/?text=${body}`;
+    if (!/^[1-9]\d{9,14}$/.test(intl)) return null;
+    return intl;
+}
+
+// The chat with this customer, ready to open. No text: the shopkeeper attaches
+// the picture he just downloaded, and a prefilled message would only be in the
+// way. `text` stays available for the day a sentence is wanted.
+export function whatsappShareLink(phone: string, text?: string): string | null {
+    const intl = whatsappPhone(phone);
+    if (!intl) return null;
+    return text ? `https://wa.me/${intl}?text=${encodeURIComponent(text)}` : `https://wa.me/${intl}`;
 }
