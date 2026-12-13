@@ -2096,7 +2096,8 @@ body,
 .nq-shop-switch input { width: 20px; height: 20px; accent-color: #2f6f5e; }
 
 /* صاحب المحل: لستة المنتجات */
-.nq-shop-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+ul.nq-shop-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+ul.nq-shop-list > li { list-style: none; }
 .nq-shop-item { display: flex; gap: 10px; padding: 11px 12px; border: 1px solid var(--ds-hairline); border-radius: 12px; background: #fcfbfb; }
 .nq-shop-item.is-on { border-color: #cfe3d8; background: #f7fbf9; }
 .nq-shop-thumb { width: 76px; height: 76px; flex: 0 0 auto; object-fit: cover; border-radius: 10px; background: #f0f2f1; }
@@ -2141,9 +2142,10 @@ body,
 .nq-res-act button:disabled { opacity: 0.5; cursor: default; }
 
 /* العميل: رف المحل على كارتة — عربي دايمًا، ومقاس الموبايل الأول */
-.nq-shop-grid { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+ul.nq-shop-grid { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+ul.nq-shop-grid > li { list-style: none; margin: 0; }
 @media (min-width: 640px) { .nq-shop-grid { grid-template-columns: repeat(3, 1fr); } }
-.nq-shop-card { display: flex; flex-direction: column; border: 1px solid var(--ds-hairline); border-radius: 14px; background: #fff; overflow: hidden; }
+ul.nq-shop-grid > li.nq-shop-card { display: flex; flex-direction: column; border: 1px solid var(--ds-hairline); border-radius: 14px; background: #fff; overflow: hidden; }
 .nq-shop-card img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #f0f2f1; display: block; }
 .nq-shop-card-empty { width: 100%; aspect-ratio: 1 / 1; display: grid; place-items: center; background: #f4f6f5; color: var(--ds-ink-3); font-size: 26px; }
 .nq-shop-card b { display: block; padding: 8px 10px 0; font-size: var(--nq-fs-small); font-weight: 700; line-height: 1.5; }
