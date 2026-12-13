@@ -20,9 +20,10 @@ export function monthLabel(month: string): string {
     return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: CAIRO }).format(new Date(at));
 }
 
-export function dayLabel(day: string): string {
+export function dayLabel(day: string, lang: 'ar' | 'en' | 'it' = 'ar'): string {
     const at = new Date(`${day}T12:00:00Z`).getTime();
-    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', timeZone: CAIRO }).format(new Date(at));
+    const locale = lang === 'en' ? 'en-GB' : lang === 'it' ? 'it-IT' : 'ar-EG-u-nu-latn';
+    return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: CAIRO }).format(new Date(at));
 }
 
 export function clock(minutes: number | null): string {

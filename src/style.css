@@ -2080,3 +2080,10 @@ body,
 .nq-tabswrap-more:hover { color: var(--nq-green); border-color: var(--nq-green); }
 [dir='rtl'] .nq-tabswrap::after { --nq-fade-dir: left; }
 [dir='ltr'] .nq-tabswrap::after { --nq-fade-dir: left; }
+
+/* The top bar on a phone: the shop name takes its own line so the language,
+   password and exit buttons share one row instead of stacking one per line. */
+@media (max-width: 560px) {
+    .nq-bar-top { flex-direction: column; align-items: stretch; gap: 6px; }
+    .nq-bar-top .nq-act-row { margin-top: 4px; justify-content: flex-start; }
+}

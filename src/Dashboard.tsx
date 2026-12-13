@@ -8,11 +8,15 @@ import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { dayDoc } from './lib/docs';
 import { MethodBars, SalesLine, StampsRing } from './Charts';
+import { useLang } from './lib/lang';
 
 const UNDO_WINDOW = 15 * 60 * 1000;
 
 export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: string, sub: string) => void }) {
     const [undoNote, setUndoNote] = useState<Result | null>(null);
+    // The screen's words go through the dictionary; the numbers, dates and money
+    // follow the same language, so a row never mixes «٢٠٢٦» with «EGP».
+    const { t, money, num, lang, day: dayText, time: timeText } = useLang();
     const { customers, ledger, shop } = store.data;
 
     const today = todayKey();
@@ -66,11 +70,11 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         const low = lowStock(store.ops.stock);
         if (low.length > 0) {
             rows.push({
-                title: `${low.length} صنف تحت الحد الأدنى`,
-                detail: low.slice(0, 3).map((item) => `${item.name} (${item.qty})`).join(' · '),
+                title: t('dash.alerts.low_stock', `${low.length} صنف تحت الحد الأدنى`, { count: low.length }),
+                detail: low.slice(0, 3).map((item) => t('dash.alerts.item_qty', `${item.name} (${item.qty})`, { name: item.name, qty: item.qty })).join(' · '),
                 group: 'stock',
                 sub: '',
-                action: 'المخزون',
+                action: t('dash.alerts.goto_stock', 'المخزون'),
                 tone: 'warn',
             });
         }
@@ -79,70 +83,92 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         const overdueOld = aging.reduce((sum, row) => sum + row.late, 0);
         if (overdue > 0.01) {
             rows.push({
-                title: `مستحق لموردين متأخر ${egp(overdue)} ج.م`,
+                title: t('dash.alerts.supplier_late', `مستحق لموردين متأخر ${money(overdue)}`, { amount: money(overdue) }),
                 detail:
                     overdueOld > 0.01
-                        ? `${aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ')} — منهم ${egp(overdueOld)} ج.م فاتوا 30 يوم`
-                        : `${aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ')} — كلهم متأخرين أقل من 30 يوم`,
+                        ? t('dash.alerts.supplier_late_old', `${aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ')} — منهم ${money(overdueOld)} فاتوا 30 يوم`, { names: aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · '), amount: money(overdueOld) })
+                        : t('dash.alerts.supplier_late_new', `${aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ')} — كلهم متأخرين أقل من 30 يوم`, { names: aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ') }),
                 group: 'money',
                 sub: 'suppliers',
-                action: 'الموردين',
+                action: t('dash.alerts.goto_suppliers', 'الموردين'),
                 tone: 'warn',
             });
         }
         if (!shift) {
-            rows.push({ title: 'مفيش وردية مفتوحة', detail: 'فاتورة النهاردة مش هتتحسب على وردية، والفرق في الدرج مش هيبان.', group: 'money', sub: 'shifts', action: 'افتح وردية', tone: 'note' });
+            rows.push({
+                title: t('dash.alerts.no_shift', 'مفيش وردية مفتوحة'),
+                detail: t('dash.alerts.no_shift_detail', 'فاتورة النهاردة مش هتتحسب على وردية، والفرق في الدرج مش هيبان.'),
+                group: 'money',
+                sub: 'shifts',
+                action: t('dash.alerts.open_shift', 'افتح وردية'),
+                tone: 'note',
+            });
         }
         const missingOut = store.ops.people.punches.filter((punch) => punch.d === today && punch.o === null).length;
         if (missingOut > 0) {
-            rows.push({ title: `${missingOut} موظف مسجل حضور من غير انصراف`, detail: 'ده بيأثر على كشف الحضور وحساب الإضافي.', group: 'people', sub: 'attendance', action: 'الحضور', tone: 'note' });
+            rows.push({
+                title: t('dash.alerts.missing_out', `${missingOut} موظف مسجل حضور من غير انصراف`, { count: missingOut }),
+                detail: t('dash.alerts.missing_out_detail', 'ده بيأثر على كشف الحضور وحساب الإضافي.'),
+                group: 'people',
+                sub: 'attendance',
+                action: t('dash.alerts.goto_attendance', 'الحضور'),
+                tone: 'note',
+            });
         }
         if (lapsed.length > 0) {
-            rows.push({ title: `${customersLabel(lapsed.length)} غايبين من 30 يوم`, detail: 'الرسايل جاهزة للنسخ في تبويب الرسايل.', group: 'marketing', sub: '', action: 'الرسايل', tone: 'note' });
+            rows.push({
+                title: t('dash.alerts.lapsed', `${customersLabel(lapsed.length)} غايبين من 30 يوم`, { count: lapsed.length }),
+                detail: t('dash.alerts.lapsed_detail', 'الرسايل جاهزة للنسخ في تبويب الرسايل.'),
+                group: 'marketing',
+                sub: '',
+                action: t('dash.alerts.goto_messages', 'الرسايل'),
+                tone: 'note',
+            });
         }
         return rows;
     }, [lapsed.length, shift, store.ops.people.punches, store.ops.partners, store.ops.stock, today]);
 
     const change = summary.yesterdayRevenue > 0 ? Math.round(((summary.revenue - summary.yesterdayRevenue) / summary.yesterdayRevenue) * 100) : null;
+    const top = summary.top ? summary.top.amount : 0;
     const verdict =
         summary.visits === 0
-            ? 'مفيش زيارة مسجلة النهاردة لسه.'
+            ? t('dash.verdict.no_visits', 'مفيش زيارة مسجلة النهاردة لسه.')
             : change === null
-              ? `مفيش مبيعات مسجلة إمبارح، فمفيش مقارنة. أعلى فاتورة النهاردة ${summary.top ? summary.top.amount : 0} ج.م لـ${summary.top ? summary.top.name.split(' ')[0] : '—'}.`
+              ? t('dash.verdict.no_yesterday', `مفيش مبيعات مسجلة إمبارح، فمفيش مقارنة. أعلى فاتورة النهاردة ${money(top)} لـ${summary.top ? summary.top.name.split(' ')[0] : '—'}.`, { top: money(top) })
               : change === 0
-                ? `زي إمبارح بالظبط. أعلى فاتورة ${summary.top ? summary.top.amount : 0} ج.م.`
+                ? t('dash.verdict.same', `زي إمبارح بالظبط. أعلى فاتورة ${money(top)}.`, { top: money(top) })
                 : change > 0
-                  ? `أعلى من إمبارح بـ${change}٪. أعلى فاتورة ${summary.top ? summary.top.amount : 0} ج.م.`
-                  : `أقل من إمبارح بـ${Math.abs(change)}٪. أعلى فاتورة ${summary.top ? summary.top.amount : 0} ج.م.`;
+                  ? t('dash.verdict.up', `أعلى من إمبارح بـ${change}٪. أعلى فاتورة ${money(top)}.`, { change, top: money(top) })
+                  : t('dash.verdict.down', `أقل من إمبارح بـ${Math.abs(change)}٪. أعلى فاتورة ${money(top)}.`, { change: Math.abs(change), top: money(top) });
 
     return (
         <>
-            <ReportBar doc={dayDoc(store, todayKey())} note="تقرير النهاردة، ملف Excel أو ورقة للطباعة." />
+            <ReportBar doc={dayDoc(store, todayKey())} note={t('dash.reportbar', 'تقرير النهاردة، ملف Excel أو ورقة للطباعة.')} />
             <div className="nq-kpis">
-                <Kpi value={customers.length} label="عميل مسجل" />
-                <Kpi value={numbers.todayVisits} label="زيارة النهاردة" />
-                <Kpi value={numbers.points} label="نقاط مفتوحة" />
-                <Kpi value={numbers.stamps} label="أختام مفتوحة" />
+                <Kpi value={customers.length} label={t('dash.kpi.customers', 'عميل مسجل')} />
+                <Kpi value={numbers.todayVisits} label={t('dash.kpi.visits_today', 'زيارة النهاردة')} />
+                <Kpi value={numbers.points} label={t('dash.kpi.open_points', 'نقاط مفتوحة')} />
+                <Kpi value={numbers.stamps} label={t('dash.kpi.open_stamps', 'أختام مفتوحة')} />
             </div>
 
             <div className="nq-charts">
                 <SalesLine
-                    title="مبيعات آخر 7 أيام"
-                    caption={`${Math.round(week.total)} ج.م في الأسبوع`}
-                    points={week.days.map((row) => ({ day: row.day, label: dayLabel(row.day), value: row.sales }))}
+                    title={t('dash.chart.sales_title', 'مبيعات آخر 7 أيام')}
+                    caption={t('dash.chart.sales_caption', `${num(Math.round(week.total))} ج.م في الأسبوع`, { total: num(Math.round(week.total)) })}
+                    points={week.days.map((row) => ({ day: row.day, label: dayLabel(row.day, lang), value: row.sales }))}
                 />
-                <MethodBars title="الدفع النهاردة" rows={day.methods.map((row) => ({ label: PAY_LABEL[row.method], value: row.total, count: row.count }))} />
+                <MethodBars title={t('dash.chart.methods_title', 'الدفع النهاردة')} rows={day.methods.map((row) => ({ label: PAY_LABEL[row.method], value: row.total, count: row.count }))} />
                 <StampsRing
-                    title="أختام قربت من المكافأة"
-                    caption={`${numbers.stamps} ختم مفتوح`}
+                    title={t('dash.chart.stamps_title', 'أختام قربت من المكافأة')}
+                    caption={t('dash.chart.stamps_caption', `${num(numbers.stamps)} ختم مفتوح`, { count: num(numbers.stamps) })}
                     value={numbers.stamps}
                     target={Math.max(1, customers.length * shop.stampsForFree)}
                 />
             </div>
 
-            <Panel title="محتاج انتباهك" sub="الحاجات اللي لو سبتها بتتحول لخسارة: مخزون ناقص، ديون متأخرة، وردية مفتوحة، وناس غايبة.">
+            <Panel title={t('dash.alerts.title', 'محتاج انتباهك')} sub={t('dash.alerts.sub', 'الحاجات اللي لو سبتها بتتحول لخسارة: مخزون ناقص، ديون متأخرة، وردية مفتوحة، وناس غايبة.')}>
                 {alerts.length === 0 ? (
-                    <p className="nq-sub">كل حاجة في مكانها النهاردة: مفيش صنف تحت الحد، ولا دين متأخر، والوردية مفتوحة، ومفيش غايب محتاج متابعة.</p>
+                    <p className="nq-sub">{t('dash.alerts.all_clear', 'كل حاجة في مكانها النهاردة: مفيش صنف تحت الحد، ولا دين متأخر، والوردية مفتوحة، ومفيش غايب محتاج متابعة.')}</p>
                 ) : (
                     <ul className="nq-alerts">
                         {alerts.map((alert) => (
@@ -160,80 +186,89 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 )}
             </Panel>
 
-            <Panel title="المحل في سطر" sub="أرقام الخزينة والموردين والمخزون والحضور، من نفس الحركات. تفاصيل كل واحدة في تبويبها.">
+            <Panel title={t('dash.line.title', 'المحل في سطر')} sub={t('dash.line.sub', 'أرقام الخزينة والموردين والمخزون والحضور، من نفس الحركات. تفاصيل كل واحدة في تبويبها.')}>
                 <ul className="nq-list">
-                    <li><span>رصيد الخزينة</span><b>{egp(cashBalance(store.ops.cash))} ج.م</b></li>
-                    <li><span>كاش متوقع في الدرج</span><b>{egp(drawerBalance(store.ops.cash))} ج.م</b></li>
-                    <li><span>مستحق للموردين</span><b>{egp(totalOwed(store.ops.partners))} ج.م</b></li>
-                    <li><span>أصناف تحت الحد الأدنى</span><b>{lowStock(store.ops.stock).length} من {store.ops.stock.items.length}</b></li>
-                    <li><span>حضروا النهاردة</span><b>{hereToday} من {store.ops.people.staff.length}</b></li>
-                    <li><span>صافي الشهر</span><b className={opsMonth.net < 0 ? 'is-out' : ''}>{egp(opsMonth.net)} ج.م</b></li>
+                    <li><span>{t('dash.line.cash_balance', 'رصيد الخزينة')}</span><b>{money(cashBalance(store.ops.cash))}</b></li>
+                    <li><span>{t('dash.line.drawer', 'كاش متوقع في الدرج')}</span><b>{money(drawerBalance(store.ops.cash))}</b></li>
+                    <li><span>{t('dash.line.owed_suppliers', 'مستحق للموردين')}</span><b>{money(totalOwed(store.ops.partners))}</b></li>
+                    <li><span>{t('dash.line.low_items', 'أصناف تحت الحد الأدنى')}</span><b>{num(lowStock(store.ops.stock).length)} / {num(store.ops.stock.items.length)}</b></li>
+                    <li><span>{t('dash.line.present_today', 'حضروا النهاردة')}</span><b>{num(hereToday)} / {num(store.ops.people.staff.length)}</b></li>
+                    <li><span>{t('dash.line.month_net', 'صافي الشهر')}</span><b className={opsMonth.net < 0 ? 'is-out' : ''}>{money(opsMonth.net)}</b></li>
                 </ul>
             </Panel>
 
-            <Panel title="ملخص النهاردة" sub={`كل رقم هنا محسوب من دفتر الحركات، ومقفول على يوم ${formatDay(new Date(`${today}T12:00:00Z`).getTime())}.`}>
+            <Panel
+                title={t('dash.today.title', 'ملخص النهاردة')}
+                sub={t('dash.today.sub', `كل رقم هنا محسوب من دفتر الحركات، ومقفول على يوم ${dayText(new Date(`${today}T12:00:00Z`).getTime())}.`, { day: dayText(new Date(`${today}T12:00:00Z`).getTime()) })}
+            >
                 <div className="nq-summary">
                     <div className="nq-summary-main">
-                        <b>{summary.revenue}</b>
-                        <span>جنيه مبيعات مسجلة</span>
+                        <b>{num(summary.revenue)}</b>
+                        <span>{t('dash.today.revenue_label', 'جنيه مبيعات مسجلة')}</span>
                     </div>
                     <div className="nq-summary-grid">
-                        <div><b>{summary.visits}</b><span>زيارة</span></div>
-                        <div><b>{summary.customers}</b><span>عميل مختلف</span></div>
-                        <div><b>{summary.newCustomers}</b><span>عميل جديد</span></div>
-                        <div><b>{summary.rewards}</b><span>مكافأة اتستبدلت</span></div>
+                        <div><b>{num(summary.visits)}</b><span>{t('dash.today.visits', 'زيارة')}</span></div>
+                        <div><b>{num(summary.customers)}</b><span>{t('dash.today.customers', 'عميل مختلف')}</span></div>
+                        <div><b>{num(summary.newCustomers)}</b><span>{t('dash.today.new_customers', 'عميل جديد')}</span></div>
+                        <div><b>{num(summary.rewards)}</b><span>{t('dash.today.rewards', 'مكافأة اتستبدلت')}</span></div>
                     </div>
                 </div>
                 <p className="nq-calc">{verdict}</p>
                 <ul className="nq-list">
-                    <li><span>فواتير النهاردة</span><b>{day.invoices}</b></li>
-                    <li><span>متوسط الفاتورة</span><b>{egp(summary.average)} ج.م</b></li>
-                    <li><span>مبيعات كارت العميل</span><b>{egp(day.loyaltySales)} ج.م</b></li>
-                    <li><span>مبيعات زوار من غير كارت</span><b>{egp(day.walkInSales)} ج.م</b></li>
+                    <li><span>{t('dash.today.invoices', 'فواتير النهاردة')}</span><b>{num(day.invoices)}</b></li>
+                    <li><span>{t('dash.today.average', 'متوسط الفاتورة')}</span><b>{money(summary.average)}</b></li>
+                    <li><span>{t('dash.today.card_sales', 'مبيعات كارت العميل')}</span><b>{money(day.loyaltySales)}</b></li>
+                    <li><span>{t('dash.today.walkin_sales', 'مبيعات زوار من غير كارت')}</span><b>{money(day.walkInSales)}</b></li>
                     {day.methods
                         .filter((row) => row.total > 0)
                         .map((row) => (
                             <li key={row.method}>
-                                <span>{PAY_LABEL[row.method]} ({row.count} فاتورة)</span>
-                                <b>{egp(row.total)} ج.م</b>
+                                <span>{t('dash.today.method_row', `${PAY_LABEL[row.method]} (${num(row.count)} فاتورة)`, { method: PAY_LABEL[row.method], count: num(row.count) })}</span>
+                                <b>{money(row.total)}</b>
                             </li>
                         ))}
                 </ul>
-                <p className="nq-fine">نقاط اتصرفت النهاردة: {summary.pointsIssued} · أختام: {summary.stampsIssued} · إمبارح: {summary.yesterdayRevenue} ج.م.</p>
+                <p className="nq-fine">
+                    {t('dash.today.fine', `نقاط اتصرفت النهاردة: ${num(summary.pointsIssued)} · أختام: ${num(summary.stampsIssued)} · إمبارح: ${money(summary.yesterdayRevenue)}.`, {
+                        points: num(summary.pointsIssued),
+                        stamps: num(summary.stampsIssued),
+                        yesterday: money(summary.yesterdayRevenue),
+                    })}
+                </p>
                 <div className="nq-act nq-act-row">
-                    <CopyButton text={summaryText(summary, shop)} label="انسخ ملخص اليوم" />
+                    <CopyButton text={summaryText(summary, shop)} label={t('dash.today.copy', 'انسخ ملخص اليوم')} />
                 </div>
-                <p className="nq-fine">الملخص بيتحسب من الحركات، مش من أرقام بتتكتب بإيد، فمش بيختلف مع أرصدة العملاء.</p>
+                <p className="nq-fine">{t('dash.today.note', 'الملخص بيتحسب من الحركات، مش من أرقام بتتكتب بإيد، فمش بيختلف مع أرصدة العملاء.')}</p>
             </Panel>
 
-            <Panel title="آخر 7 أيام" sub={`إجمالي الأسبوع ${egp(week.total)} ج.م من الفواتير المسجلة.`}>
-                <div className="nq-bars" role="img" aria-label="مبيعات آخر 7 أيام">
+            <Panel title={t('dash.week.title', 'آخر 7 أيام')} sub={t('dash.week.sub', `إجمالي الأسبوع ${num(Math.round(week.total))} ج.م من الفواتير المسجلة.`, { total: num(Math.round(week.total)) })}>
+                <div className="nq-bars" role="img" aria-label={t('dash.week.aria', 'مبيعات آخر 7 أيام')}>
                     {week.days.map((row) => (
                         <div className="nq-bar-col" key={row.day}>
-                            <span className="nq-bar-value">{row.sales > 0 ? egp(row.sales) : '—'}</span>
+                            <span className="nq-bar-value">{row.sales > 0 ? money(row.sales) : '—'}</span>
                             <div className="nq-bar-fill" style={{ height: `${Math.max(4, Math.round((row.sales / week.peak) * 100))}%` }} />
-                            <span className="nq-bar-label">{dayLabel(row.day)}</span>
+                            <span className="nq-bar-label">{dayLabel(row.day, lang)}</span>
                         </div>
                     ))}
                 </div>
-                <p className="nq-fine">الأعمدة من حركات الخزينة، مش من الفواتير بس: أي إيراد مسجل داخل في اليوم.</p>
+                <p className="nq-fine">{t('dash.week.note', 'الأعمدة من حركات الخزينة، مش من الفواتير بس: أي إيراد مسجل داخل في اليوم.')}</p>
             </Panel>
 
-            <Panel title="قراءة سريعة" sub="كل رقم هنا محسوب من دفتر الحركات، مش رقم مكتوب بإيد.">
+            <Panel title={t('dash.quick.title', 'قراءة سريعة')} sub={t('dash.quick.sub', 'كل رقم هنا محسوب من دفتر الحركات، مش رقم مكتوب بإيد.')}>
                 <ul className="nq-list">
-                    <li><span>متوسط الفاتورة (كل الفترات)</span><b>{numbers.average} ج.م</b></li>
-                    <li><span>مكافآت اتستبدلت</span><b>{numbers.redeems}</b></li>
-                    <li><span>حركات في الدفتر</span><b>{ledger.length}</b></li>
-                    <li><span>تكلفة الرسالة الواحدة</span><b>{shop.messageCostEgp} ج.م</b></li>
-                    <li><span>غايبين 30 يوم</span><b>{lapsed.length} عميل</b></li>
+                    <li><span>{t('dash.quick.avg_all', 'متوسط الفاتورة (كل الفترات)')}</span><b>{money(numbers.average)}</b></li>
+                    <li><span>{t('dash.quick.rewards', 'مكافآت اتستبدلت')}</span><b>{num(numbers.redeems)}</b></li>
+                    <li><span>{t('dash.quick.entries', 'حركات في الدفتر')}</span><b>{num(ledger.length)}</b></li>
+                    <li><span>{t('dash.quick.message_cost', 'تكلفة الرسالة الواحدة')}</span><b>{money(shop.messageCostEgp)}</b></li>
+                    <li><span>{t('dash.quick.lapsed', 'غايبين 30 يوم')}</span><b>{num(lapsed.length)}</b></li>
                 </ul>
                 <div className="nq-act nq-act-row">
-                    <Btn kind="ghost" small onClick={() => onOpen('marketing', '')}>افتح الرسايل</Btn>
-                    <Btn kind="ghost" small onClick={() => onOpen('reports', '')}>افتح التقارير</Btn>
+                    <Btn kind="ghost" small onClick={() => onOpen('marketing', '')}>{t('dash.quick.open_messages', 'افتح الرسايل')}</Btn>
+                    <Btn kind="ghost" small onClick={() => onOpen('reports', '')}>{t('dash.quick.open_reports', 'افتح التقارير')}</Btn>
                 </div>
             </Panel>
 
-            <Panel title="آخر الحركة" sub="آخر 6 حركات على المحل. أي حركة من أقل من ربع ساعة تقدر تلغيها.">
+            <Panel title={t('dash.last.title', 'آخر الحركة')} sub={t('dash.last.sub', 'آخر 6 حركات على المحل. أي حركة من أقل من ربع ساعة تقدر تلغيها.')}>
                 <ul className="nq-list">
                     {ledger.slice(0, 6).map((entry) => {
                         const customer = customers.find((item) => item.id === entry.customerId);
@@ -242,25 +277,28 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                             <li key={entry.id}>
                                 <span>
                                     {entry.kind === 'earn'
-                                        ? `فاتورة ${entry.amount} ج.م${customer ? ` — ${customer.name.split(' ')[0]}` : ''}`
+                                        ? t('dash.last.invoice', `فاتورة ${money(entry.amount)}${customer ? ` — ${customer.name.split(' ')[0]}` : ''}`, { amount: money(entry.amount) })
                                         : entry.kind === 'undo'
-                                          ? 'حركة ملغية'
-                                          : `استبدال ${entry.reward || ''}`}
+                                          ? t('dash.last.undo_entry', 'حركة ملغية')
+                                          : t('dash.last.redeem', `استبدال ${entry.reward || ''}`, { reward: entry.reward || '' })}
                                     <br />
-                                    <i>{formatDay(entry.at)} · {formatTime(entry.at)} · {entry.by}</i>
+                                    <i>{dayText(entry.at)} · {timeText(entry.at)} · {entry.by}</i>
                                 </span>
                                 <span className="nq-row-end">
                                     <b>{entryText(entry)}</b>
-                                    {canUndo ? <Btn kind="ghost" small onClick={() => setUndoNote(store.undoEntry(entry.id))}>تراجع</Btn> : null}
+                                    {canUndo ? <Btn kind="ghost" small onClick={() => setUndoNote(store.undoEntry(entry.id))}>{t('dash.last.undo', 'تراجع')}</Btn> : null}
                                 </span>
                             </li>
                         );
                     })}
                 </ul>
-                {ledger.length === 0 ? <p className="nq-sub">مفيش حركات لسه.</p> : null}
+                {ledger.length === 0 ? <p className="nq-sub">{t('dash.last.empty', 'مفيش حركات لسه.')}</p> : null}
                 <Note result={undoNote} />
                 <p className="nq-fine">
-                    التراجع بيكتب حركة عكسية في الدفتر بدل ما يمسح الأصل، وللفاتورة بيرجّع النقاط والفلوس والبضاعة مع بعض. الرصيد الحالي: {pointsLabel(numbers.points)} و{stampsLabel(numbers.stamps)} مفتوحة عند العملاء.
+                    {t('dash.last.note', `التراجع بيكتب حركة عكسية في الدفتر بدل ما يمسح الأصل، وللفاتورة بيرجّع النقاط والفلوس والبضاعة مع بعض. الرصيد الحالي: ${pointsLabel(numbers.points)} و${stampsLabel(numbers.stamps)} مفتوحة عند العملاء.`, {
+                        points: pointsLabel(numbers.points),
+                        stamps: stampsLabel(numbers.stamps),
+                    })}
                 </p>
             </Panel>
         </>

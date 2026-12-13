@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useLang } from './lib/lang';
 import { useReducedMotion } from './motion';
 
 // Three charts, drawn by hand in SVG. No chart library: the page has to open on
@@ -14,6 +15,7 @@ const CURVE = 'cubic-bezier(0.2, 0, 0, 1)';
 export type DayPoint = { day: string; label: string; value: number };
 
 export function SalesLine({ points, title, caption }: { points: DayPoint[]; title: string; caption?: string }) {
+    const { t, num } = useLang();
     const reduced = useReducedMotion();
     const [drawn, setDrawn] = useState(false);
     const [active, setActive] = useState<number | null>(null);
@@ -103,7 +105,9 @@ export function SalesLine({ points, title, caption }: { points: DayPoint[]; titl
                 ))}
             </div>
             <p className={current ? 'nq-chart-read is-on' : 'nq-chart-read'}>
-                {current ? `${current.label}: ${Math.round(current.value)} ج.م` : `أعلى يوم ${Math.round(max)} ج.م`}
+                {current
+                    ? t('chart.point', `${current.label}: ${num(Math.round(current.value))} ج.م`, { label: current.label, value: num(Math.round(current.value)) })
+                    : t('chart.peak', `أعلى يوم ${num(Math.round(max))} ج.م`, { value: num(Math.round(max)) })}
             </p>
         </figure>
     );
@@ -114,6 +118,7 @@ export function SalesLine({ points, title, caption }: { points: DayPoint[]; titl
 export type MethodRow = { label: string; value: number; count: number };
 
 export function MethodBars({ rows, title }: { rows: MethodRow[]; title: string }) {
+    const { t, num } = useLang();
     const reduced = useReducedMotion();
     const [drawn, setDrawn] = useState(false);
     const total = rows.reduce((sum, row) => sum + row.value, 0);
@@ -128,7 +133,7 @@ export function MethodBars({ rows, title }: { rows: MethodRow[]; title: string }
         <figure className="nq-chart">
             <figcaption>
                 <b>{title}</b>
-                <span>{total ? `${Math.round(total)} ج.م` : 'مفيش مبيعات'}</span>
+                <span>{total ? `${num(Math.round(total))} ج.م` : t('chart.no_sales', 'مفيش مبيعات')}</span>
             </figcaption>
             <div className="nq-bars">
                 {rows.map((row) => (

@@ -20,6 +20,11 @@ const T = {
     sub: 'عرض بينزل هنا، وبيبان للعميل على صفحة كارتة طول ما هو شغال.',
     noServer: 'العروض بتتخزن على السيرفر، والجهاز ده مش داخل بحساب سيرفر.',
     noShop: 'الحساب ده لسه مالوش فرع على السيرفر، فمفيش مكان يتخزن فيه العرض.',
+    noServerWhy: 'العروض بتتخزن على السيرفر، وبتظهر لعميل بيفتح كارتة من موبايله. الجهاز ده مش داخل بحساب سيرفر.',
+    signIn: 'سجّل دخول السيرفر',
+    signInWhy: 'الحساب اللي عليه فرع المحل. أول ما تدخل، الصفحة دي هتقرا العروض لوحدها.',
+    signInDone: 'دخلت — اقرا العروض',
+    byMessages: 'ولو عايز تنشر عرض على الجهاز لوحده دلوقتي، الرسايل هي الطريقة: اكتب الرسالة وابعت منها نسخة للعميل.',
     titleField: 'عنوان العرض',
     bodyField: 'نص العرض',
     imageField: 'صورة (اختياري)',
@@ -167,46 +172,42 @@ export function Offers({ store }: { store: Store }) {
         <>
             <Panel title={T.title} sub={T.sub}>
                 {!session ? (
-                    <Callout title={T.noServer} tone="note">
-                        <p className="nq-callout-p">
-                            العروض محتاجة حساب سيرفر، لأنها بتتخزن على السيرفر وتظهر لعميل بيفتح الكارت من موبايله. الجهاز ده مش داخل بحساب سيرفر.
-                        </p>
-                        <div className="nq-act">
-                            <Btn small onClick={() => setSignIn(true)}>سجّل دخول السيرفر</Btn>
-                        </div>
-                        <p className="nq-callout-p">
-                            ولو عايز تنشر عرض على الجهاز لوحده دلوقتي، الرسايل هي الطريقة: اكتب الرسالة وابعت منها نسخة للعميل.
-                        </p>
-                    </Callout>
-                ) : null}
-
-                {signIn ? (
-                    <div className="nq-sheet-back is-on" role="dialog" aria-modal="true" aria-label="دخول السيرفر" onClick={() => setSignIn(false)}>
-                        <div className="nq-sheet-card" onClick={(event) => event.stopPropagation()}>
-                            <div className="nq-sheet-head">
-                                <p className="nq-sheet-title">دخول السيرفر</p>
-                                <p className="nq-sheet-meta">الحساب اللي عليه فرع المحل. أول ما تدخل، الصفحة دي هتقرا العروض لوحدها.</p>
-                            </div>
+                    // Same three beats as the ads screen's «عرض من العروض»: the
+                    // sentence, a button, the form opening right here, and one
+                    // button to re-read the offers once signed in.
+                    signIn ? (
+                        <div className="nq-adsignin">
+                            <p className="nq-hint">{T.signInWhy}</p>
                             <ServerSignIn />
-                            <div className="nq-act">
-                                <Btn kind="ghost" small onClick={() => setSignIn(false)}>رجوع للعروض</Btn>
+                            <div className="nq-act nq-act-row">
                                 <Btn
                                     small
+                                    kind="teal"
                                     onClick={async () => {
+                                        setSignIn(false);
+                                        setOffers(null);
                                         const live = await liveSession();
                                         setSession(live);
-                                        setSignIn(false);
                                         const shop = linkedShop() || '';
                                         setShopId(shop);
                                         if (shop) await load(shop, live);
                                     }}
                                 >
-                                    كملت الدخول
+                                    {T.signInDone}
                                 </Btn>
                             </div>
                         </div>
-                    </div>
+                    ) : (
+                        <Callout title={T.noServer} tone="note">
+                            <p className="nq-callout-p">{T.noServerWhy}</p>
+                            <div className="nq-act">
+                                <Btn small onClick={() => setSignIn(true)}>{T.signIn}</Btn>
+                            </div>
+                            <p className="nq-callout-p">{T.byMessages}</p>
+                        </Callout>
+                    )
                 ) : null}
+
                 {session && !shopId ? (
                     <Callout title={T.noShop} tone="note">
                         <p className="nq-callout-p">الحساب ده متسجل، بس لسه مالوش فرع على السيرفر، فمفيش مكان يتخزن فيه العرض. اعمل فرع من «محل جديد» على السيرفر.</p>
