@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Btn, Field, Kpi, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { CASH_LABEL, EXPENSE_CATS, cashBalance, cashTotals, categoryTotals, dayLabel, drawerBalance, egp, monthKey, monthReport, signedAmount } from './lib/ops';
 import type { CashEntry, CashKind } from './lib/ops';
 import { dayKey, formatDay, formatTime } from './lib/model';
 import type { Store } from './store';
+import { toast } from './motion';
 import { ReportBar } from './ReportBar';
 import { cashDoc } from './lib/docs';
 
@@ -24,6 +25,11 @@ export function Treasury({ store }: { store: Store }) {
     const [result, setResult] = useState<Result | null>(null);
     const [undoNote, setUndoNote] = useState<Result | null>(null);
     const [opening, setOpening] = useState(String(book.opening));
+    // The toast outlives this render, so it reads the store through a ref: the
+    // undo has to run against the books as they are when it is pressed, not as
+    // they were when the movement was saved.
+    const storeRef = useRef(store);
+    storeRef.current = store;
 
     const balance = cashBalance(book);
     const totals = cashTotals(book);
@@ -39,6 +45,19 @@ export function Treasury({ store }: { store: Store }) {
         if (outcome.ok) {
             setAmount('');
             setNote('');
+            const entryId = outcome.ref;
+            if (entryId) {
+                toast(outcome.text, {
+                    action: {
+                        label: 'تراجع',
+                        run: () => {
+                            const back = storeRef.current.undoCash(entryId);
+                            setUndoNote(back);
+                            toast(back.text, { tone: back.ok ? 'ok' : 'err' });
+                        },
+                    },
+                });
+            }
         }
     }
 

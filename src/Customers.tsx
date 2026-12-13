@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Btn, Field, Kpi, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { CustomerFile } from './CustomerFile';
@@ -20,6 +20,7 @@ import {
 } from './lib/model';
 import type { Customer } from './lib/model';
 import type { Store } from './store';
+import { toast } from './motion';
 
 type Segment = 'all' | 'near' | 'lapsed' | 'birthday' | 'fresh' | 'top';
 
@@ -35,13 +36,24 @@ const SEGMENTS: { id: Segment; label: string; rule: string }[] = [
 export function Customers({ store, openId, onOpen }: { store: Store; openId: string | null; onOpen: (id: string | null) => void }) {
     const { shop, customers, ledger } = store.data;
     const [query, setQuery] = useState('');
+    // What the list actually filters on: the query, 120ms after the last key, so
+    // a fast typist is not filtering on every letter.
+    const [live, setLive] = useState('');
+    const searchRef = useRef<HTMLDivElement | null>(null);
     const [segment, setSegment] = useState<Segment>('all');
     const [name, setName] = useState('');
     const [phone, setPhone] = useState('');
     const [birthday, setBirthday] = useState('');
     const [notes, setNotes] = useState('');
     const [consent, setConsent] = useState(true);
+    const storeRef = useRef(store);
+    storeRef.current = store;
     const [result, setResult] = useState<Result | null>(null);
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => setLive(query), 120);
+        return () => window.clearTimeout(timer);
+    }, [query]);
 
     const rows = useMemo(
         () =>
@@ -61,7 +73,7 @@ export function Customers({ store, openId, onOpen }: { store: Store; openId: str
     );
 
     const list = useMemo(() => {
-        const found = findCustomers(customers, query);
+        const found = findCustomers(customers, live);
         const filtered = rows.filter((row) => {
             if (!found.some((item) => item.id === row.customer.id)) return false;
             if (segment === 'near') return row.nearest <= 50 || row.balance.stamps >= Math.max(1, shop.stampsForFree - 2);
@@ -75,7 +87,7 @@ export function Customers({ store, openId, onOpen }: { store: Store; openId: str
         if (segment === 'birthday') return filtered.slice().sort((a, b) => (a.birth || 999) - (b.birth || 999));
         if (segment === 'lapsed') return filtered.slice().sort((a, b) => (b.lastDays || 0) - (a.lastDays || 0));
         return filtered.slice().sort((a, b) => b.customer.createdAt - a.customer.createdAt);
-    }, [customers, query, rows, segment, shop.stampsForFree]);
+    }, [customers, live, rows, segment, shop.stampsForFree]);
 
     const current: Customer | null = customers.find((item) => item.id === openId) || null;
 
@@ -88,6 +100,19 @@ export function Customers({ store, openId, onOpen }: { store: Store; openId: str
         const outcome = store.addCustomer(name, phone, consent, { birthday, notes });
         setResult(outcome);
         if (outcome.ok) {
+            const customerId = outcome.ref;
+            toast(outcome.text, {
+                action: customerId
+                    ? {
+                          label: 'تراجع',
+                          run: () => {
+                              const back = storeRef.current.removeCustomer(customerId);
+                              setResult(back);
+                              toast(back.text, { tone: back.ok ? 'ok' : 'err' });
+                          },
+                      }
+                    : undefined,
+            });
             setName('');
             setPhone('');
             setBirthday('');
@@ -106,7 +131,30 @@ export function Customers({ store, openId, onOpen }: { store: Store; openId: str
             </div>
 
             <Panel title="العملاء" sub={`${customersLabel(customers.length)} على الجهاز ده. كل واحد ليه ملف كامل: قيمة شرائه، زياراته، أعياده، وملاحظاته.`}>
-                <Field label="بحث" value={query} onChange={setQuery} placeholder="اسم، آخر 4 أرقام، أو كود" />
+                <div
+                    ref={searchRef}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                            event.preventDefault();
+                            if (list.length) {
+                                onOpen(list[0].customer.id);
+                                setResult(null);
+                            }
+                        } else if (event.key === 'Escape') {
+                            event.preventDefault();
+                            setQuery('');
+                            setLive('');
+                        }
+                    }}
+                >
+                    <Field
+                        label="بحث"
+                        value={query}
+                        onChange={setQuery}
+                        placeholder="اسم، آخر 4 أرقام، أو كود"
+                        hint={query ? 'Enter يفتح أول نتيجة · Esc يمسح البحث' : 'بيدوّر لوحده وإنت بتكتب.'}
+                    />
+                </div>
                 <div className="nq-chips" role="tablist" aria-label="تصفية العملاء">
                     {SEGMENTS.map((item) => (
                         <button key={item.id} type="button" role="tab" aria-selected={segment === item.id} className={segment === item.id ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setSegment(item.id)}>

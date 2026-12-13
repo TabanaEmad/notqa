@@ -560,8 +560,9 @@ export function makeStore(args: StoreArgs): Store {
             const value = money(amount);
             if (!Number.isFinite(value) || value <= 0) return { ok: false, text: 'اكتب مبلغ أكبر من صفر.' };
             if (!note.trim()) return { ok: false, text: 'اكتب الحركة دي إيه، عشان تفتكرها بعدين.' };
-            pushCash({ id: id('cx'), at: Date.now(), kind, amount: value, note: note.trim(), by: me.name, category: kind === 'expense' ? category || 'أخرى' : undefined });
-            return { ok: true, text: `تم. ${value} ج.م اتسجلوا في الخزينة، والرصيد بقى ${cashBalance({ ...ops.cash, entries: [{ id: 'tmp', at: Date.now(), kind, amount: value, note: '', by: '' }, ...ops.cash.entries] })} ج.م.` };
+            const cashId = id('cx');
+            pushCash({ id: cashId, at: Date.now(), kind, amount: value, note: note.trim(), by: me.name, category: kind === 'expense' ? category || 'أخرى' : undefined });
+            return { ok: true, ref: cashId, text: `تم. ${value} ج.م اتسجلوا في الخزينة، والرصيد بقى ${cashBalance({ ...ops.cash, entries: [{ id: 'tmp', at: Date.now(), kind, amount: value, note: '', by: '' }, ...ops.cash.entries] })} ج.م.` };
         },
 
         undoCash(entryId: string): Result {

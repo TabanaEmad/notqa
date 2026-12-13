@@ -8,7 +8,7 @@ import type { SelfTest } from './lib/hash';
 import { DEMO, KEY, emptyShopData, id, seedShopData, tempPassword } from './lib/model';
 import type { Account, Branch, Session, ShopData } from './lib/model';
 import { DevConsole } from './DevConsole';
-import { Splash, ToastHost } from './motion';
+import { Skeleton, Splash, ToastHost } from './motion';
 import { ChangePassword } from './ChangePassword';
 import { OPS_KEY, emptyFront, emptyOps, fitCash, seedOps } from './lib/ops';
 import type { CashBook, Front, Ops, Partners, People, Stock } from './lib/ops';
@@ -368,7 +368,9 @@ export function App() {
             ) : null}
 
             {!shellReady ? (
-                <Panel title="بجهّز الصفحة"><p className="nq-sub">لحظة واحدة…</p></Panel>
+                <Panel title="بجهّز الصفحة">
+                    <Skeleton rows={4} />
+                </Panel>
             ) : !me ? (
                 <Login
                     accounts={accounts}
