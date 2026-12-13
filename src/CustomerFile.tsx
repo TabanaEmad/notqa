@@ -7,7 +7,7 @@ import { Btn, Field, Kpi, Note, Panel, Sheet, Stamp, Table } from './ui';
 import type { Result } from './ui';
 import { CustomerCard, WhatsAppPreview, cardLink } from './Card';
 import { downloadCardPicture, whatsappShareLink } from './cardImage';
-import { InstallmentsSection } from './Installments';
+import { InstallmentsSection, PlanForm } from './Installments';
 import { ageOf, balanceOf, birthdayDays, birthdayLabel, daysSince, lifetimeOf, shopInfo, tagList, tierOf, tierProgress } from './lib/model';
 import type { Customer } from './lib/model';
 import { PAY_LABEL, invoiceLabel } from './lib/ops';
@@ -44,6 +44,7 @@ export function CustomerFile({ store, customer, onBack }: { store: Store; custom
     const [editAddress, setEditAddress] = useState(customer.address || '');
     const [saved, setSaved] = useState<Result | null>(null);
     const [cardResult, setCardResult] = useState<Result | null>(null);
+    const [newPlan, setNewPlan] = useState(false);
     const [showSheet, setShowSheet] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [deleteNote, setDeleteNote] = useState<Result | null>(null);
@@ -273,6 +274,10 @@ export function CustomerFile({ store, customer, onBack }: { store: Store; custom
             </Panel>
 
             <InstallmentsSection customerId={customer.id} />
+            <div className="nq-act nq-act-row">
+                <Btn kind="ghost" onClick={() => setNewPlan(true)}>{w('inst.new.open_for_customer', 'افتح عقد تقسيط')}</Btn>
+            </div>
+            {newPlan ? <PlanForm store={store} customer={{ id: customer.id, name: customer.name }} onCancel={() => setNewPlan(false)} /> : null}
 
             <Panel title={t('customerFile.book.title', 'دفتر النقاط')} sub={t('customerFile.book.sub', 'كل حركة بتتكتب مرة واحدة ومش بتتعدّل. الرصيد اللي فوق هو مجموع الحركات دي.')}>
                 {carried ? (

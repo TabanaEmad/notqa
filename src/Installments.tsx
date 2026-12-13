@@ -59,11 +59,13 @@ export type InstallmentsProps = {
     // stay visible and say what is still missing instead of pretending to save.
     onCollect?: (input: { plan: InstallmentPlan; part: InstallmentPart; amount: number; method: PayMethod; note: string }) => Result;
     onPostpone?: (input: { part: InstallmentPart; dueOn: string }) => Result;
+    // Opening a plan: the data layer writes the plan and its schedule.
+    onCreate?: (plan: InstallmentPlan) => Promise<Result> | Result;
 };
 
 type Row = { plan: InstallmentPlan; parts: InstallmentPart[]; standing: ReturnType<typeof standingOf>; done: boolean };
 
-export function Installments({ store, plans = [], parts = [], payments = [], today = todayKey(), onCollect, onPostpone }: InstallmentsProps) {
+export function Installments({ store, plans = [], parts = [], payments = [], today = todayKey(), onCollect, onPostpone, onCreate }: InstallmentsProps) {
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState<'all' | 'late' | 'today' | 'done'>('all');
     const [openId, setOpenId] = useState<string | null>(null);
@@ -76,6 +78,7 @@ export function Installments({ store, plans = [], parts = [], payments = [], tod
     const [result, setResult] = useState<Result | null>(null);
     const [receiptId, setReceiptId] = useState<string | null>(null);
     const [cardNote, setCardNote] = useState<string | null>(null);
+    const [newOpen, setNewOpen] = useState(false);
 
     const rows = useMemo<Row[]>(
         () =>
@@ -143,6 +146,12 @@ export function Installments({ store, plans = [], parts = [], payments = [], tod
         const value = Number(amount.replace(/,/g, ''));
         if (!Number.isFinite(value) || value <= 0) {
             setResult({ ok: false, text: sw('inst.collect.err_amount', 'اكتب مبلغ أكبر من صفر.') });
+            return;
+        }
+        // The server refuses an overpayment too, but the screen should never let
+        // the shopkeeper fill a form that can only fail.
+        if (value > collectLeft + 0.005) {
+            setResult({ ok: false, text: sw('inst.collect.err_over', `المبلغ أكبر من فاضل القسط (${egp(collectLeft)}). عدّل المبلغ.`, { left: egp(collectLeft) }) });
             return;
         }
         if (!onCollect) {
@@ -215,6 +224,12 @@ export function Installments({ store, plans = [], parts = [], payments = [], tod
                 )}
                 <p className="nq-fine">{sw('inst.today.note', 'التحصيل بيكتب حركة في الخزينة مربوطة بالقسط، فالحسابين مابيتفصلوش.')}</p>
             </Panel>
+
+            <div className="nq-act nq-act-row">
+                <Btn onClick={() => setNewOpen(true)}>{sw('inst.new.open_button', 'عقد جديد')}</Btn>
+            </div>
+
+            {newOpen ? <PlanForm store={store} onCreate={onCreate} onCancel={() => setNewOpen(false)} /> : null}
 
             <Panel title={sw('inst.list.title', 'العقود')} sub={sw('inst.list.sub', 'كل عقد وباقيه وأقرب ميعاد. اضغط على العقد تشوف جدوله وتحصّل وتأجّل وتطبع إيصال.')}>
                 <Field label={sw('inst.list.search', 'دوّر بالاسم أو الموبايل أو كود الكارت')} value={query} onChange={setQuery} placeholder={sw('inst.list.search_placeholder', 'اسم العميل أو رقم الموبايل')} />
@@ -594,6 +609,146 @@ export function CustomerInstalments({
                 </>
             )}
             <p className="nq-fine">الأرقام دي من دفتر المحل، ولو حصل اختلاف اسأل المحل بكود الكارت.</p>
+        </Panel>
+    );
+}
+
+// فورم عقد جديد: نفس الفورم في التاب وفي ملف العميل، والفرق بس إن العميل بيتحدد
+// جاهز في ملف العميل.
+//
+// المعاينة بتتحسب بنفس دوال العقد (partAmounts / scheduleOf)، فالسطور اللي
+// بتشوفها قبل الحفظ هي بالظبط اللي هتتكتب: نفس يوم الشهر في كل قسط، وال٣١ في
+// شهر قصير بيرجع آخر يوم فيه.
+export function PlanForm({
+    store,
+    customer,
+    onCreate,
+    onCancel,
+}: {
+    store: Store;
+    customer?: { id: string; name: string } | null;
+    onCreate?: (plan: InstallmentPlan) => Promise<Result> | Result;
+    onCancel?: () => void;
+}) {
+    const [picked, setPicked] = useState<string>(customer ? customer.id : '');
+    const [query, setQuery] = useState('');
+    const [total, setTotal] = useState('');
+    const [down, setDown] = useState('0');
+    const [parts, setParts] = useState('3');
+    const [startsOn, setStartsOn] = useState(() => todayKey());
+    const [everyMonths, setEveryMonths] = useState(1);
+    const [result, setResult] = useState<Result | null>(null);
+    const [busy, setBusy] = useState(false);
+
+    const customerRow = customer && customer.id === picked ? customer : store.data.customers.find((row) => row.id === picked) || null;
+    const matches = useMemo(() => {
+        const needle = query.trim().toLowerCase();
+        const list = store.data.customers.filter((row) => (needle ? `${row.name} ${row.phone} ${row.code}`.toLowerCase().includes(needle) : true));
+        return list.slice(0, 6);
+    }, [store.data.customers, query]);
+
+    const totalValue = Number(total.replace(/,/g, '')) || 0;
+    const downValue = Number(down.replace(/,/g, '')) || 0;
+    const partsValue = Math.max(1, Math.floor(Number(parts.replace(/,/g, '')) || 1));
+
+    const draft: InstallmentPlan = {
+        id: 'draft',
+        shopId: store.data.shop.id,
+        customerId: picked,
+        customerName: customerRow ? customerRow.name : '',
+        total: totalValue,
+        downPayment: downValue,
+        parts: partsValue,
+        startsOn,
+        everyMonths: Math.max(1, everyMonths),
+        status: 'open',
+        createdAt: Date.now(),
+        createdBy: '',
+    };
+    const preview = totalValue > 0 ? scheduleOf(draft) : [];
+    const financed = totalValue > 0 ? Math.round((totalValue - downValue) * 100) / 100 : 0;
+
+    async function save() {
+        if (busy) return;
+        if (!customerRow) {
+            setResult({ ok: false, text: sw('inst.new.err_customer', 'اختار العميل الأول.') });
+            return;
+        }
+        if (!(totalValue > 0)) {
+            setResult({ ok: false, text: sw('inst.new.err_total', 'اكتب إجمالي أكبر من صفر.') });
+            return;
+        }
+        if (downValue < 0 || downValue >= totalValue) {
+            setResult({ ok: false, text: sw('inst.new.err_down', 'المقدم لازم يكون أقل من الإجمالي (ومش بالسالب).') });
+            return;
+        }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(startsOn)) {
+            setResult({ ok: false, text: sw('inst.new.err_day', 'اكتب تاريخ أول قسط بالشكل 2026-12-28.') });
+            return;
+        }
+        if (!onCreate) {
+            setResult({ ok: false, text: sw('inst.new.not_wired', 'الحفظ على السيرفر لسه مش موصول من الشاشة دي، فالعقد مش هيتكتب.') });
+            return;
+        }
+        setBusy(true);
+        const out = await onCreate({ ...draft, id: '', createdAt: Date.now() });
+        setBusy(false);
+        setResult(out);
+        if (out.ok) {
+            setTotal('');
+            setDown('0');
+            setParts('3');
+            if (!customer) setPicked('');
+        }
+    }
+
+    return (
+        <Panel title={sw('inst.new.title', 'عقد جديد')} sub={sw('inst.new.sub', 'الإجمالي والمقدم وعدد الأقساط وأول ميعاد. المعاينة تحت هي نفس السطور اللي هتتكتب.')}>
+            {customer ? (
+                <p className="nq-fine">{sw('inst.new.for_customer', `العقد للعميل: ${customer.name}`, { name: customer.name })}</p>
+            ) : (
+                <>
+                    <Field label={sw('inst.new.customer', 'العميل')} value={query} onChange={setQuery} placeholder={sw('inst.new.customer_placeholder', 'اسم العميل أو رقم الموبايل')} />
+                    <ul className="nq-pick">
+                        {matches.map((row) => (
+                            <li key={row.id}>
+                                <button type="button" className={row.id === picked ? 'nq-pick-row is-on' : 'nq-pick-row'} onClick={() => setPicked(row.id)}>
+                                    <span>
+                                        <b>{row.name}</b>
+                                        <i>{row.phone}</i>
+                                    </span>
+                                    <span className="nq-pick-bal is-clear">{row.code}</span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
+            <Field label={sw('inst.new.total', 'إجمالي العقد (ج.م)')} value={total} onChange={setTotal} inputMode="decimal" />
+            <Field label={sw('inst.new.down', 'المقدم (ج.م)')} value={down} onChange={setDown} inputMode="decimal" hint={sw('inst.new.down_hint', 'اللي اتدفع يوم العقد. افتراضي ٠.')} />
+            <Field label={sw('inst.new.parts', 'عدد الأقساط')} value={parts} onChange={setParts} inputMode="numeric" />
+            <Field label={sw('inst.new.starts', 'تاريخ أول قسط')} value={startsOn} onChange={setStartsOn} placeholder="2026-12-28" hint={sw('inst.new.starts_hint', 'بالشكل 2026-12-28. باقي الأقساط بتاخد نفس يوم الشهر.')} />
+            <div className="nq-switch" role="tablist" aria-label={sw('inst.new.every', 'كل كام شهر')}>
+                {[1, 2, 3].map((months) => (
+                    <button key={months} type="button" role="tab" aria-selected={everyMonths === months} className={everyMonths === months ? 'is-on' : ''} onClick={() => setEveryMonths(months)}>
+                        {sw('inst.new.every_n', `كل ${num(months)} شهر`, { months: num(months) })}
+                    </button>
+                ))}
+            </div>
+            {preview.length > 0 ? (
+                <>
+                    <p className="nq-fine">{sw('inst.new.preview_note', `${num(preview.length)} قسط على ${egp(financed)} ج.م (بعد المقدم). دي السطور اللي هتتكتب بالظبط:`, { count: num(preview.length), amount: egp(financed) })}</p>
+                    <Table
+                        head={[sw('inst.new.head_seq', 'القسط'), sw('inst.new.head_due', 'الميعاد'), sw('inst.new.head_amount', 'المطلوب')]}
+                        rows={preview.map((part) => [num(part.seq), dayLabel(part.dueOn), egp(part.amount)])}
+                    />
+                </>
+            ) : null}
+            <div className="nq-row">
+                <Btn onClick={() => { void save(); }} disabled={busy}>{busy ? sw('inst.new.saving', 'بيحفظ…') : sw('inst.new.save', 'افتح العقد')}</Btn>
+                {onCancel ? <Btn kind="ghost" onClick={onCancel}>{sw('inst.cancel', 'إلغاء')}</Btn> : null}
+            </div>
+            <Note result={result} />
         </Panel>
     );
 }
