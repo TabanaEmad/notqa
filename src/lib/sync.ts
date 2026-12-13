@@ -215,32 +215,43 @@ export async function resolveCustomer(
     shopId: string,
     local: { id: string; name: string; phone: string; code: string },
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-    const known = customerMap()[local.id];
-    if (known) return { ok: true, id: known };
+    // The card code is the answer, asked fresh every time. The device's own map of
+    // "local id -> server uuid" is a cache, and a cache goes stale the moment a
+    // customer is deleted: the old uuid still looks real, and a write sent to it
+    // lands on the archived row. So the map is never read here. It is still
+    // written, because the shop's own screens use it to match plans to a
+    // customer, and a fresh answer makes it heal.
     const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, 'Content-Type': 'application/json' };
     try {
-        // Only a live customer counts. A row the shop deleted keeps its history,
-        // not its place in line: a new customer with the same phone is a new row,
-        // never the archived one.
-        const findUrl = `${SUPABASE_URL}/rest/v1/customers?select=id,code,phone&shop_id=eq.${shopId}&archived_at=is.null&or=(code.eq.${encodeURIComponent(local.code)},phone.eq.${encodeURIComponent(local.phone)})&limit=1`;
-        const found = await fetch(findUrl, { headers });
-        if (found.ok) {
-            const rows = (await found.json()) as { id: string; code?: string; phone?: string }[];
-            const byCode = rows.find((row) => String(row.code || '').trim().toUpperCase() === local.code.trim().toUpperCase());
-            if (byCode) {
-                mapCustomer(local.id, byCode.id);
-                return { ok: true, id: byCode.id };
+        // Two questions, in this order, and each one on its own: the code is the
+        // identity, the phone is only a way to recognise somebody who is already
+        // there. One combined query would answer with whichever row it liked.
+        //
+        // Only a live customer counts either way. A row the shop deleted keeps its
+        // history, not its place in line.
+        const codeUrl = `${SUPABASE_URL}/rest/v1/customers?select=id,code&shop_id=eq.${shopId}&archived_at=is.null&code=eq.${encodeURIComponent(local.code.trim().toUpperCase())}&limit=1`;
+        const byCodeRes = await fetch(codeUrl, { headers });
+        if (byCodeRes.ok) {
+            const byCode = (await byCodeRes.json()) as { id: string }[];
+            if (byCode[0]) {
+                mapCustomer(local.id, byCode[0].id);
+                return { ok: true, id: byCode[0].id };
             }
-            if (rows[0]) {
+        }
+        const phoneUrl = `${SUPABASE_URL}/rest/v1/customers?select=id&shop_id=eq.${shopId}&archived_at=is.null&phone=eq.${encodeURIComponent(local.phone)}&limit=1`;
+        const byPhoneRes = await fetch(phoneUrl, { headers });
+        if (byPhoneRes.ok) {
+            const byPhone = (await byPhoneRes.json()) as { id: string }[];
+            if (byPhone[0]) {
                 // Same person, different code: the row on the server carries an
                 // older code, and the card in the customer's hand carries the one
                 // this phone made. The card is what the counter and the customer's
                 // own page use, so the server's code is brought in line with it —
                 // otherwise the customer holds a card the server never heard of.
-                const moved = await moveCode(session, rows[0].id, local.code, headers);
+                const moved = await moveCode(session, byPhone[0].id, local.code, headers);
                 if ('error' in moved) return { ok: false, error: moved.error };
-                mapCustomer(local.id, rows[0].id);
-                return { ok: true, id: rows[0].id };
+                mapCustomer(local.id, byPhone[0].id);
+                return { ok: true, id: byPhone[0].id };
             }
         }
         const created = await fetch(`${SUPABASE_URL}/rest/v1/customers`, {
@@ -434,27 +445,25 @@ export async function archiveCustomer(
 ): Promise<{ ok: true; archived: boolean } | { ok: false; error: string }> {
     const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, 'Content-Type': 'application/json' };
     try {
-        let serverId = customerMap()[local.id];
+        // Asked fresh, never from the device's map: a stale uuid here would
+        // archive the wrong row, or archive one twice.
+        const byCodeUrl = `${SUPABASE_URL}/rest/v1/customers?select=id&shop_id=eq.${shopId}&code=eq.${encodeURIComponent(local.code.trim().toUpperCase())}&limit=1`;
+        const byCode = await fetch(byCodeUrl, { headers });
+        if (!byCode.ok) return { ok: false, error: say('lib.err.code', 'كود {code}', { code: num(byCode.status) }) };
+        const coded = (await byCode.json()) as { id: string }[];
+        let serverId = coded[0] ? coded[0].id : '';
         if (!serverId) {
-            // The code first: it is the customer's own, and it is unique. Only
-            // then the phone, and only among customers who are still live.
-            const byCodeUrl = `${SUPABASE_URL}/rest/v1/customers?select=id&shop_id=eq.${shopId}&code=eq.${encodeURIComponent(local.code.trim().toUpperCase())}&limit=1`;
-            const byCode = await fetch(byCodeUrl, { headers });
-            if (!byCode.ok) return { ok: false, error: say('lib.err.code', 'كود {code}', { code: num(byCode.status) }) };
-            const coded = (await byCode.json()) as { id: string }[];
-            if (coded.length > 0) {
-                serverId = coded[0].id;
-            } else {
-                const byPhoneUrl = `${SUPABASE_URL}/rest/v1/customers?select=id&shop_id=eq.${shopId}&archived_at=is.null&phone=eq.${encodeURIComponent(local.phone)}&limit=1`;
-                const byPhone = await fetch(byPhoneUrl, { headers });
-                if (!byPhone.ok) return { ok: false, error: say('lib.err.code', 'كود {code}', { code: num(byPhone.status) }) };
-                const phoned = (await byPhone.json()) as { id: string }[];
-                // Never synced: nothing on the server to archive, and that is fine.
-                if (phoned.length === 0) return { ok: true, archived: false };
-                serverId = phoned[0].id;
-            }
-            mapCustomer(local.id, serverId);
+            // The code is gone already (archived once, or never reached the
+            // server), so the phone is the last chance — among live rows only.
+            const byPhoneUrl = `${SUPABASE_URL}/rest/v1/customers?select=id&shop_id=eq.${shopId}&archived_at=is.null&phone=eq.${encodeURIComponent(local.phone)}&limit=1`;
+            const byPhone = await fetch(byPhoneUrl, { headers });
+            if (!byPhone.ok) return { ok: false, error: say('lib.err.code', 'كود {code}', { code: num(byPhone.status) }) };
+            const phoned = (await byPhone.json()) as { id: string }[];
+            // Never synced: nothing on the server to archive, and that is fine.
+            if (phoned.length === 0) return { ok: true, archived: false };
+            serverId = phoned[0].id;
         }
+        mapCustomer(local.id, serverId);
         // The filter makes a second attempt a no-op instead of a second stamp.
         // The code is released in the same write: a deleted customer keeps their
         // history, not their place in the code space, so the next customer can be

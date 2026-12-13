@@ -8,7 +8,7 @@
 // making a second plan or a second payment.
 
 import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
-import { customerMap, resolveCustomer } from './sync';
+import { resolveCustomer } from './sync';
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
 import { dayText, standingOf } from './installments';
@@ -230,11 +230,11 @@ export async function createInstallment(session: ServerSession, input: NewPlan):
         }
         serverCustomer = input.customerId;
     } else if (input.customerId) {
-        // The device's id: the pair is known from an earlier sale, and if it is not,
-        // the customer has never reached the server.
-        const mapped = customerMap()[input.customerId];
-        if (!mapped) return { ok: false, error: say('inst.err.customer_not_synced', 'العميل ده لسه ماتزامنش مع السيرفر، جرّب بعد شوية.') };
-        serverCustomer = mapped;
+        // The device's own id, with no customer to go with it. Nothing on this
+        // phone can turn that into a server row safely — the old map that used to
+        // do it is exactly what sent a contract to a deleted customer — so the
+        // screen is asked for the customer, not the id.
+        return { ok: false, error: say('inst.err.need_customer', 'اختار العميل من القائمة تاني، وافتح العقد من ملفه.') };
     } else {
         return { ok: false, error: say('inst.err.no_customer', 'اختار العميل الأول.') };
     }
