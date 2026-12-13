@@ -114,7 +114,7 @@ export function Reports({ store }: { store: Store }) {
                             {change === null ? 'مفيش مبيعات مسجلة إمبارح، فمفيش نسبة.' : change === 0 ? 'النهاردة زي إمبارح بالظبط.' : change > 0 ? `النهاردة أعلى من إمبارح بـ${change}٪.` : `النهاردة أقل من إمبارح بـ${Math.abs(change)}٪.`}
                         </p>
                         <ul className="nq-list">
-                            <li><span>زيارات الولااء النهاردة</span><b>{loyaltyDay.visits}</b></li>
+                            <li><span>زيارات الولاء النهاردة</span><b>{loyaltyDay.visits}</b></li>
                             <li><span>عملاء جداد</span><b>{loyaltyDay.newCustomers}</b></li>
                             <li><span>مكافآت اتستبدلت</span><b>{loyaltyDay.rewards}</b></li>
                             <li><span>متوسط الفاتورة</span><b>{egp(loyaltyDay.average)} ج.م</b></li>
@@ -197,7 +197,7 @@ export function Reports({ store }: { store: Store }) {
 
             {tab === 'customers' ? (
                 <>
-                    <Panel title="قيمة الولااء" sub="الالتزام اللي على المحل ناحية العملاء، محسوب من الأرصدة المفتوحة.">
+                    <Panel title="قيمة الولاء" sub="الالتزام اللي على المحل ناحية العملاء، محسوب من الأرصدة المفتوحة.">
                         <ul className="nq-list">
                             <li><span>عملاء مسجلين</span><b>{customersLabel(customers.length)}</b></li>
                             <li><span>نقاط مفتوحة</span><b>{openPoints}</b></li>

@@ -83,7 +83,7 @@ export const DEVELOPER_ROWS: PermissionRow[] = [
 // The table on the permissions page, in the order a shopkeeper reads it.
 export const PERMISSION_ROWS: { group: string; rows: PermissionRow[] }[] = [
     {
-        group: 'البيع والولااء',
+        group: 'البيع والولاء',
         rows: [
             { label: 'تسجيل فاتورة ومنح نقاط وأختام', action: 'loyalty.cashier', why: 'الكاشير بيقف على الكاشير، وده شغله' },
             { label: 'استبدال مكافأة', action: 'loyalty.cashier', why: 'بيتم عند الدفع زي الخصم' },

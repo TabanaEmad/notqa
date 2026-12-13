@@ -169,10 +169,25 @@ body { background: var(--ds-page); }
     border-bottom: 1px solid var(--ds-hairline);
     font-size: 14px;
     line-height: 1.6;
+    /* A long value wraps inside the row instead of widening the page. This list
+       is used on about twenty screens, so the rule lives here, once: a backup
+       line, a permissions line or a report line that runs long now takes a
+       second line rather than pushing the whole screen sideways. */
+    min-width: 0;
 }
 .nq-list li:last-child { border-bottom: 0; }
+.nq-list li > * { min-width: 0; }
+.nq-list li > span { flex: 1 1 auto; overflow-wrap: anywhere; }
 .nq-list i { font-style: normal; font-size: 12px; color: var(--ds-ink-2); }
-.nq-list b { color: #2f6f5e; font-weight: 600; white-space: nowrap; }
+.nq-list b {
+    color: #2f6f5e;
+    font-weight: 600;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    text-align: end;
+    flex: 0 1 auto;
+}
 
 /* ---------- kpis ---------- */
 .nq-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }

@@ -132,7 +132,7 @@ export function shopBrief(store: Store): string {
         `أعلى العملاء قيمة: ${top.map((row) => `${row.name} (${row.spend} ج.م، ${row.visits} زيارة)`).join(' · ') || 'مفيش'}.`,
         `غايبين 30 يوم أو أكتر: ${lapsed.map((row) => `${row.name} (${row.days} يوم، ${row.points} نقطة)`).join(' · ') || 'مفيش'}.`,
         `أصناف تحت الحد: ${short.join(' · ') || 'مفيش'}.`,
-        `قواعد الولااء: نقطة لكل ${shop.pointsPerEgp} ج.م، النقطة بتساوي ${shop.pointValueEgp} ج.م، ختم لكل زيارة ${shop.stampMinEgp} ج.م أو أكتر، و${shop.stampsForFree} أختام بتجيب مكافأة.`,
+        `قواعد الولاء: نقطة لكل ${shop.pointsPerEgp} ج.م، النقطة بتساوي ${shop.pointValueEgp} ج.م، ختم لكل زيارة ${shop.stampMinEgp} ج.م أو أكتر، و${shop.stampsForFree} أختام بتجيب مكافأة.`,
         `المكافآت المتاحة: ${store.data.rewards.map((reward) => `${reward.name} (${reward.costPoints ? `${reward.costPoints} نقطة` : `${reward.costStamps} أختام`})`).join(' · ')}.`,
     ].join('\n');
 }

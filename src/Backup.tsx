@@ -40,7 +40,7 @@ export function Backup({ store }: { store: Store }) {
 
     const counts = [
         ['العملاء', store.data.customers.length],
-        ['حركات الولااء', store.data.ledger.length],
+        ['حركات الولاء', store.data.ledger.length],
         ['المكافآت', store.data.rewards.length],
         ['حركات الخزينة', store.ops.cash.entries.length],
         ['الفواتير', store.ops.front.invoices.length],

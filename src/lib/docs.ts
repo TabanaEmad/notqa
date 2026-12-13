@@ -104,7 +104,7 @@ export function dayDoc(store: Store, day: string): ReportDoc {
                 total: ['صافي اليوم', money(report.net)],
             },
             {
-                title: 'الولااء والعملاء',
+                title: 'الولاء والعملاء',
                 head: ['البند', 'القيمة'],
                 rows: [
                     ['زيارات مسجلة', loyalty.visits],
@@ -191,7 +191,7 @@ export function customersDoc(store: Store): ReportDoc {
 
     return {
         file: `notqa-customers-${todayKey()}`,
-        title: 'تقرير العملاء والولااء',
+        title: 'تقرير العملاء والولاء',
         meta: meta(store, [`اتطبع: ${stamp()}`]),
         summary: [
             { label: 'عملاء مسجلين', value: String(rows.length) },
