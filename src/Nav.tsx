@@ -69,6 +69,12 @@ const ICONS: Record<string, React.ReactNode> = {
             <path d="M8.5 7.5h6M8.5 11h4" />
         </>
     ),
+    offers: (
+        <>
+            <path d="M20.5 12.5 12.5 20.5a2 2 0 0 1-2.8 0L4 14.8V4h10.8l5.7 5.7a2 2 0 0 1 0 2.8z" />
+            <circle cx="8.5" cy="8.5" r="1.4" />
+        </>
+    ),
     notes: (
         <>
             <path d="M5 4h14v11l-4 4H5z" />

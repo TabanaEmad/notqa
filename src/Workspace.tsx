@@ -18,6 +18,7 @@ import { ComingSoon } from './ComingSoon';
 import { Learn } from './Learn';
 import { NoteCatchUp, NoteStrip, Notes } from './Notes';
 import { ServerShop } from './ServerShop';
+import { Offers } from './Offers';
 import { storedSession } from './lib/supabase';
 import { Permissions } from './Permissions';
 import { Invoices } from './Invoices';
@@ -90,6 +91,7 @@ const OWNER_GROUPS: Group[] = [
     },
     { id: 'stock', label: 'المخزون', subs: [] },
     { id: 'marketing', label: 'الرسايل', subs: [] },
+    { id: 'offers', label: 'العروض', subs: [] },
     { id: 'reports', label: 'التقارير', subs: [] },
     { id: 'learn', label: 'تعلّم', subs: [] },
     { id: 'notes', label: 'الملاحظات', subs: [] },
@@ -127,6 +129,7 @@ const CASHIER_GROUPS: Group[] = [
     { id: 'stock', label: 'المخزون', subs: [] },
     { id: 'notes', label: 'الملاحظات', subs: [] },
     { id: 'break', label: 'استراحة', subs: [] },
+    { id: 'offers', label: 'العروض', subs: [] },
 ];
 
 export function Workspace({ me, data, ops, accounts, support, addAccountRow, selfTest, storageMessage, focusCode, onSave, onSaveOps, onChangePassword, onExitSupport, onLogout, onDeleteShop }: Props) {
@@ -275,6 +278,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'people' && activeSub === 'attendance' ? <Attendance store={store} /> : null}
             {active.id === 'stock' ? <Inventory store={store} /> : null}
             {active.id === 'marketing' ? <Messages store={store} /> : null}
+            {active.id === 'offers' ? <Offers store={store} /> : null}
             {active.id === 'reports' ? <Reports store={store} /> : null}
             {active.id === 'server' ? <ServerShop store={store} /> : null}
             {active.id === 'notes' ? (

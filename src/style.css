@@ -1689,3 +1689,11 @@ body,
     .nq-g2048-tile.is-fresh,
     .nq-g2048-tile.is-merged { animation: none; }
 }
+.nq-offers { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.nq-offer { display: flex; gap: 10px; padding: 11px 12px; border: 1px solid var(--ds-hairline); border-radius: 12px; background: #fcfbfb; }
+.nq-offer.is-live { border-color: #cfe3d8; background: #f7fbf9; }
+.nq-offer-img { width: 84px; height: 84px; flex: 0 0 auto; object-fit: cover; border-radius: 10px; background: #f0f2f1; }
+.nq-offer-body { min-width: 0; }
+.nq-offer-body b { display: block; font-size: var(--nq-fs-small); font-weight: 700; line-height: 1.6; }
+.nq-offer-body p { margin: 4px 0 0; font-size: var(--nq-fs-fine); color: var(--ds-ink); line-height: 1.8; }
+.nq-offer-body i { display: block; margin-top: 5px; font-style: normal; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); }
