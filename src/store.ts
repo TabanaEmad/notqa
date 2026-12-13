@@ -224,10 +224,17 @@ export function makeStore(args: StoreArgs): Store {
             // carries the customer's name in the note and goes to the server
             // without a customer id, rather than failing the whole invoice.
             const asUuid = (value?: string) => (value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : null);
+            // The device's own customer travels with the sale so the queue can make
+            // them on the server first. Without this the invoice arrives with no
+            // customer and no points, which is worse than arriving late.
+            const localCustomer = customer
+                ? { id: customer.id, name: customer.name, phone: customer.phone, code: customer.code }
+                : null;
             const sale = {
                 localInvoiceId: invoice.id,
                 shopId: linked,
                 customerId: asUuid(invoice.customerId),
+                localCustomer,
                 discount: invoice.discount,
                 paymentMethod: invoice.method,
                 notes: invoice.note,

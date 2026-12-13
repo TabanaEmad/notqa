@@ -17,6 +17,7 @@ import type { ServerSession } from './supabase';
 
 const QUEUE_KEY = 'notqa.supa.queue.v1';
 const LINK_KEY = 'notqa.supa.shop.v1';
+const CUSTOMER_MAP_KEY = 'notqa.supa.customers.v1';
 
 export type QueuedSale = {
     // The id sent as p_id. Chosen once, kept until the server accepts it.
@@ -24,6 +25,11 @@ export type QueuedSale = {
     localInvoiceId: string;
     shopId: string;
     customerId: string | null;
+    // The device's own customer, when the sale has one. The server needs its own
+    // row and its own uuid, so the sale waits until that customer exists there
+    // rather than going through without them (a sale with no customer earns no
+    // points and belongs to nobody).
+    localCustomer?: { id: string; name: string; phone: string; code: string } | null;
     discount: number;
     paymentMethod: string;
     notes?: string;
@@ -79,6 +85,18 @@ function saveQueue(rows: QueuedSale[]) {
     write(QUEUE_KEY, rows);
 }
 
+// local customer id -> server customer uuid, kept on the device so the lookup
+// happens once per customer, not once per sale.
+export function customerMap(): Record<string, string> {
+    return read<Record<string, string>>(CUSTOMER_MAP_KEY, {});
+}
+
+export function mapCustomer(localId: string, serverId: string) {
+    const map = customerMap();
+    map[localId] = serverId;
+    write(CUSTOMER_MAP_KEY, map);
+}
+
 export function newSaleId(): string {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
     // Fallback shape that is still unique enough for one shop's device.
@@ -95,6 +113,51 @@ export function queueSale(sale: Omit<QueuedSale, 'id' | 'queuedAt'> & { id?: str
     return row;
 }
 
+// Find the customer on the server, or create them there, and remember the id.
+// Matching is by card code first (that is what the counter uses), then by phone.
+export async function resolveCustomer(
+    session: ServerSession,
+    shopId: string,
+    local: { id: string; name: string; phone: string; code: string },
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+    const known = customerMap()[local.id];
+    if (known) return { ok: true, id: known };
+    const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, 'Content-Type': 'application/json' };
+    try {
+        const findUrl = `${SUPABASE_URL}/rest/v1/customers?select=id,code,phone&shop_id=eq.${shopId}&or=(code.eq.${encodeURIComponent(local.code)},phone.eq.${encodeURIComponent(local.phone)})&limit=1`;
+        const found = await fetch(findUrl, { headers });
+        if (found.ok) {
+            const rows = (await found.json()) as { id: string }[];
+            if (rows.length > 0) {
+                mapCustomer(local.id, rows[0].id);
+                return { ok: true, id: rows[0].id };
+            }
+        }
+        const created = await fetch(`${SUPABASE_URL}/rest/v1/customers`, {
+            method: 'POST',
+            headers: { ...headers, Prefer: 'return=representation' },
+            body: JSON.stringify({ shop_id: shopId, name: local.name, phone: local.phone, code: local.code }),
+        });
+        if (!created.ok) {
+            const text = await created.text();
+            let message = `كود ${created.status}`;
+            try {
+                const body = JSON.parse(text) as { message?: string };
+                if (body.message) message = body.message;
+            } catch {
+                // keep the code
+            }
+            return { ok: false, error: message };
+        }
+        const rows = (await created.json()) as { id: string }[];
+        if (!rows[0]) return { ok: false, error: 'السيرفر مرجّعش العميل الجديد.' };
+        mapCustomer(local.id, rows[0].id);
+        return { ok: true, id: rows[0].id };
+    } catch {
+        return { ok: false, error: 'مش قادر أوصل للسيرفر' };
+    }
+}
+
 export type FlushResult = { sent: number; failed: number; lastError?: string };
 
 // Try every waiting sale once. A sale leaves the queue only when the server
@@ -107,6 +170,19 @@ export async function flushQueue(session: ServerSession): Promise<FlushResult> {
     let lastError: string | undefined;
     const remaining: QueuedSale[] = [];
     for (const row of rows) {
+        // The customer has to exist on the server before the sale goes: a sale
+        // that arrives without its customer earns no points and belongs to nobody.
+        let customerId = row.customerId;
+        if (row.localCustomer) {
+            const resolved = await resolveCustomer(session, row.shopId, row.localCustomer);
+            if ('error' in resolved) {
+                failed += 1;
+                lastError = `العميل لسه مااتعملش على السيرفر: ${resolved.error}`;
+                remaining.push({ ...row, lastError });
+                continue;
+            }
+            customerId = resolved.id;
+        }
         try {
             const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/create_invoice`, {
                 method: 'POST',
@@ -118,7 +194,7 @@ export async function flushQueue(session: ServerSession): Promise<FlushResult> {
                 body: JSON.stringify({
                     p_id: row.id,
                     p_shop: row.shopId,
-                    p_customer: row.customerId,
+                    p_customer: customerId,
                     p_number: '',
                     p_discount: row.discount,
                     p_payment_method: row.paymentMethod,
