@@ -21,6 +21,7 @@ import { NoteCatchUp, NoteStrip, Notes } from './Notes';
 import { ServerShop } from './ServerShop';
 import { Offers } from './Offers';
 import { useLang } from './lib/lang';
+import { Ads } from './Ads';
 import { storedSession } from './lib/supabase';
 import { Permissions } from './Permissions';
 import { Invoices } from './Invoices';
@@ -94,6 +95,7 @@ const OWNER_GROUPS: Group[] = [
     { id: 'stock', label: 'المخزون', subs: [] },
     { id: 'marketing', label: 'الرسايل', subs: [] },
     { id: 'offers', label: 'العروض', subs: [] },
+    { id: 'ads', label: 'الإعلانات', subs: [] },
     { id: 'reports', label: 'التقارير', subs: [] },
     { id: 'learn', label: 'تعلّم', subs: [] },
     // الدليل: التثبيت والدخول والخطوات القصيرة لكل دور. في التابات الاتنين،
@@ -286,6 +288,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'stock' ? <Inventory store={store} /> : null}
             {active.id === 'marketing' ? <Messages store={store} /> : null}
             {active.id === 'offers' ? <Offers store={store} /> : null}
+            {active.id === 'ads' ? <Ads store={store} /> : null}
             {active.id === 'reports' ? <Reports store={store} /> : null}
             {active.id === 'server' ? <ServerShop store={store} /> : null}
             {active.id === 'notes' ? (

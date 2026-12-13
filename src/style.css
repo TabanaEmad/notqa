@@ -1773,3 +1773,159 @@ body,
     .nq-gcard .nq-gfine,
     .nq-gcard .nq-glead { max-width: 62ch; }
 }
+
+/* ---------- ads ----------
+   One campaign, its three pictures, and the two ways out. The previews are the
+   platform's own frame drawn in the app's colours, so the owner sees roughly
+   what the customer will see without a mockup that pretends to be the real app. */
+.nq-field select {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 12px;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--ds-ink);
+    font: inherit;
+    font-size: var(--nq-fs-body);
+}
+
+/* the chips themselves are the app's own .nq-chip, defined with the filters */
+.nq-adgrid { display: grid; gap: 16px; }
+@media (min-width: 1000px) {
+    .nq-adgrid { grid-template-columns: 1fr 1fr 1fr; align-items: start; }
+}
+
+.nq-adcard { border: 1px solid var(--ds-hairline); border-radius: 16px; padding: 12px; background: #fcfbfb; }
+.nq-adcard-label { margin: 0 0 10px; font-size: var(--nq-fs-small); font-weight: 700; color: var(--ds-ink); }
+.nq-adcard-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.nq-adcard-ava {
+    width: 34px; height: 34px; flex: 0 0 34px;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    background: #eef5f2; color: #2f6f5e;
+    font-weight: 700; font-size: 15px;
+}
+.nq-adcard-head b { display: block; font-size: var(--nq-fs-fine); font-weight: 700; line-height: 1.5; }
+.nq-adcard-head i { display: block; font-style: normal; font-size: 11px; color: var(--ds-ink-2); }
+.nq-adcard-img { display: block; width: 100%; height: auto; border-radius: 10px; background: #f4efec; }
+.nq-adcard-foot { padding-top: 8px; }
+.nq-adcard-engage { margin: 0; font-size: 11px; color: var(--ds-ink-2); }
+.nq-adcard-cap { margin: 6px 0 0; font-size: var(--nq-fs-fine); line-height: 1.6; color: var(--ds-ink); }
+.nq-adcard-size { margin: 10px 0 0; font-size: 11px; color: var(--ds-ink-2); }
+
+.nq-adstory { position: relative; margin-top: 12px; border-radius: 12px; overflow: hidden; background: #f4efec; }
+.nq-adstory img { display: block; width: 100%; height: auto; }
+.nq-adstory-safe {
+    position: absolute;
+    border: 1px dashed rgba(37, 31, 33, 0.45);
+    border-radius: 6px;
+    pointer-events: none;
+}
+.nq-adstory-note {
+    position: absolute;
+    inset-inline-start: 6px;
+    bottom: 6px;
+    font-style: normal;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.86);
+    color: var(--ds-ink-2);
+}
+
+.nq-adtiktok { position: relative; border-radius: 12px; overflow: hidden; background: #251f21; }
+.nq-adtiktok img { display: block; width: 100%; height: auto; }
+.nq-adtiktok-side {
+    position: absolute;
+    inset-inline-end: 6px;
+    bottom: 84px;
+    display: grid;
+    gap: 10px;
+    font-size: 15px;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.nq-adtiktok-cap {
+    position: absolute;
+    inset-inline: 8px;
+    bottom: 8px;
+    display: grid;
+    gap: 2px;
+    color: #fff;
+    font-size: 10px;
+    line-height: 1.5;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+.nq-adtiktok-cap b { font-size: 11px; }
+
+.nq-adrows { display: grid; gap: 10px; }
+.nq-adrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 12px;
+    background: #fcfbfb;
+}
+.nq-adrow b { font-size: var(--nq-fs-small); font-weight: 700; }
+.nq-adrow.is-locked { opacity: 0.75; }
+.nq-adrow-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.nq-adsoon {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--ds-sand);
+    color: var(--ds-ink-2);
+}
+
+.nq-adcaption { margin-top: 14px; border: 1px solid var(--ds-hairline); border-radius: 12px; padding: 12px; background: #fff; }
+.nq-adcaption-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.nq-adcaption-head b { font-size: var(--nq-fs-small); font-weight: 700; }
+.nq-adcopy {
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--ds-ink);
+    border-radius: 999px;
+    background: var(--ds-ink);
+    color: #fff;
+    font: inherit;
+    font-size: var(--nq-fs-fine);
+    font-weight: 700;
+    cursor: pointer;
+}
+.nq-adcaption-text {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #f7f6f6;
+    font: inherit;
+    font-size: var(--nq-fs-fine);
+    line-height: 1.85;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--ds-ink);
+}
+
+.nq-adconns { display: grid; gap: 10px; margin-bottom: 12px; }
+@media (min-width: 900px) {
+    .nq-adconns { grid-template-columns: 1fr 1fr 1fr; align-items: start; }
+}
+.nq-adconn { border: 1px solid var(--ds-hairline); border-radius: 14px; padding: 12px; background: #fcfbfb; }
+.nq-adconn-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.nq-adconn-top b { font-size: var(--nq-fs-small); font-weight: 700; }
+.nq-adstate {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #fdeff0;
+    color: #a3242c;
+    white-space: nowrap;
+}
+.nq-adconn-needs { margin: 0 0 10px; font-size: var(--nq-fs-fine); line-height: 1.7; color: var(--ds-ink-2); }
+.nq-adconn-needs em { font-style: normal; font-weight: 700; color: var(--ds-ink); }
