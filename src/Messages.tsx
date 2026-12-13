@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Callout, CopyButton } from './kit';
-import { Btn, Field, Kpi, Note, Panel } from './ui';
+import { Btn, Empty, Field, Kpi, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { MESSAGE_TEMPLATES, birthdayDays, customersLabel, daysSince, lifetimeOf, renderMessage, waLink } from './lib/model';
 import type { Customer } from './lib/model';
@@ -202,7 +202,7 @@ export function Messages({ store }: { store: Store }) {
                         </li>
                     ))}
                 </ul>
-                {logs.length === 0 ? <p className="nq-sub">مفيش رسايل مسجلة لسه.</p> : null}
+                {logs.length === 0 ? <Empty title="مفيش رسايل مسجلة لسه" sub="كل دفعة تجهزها وتنسخها بتتسجل هنا بتكلفتها." /> : null}
                 {openLog ? <div className="nq-bubble is-preview">{logs.find((row) => row.id === openLog)?.text}</div> : null}
                 <p className="nq-fine">
                     التكلفة تقديرية على {egp(shop.messageCostEgp)} ج.م للرسالة، وبتتغير من إعدادات المحل. الفاتورة الحقيقية بتيجي من مزود الواتساب.

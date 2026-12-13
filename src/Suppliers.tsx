@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
+import { Btn, Empty, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
 import { SUPPLIER_TERMS_DAYS, agingOf, egp, supplierDocs, supplierOwed, totalOwed } from './lib/ops';
 import { formatDay, formatTime } from './lib/model';
@@ -202,7 +202,14 @@ export function Suppliers({ store }: { store: Store }) {
                         );
                     })}
                 </ul>
-                {partners.suppliers.length === 0 ? <p className="nq-sub">مفيش موردين لسه. ضيف أول واحد من تحت.</p> : null}
+                {partners.suppliers.length === 0 ? (
+                    <Empty
+                        title="مفيش موردين لسه"
+                        sub="ضيف أول مورد، وبعدها سجّل فواتيره ودفعاته."
+                        action="ضيف مورد"
+                        onAction={() => document.getElementById('nq-add-supplier')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                    />
+                ) : null}
             </Panel>
 
             <Panel title="أعمار الديون" sub="كل مورد والمستحق عليه مقسوم على الاستحقاق. ده اللي بيقولك مين لازم يتدفع الأول.">
@@ -215,6 +222,7 @@ export function Suppliers({ store }: { store: Store }) {
             </Panel>
 
             <Panel title="مورد جديد" sub="اسمه ورقمه ونوعه. الحساب بيبدأ من صفر.">
+                <span id="nq-add-supplier" />
                 <Field label="اسم المورد" value={name} onChange={setName} placeholder="شركة النور للموبايلات" />
                 <Field label="الموبايل" value={phone} onChange={setPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" />
                 <div className="nq-switch" role="tablist" aria-label="نوع المورد">

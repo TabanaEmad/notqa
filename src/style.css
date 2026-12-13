@@ -1302,3 +1302,15 @@ body,
 .nq-change-big b { font-size: 40px; line-height: 1.1; font-weight: 700; color: var(--nq-green); font-variant-numeric: tabular-nums; }
 .nq-change-big.is-short b { color: #a3242c; }
 .nq-change-big i { font-style: normal; font-size: var(--nq-fs-lead); font-weight: 600; margin-inline-start: 6px; }
+
+/* ---------- empty states ---------- */
+.nq-empty {
+    padding: 20px 14px;
+    border: 1px dashed #dcd9da;
+    border-radius: 14px;
+    text-align: center;
+    background: #fcfbfb;
+}
+.nq-empty-title { margin: 0 0 4px; font-size: var(--nq-fs-body); font-weight: 700; color: var(--ds-ink); }
+.nq-empty-sub { margin: 0 0 12px; font-size: var(--nq-fs-small); color: var(--ds-ink-2); line-height: 1.7; }
+.nq-empty .nq-btn { margin: 0 auto; }

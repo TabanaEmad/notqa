@@ -130,6 +130,21 @@ export function Btn({
     );
 }
 
+// An empty list that says what to do next instead of just saying it is empty.
+export function Empty({ title, sub, action, onAction }: { title: string; sub?: string; action?: string; onAction?: () => void }) {
+    return (
+        <div className="nq-empty">
+            <p className="nq-empty-title">{title}</p>
+            {sub ? <p className="nq-empty-sub">{sub}</p> : null}
+            {action && onAction ? (
+                <Btn small kind="teal" onClick={onAction}>
+                    {action}
+                </Btn>
+            ) : null}
+        </div>
+    );
+}
+
 export function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
     return (
         <div className="nq-stat">

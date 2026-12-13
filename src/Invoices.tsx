@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Callout, CopyButton } from './kit';
-import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
+import { Btn, Empty, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
 import { formatDay, formatTime } from './lib/model';
 import { PAY_LABEL, dayLabel, egp, invoiceLabel, invoiceText, openShift } from './lib/ops';
@@ -194,7 +194,7 @@ export function Invoices({ store }: { store: Store }) {
                         </li>
                     ))}
                 </ul>
-                {list.length === 0 ? <p className="nq-sub">مفيش فواتير في المدة دي.</p> : null}
+                {list.length === 0 ? <Empty title="مفيش فواتير في المدة دي" sub="أول ما تسجل بيعة من الكاشير هتظهر هنا." /> : null}
             </Panel>
 
             <Panel title="ملخص المدة" sub="نفس الأرقام من الفواتير المحفوظة على الجهاز.">
