@@ -3,7 +3,7 @@ import { Btn, Field, Note } from './ui';
 import type { Result } from './ui';
 import { CONFIRM_EMAIL } from './lib/flags';
 import { createShopOnServer, loadProfile, liveSession, signIn, signOut, signUp, storedSession } from './lib/supabase';
-import type { ServerProfile, ServerSession } from './lib/supabase';
+import type { ServerSession } from './lib/supabase';
 
 // The server account, kept inside «دخول» and «محل جديد» instead of its own tab:
 // a shopkeeper opening the app for the first time sees two doors, not four.
@@ -26,35 +26,51 @@ function emailOk(value: string): boolean {
 
 // What is signed in right now, read from storage on mount and refreshed if it is
 // about to expire. Shared by both doors so the two never disagree.
+// The shop list has three states and the screen shows one of them: still asking,
+// the shops it found, or why it could not ask. It never sits on «بيتقرا…» for
+// good, because a spinner that never stops reads as a broken product.
+type Shops = { status: 'loading' } | { status: 'ok'; shops: { id: string; name: string; role: string }[] } | { status: 'error'; text: string };
+
 function useServerSession() {
     const [session, setSession] = useState<ServerSession | null>(() => storedSession());
-    const [profile, setProfile] = useState<ServerProfile | null>(null);
+    const [shops, setShops] = useState<Shops>({ status: 'loading' });
     useEffect(() => {
         let alive = true;
         (async () => {
             const live = await liveSession();
             if (!alive) return;
             setSession(live);
-            if (live) {
-                const next = await loadProfile(live);
-                if (alive && !('error' in next)) setProfile(next);
+            if (!live) {
+                setShops({ status: 'ok', shops: [] });
+                return;
             }
+            const next = await loadProfile(live);
+            if (!alive) return;
+            if ('error' in next) setShops({ status: 'error', text: next.error });
+            else setShops({ status: 'ok', shops: next.shops });
         })();
         return () => {
             alive = false;
         };
     }, []);
-    return { session, setSession, profile, setProfile };
+    return { session, setSession, shops, setShops };
 }
 
-function SignedIn({ session, profile, onLeave }: { session: ServerSession; profile: ServerProfile | null; onLeave: () => void }) {
+function shopsText(shops: Shops): string {
+    if (shops.status === 'loading') return 'بيتقرا…';
+    if (shops.status === 'error') return `مش قادر أجيب الفروع: ${shops.text}`;
+    if (shops.shops.length === 0) return 'مفيش فرع على السيرفر';
+    return shops.shops.map((shop) => shop.name || shop.id).join(' · ');
+}
+
+function SignedIn({ session, shops, onLeave }: { session: ServerSession; shops: Shops; onLeave: () => void }) {
     return (
         <div className="nq-serverbox">
             <p className="nq-sub">إنت داخل بحساب السيرفر:</p>
             <ul className="nq-list">
                 <li><span>الحساب</span><b>{session.user.email}</b></li>
                 <li><span>الحالة</span><b>{session.user.confirmedAt ? 'متأكد' : 'مستني تأكيد الإيميل'}</b></li>
-                <li><span>الفرع</span><b>{profile ? (profile.shops.length ? profile.shops.map((shop) => shop.name || shop.id).join(' · ') : 'لسه مفيش فرع على السيرفر') : 'بيتقرا…'}</b></li>
+                <li><span>الفرع</span><b>{shopsText(shops)}</b></li>
             </ul>
             <p className="nq-fine">
                 الجلسة محفوظة على الجهاز ده، وبترجع لوحدها بعد الريفريش، وبتتجدد قبل ما تنتهي. الخروج بيمسحها من الجهاز ومن السيرفر.
@@ -67,7 +83,7 @@ function SignedIn({ session, profile, onLeave }: { session: ServerSession; profi
 }
 
 export function ServerSignIn() {
-    const { session, setSession, profile, setProfile } = useServerSession();
+    const { session, setSession, shops, setShops } = useServerSession();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [busy, setBusy] = useState(false);
@@ -94,21 +110,21 @@ export function ServerSignIn() {
         setPassword('');
         setResult({ ok: true, text: 'دخلت بحساب السيرفر.' });
         const next = await loadProfile(answer.session);
-        if ('error' in next) setResult({ ok: false, text: next.error });
-        else setProfile(next);
+        if ('error' in next) setShops({ status: 'error', text: next.error });
+        else setShops({ status: 'ok', shops: next.shops });
     }
 
     async function leave() {
         await signOut(session);
         setSession(null);
-        setProfile(null);
+        setShops({ status: 'ok', shops: [] });
         setResult({ ok: true, text: 'خرجت، والجلسة اتمسحت من الجهاز.' });
     }
 
     if (session) {
         return (
             <>
-                <SignedIn session={session} profile={profile} onLeave={() => { void leave(); }} />
+                <SignedIn session={session} shops={shops} onLeave={() => { void leave(); }} />
                 <Note result={result} />
             </>
         );
@@ -128,7 +144,7 @@ export function ServerSignIn() {
 }
 
 export function ServerNewShop() {
-    const { session, setSession, profile, setProfile } = useServerSession();
+    const { session, setSession, shops, setShops } = useServerSession();
     const [shopName, setShopName] = useState('');
     const [area, setArea] = useState('');
     const [ownerName, setOwnerName] = useState('');
@@ -180,20 +196,20 @@ export function ServerNewShop() {
         setPassword('');
         setResult({ ok: true, text: `المحل اتعمل على السيرفر ودخلت على طول. رقمه ${shop.shopId.slice(0, 8)}…` });
         const next = await loadProfile(account.session);
-        if (!('error' in next)) setProfile(next);
+        setShops('error' in next ? { status: 'error', text: next.error } : { status: 'ok', shops: next.shops });
     }
 
     async function leave() {
         await signOut(session);
         setSession(null);
-        setProfile(null);
+        setShops({ status: 'ok', shops: [] });
         setResult({ ok: true, text: 'خرجت، والجلسة اتمسحت من الجهاز.' });
     }
 
     if (session) {
         return (
             <>
-                <SignedIn session={session} profile={profile} onLeave={() => { void leave(); }} />
+                <SignedIn session={session} shops={shops} onLeave={() => { void leave(); }} />
                 <Note result={result} />
                 <p className="nq-fine">عايز محل تاني على نفس الحساب؟ اخرج الأول، وبعدين اعمل محل جديد بنفس الإيميل من هنا.</p>
             </>

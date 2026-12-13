@@ -112,6 +112,7 @@ const CASHIER_GROUPS: Group[] = [
     },
     { id: 'people', label: 'حضوري', subs: [{ id: 'attendance', label: 'حضور وانصراف' }] },
     { id: 'stock', label: 'المخزون', subs: [] },
+    { id: 'notes', label: 'الملاحظات', subs: [] },
 ];
 
 export function Workspace({ me, data, ops, accounts, support, addAccountRow, selfTest, storageMessage, focusCode, onSave, onSaveOps, onChangePassword, onExitSupport, onLogout, onDeleteShop }: Props) {
@@ -258,6 +259,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             <NoteCatchUp store={store} />
             {active.id === 'notes' ? (
                 <Notes
+                    readOnly={store.role !== 'owner'}
                     store={store}
                     onGo={(group, sub) => {
                         setGroup(group);

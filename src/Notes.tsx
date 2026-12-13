@@ -132,7 +132,10 @@ export function NoteStrip({ store }: { store: Store }) {
     );
 }
 
-export function Notes({ store, onGo }: { store: Store; onGo: (group: string, sub?: string) => void }) {
+// readOnly is the cashier's copy: the notes the owner marked «للكاشير كمان»,
+// listed to be read at the counter, with no writing, no snoozing and no
+// deleting. The owner's own notes never appear here at all.
+export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (group: string, sub?: string) => void; readOnly?: boolean }) {
     const [text, setText] = useState('');
     const [target, setTarget] = useState<NoteTarget>('shop');
     const [ref, setRef] = useState('');
@@ -143,7 +146,7 @@ export function Notes({ store, onGo }: { store: Store; onGo: (group: string, sub
 
     const notes = store.ops.front.notes || [];
     const now = Date.now();
-    const mine = store.role === 'owner' ? notes : notes.filter((note) => note.visibility === 'cashier');
+    const mine = readOnly || store.role !== 'owner' ? notes.filter((note) => note.visibility === 'cashier') : notes;
     const open = mine.filter((note) => !note.done);
     const dueNow = open.filter((note) => isDue(note, now));
     const done = mine.filter((note) => note.done);
@@ -179,6 +182,32 @@ export function Notes({ store, onGo }: { store: Store; onGo: (group: string, sub
     }
 
     const shown = filter === 'open' ? open : filter === 'done' ? done : mine;
+
+    if (readOnly) {
+        return (
+            <>
+                <Panel title="الملاحظات" sub="الملاحظات اللي صاحب المحل كتبها للكاشير. للقراءة بس: مفيش كتابة ولا تعديل من هنا.">
+                    {mine.length === 0 ? (
+                        <Empty title="مفيش ملاحظات ليك دلوقتي" sub="لو صاحب المحل كتب ملاحظة عليها «للكاشير كمان»، هتلاقيها هنا." />
+                    ) : (
+                        <ul className="nq-notelist">
+                            {mine.map((note) => (
+                                <li key={note.id} className={isDue(note, now) ? 'is-due' : ''}>
+                                    <div className="nq-note-main">
+                                        <b>{note.text}</b>
+                                        <i>
+                                            {TARGET_LABEL[note.target]}
+                                            {note.refName ? ` · ${note.refName}` : ''} · {dueText(note)} · {note.by} · {formatDay(note.at)} {formatTime(note.at)}
+                                        </i>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </Panel>
+            </>
+        );
+    }
 
     return (
         <>
