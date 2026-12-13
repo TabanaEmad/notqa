@@ -11,6 +11,7 @@ import { CustomerShop } from './CustomerShop';
 import { CustomerGame } from './CustomerGame';
 import type { PhoneKind } from './lib/install';
 import { CustomerInstalments } from './Installments';
+import { ReviewForm, ReviewsSection } from './Reviews';
 // What a customer sees when they open the code on their card. It never shows the
 // shop's money, staff, suppliers or other customers: only the record inside the
 // link, which is this customer's own status.
@@ -283,6 +284,8 @@ export function CustomerPage({
             <CustomerInstalments />
 
             <OffersBlock offers={offers} shopName={shop ? `${shop.name}${shop.branch ? ` · ${shop.branch}` : ''}` : undefined} />
+            <ReviewsSection />
+            <ReviewForm />
 
             <p className="nq-fine">
                 الصفحة دي بتوري حالة الكارت من غير تسجيل دخول، ومفيش فيها رقم موبايل ولا عنوان ولا أي بيانات عن المحل غير اللي فوق.

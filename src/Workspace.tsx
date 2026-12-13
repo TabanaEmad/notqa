@@ -28,6 +28,7 @@ import { useLang } from './lib/lang';
 import { Ads } from './Ads';
 import { Installments } from './Installments';
 import { Posts } from './Posts';
+import { ReviewsTab } from './Reviews';
 import { storedSession } from './lib/supabase';
 import { Permissions } from './Permissions';
 import { Invoices } from './Invoices';
@@ -105,6 +106,7 @@ const OWNER_GROUPS: Group[] = [
     { id: 'offers', label: 'العروض', subs: [] },
     { id: 'ads', label: 'الإعلانات', subs: [] },
     { id: 'posts', label: 'البوستات', subs: [] },
+    { id: 'reviews', label: 'التقييمات', subs: [] },
     // The shop's window on the web: what it sells, and the reservations that
     // come in from customer cards. The till's own stock stays in المخزون.
     {
@@ -312,6 +314,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'offers' ? <Offers store={store} /> : null}
             {active.id === 'ads' ? <Ads store={store} /> : null}
             {active.id === 'posts' ? <Posts store={store} /> : null}
+            {active.id === 'reviews' ? <ReviewsTab /> : null}
             {active.id === 'store' && activeSub === 'products' ? <Products store={store} /> : null}
             {active.id === 'store' && activeSub === 'reservations' ? <Reservations store={store} /> : null}
             {active.id === 'reports' ? <Reports store={store} /> : null}
