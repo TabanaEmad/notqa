@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { num } from './lib/i18n';
+import { activeLang, num, translate } from './lib/i18n';
 import { Callout, CopyButton } from './kit';
 import { Btn, Empty, Field, Kpi, Note, Panel } from './ui';
 import type { Result } from './ui';
@@ -76,7 +76,7 @@ export function Messages({ store }: { store: Store }) {
 
     return (
         <>
-            <ReportBar doc={messagesDoc(store)} note="سجل الرسايل وتكلفتها، ملف أو ورقة." />
+            <ReportBar doc={messagesDoc(store)} note={translate(activeLang(), 'messages.reportbar', 'سجل الرسايل وتكلفتها، ملف أو ورقة.')} />
             <div className="nq-kpis">
                 <Kpi value={num(allowed.length)} label="عميل موافق على الرسايل" />
                 <Kpi value={num(customers.length - allowed.length)} label="مش موافق" />

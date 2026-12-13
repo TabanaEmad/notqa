@@ -1,38 +1,70 @@
 import React, { useMemo, useState } from 'react';
-import { num } from './lib/i18n';
+import { useLang } from './lib/lang';
 import { Callout } from './kit';
-import { Btn, Kpi, Panel, Table } from './ui';
+import { Kpi, Panel, Table } from './ui';
 import { ReportBar } from './ReportBar';
+import { storeWord } from './i18n/store';
 import { customersDoc, dayDoc, monthDoc, staffDoc, stockDoc } from './lib/docs';
-import { CASH_LABEL, PAY_LABEL, agingOf, cashBalance, categoryTotals, dayLabel, dayReport, egp, itemStats, lowStock, monthKey, monthLabel, monthReport, openShift, retailValue, shiftTotals, stockValue, tieOut, totalOwed } from './lib/ops';
+import { CASH_LABEL, PAY_LABEL, agingOf, cashBalance, categoryTotals, dayLabel, dayReport, itemStats, lowStock, monthKey, monthLabel, monthReport, openShift, retailValue, shiftTotals, stockValue, tieOut, totalOwed } from './lib/ops';
 import type { CashKind } from './lib/ops';
-import { balanceOf, customersLabel, dayKey, daysSince, formatDay, formatTime, lifetimeOf, summaryOf, todayKey, tierLabel, tierOf } from './lib/model';
+import { balanceOf, dayKey, daysSince, lifetimeOf, summaryOf, todayKey, tierOf } from './lib/model';
 import type { Store } from './store';
 
 type Tab = 'day' | 'month' | 'customers' | 'stock' | 'staff';
 
-const TABS: { id: Tab; label: string }[] = [
-    { id: 'day', label: 'اليوم' },
-    { id: 'month', label: 'الشهر' },
-    { id: 'customers', label: 'العملاء' },
-    { id: 'stock', label: 'المخزون' },
-    { id: 'staff', label: 'الموظفين' },
+const TABS: { id: Tab; key: string; arabic: string }[] = [
+    { id: 'day', key: 'reports.tab.day', arabic: 'اليوم' },
+    { id: 'month', key: 'reports.tab.month', arabic: 'الشهر' },
+    { id: 'customers', key: 'reports.tab.customers', arabic: 'العملاء' },
+    { id: 'stock', key: 'reports.tab.stock', arabic: 'المخزون' },
+    { id: 'staff', key: 'reports.tab.staff', arabic: 'الموظفين' },
 ];
 
+// The expense categories are written on the entry in Arabic, because that is
+// what the cashier picked at the counter. The dictionary names each one, so the
+// report reads in the shop's language; a category typed by hand is left alone.
+const EXPENSE_KEYS: Record<string, string> = {
+    'إيجار': 'labels.expense.rent',
+    'كهربا ومياه': 'labels.expense.utilities',
+    'مواصلات ومشاوير': 'labels.expense.transport',
+    'تغليف وأكياس': 'labels.expense.packaging',
+    'صيانة ونضافة': 'labels.expense.maintenance',
+    'إنترنت وتليفون': 'labels.expense.internet',
+    'بوفيه': 'labels.expense.buffet',
+    'تسويق وإعلان': 'labels.expense.marketing',
+    'أخرى': 'labels.expense.other',
+};
+
+// The matching checks come back from the book with their Arabic name, and each
+// one has a line in the dictionary. The name is the key here, so a check that
+// is renamed upstream falls back to its own Arabic instead of a wrong label.
+const CHECK_KEYS: Record<string, string> = {
+    'مبيعات الخزينة = مجموع الفواتير': 'checks.sales_vs_invoices',
+    'كل فاتورة ليها حركة خزينة بنفس المبلغ': 'checks.invoice_cash',
+    'فواتير العملاء داخل مبيعات الخزينة': 'checks.card_sales_inside',
+    'كل دفعة مورد ليها حركة في الخزينة': 'checks.supplier_cash',
+    'كل راتب أو سلفة ليها حركة في الخزينة': 'checks.payroll_cash',
+    'كل شراء مخزون مسجّل حركة مخزون': 'checks.purchase_stock',
+    'رصيد الخزينة = الافتتاحي + الداخل − الخارج': 'checks.balance_kinds',
+    'صافي النهاردة = الداخل − الخارج': 'checks.net_day',
+    'قيمة المخزون = الكمية × التكلفة': 'checks.stock_value',
+};
+
 export function Reports({ store }: { store: Store }) {
+    const { t, lang, num, money, day } = useLang();
     const today = todayKey();
     const yesterday = dayKey(Date.now() - 86400000);
     const month = monthKey(Date.now());
     const [tab, setTab] = useState<Tab>('day');
 
     const earn = useMemo(() => store.data.ledger.filter((entry) => entry.kind === 'earn'), [store.data.ledger]);
-    const day = useMemo(() => dayReport(store.ops, earn, today), [store.ops, earn, today]);
+    const dayReportToday = useMemo(() => dayReport(store.ops, earn, today), [store.ops, earn, today]);
     const prev = useMemo(() => dayReport(store.ops, earn, yesterday), [store.ops, earn, yesterday]);
     const loyaltyDay = useMemo(() => summaryOf(store.data, today), [store.data, today]);
     const monthTotals = useMemo(() => monthReport(store.ops, month), [store.ops, month]);
     const checks = useMemo(() => tieOut(store.ops, earn, today), [store.ops, earn, today]);
     const failing = checks.filter((check) => !check.ok);
-    const change = prev.sales > 0 ? Math.round(((day.sales - prev.sales) / prev.sales) * 100) : null;
+    const change = prev.sales > 0 ? Math.round(((dayReportToday.sales - prev.sales) / prev.sales) * 100) : null;
     const doc = useMemo(() => {
         if (tab === 'month') return monthDoc(store, month);
         if (tab === 'customers') return customersDoc(store);
@@ -74,91 +106,112 @@ export function Reports({ store }: { store: Store }) {
     const deductionMonth = monthDocs.filter((doc) => doc.kind === 'deduction').reduce((sum, doc) => sum + doc.amount, 0);
     const punchesMonth = store.ops.people.punches.filter((punch) => punch.d.startsWith(month)).length;
 
+    const expenseName = (label: string) => {
+        const key = EXPENSE_KEYS[label];
+        return key ? t(key, label) : label;
+    };
+    const percent = (value: number) => storeWord(lang, 'reports.percent', '{value}٪', { value: num(value) });
+    // A check's detail is a sentence the book writes in Arabic with the numbers
+    // already inside it, so only the digits change with the language here.
+    const localize = (text: string) => text.replace(/\d+(?:\.\d+)?/g, (match) => num(Number(match)));
+
     return (
         <>
             <div className="nq-kpis">
-                <Kpi value={egp(day.sales)} label="مبيعات النهاردة" />
-                <Kpi value={egp(day.cashOut)} label="خارج النهاردة" />
-                <Kpi value={egp(day.net)} label="صافي النهاردة" />
-                <Kpi value={egp(monthTotals.net)} label="صافي الشهر" />
+                <Kpi value={num(dayReportToday.sales)} label={t('reports.kpi.sales_today', 'مبيعات النهاردة')} />
+                <Kpi value={num(dayReportToday.cashOut)} label={t('reports.kpi.out_today', 'خارج النهاردة')} />
+                <Kpi value={num(dayReportToday.net)} label={t('reports.kpi.net_today', 'صافي النهاردة')} />
+                <Kpi value={num(monthTotals.net)} label={t('reports.kpi.net_month', 'صافي الشهر')} />
             </div>
 
-            <div className="nq-chips" role="tablist" aria-label="نوع التقرير">
+            <div className="nq-chips" role="tablist" aria-label={t('reports.tabs_label', 'نوع التقرير')}>
                 {TABS.map((item) => (
                     <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} className={tab === item.id ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setTab(item.id)}>
-                        {item.label}
+                        {t(item.key, item.arabic)}
                     </button>
                 ))}
             </div>
 
-            <ReportBar doc={doc} note="نفس أرقام الشاشة: ملف Excel بينفتح على الكمبيوتر، أو ورقة تتطبع على الطابعة." />
+            <ReportBar doc={doc} note={t('reports.reportbar', 'نفس أرقام الشاشة: ملف Excel بينفتح على الكمبيوتر، أو ورقة تتطبع على الطابعة.')} />
 
             {tab === 'day' ? (
                 <>
-                    <Panel title={`تقرير ${formatDay(Date.now())}`} sub="كل رقم هنا من حركات الخزينة والفواتير. مفيش رقم مكتوب بإيد.">
+                    <Panel title={t('reports.day.title', 'تقرير {date}', { date: day(Date.now()) })} sub={t('reports.day.sub', 'كل رقم هنا من حركات الخزينة والفواتير. مفيش رقم مكتوب بإيد.')}>
                         <ul className="nq-list">
-                            <li><span>مبيعات (فواتير)</span><b>{egp(day.sales)} ج.م</b></li>
-                            <li><span>عدد الفواتير</span><b>{num(day.salesCount)}</b></li>
-                            <li><span>إيراد تاني</span><b>{egp(day.otherIn)} ج.م</b></li>
-                            <li><span>مصروفات</span><b>{egp(day.expenses)} ج.م</b></li>
-                            <li><span>شراء مخزون</span><b>{egp(day.purchases)} ج.م</b></li>
-                            <li><span>دفعات موردين</span><b>{egp(day.supplierPayments)} ج.م</b></li>
-                            <li><span>رواتب</span><b>{egp(day.salaries)} ج.م</b></li>
-                            <li><span>سلف</span><b>{egp(day.advances)} ج.م</b></li>
-                            <li><span>سحب شخصي</span><b>{egp(day.draws)} ج.م</b></li>
+                            <li><span>{t('reports.day.sales', 'مبيعات (فواتير)')}</span><b>{money(dayReportToday.sales)}</b></li>
+                            <li><span>{t('reports.day.invoice_count', 'عدد الفواتير')}</span><b>{num(dayReportToday.salesCount)}</b></li>
+                            <li><span>{t('reports.day.other_in', 'إيراد تاني')}</span><b>{money(dayReportToday.otherIn)}</b></li>
+                            <li><span>{t('reports.day.expenses', 'مصروفات')}</span><b>{money(dayReportToday.expenses)}</b></li>
+                            <li><span>{t('reports.day.purchases', 'شراء مخزون')}</span><b>{money(dayReportToday.purchases)}</b></li>
+                            <li><span>{t('reports.day.supplier_payments', 'دفعات موردين')}</span><b>{money(dayReportToday.supplierPayments)}</b></li>
+                            <li><span>{t('reports.day.salaries', 'رواتب')}</span><b>{money(dayReportToday.salaries)}</b></li>
+                            <li><span>{t('reports.day.advances', 'سلف')}</span><b>{money(dayReportToday.advances)}</b></li>
+                            <li><span>{t('reports.day.draws', 'سحب شخصي')}</span><b>{money(dayReportToday.draws)}</b></li>
                         </ul>
                         <p className="nq-calc">
-                            داخل <b>{egp(day.cashIn)}</b> − خارج <b>{egp(day.cashOut)}</b> = صافي <b>{egp(day.net)}</b> ج.م.
+                            {t('reports.day.calc', 'داخل {in} − خارج {out} = صافي {net} ج.م.', { in: num(dayReportToday.cashIn), out: num(dayReportToday.cashOut), net: num(dayReportToday.net) })}
                         </p>
                         <p className="nq-fine">
-                            إمبارح: مبيعات {egp(prev.sales)} ج.م وصافي {egp(prev.net)} ج.م.{' '}
-                            {change === null ? 'مفيش مبيعات مسجلة إمبارح، فمفيش نسبة.' : change === 0 ? 'النهاردة زي إمبارح بالظبط.' : change > 0 ? `النهاردة أعلى من إمبارح بـ${change}٪.` : `النهاردة أقل من إمبارح بـ${Math.abs(change)}٪.`}
+                            {t('reports.day.yesterday_base', 'إمبارح: مبيعات {sales} ج.م وصافي {net} ج.م.', { sales: num(prev.sales), net: num(prev.net) })}{' '}
+                            {change === null
+                                ? t('reports.day.no_yesterday', 'مفيش مبيعات مسجلة إمبارح، فمفيش نسبة.')
+                                : change === 0
+                                  ? t('reports.day.same', 'النهاردة زي إمبارح بالظبط.')
+                                  : change > 0
+                                    ? t('reports.day.up', 'النهاردة أعلى من إمبارح بـ{change}٪.', { change: num(change) })
+                                    : t('reports.day.down', 'النهاردة أقل من إمبارح بـ{change}٪.', { change: num(Math.abs(change)) })}
                         </p>
                         <ul className="nq-list">
-                            <li><span>زيارات الولاء النهاردة</span><b>{num(loyaltyDay.visits)}</b></li>
-                            <li><span>عملاء جداد</span><b>{num(loyaltyDay.newCustomers)}</b></li>
-                            <li><span>مكافآت اتستبدلت</span><b>{num(loyaltyDay.rewards)}</b></li>
-                            <li><span>متوسط الفاتورة</span><b>{egp(loyaltyDay.average)} ج.م</b></li>
+                            <li><span>{t('reports.day.loyalty_visits', 'زيارات الولاء النهاردة')}</span><b>{num(loyaltyDay.visits)}</b></li>
+                            <li><span>{t('reports.day.new_customers', 'عملاء جداد')}</span><b>{num(loyaltyDay.newCustomers)}</b></li>
+                            <li><span>{t('reports.day.rewards', 'مكافآت اتستبدلت')}</span><b>{num(loyaltyDay.rewards)}</b></li>
+                            <li><span>{t('reports.day.average', 'متوسط الفاتورة')}</span><b>{money(loyaltyDay.average)}</b></li>
                         </ul>
                     </Panel>
 
-                    <Panel title="طريقة الدفع" sub="المحفظة والفيزا مش في الدرج، فبيتم مطابقتها من كشف المحفظة والبنك.">
+                    <Panel title={t('reports.pay.title', 'طريقة الدفع')} sub={t('reports.pay.sub', 'المحفظة والفيزا مش في الدرج، فبيتم مطابقتها من كشف المحفظة والبنك.')}>
                         <Table
-                            head={['طريقة الدفع', 'فواتير', 'المبلغ']}
-                            rows={day.methods.map((row) => [PAY_LABEL[row.method], String(row.count), `${egp(row.total)} ج.م`])}
+                            head={[t('reports.pay.head_method', 'طريقة الدفع'), t('reports.pay.head_invoices', 'فواتير'), t('reports.pay.head_amount', 'المبلغ')]}
+                            rows={dayReportToday.methods.map((row) => [t(`labels.pay.${row.method}`, PAY_LABEL[row.method]), num(row.count), money(row.total)])}
                         />
                         <ul className="nq-list">
-                            <li><span>مبيعات كارت العميل</span><b>{egp(day.loyaltySales)} ج.م</b></li>
-                            <li><span>مبيعات زوار</span><b>{egp(day.walkInSales)} ج.م</b></li>
-                            <li><span>وردية مفتوحة دلوقتي</span><b>{shiftRow ? `${egp(shiftRow.expected)} ج.م متوقع في الدرج` : 'مفيش'}</b></li>
+                            <li><span>{t('reports.pay.card_sales', 'مبيعات كارت العميل')}</span><b>{money(dayReportToday.loyaltySales)}</b></li>
+                            <li><span>{t('reports.pay.walkin_sales', 'مبيعات زوار')}</span><b>{money(dayReportToday.walkInSales)}</b></li>
+                            <li>
+                                <span>{t('reports.pay.open_shift', 'وردية مفتوحة دلوقتي')}</span>
+                                <b>{shiftRow ? t('reports.pay.shift_expected', '{amount} ج.م متوقع في الدرج', { amount: num(shiftRow.expected) }) : t('reports.pay.no_shift', 'مفيش')}</b>
+                            </li>
                         </ul>
                     </Panel>
 
-                    {day.categories.length > 0 ? (
-                        <Panel title="المصروفات النهاردة" sub="مصنفة، عشان تعرف الفلوس راحت فين.">
-                            <Table head={['البند', 'مرات', 'المبلغ']} rows={day.categories.map((row) => [row.category, String(row.count), `${egp(row.total)} ج.م`])} />
+                    {dayReportToday.categories.length > 0 ? (
+                        <Panel title={t('reports.cats.title', 'المصروفات النهاردة')} sub={t('reports.cats.sub', 'مصنفة، عشان تعرف الفلوس راحت فين.')}>
+                            <Table
+                                head={[t('reports.cats.head_line', 'البند'), t('reports.cats.head_times', 'مرات'), t('reports.cats.head_amount', 'المبلغ')]}
+                                rows={dayReportToday.categories.map((row) => [expenseName(row.category), num(row.count), money(row.total)])}
+                            />
                         </Panel>
                     ) : null}
 
-                    <Panel title="مطابقة الأرقام" sub="فحوصات بتتأكد إن كل وحدة بتكتب حركتها في نفس الدفتر. لو واحدة بقت حمرا، يبقى فيه حركة ناقصة.">
+                    <Panel title={t('reports.checks.title', 'مطابقة الأرقام')} sub={t('reports.checks.sub', 'فحوصات بتتأكد إن كل وحدة بتكتب حركتها في نفس الدفتر. لو واحدة بقت حمرا، يبقى فيه حركة ناقصة.')}>
                         {failing.length === 0 ? (
-                            <Callout title="كله متطابق" tone="note">
-                                كل الفحوصات عدّت النهاردة. الفواتير والخزينة والموردين والمرتبات بيقروا نفس الحركات.
+                            <Callout title={t('reports.checks.all_ok', 'كله متطابق')} tone="note">
+                                {t('reports.checks.all_ok_body', 'كل الفحوصات عدّت النهاردة. الفواتير والخزينة والموردين والمرتبات بيقروا نفس الحركات.')}
                             </Callout>
                         ) : (
-                            <Callout title={`${failing.length} فحص مش مطابق`} tone="danger">
-                                في حركة أو أكتر ناقصة من دفتر الخزينة. التقرير مش موثوق لحد ما تتظبط.
+                            <Callout title={t('reports.checks.failing', '{count} فحص مش مطابق', { count: num(failing.length) })} tone="danger">
+                                {t('reports.checks.failing_body', 'في حركة أو أكتر ناقصة من دفتر الخزينة. التقرير مش موثوق لحد ما تتظبط.')}
                             </Callout>
                         )}
                         <ul className="nq-list">
                             {checks.map((check) => (
                                 <li key={check.name}>
                                     <span>
-                                        {check.name}
+                                        {CHECK_KEYS[check.name] ? t(CHECK_KEYS[check.name], check.name) : check.name}
                                         <br />
-                                        <i>{num(check.detail)}</i>
+                                        <i>{localize(check.detail)}</i>
                                     </span>
-                                    <b className={check.ok ? '' : 'is-out'}>{check.ok ? 'مطابق' : 'مش مطابق'}</b>
+                                    <b className={check.ok ? '' : 'is-out'}>{check.ok ? t('reports.checks.ok', 'مطابق') : t('reports.checks.not_ok', 'مش مطابق')}</b>
                                 </li>
                             ))}
                         </ul>
@@ -169,28 +222,36 @@ export function Reports({ store }: { store: Store }) {
 
             {tab === 'month' ? (
                 <>
-                    <Panel title={`تقرير ${monthLabel(month)}`} sub="مجموع كل نوع حركة في الشهر، من نفس سجل الخزينة.">
+                    <Panel title={t('reports.month.title', 'تقرير {month}', { month: monthLabel(month, lang) })} sub={t('reports.month.sub', 'مجموع كل نوع حركة في الشهر، من نفس سجل الخزينة.')}>
                         <ul className="nq-list">
                             {(['sale', 'income', 'expense', 'purchase', 'supplier', 'salary', 'advance', 'draw', 'adjust'] as CashKind[])
                                 .filter((kind) => monthTotals.totals[kind] !== 0)
                                 .map((kind) => (
                                     <li key={kind}>
-                                        <span>{CASH_LABEL[kind]}</span>
-                                        <b>{egp(monthTotals.totals[kind])} ج.م</b>
+                                        <span>{t(`labels.cash.${kind}`, CASH_LABEL[kind])}</span>
+                                        <b>{money(monthTotals.totals[kind])}</b>
                                     </li>
                                 ))}
                         </ul>
-                        <p className="nq-calc">صافي الشهر <b>{egp(monthTotals.net)}</b> ج.م على {monthTotals.days.length} يوم فيه حركة.</p>
+                        <p className="nq-calc">
+                            {t('reports.month.net', 'صافي الشهر {net} ج.م على {days} يوم فيه حركة.', { net: num(monthTotals.net), days: num(monthTotals.days.length) })}
+                        </p>
                     </Panel>
 
                     {monthCategories.length > 0 ? (
-                        <Panel title="المصروفات في الشهر" sub="مصنفة، من نفس حركات الخزينة.">
-                            <Table head={['البند', 'مرات', 'المبلغ']} rows={monthCategories.map((row) => [row.category, String(row.count), `${egp(row.total)} ج.م`])} />
+                        <Panel title={t('reports.month.cats_title', 'المصروفات في الشهر')} sub={t('reports.month.cats_sub', 'مصنفة، من نفس حركات الخزينة.')}>
+                            <Table
+                                head={[t('reports.cats.head_line', 'البند'), t('reports.cats.head_times', 'مرات'), t('reports.cats.head_amount', 'المبلغ')]}
+                                rows={monthCategories.map((row) => [expenseName(row.category), num(row.count), money(row.total)])}
+                            />
                         </Panel>
                     ) : null}
 
-                    <Panel title="يوم بيوم" sub="أيام الشهر اللي فيها حركة، من الأحدث.">
-                        <Table head={['اليوم', 'مبيعات', 'صافي']} rows={monthTotals.days.map((row) => [dayLabel(row.day), `${egp(row.sales)} ج.م`, `${egp(row.net)} ج.م`])} />
+                    <Panel title={t('reports.month.daily_title', 'يوم بيوم')} sub={t('reports.month.daily_sub', 'أيام الشهر اللي فيها حركة، من الأحدث.')}>
+                        <Table
+                            head={[t('reports.month.head_day', 'اليوم'), t('reports.month.head_sales', 'مبيعات'), t('reports.month.head_net', 'صافي')]}
+                            rows={monthTotals.days.map((row) => [dayLabel(row.day, lang), money(row.sales), money(row.net)])}
+                        />
                     </Panel>
 
                 </>
@@ -198,118 +259,175 @@ export function Reports({ store }: { store: Store }) {
 
             {tab === 'customers' ? (
                 <>
-                    <Panel title="قيمة الولاء" sub="الالتزام اللي على المحل ناحية العملاء، محسوب من الأرصدة المفتوحة.">
+                    <Panel title={t('reports.loyalty.title', 'قيمة الولاء')} sub={t('reports.loyalty.sub', 'الالتزام اللي على المحل ناحية العملاء، محسوب من الأرصدة المفتوحة.')}>
                         <ul className="nq-list">
-                            <li><span>عملاء مسجلين</span><b>{customersLabel(customers.length)}</b></li>
-                            <li><span>نقاط مفتوحة</span><b>{num(openPoints)}</b></li>
-                            <li><span>قيمتها بالجنيه</span><b>{egp(pointsLiability)} ج.م</b></li>
-                            <li><span>أختام مفتوحة</span><b>{num(openStamps)}</b></li>
-                            <li><span>مكافآت استلموها</span><b>{num(rewardsTaken)}</b></li>
-                            <li><span>غايبين 30 يوم</span><b>{customers.filter((row) => row.lastDays !== null && row.lastDays >= 30).length}</b></li>
+                            <li><span>{t('reports.loyalty.customers', 'عملاء مسجلين')}</span><b>{num(customers.length)}</b></li>
+                            <li><span>{t('reports.loyalty.open_points', 'نقاط مفتوحة')}</span><b>{num(openPoints)}</b></li>
+                            <li><span>{t('reports.loyalty.points_value', 'قيمتها بالجنيه')}</span><b>{money(pointsLiability)}</b></li>
+                            <li><span>{t('reports.loyalty.open_stamps', 'أختام مفتوحة')}</span><b>{num(openStamps)}</b></li>
+                            <li><span>{t('reports.loyalty.rewards_taken', 'مكافآت استلموها')}</span><b>{num(rewardsTaken)}</b></li>
+                            <li><span>{t('reports.loyalty.lapsed', 'غايبين {days} يوم', { days: num(30) })}</span><b>{num(customers.filter((row) => row.lastDays !== null && row.lastDays >= 30).length)}</b></li>
                         </ul>
-                        <p className="nq-fine">قيمة النقاط = النقاط المفتوحة × {store.data.shop.pointValueEgp} ج.م. الرقم ده التزام، مش ربح: العميل يقدر يستخدمه في أي وقت.</p>
+                        <p className="nq-fine">
+                            {t('reports.loyalty.note', 'قيمة النقاط = النقاط المفتوحة × {value} ج.م. الرقم ده التزام، مش ربح: العميل يقدر يستخدمه في أي وقت.', {
+                                value: num(store.data.shop.pointValueEgp),
+                            })}
+                        </p>
                     </Panel>
 
-                    <Panel title="أعلى 8 عملاء" sub="بقيمة الشراء المسجلة على الجهاز.">
+                    <Panel title={t('reports.top8.title', 'أعلى {count} عملاء', { count: num(8) })} sub={t('reports.top8.sub', 'بقيمة الشراء المسجلة على الجهاز.')}>
                         <Table
-                            head={['العميل', 'الفئة', 'زيارات', 'قيمة الشراء', 'آخر زيارة']}
+                            head={[
+                                t('reports.top8.head_customer', 'العميل'),
+                                t('reports.top8.head_tier', 'الفئة'),
+                                t('reports.top8.head_visits', 'زيارات'),
+                                t('reports.top8.head_spend', 'قيمة الشراء'),
+                                t('reports.top8.head_last', 'آخر زيارة'),
+                            ]}
                             rows={customers
                                 .slice()
                                 .sort((a, b) => b.life.spend - a.life.spend)
                                 .slice(0, 8)
                                 .map((row) => [
                                     row.customer.name,
-                                    tierLabel(row.tier),
-                                    String(row.life.visits),
-                                    `${egp(row.life.spend)} ج.م`,
-                                    row.lastDays === null ? '—' : row.lastDays === 0 ? 'النهاردة' : `${row.lastDays} يوم`,
+                                    t(`labels.tier.${row.tier}`, row.tier === 'gold' ? 'ذهبي' : row.tier === 'silver' ? 'فضي' : 'عادي'),
+                                    num(row.life.visits),
+                                    money(row.life.spend),
+                                    row.lastDays === null ? '—' : row.lastDays === 0 ? t('reports.top8.today', 'النهاردة') : t('reports.top8.days', '{days} يوم', { days: num(row.lastDays) }),
                                 ])}
                         />
                     </Panel>
 
-                    <Panel title="غايبين محتاجين متابعة" sub="آخر زيارة من 30 يوم أو أكتر، مرتبين بالأقدم.">
+                    <Panel title={t('reports.lapsed.title', 'غايبين محتاجين متابعة')} sub={t('reports.lapsed.sub', 'آخر زيارة من {days} يوم أو أكتر، مرتبين بالأقدم.', { days: num(30) })}>
                         <Table
-                            head={['العميل', 'آخر زيارة', 'قيمة شرائه', 'رصيده']}
+                            head={[
+                                t('reports.lapsed.head_customer', 'العميل'),
+                                t('reports.lapsed.head_last', 'آخر زيارة'),
+                                t('reports.lapsed.head_spend', 'قيمة شرائه'),
+                                t('reports.lapsed.head_balance', 'رصيده'),
+                            ]}
                             rows={customers
                                 .filter((row) => row.lastDays !== null && row.lastDays >= 30)
                                 .sort((a, b) => (b.lastDays || 0) - (a.lastDays || 0))
                                 .slice(0, 10)
-                                .map((row) => [row.customer.name, `${row.lastDays} يوم`, `${egp(row.life.spend)} ج.م`, `${row.balance.points} نقطة`])}
+                                .map((row) => [
+                                    row.customer.name,
+                                    t('reports.top8.days', '{days} يوم', { days: num(row.lastDays) }),
+                                    money(row.life.spend),
+                                    t('reports.lapsed.points', '{points} نقطة', { points: num(row.balance.points) }),
+                                ])}
                         />
-                        {customers.filter((row) => row.lastDays !== null && row.lastDays >= 30).length === 0 ? <p className="nq-sub">مفيش عميل غايب 30 يوم.</p> : null}
+                        {customers.filter((row) => row.lastDays !== null && row.lastDays >= 30).length === 0 ? (
+                            <p className="nq-sub">{t('reports.lapsed.empty', 'مفيش عميل غايب 30 يوم.')}</p>
+                        ) : null}
                     </Panel>
                 </>
             ) : null}
 
             {tab === 'stock' ? (
                 <>
-                    <Panel title="المخزون" sub="القيمة بتكلفة الشراء، والقيمة بسعر البيع، والفرق بينهم.">
+                    <Panel title={t('reports.stock.title', 'المخزون')} sub={t('reports.stock.sub', 'القيمة بتكلفة الشراء، والقيمة بسعر البيع، والفرق بينهم.')}>
                         <ul className="nq-list">
-                            <li><span>عدد الأصناف</span><b>{num(store.ops.stock.items.length)}</b></li>
-                            <li><span>قيمة المخزون بتكلفة</span><b>{egp(stockValue(store.ops.stock))} ج.م</b></li>
-                            <li><span>قيمته بسعر البيع</span><b>{egp(retailValue(store.ops.stock))} ج.م</b></li>
-                            <li><span>الربح المتوقع لو اتباع كله</span><b>{egp(retailValue(store.ops.stock) - stockValue(store.ops.stock))} ج.م</b></li>
-                            <li><span>أصناف تحت الحد</span><b>{lowStock(store.ops.stock).length}</b></li>
-                            <li><span>أصناف من غير أي بيع</span><b>{num(dead.length)}</b></li>
-                            <li><span>قيمة اللي اتباع</span><b>{egp(soldValue)} ج.م</b></li>
+                            <li><span>{t('reports.stock.count', 'عدد الأصناف')}</span><b>{num(store.ops.stock.items.length)}</b></li>
+                            <li><span>{t('reports.stock.value_cost', 'قيمة المخزون بتكلفة')}</span><b>{money(stockValue(store.ops.stock))}</b></li>
+                            <li><span>{t('reports.stock.value_retail', 'قيمته بسعر البيع')}</span><b>{money(retailValue(store.ops.stock))}</b></li>
+                            <li><span>{t('reports.stock.expected_profit', 'الربح المتوقع لو اتباع كله')}</span><b>{money(retailValue(store.ops.stock) - stockValue(store.ops.stock))}</b></li>
+                            <li><span>{t('reports.stock.low', 'أصناف تحت الحد')}</span><b>{num(lowStock(store.ops.stock).length)}</b></li>
+                            <li><span>{t('reports.stock.dead_count', 'أصناف من غير أي بيع')}</span><b>{num(dead.length)}</b></li>
+                            <li><span>{t('reports.stock.sold_value', 'قيمة اللي اتباع')}</span><b>{money(soldValue)}</b></li>
                         </ul>
                     </Panel>
 
-                    <Panel title="الأصناف الأكثر بيعًا" sub="بالكمية اللي خرجت من المخزون كبيع.">
+                    <Panel title={t('reports.best.title', 'الأصناف الأكثر بيعًا')} sub={t('reports.best.sub', 'بالكمية اللي خرجت من المخزون كبيع.')}>
                         <Table
-                            head={['الصنف', 'اتباع', 'قيمة البيع', 'المتاح', 'الهامش']}
+                            head={[
+                                t('reports.best.head_item', 'الصنف'),
+                                t('reports.best.head_sold', 'اتباع'),
+                                t('reports.best.head_value', 'قيمة البيع'),
+                                t('reports.best.head_available', 'المتاح'),
+                                t('reports.best.head_margin', 'الهامش'),
+                            ]}
                             rows={items
                                 .slice(0, 8)
-                                .map((row) => [row.item.name, String(row.stats.soldQty), `${egp(row.stats.soldValue)} ج.م`, String(row.item.qty), `${row.stats.marginPct}%`])}
+                                .map((row) => [row.item.name, num(row.stats.soldQty), money(row.stats.soldValue), num(row.item.qty), percent(row.stats.marginPct)])}
                         />
-                        {items.length === 0 ? <p className="nq-sub">مفيش أصناف لسه.</p> : null}
+                        {items.length === 0 ? <p className="nq-sub">{t('reports.best.empty', 'مفيش أصناف لسه.')}</p> : null}
                     </Panel>
 
-                    <Panel title="أصناف واقفة" sub="موجودة في المخزون ومن غير أي حركة بيع. دي فلوس نايمة على الرف.">
+                    <Panel title={t('reports.dead.title', 'أصناف واقفة')} sub={t('reports.dead.sub', 'موجودة في المخزون ومن غير أي حركة بيع. دي فلوس نايمة على الرف.')}>
                         <Table
-                            head={['الصنف', 'المتاح', 'قيمة بتكلفة', 'من إمتى']}
-                            rows={dead.slice(0, 10).map((row) => [row.item.name, String(row.item.qty), `${egp(row.item.qty * row.item.cost)} ج.م`, formatDay(row.item.createdAt)])}
+                            head={[
+                                t('reports.dead.head_item', 'الصنف'),
+                                t('reports.dead.head_available', 'المتاح'),
+                                t('reports.dead.head_value', 'قيمة بتكلفة'),
+                                t('reports.dead.head_since', 'من إمتى'),
+                            ]}
+                            rows={dead.slice(0, 10).map((row) => [row.item.name, num(row.item.qty), money(row.item.qty * row.item.cost), day(row.item.createdAt)])}
                         />
-                        {dead.length === 0 ? <p className="nq-sub">كل صنف في المخزون اتباع مرة على الأقل.</p> : null}
+                        {dead.length === 0 ? <p className="nq-sub">{t('reports.dead.empty', 'كل صنف في المخزون اتباع مرة على الأقل.')}</p> : null}
                     </Panel>
 
-                    <Panel title="أعمار ديون الموردين" sub="المستحق مقسوم على حسب الاستحقاق: متأخر، خلال 30 يوم، خلال 7 أيام، ولسه.">
+                    <Panel title={t('reports.aging.title', 'أعمار ديون الموردين')} sub={t('reports.aging.sub', 'المستحق مقسوم على حسب الاستحقاق: متأخر، خلال {d30} يوم، خلال {d7} أيام، ولسه.', { d30: num(30), d7: num(7) })}>
                         <Table
-                            head={['المورد', 'متأخر', 'خلال 30', 'خلال 7', 'لسه', 'الإجمالي']}
-                            rows={aging.map((row) => [row.name, egp(row.late), egp(row.late30), egp(row.due7), egp(row.current), `${egp(row.total)} ج.م`])}
+                            head={[
+                                t('reports.aging.head_supplier', 'المورد'),
+                                t('reports.aging.head_late', 'متأخر'),
+                                t('reports.aging.head_30', 'خلال {days}', { days: num(30) }),
+                                t('reports.aging.head_7', 'خلال {days}', { days: num(7) }),
+                                t('reports.aging.head_current', 'لسه'),
+                                t('reports.aging.head_total', 'الإجمالي'),
+                            ]}
+                            rows={aging.map((row) => [row.name, money(row.late), money(row.late30), money(row.due7), money(row.current), money(row.total)])}
                         />
-                        <p className="nq-fine">المستحق الكلي للموردين: {egp(totalOwed(store.ops.partners))} ج.م · رصيد الخزينة: {egp(cashBalance(store.ops.cash))} ج.م.</p>
+                        <p className="nq-fine">
+                            {t('reports.aging.note', 'المستحق الكلي للموردين: {owed} ج.م · رصيد الخزينة: {cash} ج.م.', {
+                                owed: num(totalOwed(store.ops.partners)),
+                                cash: num(cashBalance(store.ops.cash)),
+                            })}
+                        </p>
                     </Panel>
                 </>
             ) : null}
 
             {tab === 'staff' ? (
                 <>
-                    <Panel title={`رواتب ${monthLabel(month)}`} sub="الأساس والسلف والخصومات والمدفوع، من حركات المرتبات.">
+                    <Panel title={t('reports.payroll.title', 'رواتب {month}', { month: monthLabel(month, lang) })} sub={t('reports.payroll.sub', 'الأساس والسلف والخصومات والمدفوع، من حركات المرتبات.')}>
                         <ul className="nq-list">
-                            <li><span>إجمالي المرتبات</span><b>{egp(payroll)} ج.م</b></li>
-                            <li><span>اتقبض في الشهر</span><b>{egp(paidMonth)} ج.م</b></li>
-                            <li><span>سلف الشهر</span><b>{egp(advanceMonth)} ج.م</b></li>
-                            <li><span>خصومات الشهر</span><b>{egp(deductionMonth)} ج.م</b></li>
-                            <li><span>تسجيلات حضور</span><b>{num(punchesMonth)}</b></li>
+                            <li><span>{t('reports.payroll.total', 'إجمالي المرتبات')}</span><b>{money(payroll)}</b></li>
+                            <li><span>{t('reports.payroll.paid', 'اتقبض في الشهر')}</span><b>{money(paidMonth)}</b></li>
+                            <li><span>{t('reports.payroll.advances', 'سلف الشهر')}</span><b>{money(advanceMonth)}</b></li>
+                            <li><span>{t('reports.payroll.deductions', 'خصومات الشهر')}</span><b>{money(deductionMonth)}</b></li>
+                            <li><span>{t('reports.payroll.punches', 'تسجيلات حضور')}</span><b>{num(punchesMonth)}</b></li>
                         </ul>
                         <Table
-                            head={['الموظف', 'الوظيفة', 'المرتب', 'سلف', 'خصم', 'اتقبض']}
+                            head={[
+                                t('reports.payroll.head_name', 'الموظف'),
+                                t('reports.payroll.head_job', 'الوظيفة'),
+                                t('reports.payroll.head_salary', 'المرتب'),
+                                t('reports.payroll.head_advance', 'سلف'),
+                                t('reports.payroll.head_deduction', 'خصم'),
+                                t('reports.payroll.head_paid', 'اتقبض'),
+                            ]}
                             rows={store.ops.people.staff.map((member) => [
                                 member.name,
                                 member.job,
-                                egp(member.salary),
-                                egp(monthDocs.filter((doc) => doc.staffId === member.id && doc.kind === 'advance').reduce((sum, doc) => sum + doc.amount, 0)),
-                                egp(monthDocs.filter((doc) => doc.staffId === member.id && doc.kind === 'deduction').reduce((sum, doc) => sum + doc.amount, 0)),
-                                egp(monthDocs.filter((doc) => doc.staffId === member.id && doc.kind === 'salary').reduce((sum, doc) => sum + doc.amount, 0)),
+                                money(member.salary),
+                                money(monthDocs.filter((doc) => doc.staffId === member.id && doc.kind === 'advance').reduce((sum, doc) => sum + doc.amount, 0)),
+                                money(monthDocs.filter((doc) => doc.staffId === member.id && doc.kind === 'deduction').reduce((sum, doc) => sum + doc.amount, 0)),
+                                money(monthDocs.filter((doc) => doc.staffId === member.id && doc.kind === 'salary').reduce((sum, doc) => sum + doc.amount, 0)),
                             ])}
                         />
-                        <p className="nq-fine">الكشف التفصيلي لكل موظف في تبويب «الناس ← الموظفين»، وفيه قسيمة راتب للطبع.</p>
+                        <p className="nq-fine">{t('reports.payroll.note', 'الكشف التفصيلي لكل موظف في تبويب «الناس ← الموظفين»، وفيه قسيمة راتب للطبع.')}</p>
                     </Panel>
 
-                    <Panel title="حضور الشهر" sub="مجموع الأيام والتأخير والإضافي لكل موظف.">
+                    <Panel title={t('reports.attendance.title', 'حضور الشهر')} sub={t('reports.attendance.sub', 'مجموع الأيام والتأخير والإضافي لكل موظف.')}>
                         <Table
-                            head={['الموظف', 'أيام', 'تأخير (دقيقة)', 'إضافي (دقيقة)']}
+                            head={[
+                                t('reports.attendance.head_name', 'الموظف'),
+                                t('reports.attendance.head_days', 'أيام'),
+                                t('reports.attendance.head_late', 'تأخير (دقيقة)'),
+                                t('reports.attendance.head_overtime', 'إضافي (دقيقة)'),
+                            ]}
                             rows={store.ops.people.staff.map((member) => {
                                 const mine = store.ops.people.punches.filter((punch) => punch.s === member.id && punch.d.startsWith(month));
                                 const late = mine.reduce((sum, punch) => {
@@ -320,22 +438,22 @@ export function Reports({ store }: { store: Store }) {
                                     const end = Number(member.shiftEnd.split(':')[0]) * 60 + Number(member.shiftEnd.split(':')[1]);
                                     return sum + (punch.o === null ? 0 : Math.max(0, punch.o - end));
                                 }, 0);
-                                return [member.name, String(mine.length), String(late), String(extra)];
+                                return [member.name, num(mine.length), num(late), num(extra)];
                             })}
                         />
-                        <p className="nq-fine">الأرقام من تسجيلات الحضور. اليوم اللي ملهاش تسجيل مش محسوب غياب، ومش محسوب حضور.</p>
+                        <p className="nq-fine">{t('reports.attendance.note', 'الأرقام من تسجيلات الحضور. اليوم اللي ملهاش تسجيل مش محسوب غياب، ومش محسوب حضور.')}</p>
                     </Panel>
                 </>
             ) : null}
 
-            <Panel title="اللي التقرير ده مش بيقوله" sub="عشان محدش ياخد رقم ويبني عليه قرار أكبر منه.">
+            <Panel title={t('reports.limits.title', 'اللي التقرير ده مش بيقوله')} sub={t('reports.limits.sub', 'عشان محدش ياخد رقم ويبني عليه قرار أكبر منه.')}>
                 <ul className="nq-list">
-                    <li><span>ضريبة أو تأمينات</span><b>مش محسوبة</b></li>
-                    <li><span>بضاعة اتاخدت من غير تسجيل</span><b>مش داخلة</b></li>
-                    <li><span>فواتير آجلة للعملاء</span><b>مش موجودة</b></li>
-                    <li><span>مرتجعات بعد 15 دقيقة</span><b>مسجلة كإلغاء، مش كمرتجع</b></li>
+                    <li><span>{t('reports.limits.tax', 'ضريبة أو تأمينات')}</span><b>{t('reports.limits.not_counted', 'مش محسوبة')}</b></li>
+                    <li><span>{t('reports.limits.unrecorded', 'بضاعة اتاخدت من غير تسجيل')}</span><b>{t('reports.limits.not_included', 'مش داخلة')}</b></li>
+                    <li><span>{t('reports.limits.credit', 'فواتير آجلة للعملاء')}</span><b>{t('reports.limits.not_there', 'مش موجودة')}</b></li>
+                    <li><span>{t('reports.limits.returns', 'مرتجعات بعد {minutes} دقيقة', { minutes: num(15) })}</span><b>{t('reports.limits.returns_value', 'مسجلة كإلغاء، مش كمرتجع')}</b></li>
                 </ul>
-                <p className="nq-fine">البيع بالآجل والمرتجعات والضرايب متأجلة بقرار من الاجتماع، ومكتوبة في صفحة الحماية.</p>
+                <p className="nq-fine">{t('reports.limits.note', 'البيع بالآجل والمرتجعات والضرايب متأجلة بقرار من الاجتماع، ومكتوبة في صفحة الحماية.')}</p>
             </Panel>
         </>
     );

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { num } from './lib/i18n';
+import { activeLang, num, translate } from './lib/i18n';
 import { Callout } from './kit';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
@@ -202,7 +202,7 @@ export function Inventory({ store }: { store: Store }) {
 
     return (
         <>
-            <ReportBar doc={stockDoc(store)} note="المخزون وقيمته واللي اتباع، ملف أو ورقة." />
+            <ReportBar doc={stockDoc(store)} note={translate(activeLang(), 'stock.reportbar', 'المخزون وقيمته واللي اتباع، ملف أو ورقة.')} />
             <div className="nq-kpis">
                 <Kpi value={num(stock.items.length)} label="صنف" />
                 {canCost ? <Kpi value={egp(stockValue(stock))} label="قيمة المخزون بتكلفة" /> : null}

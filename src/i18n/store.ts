@@ -112,6 +112,9 @@ export const STORE_EN: Record<string, string> = {
     'res.noArchived': 'Nothing archived. Archiving is not deletion: it is where finished reservations go.',
     'res.hiddenOlder': '{count} finished or cancelled reservations are not hidden and not deleted — tap All to see them.',
     'res.noLive': 'Nothing live right now. Finished ones are under All.',
+
+    // The reports screen: one cell the dictionary has no word for.
+    'reports.percent': '{value}%',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -214,6 +217,8 @@ export const STORE_IT: Record<string, string> = {
     'res.noArchived': 'Nessuna archiviata. Archiviare non è cancellare: è dove vanno le prenotazioni chiuse.',
     'res.hiddenOlder': '{count} prenotazioni chiuse o annullate non sono nascoste né cancellate — tocca Tutte per vederle.',
     'res.noLive': 'Nessuna prenotazione in corso. Quelle chiuse sono sotto Tutte.',
+
+    'reports.percent': '{value}%',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows
