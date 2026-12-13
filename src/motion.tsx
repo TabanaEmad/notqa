@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLang } from './lib/lang';
 import { Logo } from './Logo';
 
 // The small moving parts: the splash, a number that counts up, a saved value
@@ -35,6 +36,7 @@ const SPLASH_MS = 2600;
 // over the page, so the shop behind it is already built and the counter never
 // waits for it.
 export function Splash() {
+    const { t } = useLang();
     const reduced = useReducedMotion();
     const [phase, setPhase] = useState<'idle' | 'on' | 'leaving'>(() => {
         try {
@@ -88,7 +90,7 @@ export function Splash() {
         <div className={phase === 'leaving' ? 'nq-splash is-leaving' : 'nq-splash'} role="presentation" aria-hidden="true">
             <div className="nq-splash-inner">
                 <Logo size={196} stagger className="nq-splash-logo" />
-                <p className="nq-splash-tag">سيستم المحل</p>
+                <p className="nq-splash-tag">{t('app.splash_tag', 'سيستم المحل')}</p>
             </div>
         </div>
     );
