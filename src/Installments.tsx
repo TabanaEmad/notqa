@@ -11,7 +11,7 @@ import type { PayMethod } from './lib/ops';
 import { addMonths, daysBetween, installmentLink, partStatus, planStatusOf, scheduleOf, standingOf } from './lib/installments';
 import { todayKey } from './lib/model';
 import { storedSession } from './lib/supabase';
-import { customerMap, linkedShop } from './lib/sync';
+import { linkedShop } from './lib/sync';
 import { cancelInstallment, createInstallment, deferPart, listInstallments, payInstallment } from './lib/installmentsApi';
 import type { PlansRead } from './lib/installmentsApi';
 import { arabicError } from './instErrors';
@@ -103,9 +103,6 @@ function useInstallmentsLive() {
     const [read, setRead] = useState<PlansRead | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
-    // The device→server customer map changes when a plan makes a new server
-    // customer, so it is re-read with every reload, not frozen at mount.
-    const [pairs, setPairs] = useState<Record<string, string>>(() => customerMap());
     const reload = React.useCallback(async () => {
         if (!session || !shopId) return;
         setLoading(true);
@@ -117,12 +114,11 @@ function useInstallmentsLive() {
         }
         setProblem(null);
         setRead(out);
-        setPairs(customerMap());
     }, [session, shopId]);
     React.useEffect(() => {
         void reload();
     }, [reload]);
-    return { session, shopId, read, problem, loading, reload, pairs, refreshPairs: () => setPairs(customerMap()) };
+    return { session, shopId, read, problem, loading, reload };
 }
 
 const partsWord = (count: number) => (count === 1 ? sw('inst.parts.one', 'قسط واحد') : count === 2 ? sw('inst.parts.two', 'قسطين') : sw('inst.parts.many', `${num(count)} أقساط`, { count: num(count) }));
@@ -212,10 +208,7 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
         (source.session && source.shopId
             ? async (plan) => {
                   const out = await createPlanOnServer(source.session as NonNullable<typeof source.session>, source.shopId as string, store, plan);
-                  if (out.ok) {
-                      source.refreshPairs();
-                      await source.reload();
-                  }
+                  if (out.ok) await source.reload();
                   return out;
               }
             : undefined);
@@ -233,24 +226,17 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
     const [cardNote, setCardNote] = useState<string | null>(null);
     const [newOpen, setNewOpen] = useState(false);
 
-    const pairs = source.pairs;
     const rows = useMemo<Row[]>(
         () =>
             plans.map((plan) => {
                 const mine = parts.filter((part) => part.planId === plan.id).sort((a, b) => a.seq - b.seq);
                 const standing = standingOf(plan, mine, payments, today);
-                // A plan made on this device carries the device's customer id; a
-                // plan read back from the server carries the server's uuid. The
-                // customer counts as deleted only when neither id finds anybody,
-                // so a customer who is right there in the list is never marked.
-                // Nothing is called deleted until the customer list is actually
-                // here: a list that has not loaded yet, or that is a moment behind
-                // a plan just opened, must not put a mark on a live customer.
-                const orphan =
-                    store.data.customers.length > 0 && !store.data.customers.some((item) => item.id === plan.customerId || pairs[item.id] === plan.customerId);
+                // The server decides: a plan whose customer was archived there
+                // carries the flag, and nothing on this device is compared to it.
+                const orphan = Boolean(plan.customerArchived);
                 return { plan, parts: mine, standing, done: planStatusOf(plan, payments) === 'done', orphan };
             }),
-        [plans, parts, payments, today, store.data.customers, pairs],
+        [plans, parts, payments, today],
     );
 
     const live = rows.filter((row) => planStatusOf(row.plan, payments) !== 'cancelled');
