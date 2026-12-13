@@ -598,7 +598,9 @@ export function invoiceText(invoice: Invoice, shopName: string, footer: string, 
     const lines = [
         shopName,
         `فاتورة ${invoiceLabel(invoice)}${invoice.voidedAt ? ' — ملغية' : ''}`,
-        `${formatDay(invoice.at)} · ${formatTime(invoice.at)}`,
+        // The date on the customer's receipt is written in Arabic, like the rest
+        // of it: the app's language does not travel to the customer.
+        `${new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', timeZone: CAIRO }).format(new Date(invoice.at))} · ${new Intl.DateTimeFormat('ar-EG', { hour: 'numeric', minute: '2-digit', timeZone: CAIRO }).format(new Date(invoice.at))}`,
         invoice.customerName ? `العميل: ${invoice.customerName}${code ? ` (كود ${code})` : ''}` : 'العميل: زائر من غير كارت',
         '———————————',
         ...invoice.lines.map((line, index) => `${n(index + 1)}. ${line.name} × ${n(line.qty)} = ${n(line.qty * line.price)}`),

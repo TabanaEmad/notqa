@@ -87,7 +87,7 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                             <span>
                                 <b>{num(row.item.name)}</b>
                                 <i>
-                                    {row.item.qty} قطعة · {row.lastSale ? `آخر بيع من ${daysSince(row.lastSale)} يوم` : 'مبيعش خالص'}
+                                    {num(row.item.qty)} قطعة · {row.lastSale ? `آخر بيع من ${num(daysSince(row.lastSale))} يوم` : 'مبيعش خالص'}
                                 </i>
                             </span>
                             <span className="nq-learn-num">{egp(row.tied)} ج.م</span>
@@ -125,7 +125,7 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                 <div>
                     <span>الأكثر ربحًا فعلًا</span>
                     <b>{topProfit ? topProfit.item.name : '—'}</b>
-                    <i>{topProfit ? `${topProfit.sold30} قطعة · ربح ${egp(topProfit.profit30)} ج.م` : 'مفيش حركة بيع'}</i>
+                    <i>{topProfit ? `${num(topProfit.sold30)} قطعة · ربح ${egp(topProfit.profit30)} ج.م` : 'مفيش حركة بيع'}</i>
                 </div>
             </div>
             {topSales && topProfit && topSales.item.id !== topProfit.item.id ? (
@@ -159,15 +159,15 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                 </label>
                 <div className={extra === null ? 'nq-lab-out is-bad' : 'nq-lab-out'}>
                     <span>عشان تكسب نفس الربح</span>
-                    <b>{extra === null ? 'الخصم ده بيوكل الربح كله' : `لازم تبيع ${extra}% أكتر`}</b>
+                    <b>{extra === null ? 'الخصم ده بيوكل الربح كله' : `لازم تبيع ${num(extra)}% أكتر`}</b>
                 </div>
                 <p className="nq-learn-p">
-                    متوسط هامشك {margin}%. خصم {value}% بينزّله لـ{Math.max(0, keep)}%،{' '}
-                    {extra === null ? 'وده شغل ببلاش.' : `فمحتاج تبيع ${extra}% قطع أكتر في نفس المدة عشان توصل لنفس الجنيه.`}
+                    متوسط هامشك {num(margin)}%. خصم {num(value)}% بينزّله لـ{num(Math.max(0, keep))}%،{' '}
+                    {extra === null ? 'وده شغل ببلاش.' : `فمحتاج تبيع ${num(extra)}% قطع أكتر في نفس المدة عشان توصل لنفس الجنيه.`}
                 </p>
                 {sample ? (
                     <p className="nq-learn-p">
-                        على <b>{num(sample.item.name)}</b>: سعره {egp(sample.item.price)} ج.م وتكلفته {egp(sample.item.cost)} ج.م. خصم {value}% بينزّل{' '}
+                        على <b>{num(sample.item.name)}</b>: سعره {egp(sample.item.price)} ج.م وتكلفته {egp(sample.item.cost)} ج.م. خصم {num(value)}% بينزّل{' '}
                         {egp(Math.round((sample.item.price * value) / 100))} ج.م من أصل هامش {egp(sample.margin)} ج.م.
                     </p>
                 ) : null}
