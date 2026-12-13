@@ -1,0 +1,116 @@
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { dirOf, dictionaryReady, formatDay as fmtDay, formatMoney as fmtMoney, formatNumber as fmtNumber, formatTime as fmtTime, loadDictionary, plural as pluralOf, translate } from './lib/i18n';
+import type { Lang } from './lib/i18n';
+
+// The language of the whole app: one provider, one hook, one stored choice.
+//
+// The choice is stored per shop, because the shop is the thing that is in one
+// language: a cashier opening the same shop on another device should find it the
+// way the owner set it. Arabic is the default and needs nothing loaded.
+
+const LANG_KEY = (shopId: string) => `notqa.lang.v1.${shopId}`;
+
+export type LangApi = {
+    lang: Lang;
+    setLang: (next: Lang) => void;
+    dir: 'rtl' | 'ltr';
+    ready: boolean;
+    t: (key: string, arabic: string, values?: Record<string, string | number>) => string;
+    money: (value: number) => string;
+    num: (value: number, options?: Intl.NumberFormatOptions) => string;
+    day: (at: number) => string;
+    time: (at: number) => string;
+    plural: (count: number, forms: { ar: [string, string, string]; en: [string, string]; it: [string, string] }) => string;
+    brand: string;
+};
+
+const LangContext = createContext<LangApi | null>(null);
+
+function readLang(shopId: string): Lang {
+    try {
+        const raw = window.localStorage.getItem(LANG_KEY(shopId));
+        if (raw === 'en' || raw === 'it' || raw === 'ar') return raw;
+    } catch {
+        // storage blocked: Arabic
+    }
+    return 'ar';
+}
+
+export function LangProvider({ shopId, children }: { shopId: string; children: React.ReactNode }) {
+    const [lang, setLangState] = useState<Lang>(() => readLang(shopId));
+    const [ready, setReady] = useState(() => dictionaryReady(lang));
+
+    useEffect(() => {
+        let alive = true;
+        if (dictionaryReady(lang)) {
+            setReady(true);
+            return () => {
+                alive = false;
+            };
+        }
+        setReady(false);
+        void loadDictionary(lang).then(() => {
+            if (alive) setReady(true);
+        });
+        return () => {
+            alive = false;
+        };
+    }, [lang]);
+
+    // The page itself follows the language: direction, and the document title so
+    // the browser tab and a phone's task switcher read the right language.
+    useEffect(() => {
+        const root = document.documentElement;
+        root.setAttribute('lang', lang);
+        root.setAttribute('dir', dirOf(lang));
+        document.title = lang === 'ar' ? 'نقطة · سيستم محل كامل' : lang === 'en' ? 'Noqta · a whole shop system' : 'Noqta · un sistema completo per il negozio';
+    }, [lang]);
+
+    const api = useMemo<LangApi>(
+        () => ({
+            lang,
+            setLang: (next: Lang) => {
+                setLangState(next);
+                try {
+                    window.localStorage.setItem(LANG_KEY(shopId), next);
+                } catch {
+                    // storage blocked: the choice lasts this visit
+                }
+            },
+            dir: dirOf(lang),
+            ready,
+            t: (key, arabic, values) => translate(lang, key, arabic, values),
+            money: (value) => fmtMoney(lang, value),
+            num: (value, options) => fmtNumber(lang, value, options),
+            day: (at) => fmtDay(lang, at),
+            time: (at) => fmtTime(lang, at),
+            plural: (count, forms) => pluralOf(lang, count, forms),
+            // The brand is never translated into a different word: Arabic keeps
+            // نقطة, and the other two write it the official way, with a Q.
+            brand: lang === 'ar' ? 'نقطة' : 'Noqta',
+        }),
+        [lang, ready, shopId],
+    );
+
+    return <LangContext.Provider value={api}>{children}</LangContext.Provider>;
+}
+
+export function useLang(): LangApi {
+    const api = useContext(LangContext);
+    if (api) return api;
+    // A screen rendered outside the provider (a print sheet, a standalone card
+    // page) still works: it reads as Arabic, which is the default.
+    return {
+        lang: 'ar',
+        setLang: () => undefined,
+        dir: 'rtl',
+        ready: true,
+        t: (_key, arabic, values) => translate('ar', _key, arabic, values),
+        money: (value) => fmtMoney('ar', value),
+        num: (value, options) => fmtNumber('ar', value, options),
+        day: (at) => fmtDay('ar', at),
+        time: (at) => fmtTime('ar', at),
+        plural: (count, forms) => pluralOf('ar', count, forms),
+        brand: 'نقطة',
+    };
+}
