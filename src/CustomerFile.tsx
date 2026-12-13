@@ -277,7 +277,7 @@ export function CustomerFile({ store, customer, onBack }: { store: Store; custom
             <div className="nq-act nq-act-row">
                 <Btn kind="ghost" onClick={() => setNewPlan(true)}>{w('inst.new.open_for_customer', 'افتح عقد تقسيط')}</Btn>
             </div>
-            {newPlan ? <PlanForm store={store} customer={{ id: customer.id, name: customer.name }} onCancel={() => setNewPlan(false)} /> : null}
+            {newPlan ? <PlanForm key={customer.id} store={store} customer={{ id: customer.id, name: customer.name }} onCancel={() => setNewPlan(false)} /> : null}
 
             <Panel title={t('customerFile.book.title', 'دفتر النقاط')} sub={t('customerFile.book.sub', 'كل حركة بتتكتب مرة واحدة ومش بتتعدّل. الرصيد اللي فوق هو مجموع الحركات دي.')}>
                 {carried ? (

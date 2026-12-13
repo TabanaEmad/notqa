@@ -11,7 +11,7 @@ import type { PayMethod } from './lib/ops';
 import { addMonths, daysBetween, installmentLink, partStatus, planStatusOf, scheduleOf, standingOf } from './lib/installments';
 import { todayKey } from './lib/model';
 import { storedSession } from './lib/supabase';
-import { linkedShop } from './lib/sync';
+import { customerMap, linkedShop } from './lib/sync';
 import { cancelInstallment, createInstallment, deferPart, listInstallments, payInstallment } from './lib/installmentsApi';
 import type { PlansRead } from './lib/installmentsApi';
 import { arabicError } from './instErrors';
@@ -79,12 +79,15 @@ const dayLabel = (day: string) => new Intl.DateTimeFormat(LOCALE[activeLang()] |
 async function createPlanOnServer(session: NonNullable<ReturnType<typeof storedSession>>, shopId: string, store: Store, plan: InstallmentPlan): Promise<Result> {
     // The customer goes up whole, not just the device's id: the server finds
     // their row or makes it, so somebody new can still open a plan.
+    // The customer goes up whole — id, name, phone and code from the same row.
+    // No id-only path: that one is resolved on the server by whatever the device
+    // mapped earlier, and a stale mapping is how a plan lands on somebody else.
     const local = store.data.customers.find((row) => row.id === plan.customerId);
+    if (!local) return { ok: false, text: sw('inst.new.err_customer', 'اختار العميل الأول.') };
     const out = await createInstallment(session, {
         id: newId(),
         shopId,
-        customer: local ? { id: local.id, name: local.name, phone: local.phone, code: local.code } : undefined,
-        customerId: plan.customerId,
+        customer: { id: local.id, name: local.name, phone: local.phone, code: local.code },
         total: plan.total,
         downPayment: plan.downPayment,
         parts: plan.parts,
@@ -683,7 +686,11 @@ export function InstallmentsSection({ plans: plansProp, parts: partsProp, paymen
     const plans = plansProp ?? source.read?.plans ?? [];
     const parts = partsProp ?? source.read?.parts ?? [];
     const payments = paymentsProp ?? source.read?.payments ?? [];
-    const mine = plans.filter((plan) => plan.customerId === customerId);
+    // A plan read back from the server carries the server's customer uuid, while
+    // this file is opened with the device's id. Both point at the same person,
+    // and the map between them is the one the sales already use.
+    const serverId = customerMap()[customerId] || '';
+    const mine = plans.filter((plan) => plan.customerId === customerId || (serverId && plan.customerId === serverId));
     if (mine.length === 0) {
         return (
             <Panel title={sw('inst.file.title', 'الأقساط')} sub={sw('inst.file.sub', 'عقود التقسيط اللي على العميل ده.')}>
@@ -845,7 +852,12 @@ export function PlanForm({
     const own = useInstallmentsLive();
     const write: InstallmentsProps['onCreate'] = onCreate || (own.session && own.shopId ? (plan) => createPlanOnServer(own.session as NonNullable<typeof own.session>, own.shopId as string, store, plan) : undefined);
 
-    const customerRow = customer && customer.id === picked ? customer : store.data.customers.find((row) => row.id === picked) || null;
+    // Who this plan is for, in one place. When the form was opened from a
+    // customer's file, that customer wins and the picker is not consulted at
+    // all — a form left mounted while another file opens must never carry the
+    // previous customer's id into a new plan.
+    const pickedId = customer ? customer.id : picked;
+    const customerRow = pickedId ? store.data.customers.find((row) => row.id === pickedId) || null : null;
     const matches = useMemo(() => {
         const needle = query.trim().toLowerCase();
         const list = store.data.customers.filter((row) => (needle ? `${row.name} ${row.phone} ${row.code}`.toLowerCase().includes(needle) : true));
@@ -859,7 +871,7 @@ export function PlanForm({
     const draft: InstallmentPlan = {
         id: 'draft',
         shopId: store.data.shop.id,
-        customerId: picked,
+        customerId: pickedId,
         customerName: customerRow ? customerRow.name : '',
         total: totalValue,
         downPayment: downValue,
