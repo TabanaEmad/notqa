@@ -5,6 +5,7 @@ import { formatDay, formatTime } from './lib/model';
 import { egp } from './lib/ops';
 import { isError, readDayReport, readMemberships, readShopSnapshot } from './lib/remote';
 import type { DayReportRow, InvoiceRow, MemberRow, ShopSnapshot } from './lib/remote';
+import { flushQueue, linkShop, pendingSales } from './lib/sync';
 import { liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import type { Store } from './store';
@@ -58,6 +59,9 @@ export function ServerShop({ store }: { store: Store }) {
             }
             setMembers(rows);
             setShopId(rows[0]?.shop_id || '');
+            // Remember where the counter sends its sales. One shop on the account
+            // is the usual case; with more than one the cashier's choice sticks.
+            if (rows.length === 1) linkShop(rows[0].shop_id);
             setLoading(false);
         })();
         return () => {
@@ -84,6 +88,9 @@ export function ServerShop({ store }: { store: Store }) {
         };
     }, [session, shopId]);
 
+    const [queue, setQueue] = useState(() => pendingSales());
+    const [flushing, setFlushing] = useState(false);
+    const [flushNote, setFlushNote] = useState('');
     const local = useMemo(() => localToday(store), [store]);
     const shopName = members?.find((row) => row.shop_id === shopId)?.shops?.name || '';
 
@@ -171,6 +178,39 @@ export function ServerShop({ store }: { store: Store }) {
                         )}
                     </Panel>
 
+                    <Panel
+                        title="فواتير على الجهاز لسه ماوصلتش السيرفر"
+                        sub="كل بيعة بتتكتب على الجهاز الأول، وبعدها بتتبعت للسيرفر برقم محفوظ قبل الإرسال، فإعادة المحاولة مش بتعمل فاتورة تانية."
+                    >
+                        <ul className="nq-list">
+                            <li><span>مستنية الإرسال</span><b>{queue.length}</b></li>
+                            <li><span>آخر محاولة</span><b>{queue.length && queue[queue.length - 1].lastError ? queue[queue.length - 1].lastError : 'مفيش'}</b></li>
+                        </ul>
+                        {queue.length === 0 ? <p className="nq-fine">مفيش حاجة مستنية: كل الفواتير اللي على الجهاز وصلت السيرفر.</p> : null}
+                        <div className="nq-act nq-act-row">
+                            <Btn
+                                kind="ghost"
+                                small
+                                disabled={flushing || queue.length === 0}
+                                onClick={async () => {
+                                    if (!session) return;
+                                    setFlushing(true);
+                                    const result = await flushQueue(session);
+                                    setQueue(pendingSales());
+                                    setFlushing(false);
+                                    setFlushNote(
+                                        result.failed === 0
+                                            ? `اتبعتت ${result.sent} فاتورة.`
+                                            : `اتبعتت ${result.sent}، وفاضل ${result.failed}${result.lastError ? `: ${result.lastError}` : ''}`,
+                                    );
+                                }}
+                            >
+                                {flushing ? 'بيبعت…' : 'ابعت اللي مستني'}
+                            </Btn>
+                        </div>
+                        {flushNote ? <p className="nq-fine">{flushNote}</p> : null}
+                    </Panel>
+
                     <Panel title="آخر الفواتير على السيرفر" sub="من جدول invoices وبنودها من invoice_items.">
                         {snapshot.invoices.length === 0 ? (
                             <Empty title="مفيش فواتير على السيرفر لسه" sub="أول بيع يتكتب بـcreate_invoice هيظهر هنا." />
@@ -216,6 +256,16 @@ export function ServerShop({ store }: { store: Store }) {
                     <Empty title="مفيش بيانات" sub="اختار فرع، أو اتأكد إن الحساب عضو في فرع." />
                 </Panel>
             ) : null}
+
+            <Panel title="رحّل بيانات الجهاز مرة واحدة" sub="لسه مش متاح.">
+                <p className="nq-sub">
+                    المحل اللي عنده فواتير على الجهاز من قبل السيرفر هيحتاج خطوة واحدة تنقل القديم كرصيد افتتاحي، بدل ما يفضل ورا. المكان محجوز هنا، والخطوة نفسها
+                    مش متعمولة بعد.
+                </p>
+                <Callout title="ليه مش دلوقتي؟" tone="note">
+                    <p className="nq-callout-p">الترحيل لازم يتحسب على السيرفر مرة واحدة بس، ويرفض يشتغل مرتين، ويتكتب في سجل المحل. ده شغل الدالة، مش شغل الشاشة.</p>
+                </Callout>
+            </Panel>
 
             {members ? (
                 <Panel title="حسابك على السيرفر" sub={session.user.email}>

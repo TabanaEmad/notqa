@@ -29,6 +29,8 @@ import {
     supplierOwed,
 } from './lib/ops';
 import { NOTE_CAP } from './lib/ops';
+import { linkedShop, sendSaleInBackground } from './lib/sync';
+import { liveSession } from './lib/supabase';
 import type { CashEntry, CashKind, Invoice, InvoiceLine, Item, MessageLog, Move, Note, NoteTarget, Ops, PayMethod, Punch, Shift, Staff, StaffDoc, Supplier, SupplierDoc } from './lib/ops';
 import { dayKey } from './lib/model';
 import type { Result } from './ui';
@@ -209,6 +211,41 @@ export function makeStore(args: StoreArgs): Store {
             stock,
             front: fitFront({ ...ops.front, invoices: [invoice, ...ops.front.invoices] }),
         });
+
+        // The server's copy of this sale, when this device is linked to a shop on
+        // the server. The receipt is already written here, so nothing waits on the
+        // network: the request goes into a queue first (with its own id, so a retry
+        // cannot make a second sale) and is sent in the background. A failure
+        // leaves it waiting, visible on the server screen, never lost.
+        const linked = linkedShop();
+        if (linked) {
+            // The device's own ids are not the server's ids: a local customer is
+            // 'c1', a server customer is a uuid. Until the two are linked, a sale
+            // carries the customer's name in the note and goes to the server
+            // without a customer id, rather than failing the whole invoice.
+            const asUuid = (value?: string) => (value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : null);
+            const sale = {
+                localInvoiceId: invoice.id,
+                shopId: linked,
+                customerId: asUuid(invoice.customerId),
+                discount: invoice.discount,
+                paymentMethod: invoice.method,
+                notes: invoice.note,
+                lines: lines.map((line, index) => ({
+                    item_id: asUuid(line.itemId),
+                    description: line.name,
+                    qty: line.qty,
+                    unit_price: line.price,
+                    unit_cost: line.cost,
+                    position: index,
+                })),
+                paid: invoice.total,
+            };
+            void (async () => {
+                const session = await liveSession();
+                if (session) sendSaleInBackground(session, sale);
+            })();
+        }
 
         const receipt = `فاتورة ${invoiceLabel(invoice)} بـ ${egp(totals.total)} ج.م (${PAY_LABEL[input.method]}).`;
         if (!entry || !customer) return { ok: true, ref: invoice.id, text: `${receipt} زائر من غير كارت، فمفيش نقاط، والفاتورة اتسجلت في الخزينة.` };
