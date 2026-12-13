@@ -592,18 +592,21 @@ export function invoiceLabel(invoice: Invoice): string {
 // The receipt as text, for the shop's WhatsApp or for writing by hand when the
 // printer is out. The same rows are drawn on the printed sheet.
 export function invoiceText(invoice: Invoice, shopName: string, footer: string, code?: string): string {
+    // The receipt is copied out of the app and read by the customer, who reads
+    // Arabic: its numbers are Arabic-Indic even when the staff screen is English.
+    const n = (value: number) => new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100);
     const lines = [
         shopName,
         `فاتورة ${invoiceLabel(invoice)}${invoice.voidedAt ? ' — ملغية' : ''}`,
         `${formatDay(invoice.at)} · ${formatTime(invoice.at)}`,
         invoice.customerName ? `العميل: ${invoice.customerName}${code ? ` (كود ${code})` : ''}` : 'العميل: زائر من غير كارت',
         '———————————',
-        ...invoice.lines.map((line, index) => `${index + 1}. ${line.name} × ${line.qty} = ${Math.round(line.qty * line.price * 100) / 100}`),
+        ...invoice.lines.map((line, index) => `${n(index + 1)}. ${line.name} × ${n(line.qty)} = ${n(line.qty * line.price)}`),
         '———————————',
-        `المجموع: ${invoice.subtotal} ج.م`,
+        `المجموع: ${n(invoice.subtotal)} ج.م`,
     ];
-    if (invoice.discount > 0) lines.push(`خصم: ${invoice.discount} ج.م`);
-    lines.push(`الإجمالي: ${invoice.total} ج.م`);
+    if (invoice.discount > 0) lines.push(`خصم: ${n(invoice.discount)} ج.م`);
+    lines.push(`الإجمالي: ${n(invoice.total)} ج.م`);
     lines.push(`الدفع: ${PAY_LABEL[invoice.method]}`);
     lines.push(`الكاشير: ${invoice.by}`);
     if (invoice.note) lines.push(`ملاحظة: ${invoice.note}`);
