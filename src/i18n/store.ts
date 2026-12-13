@@ -193,6 +193,7 @@ export const STORE_EN: Record<string, string> = {
     'stock.move.gift': 'Gift',
     'stock.move.internal': 'Internal use',
     'stock.move.adjust': 'Adjustment',
+    'attendance.shift': 'Shift',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -373,6 +374,7 @@ export const STORE_IT: Record<string, string> = {
     'stock.move.gift': 'Omaggio',
     'stock.move.internal': 'Uso interno',
     'stock.move.adjust': 'Rettifica',
+    'attendance.shift': 'Turno',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows
