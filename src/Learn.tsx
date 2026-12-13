@@ -338,7 +338,7 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                 <div className="nq-learn-summary">
                     <div>
                         <span>متوسط هامشك</span>
-                        <b>{data.averageMargin}%</b>
+                        <b>{num(data.averageMargin)}%</b>
                     </div>
                     <div>
                         <span>فلوس واقفة</span>
