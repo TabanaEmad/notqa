@@ -173,10 +173,10 @@ export function StaffPanel({ store }: { store: Store }) {
                         <Table
                             head={[tr('staff.slip.head_attendance', 'الحضور في الشهر'), tr('staff.slip.head_value', 'القيمة')]}
                             rows={[
-                                [tr('staff.slip.row_days', 'أيام مسجلة'), String(totals.days)],
+                                [tr('staff.slip.row_days', 'أيام مسجلة'), num(totals.days)],
                                 [tr('staff.slip.row_late', 'تأخير'), hoursText(totals.late)],
                                 [tr('staff.slip.row_overtime', 'وقت إضافي'), hoursText(totals.overtime)],
-                                [tr('staff.slip.row_missing_out', 'أيام من غير انصراف'), String(totals.missingOut)],
+                                [tr('staff.slip.row_missing_out', 'أيام من غير انصراف'), num(totals.missingOut)],
                             ]}
                         />
                         <p className="nq-sheet-foot">
@@ -192,7 +192,7 @@ export function StaffPanel({ store }: { store: Store }) {
         <>
             <ReportBar doc={staffDoc(store, monthKey(Date.now()))} note={tr('staff.reportbar', 'كشف المرتبات والحضور للشهر، ملف أو ورقة.')} />
             <div className="nq-kpis">
-                <Kpi value={people.staff.length} label={tr('staff.kpi.count', 'موظف')} />
+                <Kpi value={num(people.staff.length)} label={tr('staff.kpi.count', 'موظف')} />
                 <Kpi value={egp(payroll)} label={tr('staff.kpi.payroll', 'إجمالي المرتبات')} />
                 <Kpi value={egp(dueNow)} label={tr('staff.kpi.left_month', 'متبقي الشهر ده')} />
                 <Kpi value={monthLabel(month)} label={tr('staff.kpi.month', 'الشهر')} />

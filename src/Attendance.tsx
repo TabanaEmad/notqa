@@ -54,11 +54,11 @@ function TodayCard({ store, member, onResult }: { store: Store; member: Staff; o
             <ul className="nq-list">
                 <li>
                     <span>{tr('attendance.row.in', 'حضور')}</span>
-                    <b>{punch ? clock(punch.i) : '—'}</b>
+                    <b>{punch ? clockText(clock(punch.i)) : '—'}</b>
                 </li>
                 <li>
                     <span>{tr('attendance.row.out', 'انصراف')}</span>
-                    <b>{punch && punch.o !== null ? clock(punch.o) : '—'}</b>
+                    <b>{punch && punch.o !== null ? clockText(clock(punch.o)) : '—'}</b>
                 </li>
                 <li>
                     <span>{tr('attendance.row.late', 'تأخير')}</span>
@@ -106,9 +106,9 @@ export function Attendance({ store }: { store: Store }) {
         <>
             <ReportBar doc={attendanceDoc(store, month)} note={tr('attendance.reportbar', 'كل تسجيلات الشهر، ملف أو ورقة.')} />
             <div className="nq-kpis">
-                <Kpi value={todayPunches.length} label={tr('attendance.kpi.today', 'حضروا النهاردة')} />
-                <Kpi value={people.staff.length} label={tr('attendance.kpi.count', 'موظفين مسجلين')} />
-                <Kpi value={todayPunches.filter((punch) => punch.o !== null).length} label={tr('attendance.kpi.out', 'انصرفوا')} />
+                <Kpi value={num(todayPunches.length)} label={tr('attendance.kpi.today', 'حضروا النهاردة')} />
+                <Kpi value={num(people.staff.length)} label={tr('attendance.kpi.count', 'موظفين مسجلين')} />
+                <Kpi value={num(todayPunches.filter((punch) => punch.o !== null).length)} label={tr('attendance.kpi.out', 'انصرفوا')} />
                 <Kpi value={hoursText(lateToday)} label={tr('attendance.kpi.late', 'تأخير النهاردة')} />
             </div>
 
@@ -162,8 +162,8 @@ export function Attendance({ store }: { store: Store }) {
                                     ]}
                                     rows={lines.slice(0, 31).map((line) => [
                                         dayLabel(line.day, activeLang()),
-                                        clock(line.inMin),
-                                        line.outMin === null ? tr('attendance.sheet.not_yet', 'لسه') : clock(line.outMin),
+                                        clockText(clock(line.inMin)),
+                                        line.outMin === null ? tr('attendance.sheet.not_yet', 'لسه') : clockText(clock(line.outMin)),
                                         line.late ? tr('attendance.sheet.minutes', `${num(line.late)} د`, { minutes: num(line.late) }) : '—',
                                         line.overtime ? tr('attendance.sheet.minutes', `${num(line.overtime)} د`, { minutes: num(line.overtime) }) : '—',
                                     ])}
