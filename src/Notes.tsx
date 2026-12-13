@@ -202,7 +202,17 @@ export function Notes({ store, onGo }: { store: Store; onGo: (group: string, sub
                     )}
                     <label className="nq-field">
                         <span>تنبّهني يوم (اختياري)</span>
-                        <input type="date" value={due} onChange={(event) => setDue(event.target.value)} />
+                        <span className="nq-datefield">
+                            <input
+                                type="date"
+                                value={due}
+                                lang="ar-EG"
+                                className={due ? 'is-set' : 'is-empty'}
+                                onChange={(event) => setDue(event.target.value)}
+                                aria-label="يوم التنبيه"
+                            />
+                            {due ? null : <i className="nq-datefield-empty">يوم / شهر / سنة</i>}
+                        </span>
                     </label>
                     <label className="nq-field">
                         <span>مين يشوفها</span>

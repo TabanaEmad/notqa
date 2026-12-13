@@ -1512,3 +1512,47 @@ body,
 .nq-note-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .nq-note-act button { min-height: 32px; padding: 0 11px; border-radius: 9px; border: 1px solid var(--ds-hairline); background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; cursor: pointer; }
 .nq-note-act button.is-quiet { color: var(--ds-ink-2); }
+/* The date field in notes: keep the phone's own calendar (it is the good picker
+   on a phone), but take the browser's blue box and default type away. */
+.nq-datefield { position: relative; display: block; }
+.nq-datefield input[type='date'] {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 10px;
+    font: inherit;
+    font-size: var(--nq-fs-body);
+    background: #fff;
+    color: var(--ds-ink);
+    direction: ltr;
+    text-align: right;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.nq-datefield input[type='date']::-webkit-datetime-edit {
+    font: inherit;
+    color: var(--ds-ink);
+}
+.nq-datefield input[type='date']::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+.nq-datefield input[type='date']::-webkit-datetime-edit-text,
+.nq-datefield input[type='date']::-webkit-datetime-edit-month-field,
+.nq-datefield input[type='date']::-webkit-datetime-edit-day-field,
+.nq-datefield input[type='date']::-webkit-datetime-edit-year-field {
+    color: inherit;
+    font: inherit;
+}
+.nq-datefield input[type='date']:invalid::-webkit-datetime-edit { color: var(--ds-ink-2); }
+.nq-datefield input[type='date']::-webkit-calendar-picker-indicator {
+    opacity: 0.55;
+    cursor: pointer;
+    filter: none;
+    margin-inline-start: 4px;
+}
+.nq-datefield input[type='date']:focus { outline: 2px solid #2f6f5b; outline-offset: 1px; }
+.nq-datefield-empty { position: absolute; inset-inline-end: 42px; top: 50%; transform: translateY(-50%); font-size: var(--nq-fs-body); color: var(--ds-ink-2); pointer-events: none; }
+.nq-datefield input[type='date'].is-empty::-webkit-datetime-edit,
+.nq-datefield input[type='date'].is-empty::-webkit-datetime-edit-text,
+.nq-datefield input[type='date'].is-empty::-webkit-datetime-edit-month-field,
+.nq-datefield input[type='date'].is-empty::-webkit-datetime-edit-day-field,
+.nq-datefield input[type='date'].is-empty::-webkit-datetime-edit-year-field { color: transparent; }
