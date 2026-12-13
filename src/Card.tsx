@@ -8,12 +8,24 @@ import type { Snapshot } from './lib/snapshot';
 import type { Customer } from './lib/model';
 import type { Store } from './store';
 
-// The card's link: the File's own address plus the customer's code. Scanning it
+// The card's link is the app's own address plus the customer's code. Scanning it
 // with a phone camera opens the app straight on that customer, so the cashier
-// never types a code. The page runs inside a frame on a per-revision host, so
-// the address cannot be read from location; it is written here and matches the
-// published File. If the File ever moves, this line moves with it.
-export const SITE_URL = 'https://files.instinct.com/th91uv9nb1pv';
+// never types a code.
+//
+// The address is read from the page that builds the card, so a printed card
+// always points at the shop it was printed from. The build uses a relative base
+// so it works under any folder; the same rule applies here: take whatever
+// folder this page is served from. A card built from a file on disk (no http)
+// cannot be scanned by anyone, so it falls back to the published address.
+export const SITE_URL = (() => {
+    const published = 'https://tabanaemad.github.io/notqa/';
+    if (typeof window === 'undefined' || !window.location) return published;
+    const { protocol, host, pathname } = window.location;
+    if (protocol !== 'http:' && protocol !== 'https:') return published;
+    let path = pathname.replace(/index\.html$/i, '');
+    if (!path.endsWith('/')) path = path.slice(0, path.lastIndexOf('/') + 1) || '/';
+    return `${protocol}//${host}${path}`;
+})();
 
 // The code on its own still opens the customer at the counter.
 export function cardLink(code: string): string {
