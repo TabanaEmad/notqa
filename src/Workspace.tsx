@@ -16,6 +16,7 @@ import { Assistant } from './Assistant';
 import { ASSISTANT_LIVE, ORDERS_LIVE } from './lib/flags';
 import { ComingSoon } from './ComingSoon';
 import { Learn } from './Learn';
+import { Guide } from './Guide';
 import { NoteCatchUp, NoteStrip, Notes } from './Notes';
 import { ServerShop } from './ServerShop';
 import { Offers } from './Offers';
@@ -95,6 +96,9 @@ const OWNER_GROUPS: Group[] = [
     { id: 'offers', label: 'العروض', subs: [] },
     { id: 'reports', label: 'التقارير', subs: [] },
     { id: 'learn', label: 'تعلّم', subs: [] },
+    // الدليل: التثبيت والدخول والخطوات القصيرة لكل دور. في التابات الاتنين،
+    // لأن الكاشير محتاج يثبّت البرنامج ويعرف شغله زي صاحب المحل.
+    { id: 'guide', label: 'الدليل', subs: [] },
     { id: 'notes', label: 'الملاحظات', subs: [] },
     // The server's copy of the shop. It only appears on a device that holds a
     // server session, so a shopkeeper who never signed in never sees an empty tab.
@@ -129,8 +133,9 @@ const CASHIER_GROUPS: Group[] = [
     { id: 'people', label: 'حضوري', subs: [{ id: 'attendance', label: 'حضور وانصراف' }] },
     { id: 'stock', label: 'المخزون', subs: [] },
     { id: 'notes', label: 'الملاحظات', subs: [] },
-    { id: 'break', label: 'استراحة', subs: [] },
     { id: 'offers', label: 'العروض', subs: [] },
+    { id: 'guide', label: 'الدليل', subs: [] },
+    { id: 'break', label: 'استراحة', subs: [] },
 ];
 
 export function Workspace({ me, data, ops, accounts, support, addAccountRow, selfTest, storageMessage, focusCode, onSave, onSaveOps, onChangePassword, onExitSupport, onLogout, onDeleteShop }: Props) {
@@ -293,6 +298,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
                     }}
                 />
             ) : null}
+            {active.id === 'guide' ? <Guide store={store} /> : null}
             {active.id === 'break' ? (
                 <React.Suspense fallback={<Panel title="استراحة"><Skeleton rows={3} /></Panel>}>
                     <Break />

@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Callout, Closing, FileCard, Header } from './kit';
 import { Btn, Panel, Stamp } from './ui';
 import { formatDay, formatTime } from './lib/model';
 import { dayStart } from './lib/snapshot';
 import type { Snapshot } from './lib/snapshot';
+import { ChipRow, PHONE_LABEL, StepList, cardStepsFor, useDevice } from './lib/install';
+import type { PhoneKind } from './lib/install';
 
 // What a customer sees when they open the code on their card. It never shows the
 // shop's money, staff, suppliers or other customers: only the record inside the
@@ -28,6 +30,26 @@ function visitDate(snapshot: Snapshot, daysAgo: number): string {
 // was made, and the page says the till is the authority: a reward is handed over
 // on the shop's screen from the shop's record, so a card whose numbers were
 // edited in the address bar cannot take anything.
+// الكارت بيتحفظ على موبايل العميل كاختصار على الشاشة الرئيسية. العميل مش بيعمل
+// حساب في البرنامج، فالمكان الوحيد اللي يعرف منه إزاي يحتفظ بالكارت هو الصفحة دي.
+// الخطوات نفسها اللي في تاب الدليل، ومصادرها في src/lib/install.tsx.
+function CardOnPhone() {
+    const info = useDevice();
+    const [device, setDevice] = useState<PhoneKind>(info.device === 'android' ? 'android' : 'ios');
+    return (
+        <>
+            <ChipRow<PhoneKind>
+                label="نوع الموبايل"
+                value={device}
+                onPick={setDevice}
+                items={(['ios', 'android'] as PhoneKind[]).map((kind) => ({ id: kind, label: PHONE_LABEL[kind] }))}
+            />
+            <StepList steps={cardStepsFor(device)} />
+            <p className="nq-gfine">لو اللينك ضاع منك، كلّم المحل وهو يبعته تاني — مفيش حساب تفتح بيه الكارت، اللينك هو الكارت.</p>
+        </>
+    );
+}
+
 export function CustomerPage({
     code,
     record,
@@ -161,6 +183,10 @@ export function CustomerPage({
                 ) : (
                     <p className="nq-sub">لسه مفيش زيارات مسجلة على الكارت ده.</p>
                 )}
+            </Panel>
+
+            <Panel title="خلّي الكارت على موبايلك" sub="الكارت بيفتح من اللينك ده على طول، من غير تسجيل دخول. ضيفه للشاشة الرئيسية وهتلاقيه في ثانية.">
+                <CardOnPhone />
             </Panel>
 
             <Panel title="المحل" sub={snap.shopHours ? `مواعيد العمل: ${snap.shopHours}` : undefined}>
