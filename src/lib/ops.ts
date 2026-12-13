@@ -145,6 +145,45 @@ export type CashEntry = {
 
 export type CashBook = { opening: number; entries: CashEntry[] };
 
+// ---------- the money an instalment brings in ----------
+//
+// An instalment payment is taken on the server, and the money box the treasury
+// screen reads is the one on this device. So the payment is written here too,
+// the same way a sale is, and the two can be tied together.
+//
+// The local row's id is made from the server's payment id, which is what makes a
+// retry harmless: the same payment can only ever have one row, however many
+// times the answer comes back.
+
+export function installmentCashId(paymentId: string): string {
+    return `cxinst-${paymentId}`;
+}
+
+export function hasInstallmentCash(book: CashBook, paymentId: string): CashEntry | undefined {
+    const wanted = installmentCashId(paymentId);
+    return book.entries.find((entry) => entry.id === wanted);
+}
+
+// The row itself. Money in, positive, and its reference is the cash movement the
+// server wrote for the same payment, so the paper trail meets in the middle.
+export function installmentCashEntry(
+    payment: { id: string; amount: number; method?: PayMethod; cashRef?: string; note?: string | null; at?: number; customerName?: string },
+    by: string,
+): CashEntry {
+    const name = (payment.customerName || '').trim();
+    const note = (payment.note || '').trim() || (name ? `قسط ${name}` : 'قسط');
+    return {
+        id: installmentCashId(payment.id),
+        at: payment.at || Date.now(),
+        kind: 'income',
+        amount: Math.abs(Math.round(payment.amount * 100) / 100),
+        note,
+        by,
+        ref: payment.cashRef || payment.id,
+        method: payment.method || 'cash',
+    };
+}
+
 export function cashBalance(book: CashBook): number {
     let total = book.opening;
     for (const entry of book.entries) total += signedAmount(entry);

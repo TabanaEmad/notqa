@@ -15,6 +15,8 @@ import {
     fitFront,
     fitPartners,
     fitPeople,
+    hasInstallmentCash,
+    installmentCashEntry,
     fitStock,
     invoiceLabel,
     invoiceTotals,
@@ -84,6 +86,17 @@ export type Store = {
     logMessages: (input: { templateId: string; label: string; customerIds: string[]; text: string }) => Result;
 
     addCash: (kind: CashKind, amount: number, note: string, category?: string) => Result;
+    // An instalment payment taken on the server, written into this device's money
+    // box once: the same payment can never produce a second row.
+    mirrorInstallmentCash: (payment: {
+        id: string;
+        amount: number;
+        method?: PayMethod;
+        cashRef?: string;
+        note?: string | null;
+        at?: number;
+        customerName?: string;
+    }) => Result;
     undoCash: (entryId: string) => Result;
     setOpening: (value: number) => Result;
 
@@ -673,6 +686,22 @@ export function makeStore(args: StoreArgs): Store {
             const cashId = id('cx');
             pushCash({ id: cashId, at: Date.now(), kind, amount: value, note: note.trim(), by: me.name, category: kind === 'expense' ? category || 'أخرى' : undefined });
             return { ok: true, ref: cashId, text: say('store.cash.added', 'تم. {amount} اتسجلوا في الخزينة، والرصيد بقى {balance}.', { amount: moneyText(value), balance: moneyText(cashBalance({ ...ops.cash, entries: [{ id: 'tmp', at: Date.now(), kind, amount: value, note: '', by: '' }, ...ops.cash.entries] })) }) };
+        },
+
+        mirrorInstallmentCash(payment: { id: string; amount: number; method?: PayMethod; cashRef?: string; note?: string | null; at?: number; customerName?: string }): Result {
+            // No extra permission: the collection itself is what the counter is
+            // allowed to do, and this is that collection's money landing in the
+            // box. Asking for 'cash.add' here would tell a cashier who just took
+            // the money that they may not record it.
+            if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', say('act.instalment_pay', 'تحصيل قسط'));
+            if (!payment || !payment.id) return { ok: false, text: say('store.err.inst_no_payment', 'الدفعة دي مش راجعة من السيرفر، فمش هنكتبها في الخزينة.') };
+            const existing = hasInstallmentCash(ops.cash, payment.id);
+            if (existing) return { ok: true, ref: existing.id, text: say('store.cash.inst_there', 'القسط ده متسجل في الخزينة خلاص، مفيش حركة تانية.') };
+            const value = money(payment.amount);
+            if (!Number.isFinite(value) || value <= 0) return { ok: false, text: say('store.err.amount_positive', 'اكتب مبلغ أكبر من صفر.') };
+            const row = installmentCashEntry(payment, me.name);
+            pushCash(row);
+            return { ok: true, ref: row.id, text: say('store.cash.inst_added', 'تم. {amount} دخلوا الخزينة مع القسط.', { amount: moneyText(value) }) };
         },
 
         undoCash(entryId: string): Result {
