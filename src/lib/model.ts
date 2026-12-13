@@ -5,6 +5,8 @@
 // developer: the person who builds and runs نقطة. He creates the branches,
 // hands each shop its first password, and can enter any branch to support it.
 // owner: one shop, sees all of that shop. cashier: the counter only.
+import { activeLang } from './i18n';
+import type { Lang } from './i18n';
 export type Role = 'developer' | 'owner' | 'cashier';
 
 export type Account = {
@@ -183,12 +185,26 @@ export function daysSince(ts: number): number {
     return Math.max(0, Math.round((b - a) / DAY));
 }
 
+// A day and a time are written the way the page writes everything else: the
+// month in the page's language, the digits in the page's numerals, and always on
+// the shop's own clock (Cairo), whatever the device is set to. Arabic gets
+// Arabic-Indic digits here like every other number on the screen.
+const DATE_LOCALE: Record<Lang, string> = { ar: 'ar-EG', en: 'en-GB', it: 'it-IT' };
+
 export function formatDay(ts: number): string {
-    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', timeZone: CAIRO }).format(new Date(ts));
+    try {
+        return new Intl.DateTimeFormat(DATE_LOCALE[activeLang()], { day: 'numeric', month: 'long', timeZone: CAIRO }).format(new Date(ts));
+    } catch {
+        return new Date(ts).toDateString();
+    }
 }
 
 export function formatTime(ts: number): string {
-    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: CAIRO }).format(new Date(ts));
+    try {
+        return new Intl.DateTimeFormat(DATE_LOCALE[activeLang()], { hour: 'numeric', minute: '2-digit', timeZone: CAIRO }).format(new Date(ts));
+    } catch {
+        return new Date(ts).toTimeString().slice(0, 5);
+    }
 }
 
 export function pointsFor(amount: number, shop: Shop): number {
