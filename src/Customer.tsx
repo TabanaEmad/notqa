@@ -286,8 +286,8 @@ export function CustomerPage({
             <CustomerInstalments />
 
             <OffersBlock offers={offers} shopName={shop ? `${shop.name}${shop.branch ? ` · ${shop.branch}` : ''}` : undefined} />
-            <ReviewsSection />
-            <ReviewForm />
+            <ReviewsSection shopId={shopId} />
+            <ReviewForm shopId={shopId} code={snap.code} />
 
             <p className="nq-fine">
                 الصفحة دي بتوري حالة الكارت من غير تسجيل دخول، ومفيش فيها رقم موبايل ولا عنوان ولا أي بيانات عن المحل غير اللي فوق.

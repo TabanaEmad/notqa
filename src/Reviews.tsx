@@ -3,7 +3,8 @@ import { activeLang, num, translate } from './lib/i18n';
 import { storeWord } from './i18n/store';
 import { Btn, Field, Note, Panel, Tabs } from './ui';
 import type { Result } from './ui';
-import type { Store } from './store';
+import { editReview, myReview, shopRating, shopReviews, submitReview } from './lib/reviewsApi';
+import type { MyReview, Rating, Review } from './lib/reviewsApi';
 
 // تقييمات العملاء.
 //
@@ -31,38 +32,50 @@ const LEVELS: { stars: number; key: string; ar: string }[] = [
 
 const starsText = (stars: number) => '★'.repeat(Math.max(0, Math.min(5, Math.round(stars)))) + '☆'.repeat(5 - Math.max(0, Math.min(5, Math.round(stars))));
 
-export type PublicReview = {
-    id: string;
-    stars: number;
-    body: string;
-    // The short name the server builds: first name plus the first letter of the
-    // second. It never carries a phone, a code or a full name.
-    alias: string;
-    at: string;
-    bought: boolean;
-};
-
-export type ShopRating = {
-    average: number;
-    count: number;
-    // How many reviews sit on each star, 5 down to 1.
-    dist: Record<string, number>;
-};
-
-export type OwnerReview = PublicReview & {
+export type OwnerReview = Review & {
     customerName: string;
     state: 'pending' | 'published' | 'removed';
 };
 
+const dayText = (at: number) => new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date(at));
+
+// القراءة من الطبقة: المتوسط والتوزيع وآخر المنشور. مفيش تسجيل دخول على صفحة
+// العميل، فالدوال دي شغالة بالكود بتاع المحل بس.
+function useShopReviews(shopId: string | null | undefined) {
+    const [rating, setRating] = useState<Rating | null>(null);
+    const [reviews, setReviews] = useState<Review[]>([]);
+    const [problem, setProblem] = useState<string | null>(null);
+    React.useEffect(() => {
+        if (!shopId) return;
+        let alive = true;
+        void (async () => {
+            const [head, list] = await Promise.all([shopRating(shopId), shopReviews(shopId)]);
+            if (!alive) return;
+            if ('error' in head) setProblem(head.error);
+            else setRating(head.rating);
+            if ('error' in list) setProblem(list.error);
+            else setReviews(list.reviews);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [shopId]);
+    return { rating, reviews, problem };
+}
+
 // ---------- the public section ----------
 
-export function ReviewsSection({ rating, reviews }: { rating?: ShopRating | null; reviews?: PublicReview[] }) {
-    const list = reviews || [];
+export function ReviewsSection({ shopId, rating: given, reviews: givenList }: { shopId?: string | null; rating?: Rating | null; reviews?: Review[] }) {
+    const live = useShopReviews(given === undefined ? shopId : null);
+    const rating = given === undefined ? live.rating : given;
+    const list = givenList === undefined ? live.reviews : givenList;
     // No published review, no section at all: "0 out of 5" makes a new shop
     // look bad when it has simply not been rated yet.
     if (list.length === 0) return null;
-    const average = rating && rating.count > 0 ? rating.average : list.reduce((sum, row) => sum + row.stars, 0) / list.length;
-    const count = rating && rating.count > 0 ? rating.count : list.length;
+    // A shop nobody rated has no average at all, not a zero: the section is gone
+    // before this line, and a real zero would mean something else entirely.
+    const average = rating && rating.average !== null && rating.raters > 0 ? rating.average : list.reduce((sum, row) => sum + row.stars, 0) / list.length;
+    const count = rating && rating.raters > 0 ? rating.raters : list.length;
     const dist = rating ? rating.dist : {};
     const total = Math.max(1, count);
 
@@ -70,7 +83,7 @@ export function ReviewsSection({ rating, reviews }: { rating?: ShopRating | null
         <Panel title="تقييمات العملاء" sub={`${arRating(average)} من ٥ · ${arNum(count)} عميل قيّموا`}>
             <ul className="nq-list">
                 {[5, 4, 3, 2, 1].map((stars) => {
-                    const many = Number(dist[String(stars)] || 0);
+                    const many = Number((dist as Record<string, number>)[String(stars)] || 0);
                     return (
                         <li key={stars}>
                             <span>{stars === 1 ? 'نجمة واحدة' : stars === 2 ? 'نجمتين' : `${arNum(stars)} نجوم`}</span>
@@ -88,11 +101,11 @@ export function ReviewsSection({ rating, reviews }: { rating?: ShopRating | null
                         <div className="nq-pick-row">
                             <span>
                                 <b>
-                                    <span aria-hidden="true">{starsText(row.stars)}</span> {row.alias}
+                                    <span aria-hidden="true">{starsText(row.stars)}</span> {row.author}
                                 </b>
                                 <i>
-                                    {row.at}
-                                    {row.bought ? ' · اشترى من المحل' : ''}
+                                    {dayText(row.shownAt)}
+                                    {row.verifiedPurchase ? ' · اشترى من المحل' : ''}
                                 </i>
                             </span>
                         </div>
@@ -110,15 +123,37 @@ export function ReviewsSection({ rating, reviews }: { rating?: ShopRating | null
 export type ReviewInput = { stars: number; body: string };
 
 export function ReviewForm({
+    shopId,
+    code,
     onSubmit,
-    existing,
+    existing: given,
     disabled,
 }: {
+    shopId?: string | null;
+    code?: string | null;
     onSubmit?: (input: ReviewInput) => Promise<Result> | Result;
     // What the customer already wrote, when the server says they have a review.
     existing?: { stars: number; state: 'pending' | 'published' | 'removed' } | null;
     disabled?: boolean;
 }) {
+    // The card is the identity: the page knows the code, and the server answers
+    // for that one card. No sign-in anywhere on this page.
+    const [mine, setMine] = useState<MyReview | null | undefined>(given === undefined ? undefined : null);
+    const [problem, setProblem] = useState<string | null>(null);
+    React.useEffect(() => {
+        if (given !== undefined || !shopId || !code) return;
+        let alive = true;
+        void (async () => {
+            const answer = await myReview(shopId, code);
+            if (!alive) return;
+            if ('error' in answer) setProblem(answer.error);
+            else setMine(answer.review);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [shopId, code, given]);
+    const existing = given !== undefined ? given : mine ? { stars: mine.stars, state: mine.state } : null;
     const [stars, setStars] = useState(existing ? existing.stars : 0);
     const [body, setBody] = useState('');
     const [open, setOpen] = useState(!existing);
@@ -137,12 +172,23 @@ export function ReviewForm({
             setResult({ ok: false, text: 'اكتب في سطر إيه اللي مش عاجبك (١٠ حروف على الأقل).' });
             return;
         }
-        if (!onSubmit) {
+        const write =
+            onSubmit ||
+            (shopId && code
+                ? async (input: ReviewInput) => {
+                      const answer = mine ? await editReview(shopId, code, input.stars, input.body) : await submitReview(shopId, code, input.stars, input.body);
+                      if ('error' in answer) return { ok: false, text: answer.error };
+                      const fresh = await myReview(shopId, code);
+                      if (!('error' in fresh)) setMine(fresh.review);
+                      return { ok: true, text: mine ? 'تقييمك اتعدّل، ومستني موافقة المحل.' : 'تقييمك وصل، ومستني موافقة المحل.' };
+                  }
+                : undefined);
+        if (!write) {
             setResult({ ok: false, text: 'الإرسال لسه مش موصول. جرّب تاني بعد شوية.' });
             return;
         }
         setBusy(true);
-        const out = await onSubmit({ stars, body: body.trim() });
+        const out = await write({ stars, body: body.trim() });
         setBusy(false);
         setResult(out);
         if (out.ok) setOpen(false);
@@ -200,6 +246,7 @@ export function ReviewForm({
                 ) : null}
             </div>
             <Note result={result} />
+            {problem ? <p className="nq-note is-err" role="status">{problem}</p> : null}
         </Panel>
     );
 }
@@ -263,7 +310,7 @@ export function ReviewsTab({
                                         <b>
                                             <span aria-hidden="true">{starsText(review.stars)}</span> {review.customerName}
                                         </b>
-                                        <i>{review.at}{review.bought ? ` · ${sw('reviews.bought', 'اشترى من المحل')}` : ''}</i>
+                                        <i>{dayText(review.shownAt)}{review.verifiedPurchase ? ` · ${sw('reviews.bought', 'اشترى من المحل')}` : ''}</i>
                                     </span>
                                 </div>
                                 {review.body ? <p className="nq-sub">{review.body}</p> : null}
@@ -299,6 +346,9 @@ export function ReviewsTab({
                         ))}
                     </ul>
                 )}
+                {reviews.length === 0 ? (
+                    <p className="nq-fine">{sw('reviews.list_not_wired', 'قايمة التقييمات (المستنية والمنشورة والمشالة) محتاجة دالة قراءة لصاحب المحل من طبقة السيرفر. الموافقة والإزالة موصولين وجاهزين.')}</p>
+                ) : null}
                 <Note result={result} />
             </Panel>
         </>
