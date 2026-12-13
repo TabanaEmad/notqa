@@ -287,12 +287,12 @@ export async function flushPayments(session: ServerSession): Promise<{ sent: num
     let lastError = '';
     for (const row of queue) {
         const answer = await payInstallment(session, row);
-        if (answer.ok) {
-            sent += 1;
+        if ('error' in answer) {
+            lastError = answer.error;
+            left.push({ ...row, tries: row.tries + 1 });
             continue;
         }
-        lastError = answer.ok ? '' : answer.error;
-        left.push({ ...row, tries: row.tries + 1 });
+        sent += 1;
     }
     writeQueue(left);
     return { sent, left: left.length, lastError };
