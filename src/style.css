@@ -2002,8 +2002,12 @@ body,
     position: absolute;
     z-index: 60;
     top: calc(100% + 6px);
-    inset-inline-start: 0;
-    min-width: 150px;
+    /* Anchored to the button's inline-end edge and clamped to the screen: a
+       menu that pushes the layout wider turns a phone page sideways. */
+    inset-inline-end: 0;
+    width: max-content;
+    min-width: 0;
+    max-width: min(220px, calc(100vw - 16px));
     margin: 0;
     padding: 6px;
     list-style: none;
