@@ -460,8 +460,8 @@ export function App() {
             const made = handleCreateShop({
                 shopName: shops[0].name || t('app.shop_word', 'المحل'),
                 area: shops[0].area || '',
-                ownerName: t('app.owner_word', 'صاحب المحل'),
-                phone: '',
+                ownerName: shops[0].member || t('app.owner_word', 'صاحب المحل'),
+                phone: shops[0].phone,
                 password: '',
                 salt: cred.salt,
                 iter: cred.iter,

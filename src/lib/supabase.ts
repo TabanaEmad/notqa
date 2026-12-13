@@ -211,11 +211,11 @@ export async function sessionState(session: ServerSession): Promise<'ok' | 'refu
     }
 }
 
-export type ServerProfile = { userId: string; shops: { id: string; name: string; area: string; role: string }[] };
+export type ServerProfile = { userId: string; shops: { id: string; name: string; area: string; role: string; member: string; phone: string }[] };
 
 // The account's own memberships, which the policies already limit to this user.
 export async function loadProfile(session: ServerSession): Promise<ServerProfile | { error: string }> {
-    const { status, body } = await call('/rest/v1/shop_members?select=shop_id,role,shops(id,name,area)', {
+    const { status, body } = await call('/rest/v1/shop_members?select=shop_id,role,display_name,phone,shops(id,name,area)', {
         method: 'GET',
         headers: { Authorization: `Bearer ${session.accessToken}` },
     });
@@ -224,8 +224,17 @@ export async function loadProfile(session: ServerSession): Promise<ServerProfile
     return {
         userId: session.user.id,
         shops: rows.map((row) => {
-            const item = row as { role?: string; shops?: { id?: string; name?: string; area?: string } | null };
-            return { id: item.shops?.id || '', name: item.shops?.name || '', area: item.shops?.area || '', role: item.role || '' };
+            const item = row as { role?: string; display_name?: string | null; phone?: string | null; shops?: { id?: string; name?: string; area?: string } | null };
+            // The membership carries the person's own name and phone, which is
+            // what the shop bar shows once this device is inside the shop.
+            return {
+                id: item.shops?.id || '',
+                name: item.shops?.name || '',
+                area: item.shops?.area || '',
+                role: item.role || '',
+                member: (item.display_name || '').trim(),
+                phone: (item.phone || '').trim(),
+            };
         }),
     };
 }
