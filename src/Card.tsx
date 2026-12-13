@@ -1,0 +1,189 @@
+import React, { useMemo } from 'react';
+import { CopyButton } from './kit';
+import { Avatar, Stamp } from './ui';
+import { daysSince, formatDay, pointsLabel, renderMessage, shopInfo, stampsLabel } from './lib/model';
+import { encodeQr, qrPath } from './lib/qr';
+import { encodeSnapshot, followLink, snapshotFor } from './lib/snapshot';
+import type { Snapshot } from './lib/snapshot';
+import type { Customer } from './lib/model';
+import type { Store } from './store';
+
+// The card's link: the File's own address plus the customer's code. Scanning it
+// with a phone camera opens the app straight on that customer, so the cashier
+// never types a code. The page runs inside a frame on a per-revision host, so
+// the address cannot be read from location; it is written here and matches the
+// published File. If the File ever moves, this line moves with it.
+export const SITE_URL = 'https://files.instinct.com/th91uv9nb1pv';
+
+// The code on its own still opens the customer at the counter.
+export function cardLink(code: string): string {
+    return `${SITE_URL}?c=${code}`;
+}
+
+// The card the customer keeps also carries their own status, so it opens on
+// their phone with no login and no shop data. The numbers are built from the
+// same ledger the cashier reads, so the two cannot disagree at the moment the
+// code is made.
+export function cardSnapshot(store: Store, customer: Customer): Snapshot {
+    const balance = store.balance(customer.id);
+    const visits = store.data.ledger
+        .filter((entry) => entry.customerId === customer.id && entry.kind === 'earn' && (entry.amount || 0) > 0)
+        .slice(0, 5)
+        .map((entry) => ({ at: entry.at, amount: entry.amount || 0 }));
+    const info = shopInfo(store.data.shop);
+    return snapshotFor({
+        shop: { ...store.data.shop, phone: info.phone, hours: info.hours },
+        customer,
+        points: balance.points,
+        stamps: balance.stamps,
+        rewards: store.data.rewards,
+        visits,
+        now: Date.now(),
+    });
+}
+
+export function cardFollowLink(store: Store, customer: Customer): string {
+    return followLink(SITE_URL, customer.code, encodeSnapshot(cardSnapshot(store, customer)));
+}
+
+export function QrSvg({ value, size = 128 }: { value: string; size?: number }) {
+    const code = useMemo(() => encodeQr(value), [value]);
+    const path = useMemo(() => qrPath(code), [code]);
+    return (
+        <svg
+            className="nq-qr"
+            viewBox={`0 0 ${code.size} ${code.size}`}
+            width={size}
+            height={size}
+            role="img"
+            aria-label="كود QR بيفتح كارت العميل ده"
+            shapeRendering="crispEdges"
+        >
+            <rect width={code.size} height={code.size} fill="#ffffff" />
+            <path d={path} fill="#111111" />
+        </svg>
+    );
+}
+
+export function CustomerCard({ store, customer }: { store: Store; customer: Customer }) {
+    const { shop } = store.data;
+    const balance = store.balance(customer.id);
+    const worth = Math.floor(balance.points * shop.pointValueEgp);
+    const left = Math.max(0, shop.stampsForFree - balance.stamps);
+    const link = cardFollowLink(store, customer);
+
+    return (
+        <div className="nq-card">
+            <div className="nq-who">
+                <Avatar letter={customer.name.slice(0, 1)} />
+                <div>
+                    <p className="nq-name">{customer.name}</p>
+                    <p className="nq-sub">
+                        عضو من {formatDay(customer.createdAt)} · {customer.consent ? 'موافق على رسايل واتساب' : 'مش موافق على رسايل واتساب'}
+                    </p>
+                </div>
+            </div>
+
+            <div className="nq-points">
+                <p className="nq-points-num">{balance.points}</p>
+                <p className="nq-points-label">نقطة</p>
+                <p className="nq-points-sub">تساوي خصم {worth} ج.م على أي فاتورة</p>
+            </div>
+
+            <div className="nq-block">
+                <p className="nq-label">أختامه</p>
+                <div className="nq-stamprow">
+                    {Array.from({ length: shop.stampsForFree }, (_, i) => <Stamp key={i} on={i < balance.stamps} />)}
+                </div>
+                <p className="nq-sub">
+                    {left === 0 ? 'كمّل الأختام: عنده مكافأة جاهزة.' : `فاضل ${stampsLabel(left)} وتاخد ${store.data.rewards.find((r) => r.costStamps > 0)?.name || 'مكافأة'}.`}
+                </p>
+                <p className="nq-sub">{pointsLabel(balance.points)} و{stampsLabel(balance.stamps)}.</p>
+            </div>
+
+            <div className="nq-codebox">
+                <div className="nq-code-row">
+                    <QrSvg value={link} />
+                    <div className="nq-code-side">
+                        <p className="nq-label">كارت العميل</p>
+                        <p className="nq-code">{customer.code}</p>
+                        <p className="nq-fine">
+                            الكاشير بيمسح الكود بكاميرا الموبايل، والبرنامج بيفتح على العميل ده على طول. ولو العميل مسحه بموبايله، بيفتح على كارت حالته: نقاطه وأختامه ومكافآته وآخر زياراته، من غير تسجيل دخول. والكود اللي تحت الكود المربع بيتكتب لو الكاميرا مش شغالة.
+                        </p>
+                    </div>
+                </div>
+                <div className="nq-act nq-act-row">
+                    <CopyButton text={link} label="انسخ لينك كارت العميل" />
+                </div>
+                <label className="nq-field">
+                    <span>لينك كارت العميل</span>
+                    <textarea className="nq-link" rows={3} readOnly value={link} onFocus={(event) => event.currentTarget.select()} />
+                    <i className="nq-hint">ده اللينك اللي في الكود المربع. ابعته للعميل على واتساب، أو اطبعه على الكارت.</i>
+                </label>
+                <p className="nq-fine">
+                    اللينك جواه صورة من حالة الكارت دلوقتي (النقاط والأختام والمكافآت وآخر الزيارات) عشان يفتح على أي موبايل من غير ما يكون فيه بيانات المحل. مفيش فيه رقم موبايل ولا عنوان، وبيتحدّث كل ما حالة العميل تتغيّر، فابعته بعد كل زيارة لو بعتّه على واتساب.
+                </p>
+                <p className="nq-fine">أي حد معاه اللينك ده يقدر يقرا الحالة اللي جواه، زي الكارت المطبوع بالظبط. الكود الموقّع اللي بيتبطّل ويتغيّر محتاج سيرفر.</p>
+            </div>
+        </div>
+    );
+}
+
+// The card as it looks printed: name, shop, QR, and the four-letter code as a
+// fallback. The hosted page cannot open a print dialog, so the printable sheet
+// ships as a separate PDF made from this same layout.
+export function PrintCard({ store, customer }: { store: Store; customer: Customer }) {
+    const { shop } = store.data;
+    const link = cardFollowLink(store, customer);
+    return (
+        <div className="nq-printcard">
+            <div className="nq-printcard-top">
+                <p className="nq-printcard-shop">{shop.name}</p>
+                <p className="nq-printcard-area">{shop.area}</p>
+            </div>
+            <QrSvg value={link} size={168} />
+            <p className="nq-printcard-name">{customer.name}</p>
+            <p className="nq-printcard-code">{customer.code}</p>
+            <p className="nq-printcard-fine">امسح الكود تشوف رصيدك ومكافآتك، أو ورّيه للكاشير. من غير تطبيق.</p>
+            {shopInfo(shop).cardNote ? <p className="nq-printcard-fine">{shopInfo(shop).cardNote}</p> : null}
+            <p className="nq-printcard-fine">الحالة اللي على الكارت ده وقت الطباعة. للرصيد الحالي اطلب كود المتابعة من الكاشير.</p>
+        </div>
+    );
+}
+
+export function WhatsAppPreview({ store, customer }: { store: Store; customer: Customer }) {
+    const { shop } = store.data;
+    const balance = store.balance(customer.id);
+    const message = renderMessage(shop.template, customer, balance, shop);
+
+    return (
+        <div className="nq-block">
+            <div className="nq-wa">
+                <div className="nq-wa-head">
+                    <Avatar letter={shop.name.slice(0, 1)} small />
+                    <div>
+                        <p className="nq-name">{shop.name}</p>
+                        <p className="nq-wa-sub">حساب بيزنس</p>
+                    </div>
+                </div>
+                <div className="nq-bubble">{message}</div>
+            </div>
+            <div className="nq-act nq-act-row">
+                <CopyButton text={message} label="انسخ نص الرسالة" />
+            </div>
+            <p className="nq-fine">
+                معاينة بس، مش مبعوتة. الرسالة بتحتاج رقم واتساب بيزنس متحقق وقالب موافق عليه من ميتا، وموافقة العميل على الرسايل التسويقية (مادة 17 من قانون 151 لسنة 2020)، ومخرج واضح للإلغاء في كل رسالة.
+            </p>
+            {customer.consent ? null : <p className="nq-note is-err">العميل ده مش موافق على رسايل واتساب، فمينفعش تتبعتله رسالة تسويقية.</p>}
+        </div>
+    );
+}
+
+export function lastVisitText(store: Store, customer: Customer): string {
+    const mine = store.data.ledger.filter((entry) => entry.customerId === customer.id);
+    if (mine.length === 0) return 'مفيش زيارات';
+    const days = daysSince(mine[0].at);
+    if (days === 0) return 'زيارة النهاردة';
+    if (days === 1) return 'زيارة إمبارح';
+    return `آخر زيارة من ${days} يوم`;
+}

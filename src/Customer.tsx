@@ -1,0 +1,167 @@
+import React from 'react';
+import { Callout, Closing, FileCard, Header } from './kit';
+import { Btn, Panel, Stamp } from './ui';
+import { formatDay } from './lib/model';
+import { dayStart } from './lib/snapshot';
+import type { Snapshot } from './lib/snapshot';
+
+// What a customer sees when they open the code on their card. It never shows the
+// shop's money, staff, suppliers or other customers: only the record inside the
+// link, which is this customer's own status.
+//
+// The page is read by someone standing at a counter, on a phone, in a hurry: one
+// column, big numbers, no taps needed to see the balance.
+
+function whenText(daysAgo: number): string {
+    if (daysAgo <= 0) return 'النهاردة';
+    if (daysAgo === 1) return 'إمبارح';
+    return `من ${daysAgo} يوم`;
+}
+
+function visitDate(snapshot: Snapshot, daysAgo: number): string {
+    return formatDay(dayStart(snapshot.day - daysAgo));
+}
+
+export function CustomerPage({ code, snap, onShopLogin }: { code: string; snap: Snapshot | null; onShopLogin: () => void }) {
+    if (!snap) {
+        return (
+            <FileCard lang="ar" dir="rtl">
+                <Header
+                    title="كارت العميل"
+                    fact={`الكود ${code}`}
+                    intro="الكارت ده فيه كودك إنت بس. الرصيد بيظهر من الكود اللي المحل بيعرضه على شاشة الكاشير، أو من لينك المتابعة اللي بيبعتهولك."
+                />
+                <Panel title="الكارت ده مفيهوش رصيد">
+                    <p className="nq-sub">
+                        الكود <bdi>{code}</bdi> بيعرّف المحل عليك، ومش شايل معاه رصيدك. عشان تشوف نقاطك وأختامك ومكافآتك، اطلب من الكاشير يعرضلك كود المتابعة
+                        على الشاشة، أو يبعتلك لينك المتابعة على واتساب.
+                    </p>
+                    <Callout title="ليه؟" tone="note">
+                        النسخة دي بتشتغل من غير سيرفر. الرصيد بيتحسب على جهاز المحل، فالكارت المطبوع لوحده مبيوصّلوش. لما النظام يبقى على سيرفر، الكود هيفتح
+                        رصيدك الحالي على طول.
+                    </Callout>
+                    <div className="nq-act nq-act-row">
+                        <Btn kind="ghost" small onClick={onShopLogin}>أنا من المحل: دخول</Btn>
+                    </div>
+                </Panel>
+                <Closing>الكارت بيخص عميل واحد، ومفيهوش رقم موبايل ولا عنوان ولا أي بيانات عن المحل.</Closing>
+            </FileCard>
+        );
+    }
+
+    const left = Math.max(0, snap.stampsForFree - snap.stamps);
+    const stampRounds = Math.floor(snap.stamps / snap.stampsForFree);
+    const worth = Math.floor(snap.points * snap.pointValue);
+    const ready = snap.rewards.filter(
+        (reward) => (reward.points === 0 || snap.points >= reward.points) && (reward.stamps === 0 || snap.stamps >= reward.stamps),
+    );
+    const short = snap.rewards
+        .filter((reward) => !ready.includes(reward))
+        .map((reward) => ({ ...reward, needPoints: Math.max(0, reward.points - snap.points), needStamps: Math.max(0, reward.stamps - snap.stamps) }))
+        .sort((a, b) => a.needPoints - b.needPoints || a.needStamps - b.needStamps)
+        .slice(0, 2);
+    const stampReward = snap.rewards.find((reward) => reward.stamps > 0);
+
+    return (
+        <FileCard lang="ar" dir="rtl">
+            <Header
+                title={snap.shop}
+                fact={`كارت ${snap.name.split(' ')[0]} · الكود ${snap.code}`}
+                intro="ده كارتك عند المحل: نقاطك، وأختامك، والمكافآت اللي تقدر تستلمها، وآخر زياراتك. من غير تسجيل دخول."
+            />
+
+            <p className="nq-cust-badge">كارت عميل · مش شاشة المحل</p>
+
+            <div className="nq-cust-hero">
+                <b>{snap.points}</b>
+                <span>نقطة</span>
+                {worth > 0 ? <i>تساوي خصم {worth} ج.م على أي فاتورة</i> : <i>أول ما تجمع نقاط هتلاقيها هنا</i>}
+            </div>
+
+            <Panel
+                title="أختامك"
+                sub={
+                    left === 0
+                        ? stampRounds > 1
+                            ? `عندك ${snap.stamps} ختم، وفيهم ${stampRounds} مكافآت جاهزة.`
+                            : `كمّلت الأختام: عندك مكافأة جاهزة على الأختام.`
+                        : `فاضل ${left} ختم وتاخد ${stampReward ? stampReward.name : 'مكافأة'}.`
+                }
+            >
+                <div className="nq-cust-stamps">
+                    {Array.from({ length: snap.stampsForFree }, (_, index) => <Stamp key={index} on={index < Math.min(snap.stamps, snap.stampsForFree)} />)}
+                </div>
+                {left === 0 ? null : (
+                    <p className="nq-sub">
+                        {snap.stamps} من {snap.stampsForFree} أختام.
+                    </p>
+                )}
+            </Panel>
+
+            <Panel title="مكافآتك">
+                {ready.length > 0 ? (
+                    ready.slice(0, 3).map((reward) => (
+                        <div className="nq-cust-reward" key={reward.name}>
+                            <span className="nq-cust-reward-name">{reward.name}</span>
+                            <span>جاهزة تستلمها</span>
+                        </div>
+                    ))
+                ) : (
+                    <p className="nq-sub">لسه مفيش مكافأة جاهزة. أول مكافأة قريبة تحت.</p>
+                )}
+                {short.map((reward) => (
+                    <div className="nq-cust-reward is-short" key={reward.name}>
+                        <span className="nq-cust-reward-name">{reward.name}</span>
+                        <span>
+                            {reward.needPoints > 0 ? `فاضل ${reward.needPoints} نقطة` : ''}
+                            {reward.needPoints > 0 && reward.needStamps > 0 ? ' و' : ''}
+                            {reward.needStamps > 0 ? `${reward.needStamps} ختم` : ''}
+                        </span>
+                    </div>
+                ))}
+                {snap.rewards.length === 0 ? <p className="nq-sub">المحل لسه مضافش مكافآت.</p> : null}
+            </Panel>
+
+            <Panel title="آخر زياراتك" sub={snap.visits.length > 0 ? 'أحدث ٥ زيارات، بالتاريخ وقيمة الفاتورة.' : undefined}>
+                {snap.visits.length > 0 ? (
+                    snap.visits.map((visit) => (
+                        <div className="nq-cust-visit" key={`${visit.daysAgo}-${visit.amount}`}>
+                            <span>
+                                <b>{visitDate(snap, visit.daysAgo)}</b>
+                                <i>{whenText(visit.daysAgo)}</i>
+                            </span>
+                            <b>{visit.amount} ج.م</b>
+                        </div>
+                    ))
+                ) : (
+                    <p className="nq-sub">لسه مفيش زيارات مسجلة على الكارت ده.</p>
+                )}
+            </Panel>
+
+            <Panel title="المحل" sub={snap.shopHours ? `مواعيد العمل: ${snap.shopHours}` : undefined}>
+                <ul className="nq-cust-shop">
+                    <li><span>المحل</span><b>{snap.shop}</b></li>
+                    {snap.shopPhone ? <li><span>تليفون</span><b>{snap.shopPhone}</b></li> : null}
+                    <li><span>الكارت</span><b>كود {snap.code}</b></li>
+                    <li><span>الحالة</span><b>{formatDay(dayStart(snap.day))}</b></li>
+                </ul>
+                {snap.shopPhone ? <p className="nq-fine">لو محتاج تسأل عن رصيدك أو مكافأة، كلّم المحل على الرقم ده وقول كود الكارت.</p> : null}
+            </Panel>
+
+            <p className="nq-fine">
+                الحالة دي من {formatDay(dayStart(snap.day))}، وهي الحالة اللي كانت على الكارت وقت ما اتولد اللينك. لو زرت المحل بعد كده، اطلب كود المتابعة الجديد من
+                الكاشير.
+            </p>
+            <p className="nq-fine">
+                اللينك ده شايل نقاطك وأختامك ومكافآتك وآخر زياراتك. مفيهوش رقم موبايلك ولا عنوانك. أي حد معاه اللينك يقدر يقرا الحالة دي، فلو الكارت ضاع، اطلب من
+                المحل يعمل كود جديد.
+            </p>
+
+            <div className="nq-act nq-act-row">
+                <Btn kind="ghost" small onClick={onShopLogin}>أنا من المحل: دخول</Btn>
+            </div>
+
+            <Closing>الكارت بيخص عميل واحد بس، وبيتعرض من غير تسجيل دخول عشان يفتح على أي موبايل.</Closing>
+        </FileCard>
+    );
+}

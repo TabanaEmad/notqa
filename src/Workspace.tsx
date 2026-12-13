@@ -1,0 +1,212 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Btn } from './ui';
+import { Cashier } from './Cashier';
+import { Customers } from './Customers';
+import { Dashboard } from './Dashboard';
+import { ShopPanel } from './ShopPanel';
+import { Security } from './Security';
+import { Treasury } from './Treasury';
+import { Suppliers } from './Suppliers';
+import { StaffPanel } from './StaffPanel';
+import { Attendance } from './Attendance';
+import { Inventory } from './Inventory';
+import { Reports } from './Reports';
+import { Permissions } from './Permissions';
+import { Invoices } from './Invoices';
+import { Shifts } from './Shifts';
+import { Messages } from './Messages';
+import { Backup } from './Backup';
+import { customersLabel } from './lib/model';
+import type { Account, ShopData } from './lib/model';
+import type { Ops } from './lib/ops';
+import { makeStore } from './store';
+import type { SelfTest } from './lib/hash';
+
+type Props = {
+    me: Account;
+    data: ShopData;
+    ops: Ops;
+    accounts: Account[];
+    addAccountRow: (account: Account) => void;
+    selfTest: SelfTest | null;
+    storageMessage?: string;
+    focusCode?: string | null;
+    onSave: (next: ShopData) => void;
+    onSaveOps: (patch: Partial<Ops>) => void;
+    onLogout: () => void;
+    onDeleteShop: () => void;
+};
+
+type Sub = { id: string; label: string };
+type Group = { id: string; label: string; subs: Sub[] };
+
+// The shop is read in the order a day runs: the counter, then the money, then
+// the people, then the shelf, then what comes back out of all of it.
+const OWNER_GROUPS: Group[] = [
+    { id: 'dashboard', label: 'اللوحة', subs: [] },
+    {
+        id: 'sales',
+        label: 'البيع',
+        subs: [
+            { id: 'cashier', label: 'الكاشير' },
+            { id: 'invoices', label: 'الفواتير' },
+            { id: 'customers', label: 'العملاء' },
+        ],
+    },
+    {
+        id: 'money',
+        label: 'المال',
+        subs: [
+            { id: 'treasury', label: 'الخزينة' },
+            { id: 'shifts', label: 'الورديات' },
+            { id: 'suppliers', label: 'الموردين' },
+        ],
+    },
+    {
+        id: 'people',
+        label: 'الناس',
+        subs: [
+            { id: 'staff', label: 'الموظفين والرواتب' },
+            { id: 'attendance', label: 'الحضور' },
+        ],
+    },
+    { id: 'stock', label: 'المخزون', subs: [] },
+    { id: 'marketing', label: 'الرسايل', subs: [] },
+    { id: 'reports', label: 'التقارير', subs: [] },
+    {
+        id: 'admin',
+        label: 'الإدارة',
+        subs: [
+            { id: 'perms', label: 'الصلاحيات' },
+            { id: 'shop', label: 'المحل' },
+            { id: 'security', label: 'الحماية' },
+            { id: 'backup', label: 'نسخة احتياطية' },
+        ],
+    },
+];
+
+const CASHIER_GROUPS: Group[] = [
+    {
+        id: 'sales',
+        label: 'البيع',
+        subs: [
+            { id: 'cashier', label: 'الكاشير' },
+            { id: 'invoices', label: 'الفواتير' },
+            { id: 'customers', label: 'العملاء' },
+        ],
+    },
+    { id: 'people', label: 'حضوري', subs: [{ id: 'attendance', label: 'حضور وانصراف' }] },
+    { id: 'stock', label: 'المخزون', subs: [] },
+];
+
+export function Workspace({ me, data, ops, accounts, addAccountRow, selfTest, storageMessage, focusCode, onSave, onSaveOps, onLogout, onDeleteShop }: Props) {
+    const isOwner = me.role === 'owner';
+    const groups = isOwner ? OWNER_GROUPS : CASHIER_GROUPS;
+    const [group, setGroup] = useState(isOwner ? 'dashboard' : 'sales');
+    const [sub, setSub] = useState<Record<string, string>>({});
+    const [focusId, setFocusId] = useState<string | null>(null);
+    const [focusMissed, setFocusMissed] = useState<string | null>(null);
+    const [customerFile, setCustomerFile] = useState<string | null>(null);
+
+    // A card scanned by the shop's camera opens the app with #c=CODE. Land on the
+    // cashier screen with that customer already open, so nobody types a code.
+    useEffect(() => {
+        if (!focusCode) return;
+        const wanted = focusCode.toUpperCase();
+        const found = data.customers.find((item) => item.code === wanted);
+        if (found) {
+            setGroup('sales');
+            setSub((current) => ({ ...current, sales: 'cashier' }));
+            setFocusId(found.id);
+            setFocusMissed(null);
+        } else if (data.customers.length > 0) {
+            setFocusMissed(wanted);
+        }
+    }, [focusCode, data.customers]);
+
+    const store = useMemo(
+        () => makeStore({ me, data, accounts, selfTest, storage: { ready: true, message: storageMessage }, ops, saveData: onSave, saveOps: onSaveOps, addAccountRow, onLogout, onDeleteShop }),
+        [me, data, accounts, selfTest, storageMessage, ops, onSave, onSaveOps, addAccountRow, onLogout, onDeleteShop],
+    );
+
+    const active = groups.find((item) => item.id === group) || groups[0];
+    const activeSub = active.subs.length ? sub[active.id] || active.subs[0].id : '';
+
+    function openGroup(id: string) {
+        setGroup(id);
+        setCustomerFile(null);
+    }
+
+    return (
+        <>
+            <div className="nq-bar nq-bar-top">
+                <div>
+                    <p className="nq-name">{data.shop.name}</p>
+                    <p className="nq-sub">
+                        {me.name} · {isOwner ? 'صاحب المحل' : 'كاشير'} · {customersLabel(data.customers.length)}
+                    </p>
+                </div>
+                <Btn kind="ghost" small onClick={store.logout}>خروج</Btn>
+            </div>
+
+            <nav className="nq-tabs" role="tablist" aria-label="أقسام البرنامج">
+                {groups.map((item) => (
+                    <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active.id === item.id}
+                        className={active.id === item.id ? 'nq-tab is-on' : 'nq-tab'}
+                        onClick={() => openGroup(item.id)}
+                    >
+                        {item.label}
+                    </button>
+                ))}
+            </nav>
+
+            {active.subs.length > 1 ? (
+                <div className={active.subs.length === 3 ? 'nq-switch nq-switch-three' : active.subs.length > 3 ? 'nq-switch nq-switch-four' : 'nq-switch'} role="tablist" aria-label={`أقسام ${active.label}`}>
+                    {active.subs.map((item) => (
+                        <button
+                            key={item.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={activeSub === item.id}
+                            className={activeSub === item.id ? 'is-on' : ''}
+                            onClick={() => {
+                                setSub((current) => ({ ...current, [active.id]: item.id }));
+                                setCustomerFile(null);
+                            }}
+                        >
+                            {item.label}
+                        </button>
+                    ))}
+                </div>
+            ) : null}
+
+            {focusMissed ? (
+                <p className="nq-note is-err">الكود {focusMissed} مش موجود في المحل ده. اتأكد إن الكارت بتاع نفس المحل، أو دوّر على العميل بالاسم.</p>
+            ) : null}
+
+            {active.id === 'dashboard' && isOwner ? <Dashboard store={store} onOpen={(target, which) => { setGroup(target); setSub((current) => ({ ...current, [target]: which })); }} /> : null}
+            {active.id === 'sales' && activeSub === 'cashier' ? <Cashier key={focusId || 'none'} store={store} initialId={focusId} /> : null}
+            {active.id === 'sales' && activeSub === 'invoices' ? <Invoices store={store} /> : null}
+            {active.id === 'sales' && activeSub === 'customers' ? <Customers store={store} openId={customerFile} onOpen={setCustomerFile} /> : null}
+            {active.id === 'money' && activeSub === 'treasury' ? <Treasury store={store} /> : null}
+            {active.id === 'money' && activeSub === 'shifts' ? <Shifts store={store} /> : null}
+            {active.id === 'money' && activeSub === 'suppliers' ? <Suppliers store={store} /> : null}
+            {active.id === 'people' && activeSub === 'staff' ? <StaffPanel store={store} /> : null}
+            {active.id === 'people' && activeSub === 'attendance' ? <Attendance store={store} /> : null}
+            {active.id === 'stock' ? <Inventory store={store} /> : null}
+            {active.id === 'marketing' ? <Messages store={store} /> : null}
+            {active.id === 'reports' ? <Reports store={store} /> : null}
+            {active.id === 'admin' && activeSub === 'perms' ? <Permissions store={store} /> : null}
+            {active.id === 'admin' && activeSub === 'shop' ? <ShopPanel store={store} /> : null}
+            {active.id === 'admin' && activeSub === 'security' ? <Security store={store} /> : null}
+            {active.id === 'admin' && activeSub === 'backup' ? <Backup store={store} /> : null}
+
+            {storageMessage ? <p className="nq-fine">{storageMessage}</p> : null}
+            {!isOwner ? <p className="nq-fine">إنت داخل كاشير: عندك البيع والفواتير والعملاء وحضورك ومخزون الأصناف. الخزينة والموردين والرواتب والرسايل والتقارير والصلاحيات لصاحب المحل بس.</p> : null}
+        </>
+    );
+}
