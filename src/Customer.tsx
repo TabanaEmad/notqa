@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Callout, Closing, FileCard, Header } from './kit';
 import { Btn, Panel, Stamp } from './ui';
 import { formatDay, formatTime } from './lib/model';
 import { dayStart } from './lib/snapshot';
 import type { Snapshot } from './lib/snapshot';
+import { listOffers, offerImageUrl, shopPublic } from './lib/offers';
+import type { Offer, PublicShop } from './lib/offers';
 import { ChipRow, PHONE_LABEL, StepList, cardStepsFor, useDevice } from './lib/install';
 import type { PhoneKind } from './lib/install';
-
 // What a customer sees when they open the code on their card. It never shows the
 // shop's money, staff, suppliers or other customers: only the record inside the
 // link, which is this customer's own status.
@@ -30,6 +31,30 @@ function visitDate(snapshot: Snapshot, daysAgo: number): string {
 // was made, and the page says the till is the authority: a reward is handed over
 // on the shop's screen from the shop's record, so a card whose numbers were
 // edited in the address bar cannot take anything.
+
+// The shop's running offers, on the customer's own page. Public reads only, and
+// Arabic whatever language the shop chose for its staff screens. Nothing shows
+// when there is nothing running: an empty block would read as a broken page.
+function OffersBlock({ offers, shopName }: { offers: Offer[]; shopName?: string }) {
+    if (offers.length === 0) return null;
+    return (
+        <Panel title="عروض شغالة دلوقتي" sub={shopName}>
+            <ul className="nq-offers">
+                {offers.map((offer) => (
+                    <li key={offer.id} className="nq-offer is-live">
+                        {offer.image_path ? <img className="nq-offer-img" src={offerImageUrl(offer.image_path) || ''} alt="" loading="lazy" /> : null}
+                        <div className="nq-offer-body">
+                            <b>{offer.title}</b>
+                            {offer.body ? <p>{offer.body}</p> : null}
+                            <i>{offer.ends_at ? `لحد ${formatDay(new Date(offer.ends_at).getTime())}` : 'مفتوح'}</i>
+                        </div>
+                    </li>
+                ))}
+            </ul>
+        </Panel>
+    );
+}
+
 // الكارت بيتحفظ على موبايل العميل كاختصار على الشاشة الرئيسية. العميل مش بيعمل
 // حساب في البرنامج، فالمكان الوحيد اللي يعرف منه إزاي يحتفظ بالكارت هو الصفحة دي.
 // الخطوات نفسها اللي في تاب الدليل، ومصادرها في src/lib/install.tsx.
@@ -52,23 +77,44 @@ function CardOnPhone() {
 
 export function CustomerPage({
     code,
+    shopId,
     record,
     link,
     onShopLogin,
 }: {
     code: string;
+    shopId: string | null;
     record: Snapshot | null;
     link: Snapshot | null;
     onShopLogin: () => void;
 }) {
+    // The customer's phone has no session, so everything here is read with the
+    // public key only: the shop's own header and its running offers. Both are
+    // public on purpose, and both stay Arabic whatever language the shop chose
+    // for its own screens.
+    const [shop, setShop] = useState<PublicShop | null>(null);
+    const [offers, setOffers] = useState<Offer[]>([]);
+    useEffect(() => {
+        if (!shopId) return;
+        let alive = true;
+        void (async () => {
+            const [head, running] = await Promise.all([shopPublic(shopId), listOffers(shopId, null)]);
+            if (!alive) return;
+            if (!('error' in head)) setShop(head);
+            if (!('error' in running)) setOffers(running);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [shopId]);
     const snap = record || link;
     const live = Boolean(record);
     if (!snap) {
         return (
             <FileCard lang="ar" dir="rtl">
                 <Header
-                    title="كارت العميل"
-                    fact={`الكود ${code}`}
+                    title={shop ? shop.name : 'كارت العميل'}
+                    fact={shop ? `${shop.area || ''} · الكود ${code}`.trim() : `الكود ${code}`}
                     intro="الكود ده بيعرّف المحل عليك. الأرقام بتتقرا من سجل المحل، والموبايل ده مش عليه سجل المحل."
                 />
                 <Panel title="الرصيد مش على الموبايل ده">
@@ -83,6 +129,7 @@ export function CustomerPage({
                         <Btn kind="ghost" small onClick={onShopLogin}>أنا من المحل: دخول</Btn>
                     </div>
                 </Panel>
+                <OffersBlock offers={offers} shopName={shop ? `${shop.name}${shop.branch ? ` · ${shop.branch}` : ''}` : undefined} />
                 <p className="nq-fine">الكارت بيخص عميل واحد، ومفيهوش رقم موبايل ولا عنوان ولا أي بيانات عن المحل.</p>
             </FileCard>
         );
@@ -215,6 +262,9 @@ export function CustomerPage({
                     </p>
                 </Callout>
             )}
+
+            <OffersBlock offers={offers} shopName={shop ? `${shop.name}${shop.branch ? ` · ${shop.branch}` : ''}` : undefined} />
+
             <p className="nq-fine">
                 الصفحة دي بتوري حالة الكارت من غير تسجيل دخول، ومفيش فيها رقم موبايل ولا عنوان ولا أي بيانات عن المحل غير اللي فوق.
             </p>

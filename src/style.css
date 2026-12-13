@@ -177,7 +177,18 @@ body { background: var(--ds-page); }
 }
 .nq-list li:last-child { border-bottom: 0; }
 .nq-list li > * { min-width: 0; }
-.nq-list li > span { flex: 1 1 auto; overflow-wrap: anywhere; }
+/* The name on the left is a label and never breaks: «بيشمل» must not become
+   «بيش / مل». The value on the right is the one that wraps, because it is the
+   part that can be long. */
+.nq-list li > span {
+    /* A label wraps between words if it must, never inside one: «بيشمل» stays
+       one piece, and a long label on a 320 phone takes a second line instead of
+       pushing the row wider than the screen. */
+    flex: 0 1 auto;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: keep-all;
+}
 .nq-list i { font-style: normal; font-size: 12px; color: var(--ds-ink-2); }
 .nq-list b {
     color: #2f6f5e;
@@ -186,7 +197,8 @@ body { background: var(--ds-page); }
     overflow-wrap: anywhere;
     word-break: break-word;
     text-align: end;
-    flex: 0 1 auto;
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
 /* ---------- kpis ---------- */
@@ -1787,6 +1799,9 @@ body,
     .nq-gcard .nq-gwhy,
     .nq-gcard .nq-gfine,
     .nq-gcard .nq-glead { max-width: 62ch; }
+
+@media (max-width: 340px) {
+    .nq-list li { font-size: 13px; gap: 8px; }
 }
 
 /* ---------- ads ----------

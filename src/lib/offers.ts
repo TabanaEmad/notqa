@@ -158,3 +158,24 @@ export async function uploadOfferImage(session: ServerSession, shopId: string, f
         return { error: 'مش قادر أرفع الصورة. اتأكد من النت وجرب تاني.' };
     }
 }
+
+export type PublicShop = { name: string; area: string | null; branch: string | null; points_per_egp: number; stamp_min_egp: number; stamps_for_free: number };
+
+// The shop's own header, readable by anyone: the card page opens on a phone that
+// has never signed in, and it still has to say which shop the card belongs to.
+export async function shopPublic(shopId: string): Promise<PublicShop | OfferError> {
+    if (!shopId) return { error: 'مفيش رقم محل.' };
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/shop_public`, {
+            method: 'POST',
+            headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_shop: shopId }),
+        });
+        if (!response.ok) return { error: await readError(response) };
+        const rows = (await response.json()) as PublicShop[];
+        if (!Array.isArray(rows) || rows.length === 0) return { error: 'المحل مش موجود.' };
+        return rows[0];
+    } catch {
+        return { error: 'مش قادر أوصل للسيرفر.' };
+    }
+}

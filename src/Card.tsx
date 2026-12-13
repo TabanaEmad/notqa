@@ -62,8 +62,11 @@ export function cardSnapshot(store: Store, customer: Customer): Snapshot {
 // the shop's books, so a card whose numbers were edited in the address bar
 // cannot take a reward. The version that cannot be edited at all is a signed
 // token from the server, and that is the next step.
+// The link also carries the shop's id: the customer's page reads the shop's
+// header and its offers from the server with no session at all, and the code
+// alone does not say which shop it is.
 export function cardFollowLink(store: Store, customer: Customer): string {
-    return followLink(SITE_URL, customer.code, encodeSnapshot(cardSnapshot(store, customer)));
+    return `${followLink(SITE_URL, customer.code, encodeSnapshot(cardSnapshot(store, customer)))}&s=${store.data.shop.id}`;
 }
 
 export function QrSvg({ value, size = 128 }: { value: string; size?: number }) {

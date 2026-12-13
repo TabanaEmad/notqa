@@ -161,8 +161,22 @@ export function Offers({ store }: { store: Store }) {
     return (
         <>
             <Panel title={T.title} sub={T.sub}>
-                {!session ? <Callout title={T.noServer} tone="note"><p className="nq-callout-p">ادخل بحساب السيرفر من شاشة الدخول الأول.</p></Callout> : null}
-                {session && !shopId ? <Callout title={T.noShop} tone="note"><p className="nq-callout-p">اعمل فرع على السيرفر، وبعدها ارجع هنا.</p></Callout> : null}
+                {!session ? (
+                    <Callout title={T.noServer} tone="note">
+                        <p className="nq-callout-p">
+                            العروض محتاجة حساب سيرفر، لأنها بتتخزن على السيرفر وتظهر لعميل بيفتح الكارت من موبايله. الجهاز ده مش داخل بحساب سيرفر.
+                        </p>
+                        <p className="nq-callout-p">
+                            من شاشة الدخول: تاب «دخول» ← «على السيرفر». ولو عايز تنشر عرض على الجهاز لوحده دلوقتي، الرسايل هي الطريقة: اكتب الرسالة وابعت منها نسخة
+                            للعميل.
+                        </p>
+                    </Callout>
+                ) : null}
+                {session && !shopId ? (
+                    <Callout title={T.noShop} tone="note">
+                        <p className="nq-callout-p">الحساب ده متسجل، بس لسه مالوش فرع على السيرفر، فمفيش مكان يتخزن فيه العرض. اعمل فرع من «محل جديد» على السيرفر.</p>
+                    </Callout>
+                ) : null}
                 {problem ? <Callout title="في حاجة مش مقروءة" tone="warning"><p className="nq-callout-p">{problem}</p></Callout> : null}
                 {!owner ? <p className="nq-fine">{T.cashierNote}</p> : null}
             </Panel>

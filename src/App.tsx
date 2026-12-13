@@ -27,7 +27,7 @@ type Saved = { ready?: boolean; message?: string };
 // phone, and which one it is depends on whether this device is signed in.
 // lang is read and kept, and deliberately unused: the card stays Arabic today,
 // and the parameter is the door for a shop that sells to visitors later.
-export type CardLink = { code: string; payload: string | null; lang: string | null };
+export type CardLink = { code: string; payload: string | null; lang: string | null; shop: string | null };
 
 function readCardLink(): CardLink | null {
     if (typeof window === 'undefined' || !window.location) return null;
@@ -42,7 +42,13 @@ function readCardLink(): CardLink | null {
     if (!code) return null;
     const payload = /[#&?]k=([A-Za-z0-9_-]+)/.exec(text);
     const lang = /[#&?]lang=([A-Za-z-]{2,5})/.exec(text);
-    return { code: code[1].toUpperCase(), payload: payload ? payload[1] : null, lang: lang ? lang[1].toLowerCase() : null };
+    const shop = /[#&?]s=([A-Za-z0-9-]+)/.exec(text);
+    return {
+        code: code[1].toUpperCase(),
+        payload: payload ? payload[1] : null,
+        lang: lang ? lang[1].toLowerCase() : null,
+        shop: shop ? shop[1] : null,
+    };
 }
 
 export function App() {
@@ -362,6 +368,7 @@ export function App() {
         return (
             <CustomerPage
                 code={code}
+                shopId={(card as CardLink).shop}
                 record={recordForCode(code)}
                 link={payload ? decodeSnapshot(payload) : null}
                 onShopLogin={() => setShopLogin(true)}
