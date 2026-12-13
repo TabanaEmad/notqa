@@ -610,7 +610,16 @@ function ContractCard({
                 <Btn
                     kind="ghost"
                     onClick={() => {
-                        void downloadCardPicture({ shopName: store.data.shop.name, customerName: plan.customerName, code, link: cardLink(code) }).then((ok) => onNote(ok ? sw('card.send.downloaded', 'الصورة نزلت على الجهاز.') : sw('card.send.failed', 'الصورة مطلعتش. جرّب تاني.')));
+                        // Everything on the picture is read at this moment: the shop's name, the
+                        // customer's name from their own row (not the name the plan was
+                        // opened with), and the code as it stands now.
+                        const live = store.data.customers.find((item) => item.id === plan.customerId);
+                        void downloadCardPicture({
+                            shopName: store.data.shop.name,
+                            customerName: live ? live.name : plan.customerName,
+                            code: live ? live.code : code,
+                            link: cardLink(live ? live.code : code),
+                        }).then((ok) => onNote(ok ? sw('card.send.downloaded', 'الصورة نزلت على الجهاز.') : sw('card.send.failed', 'الصورة مطلعتش. جرّب تاني.')));
                     }}
                     disabled={!code}
                 >
