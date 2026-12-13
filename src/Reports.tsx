@@ -5,6 +5,7 @@ import { Kpi, Panel, Table } from './ui';
 import { ReportBar } from './ReportBar';
 import { storeWord } from './i18n/store';
 import { customersDoc, dayDoc, monthDoc, staffDoc, stockDoc } from './lib/docs';
+import { checkText } from './lib/checks';
 import { CASH_LABEL, PAY_LABEL, agingOf, cashBalance, categoryTotals, dayLabel, dayReport, itemStats, lowStock, monthKey, monthLabel, monthReport, openShift, retailValue, shiftTotals, stockValue, tieOut, totalOwed } from './lib/ops';
 import type { CashKind } from './lib/ops';
 import { balanceOf, dayKey, daysSince, lifetimeOf, summaryOf, todayKey, tierOf } from './lib/model';
@@ -33,21 +34,6 @@ const EXPENSE_KEYS: Record<string, string> = {
     'بوفيه': 'labels.expense.buffet',
     'تسويق وإعلان': 'labels.expense.marketing',
     'أخرى': 'labels.expense.other',
-};
-
-// The matching checks come back from the book with their Arabic name, and each
-// one has a line in the dictionary. The name is the key here, so a check that
-// is renamed upstream falls back to its own Arabic instead of a wrong label.
-const CHECK_KEYS: Record<string, string> = {
-    'مبيعات الخزينة = مجموع الفواتير': 'checks.sales_vs_invoices',
-    'كل فاتورة ليها حركة خزينة بنفس المبلغ': 'checks.invoice_cash',
-    'فواتير العملاء داخل مبيعات الخزينة': 'checks.card_sales_inside',
-    'كل دفعة مورد ليها حركة في الخزينة': 'checks.supplier_cash',
-    'كل راتب أو سلفة ليها حركة في الخزينة': 'checks.payroll_cash',
-    'كل شراء مخزون مسجّل حركة مخزون': 'checks.purchase_stock',
-    'رصيد الخزينة = الافتتاحي + الداخل − الخارج': 'checks.balance_kinds',
-    'صافي النهاردة = الداخل − الخارج': 'checks.net_day',
-    'قيمة المخزون = الكمية × التكلفة': 'checks.stock_value',
 };
 
 export function Reports({ store }: { store: Store }) {
@@ -204,16 +190,19 @@ export function Reports({ store }: { store: Store }) {
                             </Callout>
                         )}
                         <ul className="nq-list">
-                            {checks.map((check) => (
-                                <li key={check.name}>
+                            {checks.map((check) => {
+                                const words = checkText(check, lang);
+                                return (
+                                <li key={check.id}>
                                     <span>
-                                        {CHECK_KEYS[check.name] ? t(CHECK_KEYS[check.name], check.name) : check.name}
+                                        {words.name}
                                         <br />
-                                        <i>{localize(check.detail)}</i>
+                                        <i>{words.detail}</i>
                                     </span>
                                     <b className={check.ok ? '' : 'is-out'}>{check.ok ? t('reports.checks.ok', 'مطابق') : t('reports.checks.not_ok', 'مش مطابق')}</b>
                                 </li>
-                            ))}
+                                );
+                            })}
                         </ul>
                     </Panel>
 

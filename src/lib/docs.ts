@@ -48,6 +48,7 @@ import {
     monthTotals as attendanceTotals,
     dayLines,
 } from './ops';
+import { checkText } from './checks';
 import type { CashKind, PayMethod } from './ops';
 import { money } from './report';
 import type { Cell, Money, ReportDoc } from './report';
@@ -156,7 +157,10 @@ export function dayDoc(store: Store, day: string): ReportDoc {
             {
                 title: tr('doc.day.checks_title', 'مطابقة الأرقام'),
                 head: [tr('doc.day.checks_head_check', 'الفحص'), tr('doc.day.checks_head_result', 'النتيجة'), tr('doc.day.checks_head_detail', 'التفاصيل')],
-                rows: checks.map((check) => [check.name, check.ok ? tr('doc.checks.ok', 'مطابق') : tr('doc.checks.not_ok', 'مش مطابق'), check.detail]),
+                rows: checks.map((check) => {
+                    const words = checkText(check, lang());
+                    return [words.name, check.ok ? tr('doc.checks.ok', 'مطابق') : tr('doc.checks.not_ok', 'مش مطابق'), words.detail];
+                }),
                 note: tr('doc.day.checks_note', '{ok} من {all} فحوصات مطابقة.', { ok: n(checks.filter((check) => check.ok).length), all: n(checks.length) }),
             },
         ],

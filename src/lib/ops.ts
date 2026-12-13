@@ -846,8 +846,6 @@ export type Check = {
     id: CheckId;
     ok: boolean;
     values: Record<string, number | string>;
-    name: string;
-    detail: string;
 };
 
 // Every module writes a cash row when money moves, so the checks below can only
@@ -899,71 +897,15 @@ export function tieOut(ops: Ops, loyaltyEarn: { at: number; amount?: number; id:
     const openingOk = Math.abs(balance - byKindTotal) < 0.01;
 
     return [
-        {
-            id: 'sales_match',
-            values: { invoices: live.length, cash: report.sales, receipts: invoiceSum, unlinked: unlinkedSales.length },
-            name: 'مبيعات الخزينة = مجموع الفواتير',
-            ok: receiptsMatch,
-            detail: receiptsMatch
-                ? `${live.length} فاتورة بمجموع ${egp(invoiceSum)} ج.م، وكل فاتورة مربوطة بحركة خزينة`
-                : `الخزينة ${egp(report.sales)} ج.م والفواتير ${egp(invoiceSum)} ج.م${unlinkedSales.length ? `، و${unlinkedSales.length} حركة بيع مش مربوطة بفاتورة` : ''}`,
-        },
-        {
-            id: 'invoice_cash',
-            values: { missing: invoiceNoCash.length },
-            name: 'كل فاتورة ليها حركة خزينة بنفس المبلغ',
-            ok: invoiceNoCash.length === 0,
-            detail: invoiceNoCash.length === 0 ? 'كل الفواتير النهاردة مربوطة بمبلغها في الخزينة' : `${invoiceNoCash.length} فاتورة من غير حركة خزينة مطابقة`,
-        },
-        {
-            id: 'customer_split',
-            values: { card: report.loyaltySales, walkIn: report.walkInSales, sales: report.sales },
-            name: 'فواتير العملاء داخل مبيعات الخزينة',
-            ok: report.walkInSales >= -0.01 && report.loyaltySales <= report.sales + 0.01,
-            detail: `مبيعات الكارت ${egp(report.loyaltySales)} ج.م، وزوار من غير كارت ${egp(report.walkInSales)} ج.م`,
-        },
-        {
-            id: 'supplier_paid',
-            values: { payments: supplierDocs.length, missing: supplierMissing.length },
-            name: 'كل دفعة مورد ليها حركة في الخزينة',
-            ok: supplierMissing.length === 0,
-            detail: supplierMissing.length === 0 ? `${supplierDocs.length} دفعة النهاردة، كلها مربوطة` : `${supplierMissing.length} دفعة من غير حركة خزينة`,
-        },
-        {
-            id: 'staff_paid',
-            values: { movements: staffDocs.length, missing: staffMissing.length },
-            name: 'كل راتب أو سلفة ليها حركة في الخزينة',
-            ok: staffMissing.length === 0,
-            detail: staffMissing.length === 0 ? `${staffDocs.length} حركة مرتبات النهاردة، كلها مربوطة` : `${staffMissing.length} حركة من غير حركة خزينة`,
-        },
-        {
-            id: 'purchase_stock',
-            values: { purchases: purchases.length, missing: purchaseMissing.length },
-            name: 'كل شراء مخزون مسجّل حركة مخزون',
-            ok: purchaseMissing.length === 0,
-            detail: purchaseMissing.length === 0 ? `${purchases.length} عملية شراء النهاردة، كلها مربوطة بحركة مخزون` : `${purchaseMissing.length} عملية شراء من غير حركة مخزون`,
-        },
-        {
-            id: 'balance_math',
-            values: { balance, byKind: byKindTotal, opening: ops.cash.opening },
-            name: 'رصيد الخزينة = الافتتاحي + الداخل − الخارج',
-            ok: openingOk,
-            detail: `الحركة بحركة ${egp(balance)} ج.م، وبإجمالي كل نوع ${egp(byKindTotal)} ج.م، والافتتاحي ${egp(ops.cash.opening)} ج.م`,
-        },
-        {
-            id: 'net_today',
-            values: { in: report.cashIn, out: report.cashOut, net: report.net },
-            name: 'صافي النهاردة = الداخل − الخارج',
-            ok: Math.abs(report.cashIn - report.cashOut - report.net) < 0.01,
-            detail: `${egp(report.cashIn)} − ${egp(report.cashOut)} = ${egp(report.net)} ج.م`,
-        },
-        {
-            id: 'stock_value',
-            values: { items: ops.stock.items.length, value: stockValue(ops.stock) },
-            name: 'قيمة المخزون = الكمية × التكلفة',
-            ok: true,
-            detail: `${ops.stock.items.length} صنف، قيمة ${egp(stockValue(ops.stock))} ج.م بتكلفة الشراء`,
-        },
+        { id: 'sales_match', ok: receiptsMatch, values: { invoices: live.length, cash: report.sales, receipts: invoiceSum, unlinked: unlinkedSales.length } },
+        { id: 'invoice_cash', ok: invoiceNoCash.length === 0, values: { missing: invoiceNoCash.length } },
+        { id: 'customer_split', ok: report.walkInSales >= -0.01 && report.loyaltySales <= report.sales + 0.01, values: { card: report.loyaltySales, walkIn: report.walkInSales, sales: report.sales } },
+        { id: 'supplier_paid', ok: supplierMissing.length === 0, values: { payments: supplierDocs.length, missing: supplierMissing.length } },
+        { id: 'staff_paid', ok: staffMissing.length === 0, values: { movements: staffDocs.length, missing: staffMissing.length } },
+        { id: 'purchase_stock', ok: purchaseMissing.length === 0, values: { purchases: purchases.length, missing: purchaseMissing.length } },
+        { id: 'balance_math', ok: openingOk, values: { balance, byKind: byKindTotal, opening: ops.cash.opening } },
+        { id: 'net_today', ok: Math.abs(report.cashIn - report.cashOut - report.net) < 0.01, values: { in: report.cashIn, out: report.cashOut, net: report.net } },
+        { id: 'stock_value', ok: true, values: { items: ops.stock.items.length, value: stockValue(ops.stock) } },
     ];
 }
 
