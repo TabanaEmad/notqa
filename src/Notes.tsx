@@ -269,15 +269,15 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
             </Panel>
 
             <div className="nq-kpis">
-                <Kpi value={open.length} label="ملاحظة مفتوحة" />
-                <Kpi value={dueNow.length} label="استحقت دلوقتي" />
-                <Kpi value={open.filter((note) => note.due).length} label="لها ميعاد" />
-                <Kpi value={done.length} label="اتقفلت" />
+                <Kpi value={num(open.length)} label="ملاحظة مفتوحة" />
+                <Kpi value={num(dueNow.length)} label="استحقت دلوقتي" />
+                <Kpi value={num(open.filter((note) => note.due).length)} label="لها ميعاد" />
+                <Kpi value={num(done.length)} label="اتقفلت" />
             </div>
 
             <Panel
                 title="قايمة الملاحظات"
-                sub={`${mine.length} من ${NOTE_CAP} ملاحظة على الجهاز.`}
+                sub={`${num(mine.length)} من ${num(NOTE_CAP)} ملاحظة على الجهاز.`}
             >
                 <div className="nq-switch nq-switch-three" role="tablist" aria-label="الملاحظات">
                     {([['open', 'مفتوحة'], ['done', 'اتقفلت'], ['all', 'الكل']] as const).map(([id, label]) => (

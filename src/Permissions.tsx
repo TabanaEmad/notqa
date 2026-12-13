@@ -16,8 +16,8 @@ export function Permissions({ store }: { store: Store }) {
             </Callout>
 
             <div className="nq-kpis">
-                <Kpi label="صلاحيات صاحب المحل" value={owner} />
-                <Kpi label="صلاحيات الكاشير" value={cashier} />
+                <Kpi label="صلاحيات صاحب المحل" value={num(owner)} />
+                <Kpi label="صلاحيات الكاشير" value={num(cashier)} />
                 <Kpi label="إنت داخل" value={store.role === 'owner' ? 'صاحب المحل' : 'كاشير'} />
             </div>
 
