@@ -146,6 +146,52 @@ export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: 
         }
     }, [active]);
 
+    // Sixteen sections do not fit a 1280 screen, and a tab hidden past the edge
+    // with no sign that the bar scrolls reads as «the program has thirteen
+    // sections». The bar reports which side still holds something, and the fade
+    // and the small arrow say so without a scrollbar.
+    const [edge, setEdge] = useState<'none' | 'start' | 'end' | 'both'>('none');
+    const measureEdges = () => {
+        const nav = navRef.current;
+        if (!nav) return;
+        const rtl = getComputedStyle(nav).direction === 'rtl';
+        const max = nav.scrollWidth - nav.clientWidth;
+        if (max < 4) {
+            setEdge('none');
+            return;
+        }
+        // scrollLeft counts from the inline-start edge in both directions, so
+        // these two are about the reading direction, not the physical sides.
+        const at = Math.abs(nav.scrollLeft);
+        const moreAtStart = at > 4;
+        const moreAtEnd = at < max - 4;
+        void rtl;
+        setEdge(moreAtStart && moreAtEnd ? 'both' : moreAtEnd ? 'end' : moreAtStart ? 'start' : 'none');
+    };
+    const scrollTabs = (side: 'none' | 'start' | 'end' | 'both') => {
+        const nav = navRef.current;
+        if (!nav) return;
+        const rtl = getComputedStyle(nav).direction === 'rtl';
+        const step = Math.max(200, nav.clientWidth * 0.6);
+        const forward = side === 'end';
+        // In a right-to-left bar the numbers run the other way.
+        const delta = (forward ? 1 : -1) * step * (rtl ? -1 : 1);
+        nav.scrollTo({ left: nav.scrollLeft + delta, behavior: 'smooth' });
+    };
+
+    useEffect(() => {
+        measureEdges();
+        const nav = navRef.current;
+        if (!nav) return;
+        const observer = new ResizeObserver(measureEdges);
+        observer.observe(nav);
+        window.addEventListener('resize', measureEdges);
+        return () => {
+            observer.disconnect();
+            window.removeEventListener('resize', measureEdges);
+        };
+    }, [groups.length]);
+
     const activeGroup = groups.find((item) => item.id === active) || groups[0];
     // A section's name is one dictionary key per section, so a new language is a
     // file, not a code change. Unknown sections keep their Arabic name.
@@ -163,7 +209,8 @@ export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: 
 
     return (
         <>
-            <nav className="nq-tabs nq-tabs-icons nq-nav-desktop" role="tablist" aria-label="أقسام البرنامج" ref={navRef}>
+            <div className={`nq-tabswrap${edge !== 'none' ? ` is-${edge}` : ''}`}>
+            <nav className="nq-tabs nq-tabs-icons nq-nav-desktop" role="tablist" aria-label="أقسام البرنامج" ref={navRef} onScroll={measureEdges}>
                 <span className="nq-tab-indicator" style={{ transform: `translateX(${indicator.left}px)`, width: `${indicator.width}px` }} aria-hidden="true" />
                 {groups.map((item) => (
                     <button
@@ -181,6 +228,20 @@ export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: 
                     </button>
                 ))}
             </nav>
+                {edge !== 'none' ? (
+                    <button
+                        type="button"
+                        className="nq-tabswrap-more"
+                        onClick={() => scrollTabs(edge)}
+                        aria-label="في أقسام تانية — اسحب الشريط"
+                        title="في أقسام تانية"
+                    >
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d={edge === 'end' ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'} />
+                        </svg>
+                    </button>
+                ) : null}
+            </div>
 
             {/* On a phone the sections stay folded into one bar: it shows where
                 you are and opens into the full list only when asked. */}

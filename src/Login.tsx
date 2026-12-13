@@ -6,6 +6,7 @@ import { DEMO, normalizePhone, passwordIssue, validPhone } from './lib/model';
 import type { Account } from './lib/model';
 import { PBKDF2_ITERATIONS, hashPassword, randomSaltB64, verifyPassword } from './lib/hash';
 import { ServerNewShop, ServerSignIn } from './ServerAuth';
+import { LangSwitch } from './LangSwitch';
 import { storedSession } from './lib/supabase';
 
 // Wrong-password attempts are counted on the device, not in the form. A refresh
@@ -218,6 +219,12 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
 
     return (
         <>
+            {/* Before anyone signs in: the first screen a new person sees has to
+                offer the language without them hunting for it. */}
+            <div className="nq-langrow">
+                <LangSwitch />
+            </div>
+
             <Tabs
                 label="الدخول"
                 value={mode}

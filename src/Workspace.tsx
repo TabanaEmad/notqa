@@ -5,6 +5,7 @@ import { Cashier } from './Cashier';
 import { Customers } from './Customers';
 import { Dashboard } from './Dashboard';
 import { ShopPanel } from './ShopPanel';
+import { LangSwitch } from './LangSwitch';
 import { Security } from './Security';
 import { Treasury } from './Treasury';
 import { Suppliers } from './Suppliers';
@@ -206,6 +207,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
                     </p>
                 </div>
                 <div className="nq-act nq-act-row">
+                    <LangSwitch />
                     <Btn kind="ghost" small onClick={onChangePassword}>كلمة السر</Btn>
                     <Btn kind="ghost" small onClick={store.logout}>خروج</Btn>
                 </div>

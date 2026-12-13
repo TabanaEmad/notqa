@@ -9,6 +9,12 @@ import type { Lang } from './i18n';
 // way the owner set it. Arabic is the default and needs nothing loaded.
 
 const LANG_KEY = (shopId: string) => `notqa.lang.v1.${shopId}`;
+// The choice is kept in two places on purpose. With the shop, so the next phone
+// that opens the same shop arrives in the same language. On the device too, so
+// someone who opens a different shop, or the login screen before any shop is
+// loaded, still gets the language they picked instead of being thrown back to
+// Arabic and having to find the setting again.
+const LANG_DEVICE_KEY = 'notqa.lang.device.v1';
 
 export type LangApi = {
     lang: Lang;
@@ -26,10 +32,16 @@ export type LangApi = {
 
 const LangContext = createContext<LangApi | null>(null);
 
+function asLang(raw: string | null): Lang | null {
+    return raw === 'en' || raw === 'it' || raw === 'ar' ? raw : null;
+}
+
 function readLang(shopId: string): Lang {
     try {
-        const raw = window.localStorage.getItem(LANG_KEY(shopId));
-        if (raw === 'en' || raw === 'it' || raw === 'ar') return raw;
+        const perShop = asLang(window.localStorage.getItem(LANG_KEY(shopId)));
+        if (perShop) return perShop;
+        const perDevice = asLang(window.localStorage.getItem(LANG_DEVICE_KEY));
+        if (perDevice) return perDevice;
     } catch {
         // storage blocked: Arabic
     }
@@ -73,6 +85,7 @@ export function LangProvider({ shopId, children }: { shopId: string; children: R
                 setLangState(next);
                 try {
                     window.localStorage.setItem(LANG_KEY(shopId), next);
+                    window.localStorage.setItem(LANG_DEVICE_KEY, next);
                 } catch {
                     // storage blocked: the choice lasts this visit
                 }

@@ -7,6 +7,7 @@ import { createOffer, deleteOffer, isOfferError, listOffers, offerImageUrl, upda
 import type { Offer } from './lib/offers';
 import { linkedShop } from './lib/sync';
 import { liveSession } from './lib/supabase';
+import { ServerSignIn } from './ServerAuth';
 import type { ServerSession } from './lib/supabase';
 import type { Store } from './store';
 
@@ -71,6 +72,10 @@ export function Offers({ store }: { store: Store }) {
     const [starts, setStarts] = useState('');
     const [ends, setEnds] = useState('');
     const [file, setFile] = useState<File | null>(null);
+    // Signing in for the server used to mean leaving this tab, finding the login
+    // screen, and coming back. The form opens over the tab instead, so the person
+    // lands back on the same screen with the tab's own state untouched.
+    const [signIn, setSignIn] = useState(false);
     const owner = store.role === 'owner';
 
     async function load(shop: string, live: ServerSession | null) {
@@ -166,11 +171,41 @@ export function Offers({ store }: { store: Store }) {
                         <p className="nq-callout-p">
                             العروض محتاجة حساب سيرفر، لأنها بتتخزن على السيرفر وتظهر لعميل بيفتح الكارت من موبايله. الجهاز ده مش داخل بحساب سيرفر.
                         </p>
+                        <div className="nq-act">
+                            <Btn small onClick={() => setSignIn(true)}>سجّل دخول السيرفر</Btn>
+                        </div>
                         <p className="nq-callout-p">
-                            من شاشة الدخول: تاب «دخول» ← «على السيرفر». ولو عايز تنشر عرض على الجهاز لوحده دلوقتي، الرسايل هي الطريقة: اكتب الرسالة وابعت منها نسخة
-                            للعميل.
+                            ولو عايز تنشر عرض على الجهاز لوحده دلوقتي، الرسايل هي الطريقة: اكتب الرسالة وابعت منها نسخة للعميل.
                         </p>
                     </Callout>
+                ) : null}
+
+                {signIn ? (
+                    <div className="nq-sheet-back is-on" role="dialog" aria-modal="true" aria-label="دخول السيرفر" onClick={() => setSignIn(false)}>
+                        <div className="nq-sheet-card" onClick={(event) => event.stopPropagation()}>
+                            <div className="nq-sheet-head">
+                                <p className="nq-sheet-title">دخول السيرفر</p>
+                                <p className="nq-sheet-meta">الحساب اللي عليه فرع المحل. أول ما تدخل، الصفحة دي هتقرا العروض لوحدها.</p>
+                            </div>
+                            <ServerSignIn />
+                            <div className="nq-act">
+                                <Btn kind="ghost" small onClick={() => setSignIn(false)}>رجوع للعروض</Btn>
+                                <Btn
+                                    small
+                                    onClick={async () => {
+                                        const live = await liveSession();
+                                        setSession(live);
+                                        setSignIn(false);
+                                        const shop = linkedShop() || '';
+                                        setShopId(shop);
+                                        if (shop) await load(shop, live);
+                                    }}
+                                >
+                                    كملت الدخول
+                                </Btn>
+                            </div>
+                        </div>
+                    </div>
                 ) : null}
                 {session && !shopId ? (
                     <Callout title={T.noShop} tone="note">

@@ -1799,6 +1799,7 @@ body,
     .nq-gcard .nq-gwhy,
     .nq-gcard .nq-gfine,
     .nq-gcard .nq-glead { max-width: 62ch; }
+}
 
 @media (max-width: 340px) {
     .nq-list li { font-size: 13px; gap: 8px; }
@@ -1992,3 +1993,86 @@ body,
 
 /* A connection that cannot be made yet is a sentence, not a dead button. */
 .nq-adconn-off { margin: 0; font-size: var(--nq-fs-fine); line-height: 1.7; color: var(--ds-ink-3); }
+
+/* ---------- اختيار اللغة: في الهيدر وفي شاشة الدخول ---------- */
+.nq-lang { position: relative; }
+.nq-lang-btn { display: inline-flex; align-items: center; gap: 6px; }
+.nq-lang-btn.is-open { border-color: var(--nq-green); color: var(--nq-green); }
+.nq-langmenu {
+    position: absolute;
+    z-index: 60;
+    top: calc(100% + 6px);
+    inset-inline-start: 0;
+    min-width: 150px;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    background: #fff;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 12px;
+    box-shadow: 0 10px 26px rgba(20, 30, 25, 0.14);
+}
+.nq-langmenu button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ds-ink);
+    font: inherit;
+    font-size: 14px;
+    text-align: start;
+    cursor: pointer;
+}
+.nq-langmenu button:hover { background: #f4f7f5; }
+.nq-langmenu button.is-on { color: var(--nq-green); font-weight: 600; background: var(--nq-green-soft); }
+.nq-langrow { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+
+/* ---------- شريط الأقسام لما يكون فيه تابات مستخبية ---------- */
+.nq-tabswrap { position: relative; }
+.nq-tabswrap::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 4px;
+    width: 44px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 180ms var(--nq-curve);
+}
+.nq-tabswrap.is-end::after,
+.nq-tabswrap.is-both::after {
+    inset-inline-end: 0;
+    opacity: 1;
+    background: linear-gradient(to var(--nq-fade-dir, left), rgba(250, 248, 244, 0) 0%, rgba(250, 248, 244, 0.96) 62%, #faf8f4 100%);
+}
+.nq-tabswrap.is-start::after {
+    inset-inline-start: 0;
+    opacity: 1;
+    background: linear-gradient(to right, rgba(250, 248, 244, 0.96) 0%, rgba(250, 248, 244, 0) 100%);
+}
+.nq-tabswrap-more {
+    position: absolute;
+    inset-inline-end: -4px;
+    top: 50%;
+    transform: translateY(-60%);
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 50%;
+    background: #fff;
+    color: var(--ds-ink-2);
+    box-shadow: 0 2px 8px rgba(20, 30, 25, 0.1);
+    cursor: pointer;
+    z-index: 3;
+}
+.nq-tabswrap-more:hover { color: var(--nq-green); border-color: var(--nq-green); }
+[dir='rtl'] .nq-tabswrap::after { --nq-fade-dir: left; }
+[dir='ltr'] .nq-tabswrap::after { --nq-fade-dir: left; }
