@@ -74,7 +74,7 @@ body { background: var(--ds-page); }
 }
 .nq-h2 { margin: 0 0 6px; font-size: 19px; font-weight: 600; line-height: 1.4; color: var(--ds-ink); }
 .nq-sub { margin: 0 0 12px; font-size: 14px; line-height: 1.65; color: var(--ds-ink-2); }
-.nq-label { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.03em; color: var(--ds-ink-2); }
+.nq-label { margin: 0 0 8px; font-size: 12px; letter-spacing: normal; color: var(--ds-ink-2); }
 .nq-fine { margin: 10px 0 0; font-size: 12px; line-height: 1.65; color: var(--ds-ink-2); }
 .nq-hint { display: block; margin-top: 6px; font-size: 12px; line-height: 1.6; color: var(--ds-ink-2); font-style: normal; }
 .nq-calc { margin: 0 0 12px; font-size: 14px; line-height: 1.7; color: var(--ds-ink); }
@@ -430,7 +430,7 @@ body { background: var(--ds-page); }
     background: #2f6f5e;
     color: #fff;
     font-size: 12px;
-    letter-spacing: 0.02em;
+    letter-spacing: normal;
 }
 .nq-cust-hero {
     border-radius: 16px;
@@ -701,7 +701,7 @@ body { background: var(--ds-page); }
     line-height: 1.55;
 }
 .nq-print-head { border-bottom: 2px solid #1f3a33; padding-bottom: 8px; margin-bottom: 12px; }
-.nq-print-brand { margin: 0; font-size: 10pt; letter-spacing: 2px; color: #2f6f5e; font-weight: 700; }
+.nq-print-brand { margin: 0; font-size: 10pt; letter-spacing: normal; color: #2f6f5e; font-weight: 700; }
 .nq-print-title { margin: 2px 0 4px; font-size: 17pt; }
 .nq-print-meta { margin: 0; font-size: 9.5pt; color: #333; }
 .nq-print-summary {
@@ -767,7 +767,7 @@ body.nq-splashing .kit-card { transform: translateY(8px); }
 .nq-splash-tag {
     margin: 4px 0 0;
     font-size: 13px;
-    letter-spacing: 3px;
+    letter-spacing: normal;
     color: var(--ds-ink-2);
     opacity: 0;
     animation: nqTag 400ms var(--nq-curve) 1600ms both;
@@ -973,7 +973,7 @@ body.nq-splashing .kit-card { transform: translateY(8px); }
 
 /* ---------- a phone: the bar lives under the thumb ---------- */
 @media (max-width: 719px) {
-    .kit-card { padding-bottom: 132px; }
+    .kit-card { padding-bottom: 118px; }
     .nq-tabs-icons {
         position: fixed;
         left: 0;
@@ -991,16 +991,24 @@ body.nq-splashing .kit-card { transform: translateY(8px); }
     .nq-tabs-icons .nq-tab { min-width: 0; flex: 1 1 0; min-height: 50px; padding: 4px 2px; }
     .nq-tab-label { font-size: 9.5px; }
     .nq-tab-indicator { display: none; }
+    /* A thumb-sized pill in the corner instead of a full-width slab: it stays
+       reachable without covering the report underneath it. */
     .nq-sale {
         position: fixed;
-        left: 12px;
-        right: 12px;
-        bottom: calc(74px + env(safe-area-inset-bottom));
+        inset-inline-end: 14px;
+        inset-inline-start: auto;
+        bottom: calc(78px + env(safe-area-inset-bottom));
         width: auto;
+        max-width: calc(100% - 28px);
         z-index: 59;
         margin: 0;
+        min-height: 46px;
+        padding: 0 16px;
+        border-radius: 999px;
+        box-shadow: 0 8px 22px rgba(31, 58, 51, 0.28);
     }
-    .nq-toasts { bottom: calc(84px + env(safe-area-inset-bottom)); }
+    .nq-sale-side { display: none; }
+    .nq-toasts { bottom: calc(134px + env(safe-area-inset-bottom)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1098,4 +1106,159 @@ body.nq-splashing .kit-card { transform: translateY(8px); }
 @media (prefers-reduced-motion: reduce) {
     .nq-sheet-card, .nq-sheet-back { transition: none !important; }
     .nq-sheet-card { transform: none; }
+}
+
+/* ============================================================
+   Typography
+   ------------------------------------------------------------
+   Arabic sits on a taller line than Latin and joins its letters, so:
+   - one family (Cairo) at every size, weights 400/600/700,
+   - no letter-spacing on Arabic anywhere (it breaks the joining),
+   - body line-height 1.75, headings 1.4,
+   - numbers in tables and totals are tabular so columns line up,
+   - one scale: 12 / 13 / 14.5 / 17 / 20 / 27.
+   ============================================================ */
+:root {
+    --nq-fs-fine: 12px;
+    --nq-fs-small: 13px;
+    --nq-fs-body: 14.5px;
+    --nq-fs-lead: 16px;
+    --nq-fs-h3: 17px;
+    --nq-fs-h2: 20px;
+    --nq-fs-h1: 27px;
+    --nq-fs-kpi: 27px;
+    --nq-lh-body: 1.75;
+    --nq-lh-tight: 1.4;
+    --nq-lh-loose: 1.85;
+}
+
+body,
+.nq-app {
+    font-size: var(--nq-fs-body);
+    line-height: var(--nq-lh-body);
+    letter-spacing: normal;
+    font-feature-settings: 'kern' 1;
+    text-rendering: optimizeLegibility;
+}
+
+/* headings */
+.kit-title {
+    font-size: var(--nq-fs-h1);
+    line-height: var(--nq-lh-tight);
+    font-weight: 700;
+    letter-spacing: normal;
+}
+.nq-h2 {
+    font-size: var(--nq-fs-h3);
+    line-height: 1.5;
+    font-weight: 700;
+    letter-spacing: normal;
+}
+.kit-heading {
+    font-size: var(--nq-fs-h3);
+    line-height: 1.5;
+    letter-spacing: normal;
+}
+
+/* body copy */
+.nq-sub { font-size: var(--nq-fs-small); line-height: var(--nq-lh-body); }
+.nq-fine { font-size: var(--nq-fs-fine); line-height: var(--nq-lh-loose); }
+.nq-note { font-size: var(--nq-fs-small); line-height: var(--nq-lh-body); }
+.nq-callout-p { line-height: var(--nq-lh-body); }
+.kit-p, .kit-intro, .kit-closing { line-height: var(--nq-lh-body); }
+
+/* the shop name and the person under it */
+.nq-name { font-size: var(--nq-fs-h3); font-weight: 700; line-height: 1.45; }
+
+/* figures: a number is read by comparing it with the one above it */
+.nq-kpi b,
+.nq-list b,
+.nq-table td,
+.nq-table th,
+.nq-bar-value,
+.nq-ring-number,
+.nq-sheet-total b,
+.nq-calc b,
+.nq-stat b {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+}
+.nq-kpi b {
+    font-size: var(--nq-fs-kpi);
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: normal;
+}
+.nq-kpi span { font-size: var(--nq-fs-fine); line-height: 1.6; }
+
+/* rows of label and value */
+.nq-list li {
+    font-size: var(--nq-fs-body);
+    line-height: 1.7;
+    padding: 11px 0;
+    gap: 12px;
+}
+.nq-list b { font-weight: 700; }
+
+/* tables: dense enough for a report, never cramped */
+.nq-table { font-size: var(--nq-fs-small); }
+.nq-table th {
+    font-size: var(--nq-fs-fine);
+    font-weight: 700;
+    padding: 9px 10px;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+.nq-table td { padding: 10px; line-height: 1.6; vertical-align: top; }
+
+/* controls */
+.nq-btn { font-size: var(--nq-fs-body); font-weight: 600; min-height: 44px; line-height: 1.4; }
+.nq-btn.is-small { font-size: var(--nq-fs-small); min-height: 38px; }
+.nq-field > span { font-size: var(--nq-fs-small); font-weight: 600; line-height: 1.6; }
+.nq-field input { font-size: var(--nq-fs-lead); min-height: 46px; line-height: 1.5; }
+.nq-hint, .nq-field-err { font-size: var(--nq-fs-fine); line-height: 1.7; }
+.nq-chip { font-size: var(--nq-fs-small); font-weight: 600; }
+.nq-tab { font-size: var(--nq-fs-small); }
+.nq-tab-label { font-size: 11px; line-height: 1.35; }
+.nq-reportbtn { font-size: var(--nq-fs-small); }
+
+/* the dashboard's numbers and the printed sheet */
+.nq-chart figcaption b { font-size: var(--nq-fs-small); }
+.nq-chart figcaption span { font-size: var(--nq-fs-fine); }
+.nq-print-table th, .nq-print-table td { font-size: 10pt; line-height: 1.55; }
+
+/* long customer names: two lines at most, never a broken word */
+.nq-pick-row b { line-height: 1.5; }
+.nq-pick-row i { line-height: 1.6; }
+
+@media (min-width: 720px) {
+    :root {
+        --nq-fs-body: 15px;
+        --nq-fs-h1: 30px;
+        --nq-fs-kpi: 30px;
+    }
+}
+
+/* the compact head on a signed-in screen, and a sale button that is a button */
+.kit-header.is-compact {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--ds-hairline);
+}
+.kit-title.is-compact { font-size: 19px; letter-spacing: normal; }
+.kit-header.is-compact .kit-fact { margin: 0; font-size: var(--nq-fs-fine); }
+.kit-header.is-compact .kit-fact::before { content: '· '; color: var(--ds-ink-3); }
+
+@media (min-width: 720px) {
+    .nq-sale {
+        max-width: 340px;
+        margin-inline-start: auto;
+        margin-bottom: 12px;
+        min-height: 46px;
+    }
+    .nq-tabs-icons { justify-content: flex-start; gap: 6px; }
+    .nq-tabs-icons .nq-tab { min-width: 76px; }
 }

@@ -12,7 +12,19 @@ export function FileCard({ children }: { children: React.ReactNode; lang?: strin
     return <div className="kit-card">{children}</div>;
 }
 
-export function Header({ title, fact, factKnown, intro }: { title: string; fact?: string; factKnown?: boolean; intro?: string }) {
+// The page head. On the login screen it is the shop's front door: big name, one
+// line of what it is. Once somebody is signed in the shop bar already says who
+// and where, so the head shrinks to the brand and one line — the page gets that
+// height back for the work.
+export function Header({ title, fact, factKnown, intro, compact }: { title: string; fact?: string; factKnown?: boolean; intro?: string; compact?: boolean }) {
+    if (compact) {
+        return (
+            <header className="kit-header is-compact">
+                <h1 className="kit-title is-compact">{title}</h1>
+                {fact ? <p className={factKnown ? 'kit-fact is-known' : 'kit-fact'}>{fact}</p> : null}
+            </header>
+        );
+    }
     return <header className="kit-header">
         <h1 className="kit-title">{title}</h1>
         {fact ? <p className={factKnown ? 'kit-fact is-known' : 'kit-fact'}>{fact}</p> : null}

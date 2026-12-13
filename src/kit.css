@@ -7,7 +7,14 @@
     --ds-teal: #73a89a;
     --ds-sand: #f4efec;
     --ds-red: #ed313e;
-    --kit-font: system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", "Cairo", Arial, sans-serif;
+    --kit-font: 'Cairo', system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
+    /* One curve and one type family everywhere; the scale lives in style.css. */
+    --nq-ink: #221d1f;
+    --nq-ink-2: #5c5658;
+    --nq-ink-3: #857f81;
+    --nq-line: #e8e6e7;
+    --nq-green: #1f5d4c;
+    --nq-green-soft: #eef5f2;
 }
 
 * { box-sizing: border-box; }
@@ -40,7 +47,7 @@ body {
     font-size: 26px;
     line-height: 34px;
     font-weight: 600;
-    letter-spacing: -0.02em;
+    letter-spacing: normal;
 }
 
 @media (min-width: 768px) {
@@ -66,7 +73,7 @@ body {
     font-size: 20px;
     line-height: 28px;
     font-weight: 600;
-    letter-spacing: -0.02em;
+    letter-spacing: normal;
 }
 
 @media (min-width: 768px) {
