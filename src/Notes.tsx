@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useLang } from './lib/lang';
 import { num } from './lib/i18n';
 import { Btn, Empty, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
@@ -413,6 +414,7 @@ export function NoteCatchUp({ store }: { store: Store }) {
 // the half of the notes feature that makes them worth writing: the note about a
 // supplier appears on the supplier, not in a list three tabs away.
 export function NoteLines({ store, target, ref: recordRef, name }: { store: Store; target: NoteTarget; ref?: string; name?: string }) {
+    const { t } = useLang();
     const [text, setText] = useState('');
     const [result, setResult] = useState<Result | null>(null);
     const notes = store.notesFor(target, recordRef).filter((note) => (store.role === 'owner' ? true : note.visibility === 'cashier'));
@@ -438,7 +440,7 @@ export function NoteLines({ store, target, ref: recordRef, name }: { store: Stor
                     ))}
                 </ul>
             ) : (
-                <p className="nq-fine">مفيش ملاحظات على {name || TARGET_LABEL[target]}.</p>
+                <p className="nq-fine">{t('notes.empty_on', `مفيش ملاحظات على ${name || TARGET_LABEL[target]}.`, { name: name || TARGET_LABEL[target] })}</p>
             )}
             {open ? (
                 <div className="nq-notelines-add">
@@ -458,7 +460,7 @@ export function NoteLines({ store, target, ref: recordRef, name }: { store: Stor
                     </button>
                 </div>
             ) : (
-                <button type="button" className="nq-notelines-open" onClick={() => setOpen(true)}>ضيف ملاحظة</button>
+                <button type="button" className="nq-notelines-open" onClick={() => setOpen(true)}>{t('notes.add', 'ضيف ملاحظة')}</button>
             )}
             {result ? <Note result={result} /> : null}
         </div>
