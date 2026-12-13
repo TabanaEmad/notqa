@@ -228,6 +228,10 @@ export const STORE_EN: Record<string, string> = {
     'servershop.move.body': 'A shop with invoices on the device from before the server needs one step that moves the old ones across as an opening balance, instead of leaving them behind. The place is reserved here, and the step itself is not built yet.',
     'servershop.move.why_title': 'Why not now?',
     'servershop.move.why_body': 'The move has to be counted on the server once only, refuse to run twice, and be written into the shop log. That is the function\'s job, not the screen\'s.',
+
+    // The learn screen.
+    'learn.panel.title': 'Learn',
+    'learn.copy_draft': 'Copy the draft',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -440,6 +444,9 @@ export const STORE_IT: Record<string, string> = {
     'servershop.move.body': 'Un negozio con fatture sul dispositivo da prima del server ha bisogno di un passo che porti le vecchie come saldo di apertura, invece di lasciarle indietro. Il posto è riservato qui, e il passo stesso non è ancora fatto.',
     'servershop.move.why_title': 'Perché non adesso?',
     'servershop.move.why_body': 'Lo spostamento va contato sul server una volta sola, deve rifiutarsi di girare due volte, e va scritto nel registro del negozio. È il lavoro della funzione, non della schermata.',
+
+    'learn.panel.title': 'Impara',
+    'learn.copy_draft': 'Copia la bozza',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows
