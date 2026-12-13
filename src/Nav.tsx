@@ -69,6 +69,13 @@ const ICONS: Record<string, React.ReactNode> = {
             <path d="M8.5 7.5h6M8.5 11h4" />
         </>
     ),
+    notes: (
+        <>
+            <path d="M5 4h14v11l-4 4H5z" />
+            <path d="M15 19v-4h4" />
+            <path d="M8 8h8M8 11.5h5" />
+        </>
+    ),
     orders: (
         <>
             <rect x="3" y="5" width="18" height="14" rx="2" />

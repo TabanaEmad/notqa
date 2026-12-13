@@ -28,7 +28,8 @@ import {
     signedAmount,
     supplierOwed,
 } from './lib/ops';
-import type { CashEntry, CashKind, Invoice, InvoiceLine, Item, MessageLog, Move, Ops, PayMethod, Punch, Shift, Staff, StaffDoc, Supplier, SupplierDoc } from './lib/ops';
+import { NOTE_CAP } from './lib/ops';
+import type { CashEntry, CashKind, Invoice, InvoiceLine, Item, MessageLog, Move, Note, NoteTarget, Ops, PayMethod, Punch, Shift, Staff, StaffDoc, Supplier, SupplierDoc } from './lib/ops';
 import { dayKey } from './lib/model';
 import type { Result } from './ui';
 
@@ -48,6 +49,11 @@ export type Store = {
     voidInvoice: (invoiceId: string, reason: string) => Result;
     redeem: (customerId: string, rewardId: string) => Result;
     undoEntry: (entryId: string) => Result;
+    addNote: (input: { text: string; target: NoteTarget; ref?: string; refName?: string; due?: number; visibility: 'owner' | 'cashier' }) => Result;
+    setNoteDone: (noteId: string, done: boolean) => Result;
+    snoozeNote: (noteId: string, days: number) => Result;
+    deleteNote: (noteId: string) => Result;
+    notesFor: (target: NoteTarget, ref?: string) => Note[];
     addCustomer: (name: string, phone: string, consent: boolean, extra?: { birthday?: string; notes?: string; tags?: string[] }) => Result;
     setCustomerInfo: (customerId: string, patch: Partial<Customer>) => Result;
     setConsent: (customerId: string, consent: boolean) => void;
@@ -369,6 +375,52 @@ export function makeStore(args: StoreArgs): Store {
             return { ok: true, text: `اتلغت: ${entryText(entry)}. الحركة العكسية اتكتبت في الدفتر، والأصل باقي مكانه.` };
         },
 
+        // Notes: one list for the whole shop, filtered by what it hangs on. The
+        // cap is checked here and refused out loud rather than trimming the
+        // oldest note in the background.
+        addNote(input): Result {
+            const text = input.text.trim();
+            if (text.length < 2) return { ok: false, text: 'اكتب الملاحظة الأول.' };
+            const notes = ops.front.notes || [];
+            if (notes.length >= NOTE_CAP) return { ok: false, text: `الجهاز بيشيل ${NOTE_CAP} ملاحظة. امسح ملاحظة قديمة الأول، ومفيش حاجة بتتشال لوحدها.` };
+            const note: Note = {
+                id: id('nt'),
+                at: Date.now(),
+                by: me.name,
+                text,
+                target: input.target,
+                ref: input.ref || undefined,
+                refName: input.refName || undefined,
+                due: input.due,
+                visibility: input.visibility,
+            };
+            saveOps({ front: fitFront({ ...ops.front, notes: [note, ...notes] }) });
+            return { ok: true, text: 'الملاحظة اتحفظت.' };
+        },
+        setNoteDone(noteId: string, done: boolean): Result {
+            const notes = (ops.front.notes || []).map((note) => (note.id === noteId ? { ...note, done: done ? Date.now() : undefined, snoozeUntil: undefined } : note));
+            saveOps({ front: fitFront({ ...ops.front, notes }) });
+            return { ok: true, text: done ? 'اتقفلت.' : 'رجعت مفتوحة.' };
+        },
+        snoozeNote(noteId: string, days: number): Result {
+            const until = Date.now() + days * 86400000;
+            const notes = (ops.front.notes || []).map((note) => (note.id === noteId ? { ...note, snoozeUntil: until } : note));
+            saveOps({ front: fitFront({ ...ops.front, notes }) });
+            return { ok: true, text: `هترجع بعد ${days} يوم.` };
+        },
+        deleteNote(noteId: string): Result {
+            const notes = (ops.front.notes || []).filter((note) => note.id !== noteId);
+            saveOps({ front: fitFront({ ...ops.front, notes }) });
+            return { ok: true, text: 'الملاحظة اتشالت.' };
+        },
+        notesFor(target: NoteTarget, ref?: string): Note[] {
+            return (ops.front.notes || []).filter((note) => {
+                if (note.target !== target) return false;
+                if (ref !== undefined && note.ref !== ref) return false;
+                if (note.done) return false;
+                return true;
+            });
+        },
         addCustomer(name: string, phone: string, consent: boolean, extra?: { birthday?: string; notes?: string; tags?: string[] }): Result {
             if (!can(role, 'loyalty.customers')) return deny('loyalty.customers', 'إضافة عميل');
             if (name.trim().length < 2) return { ok: false, text: 'اكتب اسم العميل.' };

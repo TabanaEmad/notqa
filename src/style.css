@@ -1497,3 +1497,18 @@ body,
 .nq-learn-draft { margin: 10px 0 0; padding: 12px; border-radius: 12px; background: #f6faf8; border: 1px solid #cfe3d8; font-family: inherit; font-size: var(--nq-fs-small); line-height: 1.9; white-space: pre-wrap; }
 .nq-learn-lab select { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid var(--ds-hairline); border-radius: 10px; font: inherit; font-size: var(--nq-fs-body); background: #fff; }
 .nq-cust-stamp { margin: 0 0 10px; padding: 9px 12px; border-radius: 10px; background: #f4f6f5; border: 1px solid var(--ds-hairline); font-size: var(--nq-fs-fine); color: var(--ds-ink-2); line-height: 1.7; }
+.nq-notestrip { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #fff8e6; border: 1px solid #f0dcae; font-size: var(--nq-fs-small); line-height: 1.7; }
+.nq-notestrip span { min-width: 0; }
+.nq-notestrip-act { display: flex; gap: 6px; flex: 0 0 auto; }
+.nq-notestrip-act button { min-height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid #e3c98f; background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; cursor: pointer; }
+.nq-notegrid { display: grid; gap: 10px; margin: 10px 0 12px; }
+@media (min-width: 640px) { .nq-notegrid { grid-template-columns: 1fr 1fr; } }
+.nq-notegrid select, .nq-notegrid input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--ds-hairline); border-radius: 10px; font: inherit; font-size: var(--nq-fs-body); background: #fff; }
+.nq-notelist { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.nq-notelist li { padding: 11px 12px; border: 1px solid var(--ds-hairline); border-radius: 12px; background: #fcfbfb; }
+.nq-notelist li.is-due { border-color: #e3c98f; background: #fffaf0; }
+.nq-note-main b { display: block; font-size: var(--nq-fs-small); font-weight: 700; line-height: 1.7; }
+.nq-note-main i { display: block; margin-top: 4px; font-style: normal; font-size: var(--nq-fs-fine); color: var(--ds-ink-2); line-height: 1.7; }
+.nq-note-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.nq-note-act button { min-height: 32px; padding: 0 11px; border-radius: 9px; border: 1px solid var(--ds-hairline); background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; cursor: pointer; }
+.nq-note-act button.is-quiet { color: var(--ds-ink-2); }

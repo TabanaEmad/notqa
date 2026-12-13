@@ -530,7 +530,33 @@ export type MessageLog = {
 
 // dropped counts the receipts the cap has taken off this device. It is shown to
 // the owner until they export, so a trimmed receipt is never a silent loss.
-export type Front = { invoices: Invoice[]; shifts: Shift[]; messages: MessageLog[]; dropped?: number };
+// A note is written once and shows up where it is needed: on a customer, a
+// supplier, an item, a staff member, a shift, a receipt, a campaign, or the shop
+// itself. It can carry a day to surface on. The device cannot wake the browser,
+// so a note due while the app is closed waits for the next open; the calendar
+// file is the way to be reminded when the app is shut.
+export type NoteTarget = 'shop' | 'customer' | 'supplier' | 'item' | 'staff' | 'shift' | 'invoice' | 'campaign';
+
+export type Note = {
+    id: string;
+    at: number;
+    by: string;
+    text: string;
+    target: NoteTarget;
+    // The record the note hangs on. refName is kept so the note still reads
+    // correctly after the record is renamed or deleted.
+    ref?: string;
+    refName?: string;
+    due?: number;
+    done?: number;
+    snoozeUntil?: number;
+    // owner: only the shop owner sees it. cashier: the counter sees it too.
+    visibility: 'owner' | 'cashier';
+};
+
+export const NOTE_CAP = 400;
+
+export type Front = { invoices: Invoice[]; shifts: Shift[]; messages: MessageLog[]; notes?: Note[]; dropped?: number };
 
 export function emptyFront(): Front {
     return { invoices: [], shifts: [], messages: [] };
@@ -693,6 +719,9 @@ export function fitFront(front: Front): Front {
         invoices,
         shifts: front.shifts.slice(0, SHIFT_CAP),
         messages: front.messages.slice(0, MESSAGE_CAP),
+        // Notes are never trimmed here: addNote refuses out loud at NOTE_CAP, so
+        // a note cannot disappear without someone being told.
+        ...(front.notes ? { notes: front.notes } : {}),
         ...(dropped > 0 ? { dropped } : {}),
     };
 }
