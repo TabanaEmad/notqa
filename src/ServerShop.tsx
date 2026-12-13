@@ -38,8 +38,8 @@ function today(): string {
 }
 
 function localToday(store: Store): { count: number; total: number } {
-    const key = formatDay(Date.now());
-    const rows = store.ops.front.invoices.filter((invoice) => !invoice.voidedAt && formatDay(invoice.at) === key);
+    const key = dayText(Date.now());
+    const rows = store.ops.front.invoices.filter((invoice) => !invoice.voidedAt && dayText(invoice.at) === key);
     return { count: rows.length, total: Math.round(rows.reduce((sum, row) => sum + row.total, 0) * 100) / 100 };
 }
 
