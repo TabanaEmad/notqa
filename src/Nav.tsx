@@ -254,7 +254,7 @@ export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: 
             {/* On a phone the sections stay folded into one bar: it shows where
                 you are and opens into the full list only when asked. */}
             <div className="nq-navbar">
-                <button type="button" className="nq-navbar-here" onClick={() => setOpen(true)} aria-expanded={open} aria-label="الأقسام">
+                <button type="button" className="nq-navbar-here" onClick={() => setOpen(true)} aria-expanded={open} aria-label={t('nav.sections_button', 'الأقسام')}>
                     {mark(activeGroup.id)}
                     <span className="nq-navbar-label">{nameOf(activeGroup)}</span>
                     {activeGroup.soon ? <em className="nq-soon-tag">قريباً</em> : null}

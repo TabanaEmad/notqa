@@ -15,7 +15,7 @@ const CURVE = 'cubic-bezier(0.2, 0, 0, 1)';
 export type DayPoint = { day: string; label: string; value: number };
 
 export function SalesLine({ points, title, caption }: { points: DayPoint[]; title: string; caption?: string }) {
-    const { t, num } = useLang();
+    const { t, num, money } = useLang();
     const reduced = useReducedMotion();
     const [drawn, setDrawn] = useState(false);
     const [active, setActive] = useState<number | null>(null);
@@ -92,7 +92,7 @@ export function SalesLine({ points, title, caption }: { points: DayPoint[]; titl
                             onBlur={() => setActive(null)}
                             tabIndex={0}
                             role="button"
-                            aria-label={`${points[index].label}: ${points[index].value} جنيه`}
+                            aria-label={t('chart.point', `${points[index].label}: ${money(Math.round(points[index].value))}`, { label: points[index].label, value: money(Math.round(points[index].value)) })}
                         />
                     </g>
                 ))}
@@ -106,8 +106,8 @@ export function SalesLine({ points, title, caption }: { points: DayPoint[]; titl
             </div>
             <p className={current ? 'nq-chart-read is-on' : 'nq-chart-read'}>
                 {current
-                    ? t('chart.point', `${current.label}: ${num(Math.round(current.value))} ج.م`, { label: current.label, value: num(Math.round(current.value)) })
-                    : t('chart.peak', `أعلى يوم ${num(Math.round(max))} ج.م`, { value: num(Math.round(max)) })}
+                    ? t('chart.point', `${current.label}: ${money(Math.round(current.value))}`, { label: current.label, value: money(Math.round(current.value)) })
+                    : t('chart.peak', `أعلى يوم ${money(Math.round(max))}`, { value: money(Math.round(max)) })}
             </p>
         </figure>
     );
@@ -148,7 +148,7 @@ export function MethodBars({ rows, title }: { rows: MethodRow[]; title: string }
                                 }}
                             />
                         </span>
-                        <span className="nq-bar-value">{Math.round(row.value)}</span>
+                        <span className="nq-bar-value">{num(Math.round(row.value))}</span>
                     </div>
                 ))}
             </div>
@@ -159,6 +159,7 @@ export function MethodBars({ rows, title }: { rows: MethodRow[]; title: string }
 // ---------- stamps toward a free one ----------
 
 export function StampsRing({ value, target, title, caption }: { value: number; target: number; title: string; caption?: string }) {
+    const { t, num } = useLang();
     const reduced = useReducedMotion();
     const [drawn, setDrawn] = useState(false);
     const size = 132;
@@ -196,10 +197,10 @@ export function StampsRing({ value, target, title, caption }: { value: number; t
                     style={{ transition: reduced ? undefined : `stroke-dashoffset 600ms ${CURVE}` }}
                 />
                 <text x="50%" y="48%" textAnchor="middle" className="nq-ring-number">
-                    {filled}
+                    {num(filled)}
                 </text>
                 <text x="50%" y="64%" textAnchor="middle" className="nq-ring-sub">
-                    من {safeTarget}
+                    {t('chart.ring_of', `من ${num(safeTarget)}`, { total: num(safeTarget) })}
                 </text>
             </svg>
         </figure>

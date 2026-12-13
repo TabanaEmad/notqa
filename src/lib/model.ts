@@ -398,34 +398,38 @@ export function findCustomers(customers: Customer[], query: string): Customer[] 
     });
 }
 
-export function pointsLabel(n: number): string {
+// Arabic counts small numbers by name, and every count goes through the same
+// numeral formatter as the rest of the screen, so a phone never shows «٢٧٢٨» next
+// to «2728».
+export function pointsLabel(n: number, fmt: (value: number) => string = (value) => String(value)): string {
     if (n === 0) return 'من غير نقاط';
     if (n === 1) return 'نقطة واحدة';
     if (n === 2) return 'نقطتين';
-    if (n <= 10) return `${n} نقاط`;
-    return `${n} نقطة`;
+    if (n <= 10) return `${fmt(n)} نقاط`;
+    return `${fmt(n)} نقطة`;
 }
 
-export function stampsLabel(n: number): string {
+export function stampsLabel(n: number, fmt: (value: number) => string = (value) => String(value)): string {
     if (n === 0) return 'من غير أختام';
     if (n === 1) return 'ختم واحد';
     if (n === 2) return 'ختمين';
-    if (n <= 10) return `${n} أختام`;
-    return `${n} ختم`;
+    if (n <= 10) return `${fmt(n)} أختام`;
+    return `${fmt(n)} ختم`;
 }
 
-export function customersLabel(n: number): string {
+export function customersLabel(n: number, fmt: (value: number) => string = (value) => String(value)): string {
     if (n === 0) return 'من غير عملاء';
     if (n === 1) return 'عميل واحد';
     if (n === 2) return 'عميلين';
-    if (n <= 10) return `${n} عملاء`;
-    return `${n} عميل`;
+    if (n <= 10) return `${fmt(n)} عملاء`;
+    return `${fmt(n)} عميل`;
 }
 
-export function entryText(entry: Entry): string {
+export function entryText(entry: Entry, fmt: (value: number) => string = (value) => String(value)): string {
     const parts: string[] = [];
-    if (entry.points !== 0) parts.push(`${entry.points > 0 ? '+' : ''}${entry.points} نقطة`);
-    if (entry.stamps !== 0) parts.push(`${entry.stamps > 0 ? '+' : ''}${entry.stamps} ختم`);
+    const sign = (value: number) => (value > 0 ? '+' : '');
+    if (entry.points !== 0) parts.push(`${sign(entry.points)}${fmt(entry.points)} نقطة`);
+    if (entry.stamps !== 0) parts.push(`${sign(entry.stamps)}${fmt(entry.stamps)} ختم`);
     return parts.join(' · ');
 }
 

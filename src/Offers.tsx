@@ -198,7 +198,7 @@ export function Offers({ store }: { store: Store }) {
                             </div>
                         </div>
                     ) : (
-                        <Callout title={T.noServer} tone="note">
+                        <Callout title={T.title} tone="note">
                             <p className="nq-callout-p">{T.noServerWhy}</p>
                             <div className="nq-act">
                                 <Btn small onClick={() => setSignIn(true)}>{T.signIn}</Btn>

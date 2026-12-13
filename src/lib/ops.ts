@@ -22,7 +22,7 @@ export function monthLabel(month: string): string {
 
 export function dayLabel(day: string, lang: 'ar' | 'en' | 'it' = 'ar'): string {
     const at = new Date(`${day}T12:00:00Z`).getTime();
-    const locale = lang === 'en' ? 'en-GB' : lang === 'it' ? 'it-IT' : 'ar-EG-u-nu-latn';
+    const locale = lang === 'en' ? 'en-GB' : lang === 'it' ? 'it-IT' : 'ar-EG';
     return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: CAIRO }).format(new Date(at));
 }
 

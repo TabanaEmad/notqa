@@ -70,8 +70,8 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         const low = lowStock(store.ops.stock);
         if (low.length > 0) {
             rows.push({
-                title: t('dash.alerts.low_stock', `${low.length} صنف تحت الحد الأدنى`, { count: low.length }),
-                detail: low.slice(0, 3).map((item) => t('dash.alerts.item_qty', `${item.name} (${item.qty})`, { name: item.name, qty: item.qty })).join(' · '),
+                title: t('dash.alerts.low_stock', `${num(low.length)} صنف تحت الحد الأدنى`, { count: num(low.length) }),
+                detail: low.slice(0, 3).map((item) => t('dash.alerts.item_qty', `${item.name} (${num(item.qty)})`, { name: item.name, qty: num(item.qty) })).join(' · '),
                 group: 'stock',
                 sub: '',
                 action: t('dash.alerts.goto_stock', 'المخزون'),
@@ -107,7 +107,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         const missingOut = store.ops.people.punches.filter((punch) => punch.d === today && punch.o === null).length;
         if (missingOut > 0) {
             rows.push({
-                title: t('dash.alerts.missing_out', `${missingOut} موظف مسجل حضور من غير انصراف`, { count: missingOut }),
+                title: t('dash.alerts.missing_out', `${num(missingOut)} موظف مسجل حضور من غير انصراف`, { count: num(missingOut) }),
                 detail: t('dash.alerts.missing_out_detail', 'ده بيأثر على كشف الحضور وحساب الإضافي.'),
                 group: 'people',
                 sub: 'attendance',
@@ -117,7 +117,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         }
         if (lapsed.length > 0) {
             rows.push({
-                title: t('dash.alerts.lapsed', `${customersLabel(lapsed.length)} غايبين من 30 يوم`, { count: lapsed.length }),
+                title: t('dash.alerts.lapsed', `${customersLabel(lapsed.length, num)} غايبين من ${num(30)} يوم`, { count: num(lapsed.length) }),
                 detail: t('dash.alerts.lapsed_detail', 'الرسايل جاهزة للنسخ في تبويب الرسايل.'),
                 group: 'marketing',
                 sub: '',
@@ -138,22 +138,22 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
               : change === 0
                 ? t('dash.verdict.same', `زي إمبارح بالظبط. أعلى فاتورة ${money(top)}.`, { top: money(top) })
                 : change > 0
-                  ? t('dash.verdict.up', `أعلى من إمبارح بـ${change}٪. أعلى فاتورة ${money(top)}.`, { change, top: money(top) })
-                  : t('dash.verdict.down', `أقل من إمبارح بـ${Math.abs(change)}٪. أعلى فاتورة ${money(top)}.`, { change: Math.abs(change), top: money(top) });
+                  ? t('dash.verdict.up', `أعلى من إمبارح بـ${num(change)}٪. أعلى فاتورة ${money(top)}.`, { change: num(change), top: money(top) })
+                  : t('dash.verdict.down', `أقل من إمبارح بـ${num(Math.abs(change))}٪. أعلى فاتورة ${money(top)}.`, { change: num(Math.abs(change)), top: money(top) });
 
     return (
         <>
             <ReportBar doc={dayDoc(store, todayKey())} note={t('dash.reportbar', 'تقرير النهاردة، ملف Excel أو ورقة للطباعة.')} />
             <div className="nq-kpis">
-                <Kpi value={customers.length} label={t('dash.kpi.customers', 'عميل مسجل')} />
-                <Kpi value={numbers.todayVisits} label={t('dash.kpi.visits_today', 'زيارة النهاردة')} />
-                <Kpi value={numbers.points} label={t('dash.kpi.open_points', 'نقاط مفتوحة')} />
-                <Kpi value={numbers.stamps} label={t('dash.kpi.open_stamps', 'أختام مفتوحة')} />
+                <Kpi value={num(customers.length)} label={t('dash.kpi.customers', 'عميل مسجل')} />
+                <Kpi value={num(numbers.todayVisits)} label={t('dash.kpi.visits_today', 'زيارة النهاردة')} />
+                <Kpi value={num(numbers.points)} label={t('dash.kpi.open_points', 'نقاط مفتوحة')} />
+                <Kpi value={num(numbers.stamps)} label={t('dash.kpi.open_stamps', 'أختام مفتوحة')} />
             </div>
 
             <div className="nq-charts">
                 <SalesLine
-                    title={t('dash.chart.sales_title', 'مبيعات آخر 7 أيام')}
+                    title={t('dash.chart.sales_title', `مبيعات آخر ${num(7)} أيام`)}
                     caption={t('dash.chart.sales_caption', `${num(Math.round(week.total))} ج.م في الأسبوع`, { total: num(Math.round(week.total)) })}
                     points={week.days.map((row) => ({ day: row.day, label: dayLabel(row.day, lang), value: row.sales }))}
                 />
@@ -241,8 +241,8 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 <p className="nq-fine">{t('dash.today.note', 'الملخص بيتحسب من الحركات، مش من أرقام بتتكتب بإيد، فمش بيختلف مع أرصدة العملاء.')}</p>
             </Panel>
 
-            <Panel title={t('dash.week.title', 'آخر 7 أيام')} sub={t('dash.week.sub', `إجمالي الأسبوع ${num(Math.round(week.total))} ج.م من الفواتير المسجلة.`, { total: num(Math.round(week.total)) })}>
-                <div className="nq-bars" role="img" aria-label={t('dash.week.aria', 'مبيعات آخر 7 أيام')}>
+            <Panel title={t('dash.week.title', `آخر ${num(7)} أيام`)} sub={t('dash.week.sub', `إجمالي الأسبوع ${num(Math.round(week.total))} ج.م من الفواتير المسجلة.`, { total: num(Math.round(week.total)) })}>
+                <div className="nq-bars" role="img" aria-label={t('dash.week.aria', `مبيعات آخر ${num(7)} أيام`)}>
                     {week.days.map((row) => (
                         <div className="nq-bar-col" key={row.day}>
                             <span className="nq-bar-value">{row.sales > 0 ? money(row.sales) : '—'}</span>
@@ -260,7 +260,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     <li><span>{t('dash.quick.rewards', 'مكافآت اتستبدلت')}</span><b>{num(numbers.redeems)}</b></li>
                     <li><span>{t('dash.quick.entries', 'حركات في الدفتر')}</span><b>{num(ledger.length)}</b></li>
                     <li><span>{t('dash.quick.message_cost', 'تكلفة الرسالة الواحدة')}</span><b>{money(shop.messageCostEgp)}</b></li>
-                    <li><span>{t('dash.quick.lapsed', 'غايبين 30 يوم')}</span><b>{num(lapsed.length)}</b></li>
+                    <li><span>{t('dash.quick.lapsed', `غايبين ${num(30)} يوم`)}</span><b>{num(lapsed.length)}</b></li>
                 </ul>
                 <div className="nq-act nq-act-row">
                     <Btn kind="ghost" small onClick={() => onOpen('marketing', '')}>{t('dash.quick.open_messages', 'افتح الرسايل')}</Btn>
@@ -268,7 +268,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 </div>
             </Panel>
 
-            <Panel title={t('dash.last.title', 'آخر الحركة')} sub={t('dash.last.sub', 'آخر 6 حركات على المحل. أي حركة من أقل من ربع ساعة تقدر تلغيها.')}>
+            <Panel title={t('dash.last.title', 'آخر الحركة')} sub={t('dash.last.sub', `آخر ${num(6)} حركات على المحل. أي حركة من أقل من ربع ساعة تقدر تلغيها.`)}>
                 <ul className="nq-list">
                     {ledger.slice(0, 6).map((entry) => {
                         const customer = customers.find((item) => item.id === entry.customerId);
@@ -285,7 +285,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                                     <i>{dayText(entry.at)} · {timeText(entry.at)} · {entry.by}</i>
                                 </span>
                                 <span className="nq-row-end">
-                                    <b>{entryText(entry)}</b>
+                                    <b>{entryText(entry, num)}</b>
                                     {canUndo ? <Btn kind="ghost" small onClick={() => setUndoNote(store.undoEntry(entry.id))}>{t('dash.last.undo', 'تراجع')}</Btn> : null}
                                 </span>
                             </li>
@@ -295,7 +295,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 {ledger.length === 0 ? <p className="nq-sub">{t('dash.last.empty', 'مفيش حركات لسه.')}</p> : null}
                 <Note result={undoNote} />
                 <p className="nq-fine">
-                    {t('dash.last.note', `التراجع بيكتب حركة عكسية في الدفتر بدل ما يمسح الأصل، وللفاتورة بيرجّع النقاط والفلوس والبضاعة مع بعض. الرصيد الحالي: ${pointsLabel(numbers.points)} و${stampsLabel(numbers.stamps)} مفتوحة عند العملاء.`, {
+                    {t('dash.last.note', `التراجع بيكتب حركة عكسية في الدفتر بدل ما يمسح الأصل، وللفاتورة بيرجّع النقاط والفلوس والبضاعة مع بعض. الرصيد الحالي: ${pointsLabel(numbers.points, num)} و${stampsLabel(numbers.stamps, num)} مفتوحة عند العملاء.`, {
                         points: pointsLabel(numbers.points),
                         stamps: stampsLabel(numbers.stamps),
                     })}
