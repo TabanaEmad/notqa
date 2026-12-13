@@ -582,6 +582,8 @@ export const STORE_EN: Record<string, string> = {
     'inst.every.one': 'every month',
     'inst.every.two': 'every two months',
     'inst.every.many': 'every {months} months',
+    // A date that could not be read.
+    'inst.new.err_day_field': 'That date is not clear. Write it like {shape}.',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -1146,6 +1148,8 @@ export const STORE_IT: Record<string, string> = {
     'inst.every.one': 'ogni mese',
     'inst.every.two': 'ogni due mesi',
     'inst.every.many': 'ogni {months} mesi',
+    // A date that could not be read.
+    'inst.new.err_day_field': 'La data non è chiara. Scrivila come {shape}.',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows

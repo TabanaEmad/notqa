@@ -34,7 +34,40 @@ const LOCALE: Record<string, string> = { ar: 'ar-EG', en: 'en-GB', it: 'it-IT' }
 // شكل التاريخ اللي بنكتبه في الشرح: أرقام الصفحة من غير فواصل، لأن ٢٬٠٢٦ مش سنة.
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 const digits = (value: number) => (activeLang() === 'ar' ? String(value).replace(/\d/g, (d) => AR_DIGITS[Number(d)]) : String(value));
-const dayShape = () => `${digits(2026)}-${digits(12)}-${digits(28)}`;
+// الشكل اللي بنقترحه في الرسالة، بأرقام الصفحة وبأصفار زي ما بنكتبه في الملف.
+const dayShape = () => (activeLang() === 'ar' ? '٢٠٢٧-٠١-٣١' : '2027-01-31');
+
+// التاريخ اللي بيكتبه صاحب المحل مش دايمًا بالشكل اللي إحنا عايزينه: أرقام عربي،
+// أو يوم/شهر/سنة، أو من غير أصفار. بنقبل كل ده ونطلّع 'YYYY-MM-DD'، واللي مش
+// مفهوم بيرجع null — واللي بيستدعي الدالة بتاعتنا بيعرض رسالة، ومابيتحسبش جدول
+// على تاريخ مش موجود (ده اللي كان بيوقّع الشاشة).
+const toLatinDigits = (text: string) =>
+    text
+        .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+        .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+
+export function parseDayInput(raw: string): string | null {
+    const text = toLatinDigits(raw).trim().replace(/[.\s/\\]+/g, '-').replace(/-+/g, '-');
+    let year = 0;
+    let month = 0;
+    let day = 0;
+    let match = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (match) {
+        year = Number(match[1]);
+        month = Number(match[2]);
+        day = Number(match[3]);
+    } else if ((match = text.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/))) {
+        day = Number(match[1]);
+        month = Number(match[2]);
+        year = Number(match[3]);
+    } else {
+        return null;
+    }
+    if (year < 1900 || year > 2200 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+    const check = new Date(Date.UTC(year, month - 1, day));
+    if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
 const dayYearLabel = (day: string) => new Intl.DateTimeFormat(LOCALE[activeLang()] || 'ar-EG', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date(`${day}T12:00:00Z`));
 const dayLabel = (day: string) => new Intl.DateTimeFormat(LOCALE[activeLang()] || 'ar-EG', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date(`${day}T12:00:00Z`));
 
@@ -264,11 +297,12 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
 
     async function submitPostpone() {
         if (!postponeRow || !postponePart) return;
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(newDay)) {
-            setResult({ ok: false, text: sw('inst.postpone.err_day', `اكتب التاريخ بالشكل ${dayShape()}.`) });
+        const moved = parseDayInput(newDay);
+        if (!moved) {
+            setResult({ ok: false, text: sw('inst.postpone.err_day', `التاريخ مش مفهوم، اكتبه زي ${dayShape()}.`) });
             return;
         }
-        if (newDay <= postponePart.dueOn) {
+        if (moved <= postponePart.dueOn) {
             setResult({ ok: false, text: sw('inst.postpone.err_after', 'التأجيل لازم يكون بعد الميعاد الحالي.') });
             return;
         }
@@ -276,7 +310,7 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
             setResult({ ok: false, text: sw('inst.postpone.not_wired', 'التأجيل بيتحفظ على السيرفر، والجداول لسه بتنزل.') });
             return;
         }
-        const out = await postponeFn({ part: postponePart, dueOn: newDay });
+        const out = await postponeFn({ part: postponePart, dueOn: moved });
         setResult(out);
         if (out.ok) setPostponing(null);
     }
@@ -415,7 +449,14 @@ export function Installments({ store, plans: plansProp, parts: partsProp, paymen
                     title={sw('inst.postpone.title', 'تأجيل القسط')}
                     sub={sw('inst.postpone.sub', `${postponeRow.plan.customerName} · القسط ${num(postponePart.seq)} · الميعاد الحالي ${dayLabel(postponePart.dueOn)}`, { name: postponeRow.plan.customerName, seq: num(postponePart.seq), day: dayLabel(postponePart.dueOn) })}
                 >
-                    <Field label={sw('inst.postpone.day', 'الميعاد الجديد')} value={newDay} onChange={setNewDay} placeholder="2026-12-28" hint={sw('inst.postpone.hint', `بالشكل ${dayShape()}. التأجيل بيتكتب على القسط، ومش بيرجّع اللي فات.`)} />
+                    <Field
+                        label={sw('inst.postpone.day', 'الميعاد الجديد')}
+                        value={newDay}
+                        onChange={setNewDay}
+                        placeholder="2026-12-28"
+                        error={newDay.trim() && !parseDayInput(newDay) ? sw('inst.new.err_day_field', `التاريخ مش مفهوم، اكتبه زي ${dayShape()}.`) : null}
+                        hint={sw('inst.postpone.hint', `بالشكل ${dayShape()}. التأجيل بيتكتب على القسط، ومش بيرجّع اللي فات.`)}
+                    />
                     <div className="nq-row">
                         <Btn onClick={() => { void submitPostpone(); }}>{sw('inst.postpone.save', 'أجّل القسط')}</Btn>
                         <Btn kind="ghost" onClick={() => { setPostponing(null); setResult(null); }}>{sw('inst.cancel', 'إلغاء')}</Btn>
@@ -772,7 +813,8 @@ export function PlanForm({
         createdAt: Date.now(),
         createdBy: '',
     };
-    const preview = totalValue > 0 ? scheduleOf(draft) : [];
+    const startsParsed = parseDayInput(startsOn);
+    const preview = totalValue > 0 && startsParsed ? scheduleOf({ ...draft, startsOn: startsParsed }) : [];
     const financed = totalValue > 0 ? Math.round((totalValue - downValue) * 100) / 100 : 0;
 
     async function save() {
@@ -789,8 +831,9 @@ export function PlanForm({
             setResult({ ok: false, text: sw('inst.new.err_down', 'المقدم لازم يكون أقل من الإجمالي (ومش بالسالب).') });
             return;
         }
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(startsOn)) {
-            setResult({ ok: false, text: sw('inst.new.err_day', `اكتب تاريخ أول قسط بالشكل ${dayShape()}.`) });
+        const first = parseDayInput(startsOn);
+        if (!first) {
+            setResult({ ok: false, text: sw('inst.new.err_day', `التاريخ مش مفهوم، اكتبه زي ${dayShape()}.`) });
             return;
         }
         if (!write) {
@@ -798,7 +841,7 @@ export function PlanForm({
             return;
         }
         setBusy(true);
-        const out = await write({ ...draft, id: '', createdAt: Date.now() });
+        const out = await write({ ...draft, startsOn: first, id: '', createdAt: Date.now() });
         setBusy(false);
         setResult(out);
         if (out.ok) {
@@ -834,7 +877,14 @@ export function PlanForm({
             <Field label={sw('inst.new.total', 'إجمالي العقد (ج.م)')} value={total} onChange={setTotal} inputMode="decimal" />
             <Field label={sw('inst.new.down', 'المقدم (ج.م)')} value={down} onChange={setDown} inputMode="decimal" hint={sw('inst.new.down_hint', 'اللي اتدفع يوم العقد. افتراضي ٠.')} />
             <Field label={sw('inst.new.parts', 'عدد الأقساط')} value={parts} onChange={setParts} inputMode="numeric" />
-            <Field label={sw('inst.new.starts', 'تاريخ أول قسط')} value={startsOn} onChange={setStartsOn} placeholder="2026-12-28" hint={sw('inst.new.starts_hint', `بالشكل ${dayShape()}. باقي الأقساط بتاخد نفس يوم الشهر.`)} />
+            <Field
+                label={sw('inst.new.starts', 'تاريخ أول قسط')}
+                value={startsOn}
+                onChange={setStartsOn}
+                placeholder="2026-12-28"
+                error={startsOn.trim() && !startsParsed ? sw('inst.new.err_day_field', `التاريخ مش مفهوم، اكتبه زي ${dayShape()}.`) : null}
+                hint={sw('inst.new.starts_hint', `بالشكل ${dayShape()} أو ${digits(31)}/${digits(1)}/${digits(2027)}. باقي الأقساط بتاخد نفس يوم الشهر.`)}
+            />
             <div className="nq-switch" role="tablist" aria-label={sw('inst.new.every', 'كل كام شهر')}>
                 {[1, 2, 3].map((months) => (
                     <button key={months} type="button" role="tab" aria-selected={everyMonths === months} className={everyMonths === months ? 'is-on' : ''} onClick={() => setEveryMonths(months)}>
