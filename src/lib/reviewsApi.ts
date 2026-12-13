@@ -276,7 +276,10 @@ type MineRow = { id: string; stars: number; body: string | null; state: ReviewSt
 export async function myReview(shopId: string, code: string, session?: ServerSession | null): Promise<{ ok: true; review: MyReview | null } | ReviewError> {
     if (session) {
         try {
-            const found = await fetch(`${SUPABASE_URL}/rest/v1/customers?select=id&shop_id=eq.${shopId}&code=eq.${encodeURIComponent(code.trim().toUpperCase())}&limit=1`, {
+            // A card that belongs to a deleted customer is not a card: the row is
+            // there for the history, and the review with it, but nobody is asked
+            // about it here.
+            const found = await fetch(`${SUPABASE_URL}/rest/v1/customers?select=id&shop_id=eq.${shopId}&archived_at=is.null&code=eq.${encodeURIComponent(code.trim().toUpperCase())}&limit=1`, {
                 headers: headers(session),
             });
             if (!found.ok) return failure(await found.text(), found.status);

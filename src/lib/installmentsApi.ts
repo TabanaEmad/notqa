@@ -177,6 +177,23 @@ export type LocalCustomerRef = { id: string; name: string; phone: string; code: 
 // the device's id is already paired with a server row from an earlier sale, and it
 // says so plainly when neither holds.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// A customer the shop deleted is not somebody to open a contract for, even when
+// a screen still holds their old id. The server keeps the row for the history,
+// so the id looks real; only the archived flag says otherwise.
+async function customerIsLive(session: ServerSession, shopId: string, serverId: string): Promise<boolean> {
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/customers?select=id&id=eq.${serverId}&shop_id=eq.${shopId}&archived_at=is.null&limit=1`,
+            { headers: headers(session) },
+        );
+        if (!response.ok) return false;
+        const rows = (await response.json()) as { id: string }[];
+        return rows.length > 0;
+    } catch {
+        return false;
+    }
+}
 export type NewPlan = {
     id: string;
     shopId: string;
@@ -205,6 +222,12 @@ export async function createInstallment(session: ServerSession, input: NewPlan):
         serverCustomer = resolved.id;
     } else if (input.customerId && UUID.test(input.customerId)) {
         // Already the server's own id, as a plan read back from the server carries.
+        // It still has to be a customer of this shop who is still there: an id
+        // from a deleted customer would put a contract on somebody the shop has
+        // already closed the book on.
+        if (!(await customerIsLive(session, input.shopId, input.customerId))) {
+            return { ok: false, error: say('inst.err.customer_gone', 'العميل ده مش موجود في المحل أو اتمسح. اختار العميل من جديد.') };
+        }
         serverCustomer = input.customerId;
     } else if (input.customerId) {
         // The device's id: the pair is known from an earlier sale, and if it is not,

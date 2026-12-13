@@ -219,7 +219,10 @@ export async function resolveCustomer(
     if (known) return { ok: true, id: known };
     const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, 'Content-Type': 'application/json' };
     try {
-        const findUrl = `${SUPABASE_URL}/rest/v1/customers?select=id,code,phone&shop_id=eq.${shopId}&or=(code.eq.${encodeURIComponent(local.code)},phone.eq.${encodeURIComponent(local.phone)})&limit=1`;
+        // Only a live customer counts. A row the shop deleted keeps its history,
+        // not its place in line: a new customer with the same phone is a new row,
+        // never the archived one.
+        const findUrl = `${SUPABASE_URL}/rest/v1/customers?select=id,code,phone&shop_id=eq.${shopId}&archived_at=is.null&or=(code.eq.${encodeURIComponent(local.code)},phone.eq.${encodeURIComponent(local.phone)})&limit=1`;
         const found = await fetch(findUrl, { headers });
         if (found.ok) {
             const rows = (await found.json()) as { id: string; code?: string; phone?: string }[];
@@ -414,6 +417,16 @@ export function syncCustomerInBackground(local: CustomerRef): void {
 
 export type CustomerRef = { id: string; name: string; phone: string; code: string };
 
+// A code the app can never make: every code it prints comes from an alphabet
+// without Z, so a freed code can never be handed to a new customer by accident.
+// The two characters after it come from the row's own id, so two archived
+// customers in one shop do not fight over the same placeholder.
+function freedCode(serverId: string, attempt: number): string {
+    const hex = serverId.replace(/-/g, '').toUpperCase();
+    const start = (attempt * 2) % Math.max(2, hex.length - 2);
+    return `ZZ${hex.slice(start, start + 2).padEnd(2, 'Z')}`;
+}
+
 export async function archiveCustomer(
     session: ServerSession,
     shopId: string,
@@ -423,33 +436,50 @@ export async function archiveCustomer(
     try {
         let serverId = customerMap()[local.id];
         if (!serverId) {
-            const findUrl = `${SUPABASE_URL}/rest/v1/customers?select=id&shop_id=eq.${shopId}&or=(code.eq.${encodeURIComponent(local.code)},phone.eq.${encodeURIComponent(local.phone)})&limit=1`;
-            const found = await fetch(findUrl, { headers });
-            if (!found.ok) return { ok: false, error: say('lib.err.code', 'كود {code}', { code: num(found.status) }) };
-            const rows = (await found.json()) as { id: string }[];
-            // Never synced: nothing on the server to archive, and that is fine.
-            if (rows.length === 0) return { ok: true, archived: false };
-            serverId = rows[0].id;
+            // The code first: it is the customer's own, and it is unique. Only
+            // then the phone, and only among customers who are still live.
+            const byCodeUrl = `${SUPABASE_URL}/rest/v1/customers?select=id&shop_id=eq.${shopId}&code=eq.${encodeURIComponent(local.code.trim().toUpperCase())}&limit=1`;
+            const byCode = await fetch(byCodeUrl, { headers });
+            if (!byCode.ok) return { ok: false, error: say('lib.err.code', 'كود {code}', { code: num(byCode.status) }) };
+            const coded = (await byCode.json()) as { id: string }[];
+            if (coded.length > 0) {
+                serverId = coded[0].id;
+            } else {
+                const byPhoneUrl = `${SUPABASE_URL}/rest/v1/customers?select=id&shop_id=eq.${shopId}&archived_at=is.null&phone=eq.${encodeURIComponent(local.phone)}&limit=1`;
+                const byPhone = await fetch(byPhoneUrl, { headers });
+                if (!byPhone.ok) return { ok: false, error: say('lib.err.code', 'كود {code}', { code: num(byPhone.status) }) };
+                const phoned = (await byPhone.json()) as { id: string }[];
+                // Never synced: nothing on the server to archive, and that is fine.
+                if (phoned.length === 0) return { ok: true, archived: false };
+                serverId = phoned[0].id;
+            }
             mapCustomer(local.id, serverId);
         }
         // The filter makes a second attempt a no-op instead of a second stamp.
-        const patch = await fetch(`${SUPABASE_URL}/rest/v1/customers?id=eq.${serverId}&archived_at=is.null`, {
-            method: 'PATCH',
-            headers: { ...headers, Prefer: 'return=minimal' },
-            body: JSON.stringify({ archived_at: new Date().toISOString() }),
-        });
-        if (!patch.ok) {
+        // The code is released in the same write: a deleted customer keeps their
+        // history, not their place in the code space, so the next customer can be
+        // given the code the old card used to carry.
+        let lastError = '';
+        for (let attempt = 0; attempt < 8; attempt += 1) {
+            const patch = await fetch(`${SUPABASE_URL}/rest/v1/customers?id=eq.${serverId}&archived_at=is.null`, {
+                method: 'PATCH',
+                headers: { ...headers, Prefer: 'return=minimal' },
+                body: JSON.stringify({ archived_at: new Date().toISOString(), code: freedCode(serverId, attempt) }),
+            });
+            if (patch.ok) return { ok: true, archived: true };
             const text = await patch.text();
-            let message = say('lib.err.code', 'كود {code}', { code: num(patch.status) });
+            let code = '';
             try {
-                const body = JSON.parse(text) as { message?: string };
-                if (body.message) message = body.message;
+                const body = JSON.parse(text) as { message?: string; code?: string };
+                lastError = body.message || lastError;
+                code = body.code || '';
             } catch {
-                // keep the code
+                lastError = text.slice(0, 160);
             }
-            return { ok: false, error: message };
+            // That placeholder is taken by another archived row: try the next one.
+            if (code !== '23505') break;
         }
-        return { ok: true, archived: true };
+        return { ok: false, error: lastError || say('lib.err.code', 'كود {code}', { code: num(500) }) };
     } catch {
         return { ok: false, error: say('lib.err.no_net_short', 'مش قادر أوصل للسيرفر') };
     }
