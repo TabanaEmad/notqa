@@ -49,6 +49,8 @@ import {
     dayLines,
 } from './ops';
 import { checkText } from './checks';
+import { paidOnPart, partStatus, standingOf } from './installments';
+import type { InstallmentPart, InstallmentPayment, InstallmentPlan } from './installments';
 import type { CashKind, PayMethod } from './ops';
 import { money } from './report';
 import type { Cell, Money, ReportDoc } from './report';
@@ -807,5 +809,158 @@ export function branchesDoc(rows: { name: string; area: string; owner: string; p
             },
         ],
         foot: tr('doc.branches.foot', 'الملف ده فيه أسماء وأرقام بس. كلمات السر متخزنة مشفرة، ومش موجودة في أي ملف بيطلع من البرنامج.'),
+    };
+}
+
+// ---------- the instalments ----------
+
+// A due date as it is written on paper: the same day, month and year the shop
+// says out loud, in the shop's numerals. A due date is a calendar day, not a
+// moment, so it never carries a time or a timezone.
+const plain = (value: number) => formatNumber(lang(), value, { useGrouping: false });
+const dueText = (day: string) => `${plain(Number(day.slice(8, 10)))}/${plain(Number(day.slice(5, 7)))}/${plain(Number(day.slice(0, 4)))}`;
+
+const partWord = (status: 'paid' | 'late' | 'due' | 'upcoming') =>
+    status === 'paid'
+        ? tr('doc.inst.part_paid', 'خلص')
+        : status === 'late'
+          ? tr('doc.inst.part_late', 'متأخر')
+          : status === 'due'
+            ? tr('doc.inst.part_due', 'مستحق النهاردة')
+            : tr('doc.inst.part_soon', 'لسه جاي');
+
+const planWord = (status: 'open' | 'done' | 'cancelled') =>
+    status === 'open'
+        ? tr('doc.inst.plan_open', 'مفتوحة')
+        : status === 'done'
+          ? tr('doc.inst.plan_done', 'خلصت')
+          : tr('doc.inst.plan_cancelled', 'ملغية');
+
+// The instalments book on paper: one line per plan with what is paid, what is
+// left and what is late, then the parts themselves so the shop can follow a
+// customer who comes in to pay. It reads the same rows the tab shows, so the
+// sheet and the screen cannot disagree.
+export function installmentsDoc(
+    store: Store,
+    plans: InstallmentPlan[],
+    parts: InstallmentPart[],
+    payments: InstallmentPayment[],
+    today: string,
+): ReportDoc {
+    const live = plans.filter((plan) => plan.status !== 'cancelled');
+    const byPlan = new Map<string, InstallmentPart[]>();
+    for (const part of parts) {
+        const list = byPlan.get(part.planId) || [];
+        list.push(part);
+        byPlan.set(part.planId, list);
+    }
+    for (const list of byPlan.values()) list.sort((a, b) => a.seq - b.seq);
+
+    const rows = live.map((plan) => {
+        const mine = byPlan.get(plan.id) || [];
+        const standing = standingOf(plan, mine, payments, today);
+        return { plan, mine, standing };
+    });
+
+    const left = rows.reduce((sum, row) => sum + row.standing.remaining, 0);
+    const late = rows.reduce((sum, row) => sum + row.standing.late, 0);
+    const thisMonth = rows.reduce((sum, row) => sum + row.standing.dueThisMonth, 0);
+    const open = rows.filter((row) => row.standing.remaining > 0.005).length;
+
+    // Every part still owed, with the day it is due kept as the sort key: the
+    // written date is the shop's numerals and cannot be sorted as text.
+    const due: { dueOn: string; cells: Cell[] }[] = [];
+    for (const row of rows) {
+        for (const part of row.mine) {
+            const status = partStatus(part, payments, today);
+            if (status === 'paid') continue;
+            const paidPart = Math.min(paidOnPart(part.id, payments), part.amount);
+            const leftPart = Math.max(0, Math.round((part.amount - paidPart) * 100) / 100);
+            due.push({
+                dueOn: part.dueOn,
+                cells: [
+                    row.plan.customerName || noValue,
+                    // Written with a word, not "2 / 4": in a right-to-left line the
+                    // two numbers swap places around a slash and read backwards.
+                    tr('doc.inst.part_of', '{seq} من {total}', { seq: plain(part.seq), total: plain(row.mine.length) }),
+                    dueText(part.dueOn),
+                    m(part.amount),
+                    m(paidPart),
+                    m(leftPart),
+                    partWord(status),
+                ],
+            });
+        }
+    }
+    // Oldest due date first: the order the shop works through when people come in.
+    due.sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+    const owed = due.map((item) => item.cells);
+    const owedTotal = Math.round(due.reduce((sum, item) => sum + (item.cells[5] as Money).num, 0) * 100) / 100;
+
+    return {
+        file: `notqa-instalments-${today}`,
+        title: tr('doc.inst.title', 'الأقساط'),
+        meta: meta(store, [stamp()]),
+        summary: [
+            { label: tr('doc.inst.sum_open', 'خطط عليها فلوس'), value: n(open) },
+            { label: tr('doc.inst.sum_left', 'المتبقي كله'), value: m(left) },
+            { label: tr('doc.inst.sum_late', 'المتأخر'), value: m(late) },
+            { label: tr('doc.inst.sum_month', 'المستحق الشهر ده'), value: m(thisMonth) },
+        ],
+        tables: [
+            {
+                title: tr('doc.inst.plans_title', 'الخطط'),
+                head: [
+                    tr('doc.inst.head_customer', 'العميل'),
+                    tr('doc.inst.head_total', 'الإجمالي'),
+                    tr('doc.inst.head_down', 'المقدم'),
+                    tr('doc.inst.head_paid', 'المدفوع'),
+                    tr('doc.inst.head_left', 'المتبقي'),
+                    tr('doc.inst.head_late', 'متأخر'),
+                    tr('doc.inst.head_next', 'القسط الجاي'),
+                    tr('doc.inst.head_next_date', 'تاريخه'),
+                    tr('doc.inst.head_state', 'الحالة'),
+                ],
+                rows: rows.map((row) => [
+                    row.plan.customerName || noValue,
+                    m(row.plan.total),
+                    m(row.plan.downPayment),
+                    m(row.standing.paid),
+                    m(row.standing.remaining),
+                    m(row.standing.late),
+                    row.standing.nextDueOn ? m(row.standing.nextDueAmount) : noValue,
+                    row.standing.nextDueOn ? dueText(row.standing.nextDueOn) : noValue,
+                    row.standing.remaining > 0.005 ? planWord(row.plan.status === 'done' ? 'done' : 'open') : planWord('done'),
+                ]),
+                total: [
+                    totalLabel(),
+                    m(rows.reduce((sum, row) => sum + row.plan.total, 0)),
+                    m(rows.reduce((sum, row) => sum + row.plan.downPayment, 0)),
+                    m(rows.reduce((sum, row) => sum + row.standing.paid, 0)),
+                    m(left),
+                    m(late),
+                    '',
+                    '',
+                    '',
+                ],
+                note: tr('doc.inst.plans_note', 'المدفوع فيه المقدم. المتبقي هو الإجمالي ناقص اللي اتدفع، والمتأخر هو اللي عدى تاريخه ولسه عليه فلوس.'),
+            },
+            {
+                title: tr('doc.inst.parts_title', 'الأقساط اللي لسه عليها فلوس'),
+                head: [
+                    tr('doc.inst.head_customer', 'العميل'),
+                    tr('doc.inst.head_part', 'القسط'),
+                    tr('doc.inst.head_due', 'الاستحقاق'),
+                    tr('doc.inst.head_amount', 'المبلغ'),
+                    tr('doc.inst.head_paid_part', 'اتدفع منه'),
+                    tr('doc.inst.head_left_part', 'الباقي'),
+                    tr('doc.inst.head_state', 'الحالة'),
+                ],
+                rows: owed.slice(0, 300),
+                total: [totalLabel(), '', '', '', '', m(owedTotal), ''],
+                note: owed.length > 300 ? tr('doc.inst.parts_more', 'الورقة فيها أول {count} قسط. الباقي على الشاشة.', { count: n(owed.length - 300) }) : undefined,
+            },
+        ],
+        foot: tr('doc.inst.foot', 'الأرقام دي من خطط الأقساط المسجلة على السيرفر. القسط بيتحسب مدفوع لما اللي اتدفع عليه يغطي مبلغه، والدفع بيسجل حركة في الخزينة.'),
     };
 }
