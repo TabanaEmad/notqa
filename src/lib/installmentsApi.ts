@@ -22,18 +22,21 @@ function headers(session: ServerSession | null): Record<string, string> {
     return base;
 }
 
-async function readError(response: Response): Promise<string> {
-    const text = await response.text();
+function errorFromText(text: string, status: number): string {
     try {
         const body = JSON.parse(text) as ErrorBody;
         const message = body.message || body.error;
         // The database's own sentences about our own rules are already Arabic and
         // already mean something to a shopkeeper; a transport error is not.
         if (message && /[\u0600-\u06FF]/.test(message)) return message;
-        return message || say('lib.err.code', 'كود {code}', { code: num(response.status) });
+        return message || say('lib.err.code', 'كود {code}', { code: num(status) });
     } catch {
-        return text.slice(0, 160) || say('lib.err.code', 'كود {code}', { code: num(response.status) });
+        return text.slice(0, 160) || say('lib.err.code', 'كود {code}', { code: num(status) });
     }
+}
+
+async function readError(response: Response): Promise<string> {
+    return errorFromText(await response.text(), response.status);
 }
 
 const NO_NET = () => say('lib.err.no_net', 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.');
@@ -232,6 +235,34 @@ export async function createInstallment(session: ServerSession, input: NewPlan):
     }
 }
 
+type PaymentRow = { id: string; plan_id: string; part_id: string; amount: number | string; method: string; cash_ref: string | null; note: string | null; created_at: string; created_by: string };
+
+// The payment as the server stores it. The counter needs it back after a
+// collection: its own id is what the money box row is named from, and cash_ref is
+// the movement the server wrote, so the two books point at each other.
+async function readPayment(session: ServerSession, paymentId: string): Promise<InstallmentPayment | null> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/installment_payments?select=id,plan_id,part_id,amount,method,cash_ref,note,created_at,created_by&id=eq.${paymentId}`, { headers: headers(session) });
+        if (!response.ok) return null;
+        const rows = (await response.json()) as PaymentRow[];
+        const row = rows[0];
+        if (!row) return null;
+        return {
+            id: row.id,
+            planId: row.plan_id,
+            partId: row.part_id,
+            at: new Date(row.created_at).getTime(),
+            amount: Number(row.amount),
+            method: row.method as InstallmentPayment['method'],
+            cashRef: row.cash_ref || undefined,
+            by: row.created_by,
+            note: row.note || undefined,
+        };
+    } catch {
+        return null;
+    }
+}
+
 export type NewPayment = {
     id: string;
     partId: string;
@@ -241,7 +272,10 @@ export type NewPayment = {
     localId?: string | null;
 };
 
-export async function payInstallment(session: ServerSession, input: NewPayment): Promise<{ ok: true; paymentId: string } | { ok: false; error: string }> {
+export async function payInstallment(
+    session: ServerSession,
+    input: NewPayment,
+): Promise<{ ok: true; paymentId: string; payment: InstallmentPayment } | { ok: false; error: string }> {
     try {
         const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/pay_installment`, {
             method: 'POST',
@@ -260,7 +294,25 @@ export async function payInstallment(session: ServerSession, input: NewPayment):
         if (!response.ok) return { ok: false, error: await readError(response) };
         const paymentId = (await response.json()) as string;
         if (typeof paymentId !== 'string' || !paymentId) return { ok: false, error: say('inst.err.no_payment', 'السيرفر مرجّعش رقم الدفعة.') };
-        return { ok: true, paymentId };
+        // The row is read back so the counter has the payment's own amount, method
+        // and cash_ref in hand, and not what the form hoped it sent.
+        const payment = await readPayment(session, paymentId);
+        return {
+            ok: true,
+            paymentId,
+            payment:
+                payment ||
+                {
+                    id: paymentId,
+                    planId: '',
+                    partId: input.partId,
+                    at: Date.now(),
+                    amount: Math.abs(input.amount),
+                    method: input.method,
+                    by: '',
+                    note: input.note || undefined,
+                },
+        };
     } catch {
         return { ok: false, error: NO_NET() };
     }
@@ -274,6 +326,40 @@ export async function deferPart(session: ServerSession, partId: string, dueOn: s
             body: JSON.stringify({ p_part: partId, p_due_on: dueOn, p_note: note || null }),
         });
         if (!response.ok) return { ok: false, error: await readError(response) };
+        return { ok: true };
+    } catch {
+        return { ok: false, error: NO_NET() };
+    }
+}
+
+// ---------- stopping a contract ----------
+//
+// Cancelling stops what is left; it never erases what was paid. The plan turns
+// 'cancelled', its parts stop being due (installments_due reads only 'open'), and
+// the payments and their cash rows stay exactly where they are. The refusal for a
+// contract that is already cancelled, or already settled, is the database's own
+// Arabic sentence and comes back through readError.
+export async function cancelInstallment(session: ServerSession, planId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cancel_installment`, {
+            method: 'POST',
+            headers: headers(session),
+            body: JSON.stringify({ p_plan: planId }),
+        });
+        if (!response.ok) {
+            const text = await response.text();
+            // This one function is the only piece that has to be deployed before
+            // the button works. Say that in words rather than a bare 404.
+            if (response.status === 404 || /PGRST202|could not find the function/i.test(text)) {
+                return {
+                    ok: false,
+                    // No file name in the sentence: the shopkeeper is not the one
+                    // who runs it, and a Latin name in an Arabic line is noise.
+                    error: say('inst.err.cancel_deploy', 'الإلغاء محتاج تحديث صغير على السيرفر. كلم الدعم ينفّذه، وبعدها هيشتغل على طول.'),
+                };
+            }
+            return { ok: false, error: errorFromText(text, response.status) };
+        }
         return { ok: true };
     } catch {
         return { ok: false, error: NO_NET() };
@@ -365,15 +451,19 @@ export function shopTotals(read: PlansRead, today: string): ShopTotals {
     for (const plan of read.plans) {
         const mine = read.parts.filter((part) => part.planId === plan.id);
         const paid = read.payments.filter((payment) => payment.planId === plan.id);
+        // A cancelled contract is out of every number here, not just the total:
+        // its parts are no longer owed, so they cannot be late or due either.
+        // What was already collected on it still counts, because it happened.
+        totals.collectedThisMonth += paid.filter((payment) => dayText(payment.at).slice(0, 7) === month).reduce((sum, payment) => sum + payment.amount, 0);
+        if (plan.status === 'cancelled') continue;
         const standing = standingOf(plan, mine, paid, today);
-        if (standing.remaining > 0 && plan.status !== 'cancelled') {
+        if (standing.remaining > 0) {
             totals.openPlans += 1;
             totals.outstanding += standing.remaining;
         }
         totals.late += standing.late;
         totals.dueThisMonth += standing.dueThisMonth;
         if (standing.lateParts > 0) lateCustomers.add(plan.customerId);
-        totals.collectedThisMonth += paid.filter((payment) => dayText(payment.at).slice(0, 7) === month).reduce((sum, payment) => sum + payment.amount, 0);
     }
     totals.customersInArrears = lateCustomers.size;
     for (const key of Object.keys(totals) as (keyof ShopTotals)[]) {
