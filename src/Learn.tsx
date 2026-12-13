@@ -84,14 +84,14 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                     ))}
                 </ul>
             ) : (
-                <P>مفيش صنف واقف من 30 يوم. ده وضع كويس، خليه كده.</P>
+                <P>مفيش صنف واقف من ٣٠ يوم. ده وضع كويس، خليه كده.</P>
             )}
             {data.dead.length ? (
                 <P>
                     الفلوس المربوطة في اللي واقف: <b>{egp(tiedTotal)} ج.م</b>. دي مش خسارة، دي فلوس مش بتلف — ومش هترجع تلف غير لما تتحول لبضاعة بتتباع.
                 </P>
             ) : null}
-            <P>اللي بتعمله: أول حاجة، تعمل عرض على أقدم 5 أصناف واقفة. مش خصم عام على المحل كله — عرض على اللي واقف بس.</P>
+            <P>اللي بتعمله: أول حاجة، تعمل عرض على أقدم ٥ أصناف واقفة. مش خصم عام على المحل كله — عرض على اللي واقف بس.</P>
         </>
     );
 
@@ -104,7 +104,7 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                 الصنف اللي بيتباع أكتر مش دايمًا اللي بيجيب فلوس. اللي بيفرق هو الجنيه اللي بيفضل بعد ما تخصم تكلفته — يعني الهامش بالجنيه، مش السعر.
             </P>
             <Rule>الهامش بالجنيه = سعر البيع − تكلفة الشراء. وربح الشهر من صنف = الهامش × عدد القطع اللي اتباعت.</Rule>
-            <H>المقارنة على أرقامك (آخر 30 يوم)</H>
+            <H>المقارنة على أرقامك (آخر ٣٠ يوم)</H>
             <div className="nq-learn-compare">
                 <div>
                     <span>الأكثر بيعًا بالسعر</span>
@@ -203,7 +203,7 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                     <b>مدة</b> — العرض له آخر، والمدة بتخلي القارئ يتحرك.
                 </li>
                 <li>
-                    <b>طول</b> — تحت 60 كلمة. اللي أطول بيتقري بالعرض.
+                    <b>طول</b> — تحت ٦٠ كلمة. اللي أطول بيتقري بالعرض.
                 </li>
             </ul>
             <Rule>عشان مايروحش للسبام: متبعتش لناس مش موافقة، ومتحطش كلام كله حروف كابيتال، ومتحطش أكتر من لينك واحد، وابعت من إيميل المحل مش من إيميل مجاني.</Rule>
@@ -223,11 +223,11 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                 </label>
                 <label className="nq-field">
                     <span>العرض</span>
-                    <input value={offer} onChange={(event) => setOffer(event.target.value)} placeholder="خصم 15%" />
+                    <input value={offer} onChange={(event) => setOffer(event.target.value)} placeholder="خصم ١٥%" />
                 </label>
                 <label className="nq-field">
                     <span>لحد إمتى</span>
-                    <input value={deadline} onChange={(event) => setDeadline(event.target.value)} placeholder="الجمعة 10 بالليل" />
+                    <input value={deadline} onChange={(event) => setDeadline(event.target.value)} placeholder="الجمعة ١٠ بالليل" />
                 </label>
                 <pre className="nq-learn-draft">{num(draft)}</pre>
                 <div className="nq-act nq-act-row">
@@ -255,7 +255,7 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                     <b>المناسبة</b> — بتقول ليه يفتح دلوقتي.
                 </li>
             </ul>
-            <Rule>5 لـ8 هاشتاجات مرتبطة بالمنشور. الـ30 هاشتاج بيشتتوا، والهاشتاج الترند اللي ملوش علاقة بيقلل وصولك.</Rule>
+            <Rule>٥ لـ٨ هاشتاجات مرتبطة بالمنشور. الـ٣٠ هاشتاج بيشتتوا، والهاشتاج الترند اللي ملوش علاقة بيقلل وصولك.</Rule>
             <H>مجموعات مبنية من محلك</H>
             <div className="nq-learn-tags">
                 <div>
@@ -282,9 +282,9 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
     const groups = useMemo(() => {
         const bucket = (from: number, to: number) => data.lapsed.filter((row) => (row.days || 0) >= from && (row.days || 0) < to);
         return [
-            { id: 'a', label: 'غايب من 30 لـ60 يوم', rows: bucket(30, 60), message: 'لسه فاكره: رسالة قصيرة وعرض صغير على حاجة هو بيشتريها.' },
-            { id: 'b', label: 'غايب من 60 لـ90 يوم', rows: bucket(60, 90), message: 'محتاج سبب يرجع: عرض أقوى، أو خدمة مجانية مع الزيارة.' },
-            { id: 'c', label: 'غايب أكتر من 90 يوم', rows: bucket(90, 100000), message: 'متعملش عليه عرض كبير. سؤال واحد: «إيه اللي ناقصنا؟» — ردوده بتعلّمك.' },
+            { id: 'a', label: 'غايب من ٣٠ لـ٦٠ يوم', rows: bucket(30, 60), message: 'لسه فاكره: رسالة قصيرة وعرض صغير على حاجة هو بيشتريها.' },
+            { id: 'b', label: 'غايب من ٦٠ لـ٩٠ يوم', rows: bucket(60, 90), message: 'محتاج سبب يرجع: عرض أقوى، أو خدمة مجانية مع الزيارة.' },
+            { id: 'c', label: 'غايب أكتر من ٩٠ يوم', rows: bucket(90, 100000), message: 'متعملش عليه عرض كبير. سؤال واحد: «إيه اللي ناقصنا؟» — ردوده بتعلّمك.' },
         ];
     }, [data.lapsed]);
 
@@ -304,7 +304,7 @@ export function Learn({ store, onGo }: { store: Store; onGo: Go }) {
                     </div>
                 ))}
             </div>
-            <Rule>قاعدة: العرض بيزيد كل ما الغياب يطول، إلا بعد 90 يوم — هناك السؤال أنفع من الخصم.</Rule>
+            <Rule>قاعدة: العرض بيزيد كل ما الغياب يطول، إلا بعد ٩٠ يوم — هناك السؤال أنفع من الخصم.</Rule>
             <P>اللي بتعمله: افتح الرسايل، اختار مجموعة، وابعت لكل واحد رسالة على واتساب بتاعه. البرنامج بيجهز النص، وإنت اللي بتدوس إرسال.</P>
         </>
     );

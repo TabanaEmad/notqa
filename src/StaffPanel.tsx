@@ -75,7 +75,7 @@ export function StaffPanel({ store }: { store: Store }) {
 
                 <Panel title="خصم على الشهر" sub="الخصم بيقلل المتبقي في الشهر، ومش بيطلع فلوس من الخزينة.">
                     <Field label="مبلغ الخصم (ج.م)" value={deduction} onChange={setDeduction} inputMode="decimal" placeholder="200" />
-                    <Field label="سبب الخصم" value={deductionNote} onChange={setDeductionNote} placeholder="تأخير 3 أيام" onEnter={() => { setDeductionResult(store.addDeduction(staff.id, Number(deduction), deductionNote, month)); }} />
+                    <Field label="سبب الخصم" value={deductionNote} onChange={setDeductionNote} placeholder="تأخير ٣ أيام" onEnter={() => { setDeductionResult(store.addDeduction(staff.id, Number(deduction), deductionNote, month)); }} />
                     <div className="nq-act">
                         <Btn
                             kind="ghost"
@@ -226,8 +226,8 @@ export function StaffPanel({ store }: { store: Store }) {
                 <Field label="الموبايل" value={phone} onChange={setPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" />
                 <Field label="الوظيفة" value={job} onChange={setJob} placeholder="فني صيانة" />
                 <Field label="المرتب الشهري (ج.م)" value={salary} onChange={setSalary} inputMode="numeric" placeholder="7500" />
-                <Field label="بداية الشيفت" value={shiftStart} onChange={setShiftStart} placeholder="11:00" hint="بالشكل 11:00" />
-                <Field label="نهاية الشيفت" value={shiftEnd} onChange={setShiftEnd} placeholder="20:00" hint="بالشكل 20:00" />
+                <Field label="بداية الشيفت" value={shiftStart} onChange={setShiftStart} placeholder="11:00" hint="بالشكل ١١:٠٠" />
+                <Field label="نهاية الشيفت" value={shiftEnd} onChange={setShiftEnd} placeholder="20:00" hint="بالشكل ٢٠:٠٠" />
                 <div className="nq-act">
                     <Btn
                         onClick={() => {

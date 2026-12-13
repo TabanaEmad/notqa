@@ -56,7 +56,7 @@ export function Permissions({ store }: { store: Store }) {
 
             <Panel title="إزاي بتتنفذ" sub="تلات حاجات، كلها من نفس القايمة.">
                 <ul className="nq-list">
-                    <li><span>التبويبات</span><b>الكاشير بيشوف 3 بس</b></li>
+                    <li><span>التبويبات</span><b>الكاشير بيشوف ٣ بس</b></li>
                     <li><span>الأزرار جوّه الشاشة</span><b>بتختفي لو مش من صلاحيتك</b></li>
                     <li><span>الحركة نفسها</span><b>بترجع «مش من صلاحيتك» لو الحساب غلط</b></li>
                 </ul>

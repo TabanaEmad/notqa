@@ -14,8 +14,8 @@ type Segment = 'lapsed' | 'near' | 'birthday' | 'big' | 'all';
 
 const SEGMENTS: { id: Segment; label: string; rule: string }[] = [
     { id: 'lapsed', label: 'غايبين ٣٠ يوم', rule: 'آخر زيارة من ٣٠ يوم أو أكتر' },
-    { id: 'near', label: 'قريب من مكافأة', rule: 'فاضل له 50 نقطة أو أقل، أو ختم أو اتنين' },
-    { id: 'birthday', label: 'عيد ميلاده قريب', rule: 'عيد ميلاده خلال 14 يوم' },
+    { id: 'near', label: 'قريب من مكافأة', rule: 'فاضل له ٥٠ نقطة أو أقل، أو ختم أو اتنين' },
+    { id: 'birthday', label: 'عيد ميلاده قريب', rule: 'عيد ميلاده خلال ١٤ يوم' },
     { id: 'big', label: 'أعلى قيمة شراء', rule: 'أكبر ١٠ عملاء بقيمة الشراء المسجلة' },
     { id: 'all', label: 'كل العملاء', rule: 'كل عميل على الجهاز' },
 ];
@@ -215,7 +215,7 @@ export function Messages({ store }: { store: Store }) {
                     <li><span>الموافقة</span><b>مطلوبة قبل أول رسالة تسويقية</b></li>
                     <li><span>سطر الإلغاء</span><b>في آخر كل رسالة</b></li>
                     <li><span>هوية المرسل</span><b>اسم المحل ظاهر في أول الرسالة</b></li>
-                    <li><span>الوقت</span><b>من 10 الصبح لـ 8 بالليل</b></li>
+                    <li><span>الوقت</span><b>من ١٠ الصبح لـ ٨ بالليل</b></li>
                     <li><span>التكرار</span><b>رسالة واحدة كل أسبوعين للعميل</b></li>
                 </ul>
                 <p className="nq-fine">

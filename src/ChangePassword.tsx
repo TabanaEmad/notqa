@@ -68,7 +68,7 @@ export function ChangePassword({ account, reason, onDone, onCancel }: Props) {
                 </li>
             </ul>
 
-            <Field label="كلمة السر الجديدة" value={password} onChange={setPassword} type="password" autoComplete="new-password" hint="8 حروف أو أرقام على الأقل، وفيها حرف ورقم." />
+            <Field label="كلمة السر الجديدة" value={password} onChange={setPassword} type="password" autoComplete="new-password" hint="٨ حروف أو أرقام على الأقل، وفيها حرف ورقم." />
             <Field label="كرر كلمة السر" value={repeat} onChange={setRepeat} type="password" autoComplete="new-password" onEnter={() => { void save(); }} />
 
             <div className="nq-act nq-act-row">

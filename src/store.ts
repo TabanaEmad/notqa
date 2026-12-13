@@ -607,7 +607,7 @@ export function makeStore(args: StoreArgs): Store {
             if (!can(role, 'loyalty.team')) return deny('loyalty.team', 'إضافة حساب');
             if (input.name.trim().length < 2) return { ok: false, text: 'اكتب اسم الموظف.' };
             if (!validPhone(input.phone)) return { ok: false, text: 'الرقم لازم يكون موبايل مصري صح.' };
-            if (input.password.length < 8) return { ok: false, text: 'كلمة السر 8 حروف أو أرقام على الأقل.' };
+            if (input.password.length < 8) return { ok: false, text: 'كلمة السر ٨ حروف أو أرقام على الأقل.' };
             const normalized = normalizePhone(input.phone);
             if (accounts.some((account) => account.phone === normalized)) return { ok: false, text: 'الرقم ده متسجل لحساب تاني.' };
             const salt = randomSaltB64();
@@ -746,7 +746,7 @@ export function makeStore(args: StoreArgs): Store {
             if (input.name.trim().length < 2) return { ok: false, text: 'اكتب اسم الموظف.' };
             const salary = money(input.salary);
             if (!Number.isFinite(salary) || salary <= 0) return { ok: false, text: 'اكتب الراتب.' };
-            if (parseClock(input.shiftStart) === null || parseClock(input.shiftEnd) === null) return { ok: false, text: 'وقت الشيفت لازم يكون بالشكل 10:00.' };
+            if (parseClock(input.shiftStart) === null || parseClock(input.shiftEnd) === null) return { ok: false, text: 'وقت الشيفت لازم يكون بالشكل ١٠:٠٠.' };
             const staff: Staff = {
                 id: id('st'),
                 name: input.name.trim(),
@@ -867,8 +867,8 @@ export function makeStore(args: StoreArgs): Store {
             if (!staff) return { ok: false, text: 'الموظف مش موجود.' };
             const inMin = parseClock(inText);
             const outMin = outText.trim() ? parseClock(outText) : null;
-            if (inMin === null) return { ok: false, text: 'وقت الحضور لازم يكون بالشكل 10:15.' };
-            if (outText.trim() && outMin === null) return { ok: false, text: 'وقت الانصراف لازم يكون بالشكل 19:30.' };
+            if (inMin === null) return { ok: false, text: 'وقت الحضور لازم يكون بالشكل ١٠:١٥.' };
+            if (outText.trim() && outMin === null) return { ok: false, text: 'وقت الانصراف لازم يكون بالشكل ١٩:٣٠.' };
             if (outMin !== null && outMin <= inMin) return { ok: false, text: 'الانصراف لازم يكون بعد الحضور.' };
             const existing = punchOf(ops.people, staffId, day);
             const punches = existing

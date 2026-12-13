@@ -100,7 +100,7 @@ export function ServerSignIn() {
             return;
         }
         if (password.length < 6) {
-            setResult({ ok: false, text: t('auth.password.short', 'كلمة السر 6 حروف على الأقل.') });
+            setResult({ ok: false, text: t('auth.password.short', 'كلمة السر ٦ حروف على الأقل.') });
             return;
         }
         setBusy(true);
@@ -174,7 +174,7 @@ export function ServerNewShop() {
             return;
         }
         if (password.length < 6) {
-            setResult({ ok: false, text: t('auth.password.short', 'كلمة السر 6 حروف على الأقل.') });
+            setResult({ ok: false, text: t('auth.password.short', 'كلمة السر ٦ حروف على الأقل.') });
             return;
         }
         setBusy(true);
@@ -233,7 +233,7 @@ export function ServerNewShop() {
                 value={password}
                 onChange={setPassword}
                 type="password"
-                hint={t('auth.password.short', 'كلمة السر 6 حروف على الأقل.')}
+                hint={t('auth.password.short', 'كلمة السر ٦ حروف على الأقل.')}
                 autoComplete="new-password"
                 onEnter={() => { void create(); }}
             />

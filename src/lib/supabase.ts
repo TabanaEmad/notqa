@@ -93,7 +93,7 @@ function explain(status: number, body: unknown): string {
     if (/already registered|already exists/i.test(message)) return 'الإيميل ده متسجل قبل كده. جرّب تدخل بيه.';
     if (/email not confirmed/i.test(message)) return 'الحساب محتاج تأكيد الإيميل الأول.';
     if (/rate limit|too many/i.test(message)) return 'محاولات كتير في وقت قصير. استنى شوية وجرب تاني.';
-    if (/password/i.test(message) && status === 422) return 'كلمة السر ضعيفة: 6 حروف على الأقل.';
+    if (/password/i.test(message) && status === 422) return 'كلمة السر ضعيفة: ٦ حروف على الأقل.';
     if (/invalid email|email address/i.test(message)) return 'الإيميل مش بالشكل الصح.';
     return message ? `السيرفر رفض الطلب: ${message}` : `السيرفر رفض الطلب (كود ${status}).`;
 }

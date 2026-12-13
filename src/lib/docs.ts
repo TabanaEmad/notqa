@@ -220,7 +220,7 @@ export function customersDoc(store: Store): ReportDoc {
             ...(lapsed.length
                 ? [
                       {
-                          title: 'غايبين 30 يوم أو أكتر',
+                          title: 'غايبين ٣٠ يوم أو أكتر',
                           head: ['العميل', 'الموبايل', 'غايب من', 'قيمة شرائه (ج.م)', 'رصيده'],
                           rows: lapsed.map((row) => [row.customer.name, row.customer.phone, `${row.lastDays} يوم`, money(row.life.spend), `${row.balance.points} نقطة`]),
                       },
@@ -285,7 +285,7 @@ export function stockDoc(store: Store): ReportDoc {
                 : []),
             {
                 title: 'أعمار ديون الموردين',
-                head: ['المورد', 'متأخر (ج.م)', 'خلال 30 يوم', 'خلال 7 أيام', 'لسه', 'الإجمالي (ج.م)'],
+                head: ['المورد', 'متأخر (ج.م)', 'خلال ٣٠ يوم', 'خلال ٧ أيام', 'لسه', 'الإجمالي (ج.م)'],
                 rows: aging.map((row) => [row.name, money(row.late), money(row.late30), money(row.due7), money(row.current), money(row.total)]),
                 total: ['الإجمالي', '', '', '', '', money(aging.reduce((sum, row) => sum + row.total, 0))],
             },
@@ -310,7 +310,7 @@ export function suppliersDoc(store: Store): ReportDoc {
         tables: [
             {
                 title: 'أرصدة الموردين',
-                head: ['المورد', 'الموبايل', 'النوع', 'المستحق (ج.م)', 'متأخر', 'خلال 30', 'خلال 7', 'لسه'],
+                head: ['المورد', 'الموبايل', 'النوع', 'المستحق (ج.م)', 'متأخر', 'خلال ٣٠', 'خلال ٧', 'لسه'],
                 rows: store.ops.partners.suppliers.map((supplier) => {
                     const row = aging.find((item) => item.supplierId === supplier.id);
                     return [

@@ -275,13 +275,13 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
             <>
                 <Panel
                     title={t('cashier.pick.title', 'الكاشير')}
-                    sub={t('cashier.pick.sub', 'امسح كارت العميل بكاميرا الموبايل، أو دوّر بالاسم أو بآخر 4 أرقام من موبايله أو بكود العميل. لو العميل مش معاه كارت، سجّل الفاتورة كزائر.')}
+                    sub={t('cashier.pick.sub', 'امسح كارت العميل بكاميرا الموبايل، أو دوّر بالاسم أو بآخر ٤ أرقام من موبايله أو بكود العميل. لو العميل مش معاه كارت، سجّل الفاتورة كزائر.')}
                 >
                     <Field
                         label={t('cashier.pick.search', 'بحث عن عميل')}
                         value={query}
                         onChange={setQuery}
-                        placeholder={t('cashier.pick.search_placeholder', 'اسم، آخر 4 أرقام، أو كود')}
+                        placeholder={t('cashier.pick.search_placeholder', 'اسم، آخر ٤ أرقام، أو كود')}
                         inputMode="text"
                     />
                     <ul className="nq-pick">
@@ -333,7 +333,7 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                         <Btn kind="ghost" onClick={quickAdd} disabled={!quickName.trim() || !quickPhone.trim()}>{t('cashier.new.submit', 'سجّله وابدأ الفاتورة')}</Btn>
                     </div>
                     <Note result={quickResult} />
-                    <p className="nq-fine">{t('cashier.new.note', 'التسجيل بياخد 10 ثواني. الموافقة على رسايل واتساب بتتسجل معاه، وتقدر تلغيها من ملف العميل.')}</p>
+                    <p className="nq-fine">{t('cashier.new.note', 'التسجيل بياخد ١٠ ثواني. الموافقة على رسايل واتساب بتتسجل معاه، وتقدر تلغيها من ملف العميل.')}</p>
                 </Panel>
             </>
         );
@@ -656,7 +656,7 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                 <>
                     <PrintCard store={store} customer={customer} />
                     <Panel title={t('cashier.print.title', 'الطباعة')} sub={t('cashier.print.sub', 'الشكل ده هو نفسه اللي في ملف الكروت المطبوع.')}>
-                        <p className="nq-sub">{t('cashier.print.p1', 'الصفحة دي مش بتفتح نافذة طباعة، فالكروت بتتطبع من ملف PDF جاهز على مقاس A4، 8 كروت في الصفحة. الكود المربع في الكارت هو نفسه اللي هنا، بيفتح على العميل ده لما الكاشير يمسحه.')}</p>
+                        <p className="nq-sub">{t('cashier.print.p1', 'الصفحة دي مش بتفتح نافذة طباعة، فالكروت بتتطبع من ملف PDF جاهز على مقاس A٤، ٨ كروت في الصفحة. الكود المربع في الكارت هو نفسه اللي هنا، بيفتح على العميل ده لما الكاشير يمسحه.')}</p>
                         <p className="nq-fine">{t('cashier.print.p2', 'الكارت المطبوع فيه اسم المحل، كود العميل، والكود المربع. مفيش رقم موبايل ولا رصيد، فلو الكارت ضاع مش بيطلع حاجة عن العميل.')}</p>
                     </Panel>
                 </>

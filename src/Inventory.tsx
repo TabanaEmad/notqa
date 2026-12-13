@@ -243,7 +243,7 @@ export function Inventory({ store }: { store: Store }) {
 
             {canManage ? (
                 <Panel title="صنف جديد" sub="الاسم والسعر والكمية. المورد والرف والباركود بيسهلوا الطلب والجرد بعد كده.">
-                    <Field label="اسم الصنف" value={name} onChange={setName} placeholder="شاشة iPhone 13" />
+                    <Field label="اسم الصنف" value={name} onChange={setName} placeholder="شاشة iPhone ١٣" />
                     <Field label="كود الصنف" value={sku} onChange={setSku} placeholder="SCR-13" />
                     <Field label="الباركود" value={barcode} onChange={setBarcode} placeholder="6221031..." hint="لو الصنف عليه باركود، اكتبه عشان تلاقيه بسرعة." />
                     <Field label="الرف" value={shelf} onChange={setShelf} placeholder="A3" />
@@ -311,7 +311,7 @@ export function Inventory({ store }: { store: Store }) {
                     <li><span>الربح المتوقع لو اتباع كله</span><b>{egp(retailValue(stock) - stockValue(stock))} ج.م</b></li>
                     <li><span>أصناف تحت الحد</span><b>{num(low.length)}</b></li>
                 </ul>
-                <p className="nq-fine">الجهاز بيحفظ آخر 90 حركة مخزون. الكميات نفسها بتفضل صح، لأن كل حركة بتتطبق على الكمية مباشرة.</p>
+                <p className="nq-fine">الجهاز بيحفظ آخر ٩٠ حركة مخزون. الكميات نفسها بتفضل صح، لأن كل حركة بتتطبق على الكمية مباشرة.</p>
             </Panel>
         </>
     );

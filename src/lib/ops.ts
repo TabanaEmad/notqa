@@ -975,7 +975,7 @@ export function seedOps(shopId: string, cashier: string, visits: SeedVisit[]): O
     ];
 
     const docs: SupplierDoc[] = [
-        { id: 'sd-1', supplierId: 'sp-1', kind: 'invoice', amount: 12000, at: stamp(21, 11), note: 'فاتورة توريد 6 أجهزة', by: 'عماد' },
+        { id: 'sd-1', supplierId: 'sp-1', kind: 'invoice', amount: 12000, at: stamp(21, 11), note: 'فاتورة توريد ٦ أجهزة', by: 'عماد' },
         { id: 'sd-2', supplierId: 'sp-1', kind: 'payment', amount: 3000, at: stamp(14, 13), note: 'دفعة أولى', by: 'عماد', cashRef: 'cx-1' },
         { id: 'sd-3', supplierId: 'sp-2', kind: 'invoice', amount: 3400, at: stamp(12, 10), note: 'كفرات وشواحن', by: 'عماد' },
         { id: 'sd-4', supplierId: 'sp-3', kind: 'invoice', amount: 2600, at: stamp(9, 12), note: 'بطاريات', by: 'عماد' },
@@ -1017,14 +1017,14 @@ export function seedOps(shopId: string, cashier: string, visits: SeedVisit[]): O
     }
 
     const items: Item[] = [
-        { id: 'it-1', name: 'شاشة iPhone 13 أصلية', sku: 'SCR-13', qty: 4, cost: 1800, price: 2500, minQty: 2, createdAt: now - 40 * day },
-        { id: 'it-2', name: 'بطارية Samsung A32', sku: 'BAT-A32', qty: 2, cost: 320, price: 550, minQty: 3, createdAt: now - 35 * day },
-        { id: 'it-3', name: 'شاحن سريع 25 وات', sku: 'CHR-25', qty: 14, cost: 120, price: 250, minQty: 5, createdAt: now - 30 * day },
+        { id: 'it-1', name: 'شاشة iPhone ١٣ أصلية', sku: 'SCR-13', qty: 4, cost: 1800, price: 2500, minQty: 2, createdAt: now - 40 * day },
+        { id: 'it-2', name: 'بطارية Samsung A٣٢', sku: 'BAT-A32', qty: 2, cost: 320, price: 550, minQty: 3, createdAt: now - 35 * day },
+        { id: 'it-3', name: 'شاحن سريع ٢٥ وات', sku: 'CHR-25', qty: 14, cost: 120, price: 250, minQty: 5, createdAt: now - 30 * day },
         { id: 'it-4', name: 'كابل Type-C', sku: 'CBL-C', qty: 22, cost: 35, price: 90, minQty: 10, createdAt: now - 30 * day },
         { id: 'it-5', name: 'كفر سيليكون شفاف', sku: 'CVR-CL', qty: 8, cost: 25, price: 75, minQty: 6, createdAt: now - 25 * day },
         { id: 'it-6', name: 'سكرينة حماية زجاج', sku: 'GL-9H', qty: 3, cost: 20, price: 60, minQty: 10, createdAt: now - 25 * day },
         { id: 'it-7', name: 'سماعة بلوتوث', sku: 'BT-EB', qty: 6, cost: 280, price: 480, minQty: 2, createdAt: now - 20 * day },
-        { id: 'it-8', name: 'باور بانك 10000', sku: 'PB-10', qty: 5, cost: 420, price: 700, minQty: 2, createdAt: now - 18 * day },
+        { id: 'it-8', name: 'باور بانك ١٠٠٠٠', sku: 'PB-10', qty: 5, cost: 420, price: 700, minQty: 2, createdAt: now - 18 * day },
     ];
 
     const moves: Move[] = [
@@ -1093,7 +1093,7 @@ export function seedOps(shopId: string, cashier: string, visits: SeedVisit[]): O
         ...yesterday,
         expected: yesterdayTotals.expected,
         counted: Math.round((yesterdayTotals.expected - 15) * 100) / 100,
-        note: 'عجز 15 ج.م في الدرج، اتسجل في الوردية.',
+        note: 'عجز ١٥ ج.م في الدرج، اتسجل في الوردية.',
     };
     const openToday: Shift = { id: 'sh-2', openedAt: stamp(0, 9), openedBy: cashier, openingFloat: drawerBefore(stamp(0, 9)) };
 

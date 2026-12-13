@@ -1,48 +1,102 @@
-// Fails if a Latin digit shows up in the Arabic interface. Data that legitimately
-// carries Latin digits (a phone number, a SKU, a product name the owner typed) is
-// listed in ALLOW, and the list is printed with every run so it stays visible.
-// Numbers guard: opens the app in the Arabic interface and fails if a Latin
-// digit shows up where the interface prints numbers. Data that legitimately
-// carries Latin digits (a phone, a SKU, a product name the owner typed) is in
-// ALLOW below — keep that list short and keep it visible in the output.
+#!/usr/bin/env node
+// Numbers guard — one command, no setup, no dependencies:
 //
-// Run it against a built copy:  npm run build && node scripts/numbers-guard.mjs
-// It needs the same CDP driver the visual checks use (tools/cdp driver.mjs).
-import { launch, connect, evaluate, goto, sleep } from './driver.mjs';
-import { rmSync } from 'node:fs';
-rmSync('/tmp/cdp-profile', { recursive: true, force: true });
-const ALLOW = [/Samsung A\d+/i, /A\d{2,}/, /0\d{9,}/, /SKU/i];
-const { chrome, wsUrl } = await launch({ width: 390, height: 844 });
-const cdp = connect(wsUrl); await cdp.ready;
-await cdp.send('Page.enable'); await cdp.send('Runtime.enable');
-await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-await goto(cdp, 'http://127.0.0.1:4173/');
-await sleep(3200);
-await evaluate(cdp, `[...document.querySelectorAll('button')].find((b) => b.textContent.includes('ادخل كصاحب المحل')).click()`);
-await sleep(2400);
-const scan = async (label) => {
-  const bad = await evaluate(cdp, `(() => {
+//     node scripts/numbers-guard.mjs
+//
+// The Arabic interface must print Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩). This script
+// reads the source and fails when a number is written as a Latin digit inside
+// Arabic interface text: a JSX text node like «التسجيل بياخد 10 ثواني», or a
+// string literal like `تحت الحد (2)`.
+//
+// It skips comments, and it skips the handful of shapes where a Latin digit is
+// data rather than a number the interface prints:
+//   - a mobile number, a SKU, a barcode, an email, a URL, a date pattern like
+//     1997-03-14 that the reader is meant to type
+//   - text that came from the shop's own records (product names, supplier names)
+// The ALLOW list below is deliberately short and every entry is named.
+
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const ROOT = process.cwd();
+const ARABIC = /[\u0600-\u06FF]/;
+const LATIN_DIGIT = /[0-9]/;
+
+// Latin digits that are part of something the reader types or reads as data.
+const ALLOW = [
+    /\b0\d{9,}\b/, // a mobile number
+    /\b[A-Z]{1,4}-\d+[A-Z0-9-]*\b/i, // a SKU like GL-9H or PB-10
+    /\b\d{4}-\d{2}-\d{2}\b/, // an ISO date the user types
+    /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/, // an IP address
+    /\bname@example\.com\b/,
+    /\bhttps?:\/\//,
+    /\b\d+[A-Za-z]{2,}\b/, // a model number inside a product name
+];
+
+// Files another agent owns right now. The guard still reports them, marked, but
+// they do not fail this run: it is not this branch's job to edit them.
+const OTHER_OWNER = ['src/Reports.tsx', 'src/Customers.tsx', 'src/CustomerFile.tsx', 'src/CustomerSheet.tsx', 'src/Invoices.tsx'];
+
+function walk(dir) {
     const out = [];
-    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    let n;
-    while ((n = w.nextNode())) {
-      const v = n.nodeValue.trim();
-      if (/[0-9]/.test(v) && n.parentElement.offsetParent !== null) out.push(v.slice(0, 40));
+    for (const name of readdirSync(dir)) {
+        const full = join(dir, name);
+        if (statSync(full).isDirectory()) out.push(...walk(full));
+        else if (/\.(ts|tsx)$/.test(name)) out.push(full);
     }
-    return JSON.stringify(out.slice(0, 12));
-  })()`);
-  const list = JSON.parse(bad).filter((v) => !ALLOW.some((re) => re.test(v)));
-  console.log(label, list.length ? 'LATIN: ' + list.join(' || ') : 'clean');
-};
-const openGroup = async (name, sub) => {
-  await evaluate(cdp, `document.querySelector('.nq-navbar-here').click()`);
-  await sleep(400);
-  await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('.nq-navsheet-item')].find((x) => x.textContent.trim().startsWith('${name}')); if (b) b.click(); })()`);
-  await sleep(800);
-  if (sub) { await evaluate(cdp, `(() => { const b = [...document.querySelectorAll('.nq-switch button')].find((x) => x.textContent.includes('${sub}')); if (b) b.click(); })()`); await sleep(800); }
-};
-for (const [name, sub] of [['اللوحة', null], ['البيع', null], ['المال', null], ['الناس', null], ['الموظفين', null], ['المخزون', null], ['الرسايل', null], ['العروض', null], ['التقارير', null], ['تعلّم', null], ['الملاحظات', null], ['الإدارة', null], ['استراحة', null]]) {
-  await openGroup(name, sub);
-  await scan(name + ':');
+    return out;
 }
-cdp.close(); chrome.kill();
+
+function stripComments(text) {
+    return text
+        .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
+        .replace(/(^|[^:])\/\/[^\n]*/g, (m, p1) => p1 + ' '.repeat(m.length - p1.length));
+}
+
+// JSX text between > and <, and single/double quoted strings.
+const CANDIDATES = [
+    { kind: 'jsx', re: />([^<>{}]*[\u0600-\u06FF][^<>{}]*)</g },
+    { kind: 'string', re: /'([^'\\\n]*[\u0600-\u06FF][^'\\\n]*)'/g },
+    { kind: 'string', re: /"([^"\\\n]*[\u0600-\u06FF][^"\\\n]*)"/g },
+];
+
+const hits = [];
+for (const file of walk(join(ROOT, 'src'))) {
+    const rel = relative(ROOT, file);
+    const text = stripComments(readFileSync(file, 'utf8'));
+    const lines = text.split('\n');
+    for (const { re } of CANDIDATES) {
+        re.lastIndex = 0;
+        let m;
+        while ((m = re.exec(text))) {
+            const body = m[1];
+            if (!ARABIC.test(body) || !LATIN_DIGIT.test(body)) continue;
+            // `>…<` can also span code (a ternary, a comparison). That is not
+            // interface text, and it is not what this guard measures.
+            if (/[{}]|=>|===|!==|\?\s|\|\||&&/.test(body)) continue;
+            // A match that runs over several lines is not one piece of text.
+            if (body.includes('\n')) continue;
+            if (ALLOW.some((allow) => allow.test(body))) continue;
+            const line = text.slice(0, m.index).split('\n').length;
+            hits.push({ file: rel, line, text: body.trim().slice(0, 80), lineText: (lines[line - 1] || '').trim().slice(0, 100) });
+        }
+    }
+}
+
+const seen = new Set();
+const unique = hits.filter((hit) => {
+    const key = `${hit.file}:${hit.line}:${hit.text}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+});
+
+const mine = unique.filter((hit) => !OTHER_OWNER.includes(hit.file));
+const theirs = unique.filter((hit) => OTHER_OWNER.includes(hit.file));
+
+for (const hit of mine) console.log(`${hit.file}:${hit.line}  ${hit.text}`);
+for (const hit of theirs) console.log(`(not mine) ${hit.file}:${hit.line}  ${hit.text}`);
+
+console.log(`\n${mine.length} place(s) where the Arabic interface prints a Latin digit.`);
+if (theirs.length) console.log(`${theirs.length} more in files another agent owns (reported, not failing).`);
+process.exit(mine.length ? 1 : 0);

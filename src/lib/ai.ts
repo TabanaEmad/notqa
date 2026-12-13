@@ -225,7 +225,7 @@ export async function ask(config: AiConfig, brief: string, turns: ChatTurn[]): P
         const used = data?.usageMetadata ? `${data.usageMetadata.promptTokenCount || 0} داخل · ${data.usageMetadata.candidatesTokenCount || 0} خارج` : '';
         return { ok: true, text: text.trim() || 'مفيش رد.', note: used };
     } catch (error) {
-        const message = error instanceof Error && error.name === 'AbortError' ? 'الطلب خد وقت أطول من 45 ثانية واتلغى.' : 'مش قادر أوصل للمزود. اتأكد من النت ومن المفتاح.';
+        const message = error instanceof Error && error.name === 'AbortError' ? 'الطلب خد وقت أطول من ٤٥ ثانية واتلغى.' : 'مش قادر أوصل للمزود. اتأكد من النت ومن المفتاح.';
         return { ok: false, text: message };
     } finally {
         timeout.done();
@@ -234,7 +234,7 @@ export async function ask(config: AiConfig, brief: string, turns: ChatTurn[]): P
 
 // The questions a shopkeeper actually asks, so the panel is not a blank box.
 export const STARTERS = [
-    'اشرحلي تقرير النهاردة في 3 سطور.',
+    'اشرحلي تقرير النهاردة في ٣ سطور.',
     'مين العملاء اللي محتاج أرجع لهم، وأكتب لكل واحد رسالة؟',
     'إيه اللي بيوقف فلوس في المخزون؟',
     'قارن الشهر ده باللي قبله، وقولي إيه اللي اتغير.',

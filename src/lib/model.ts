@@ -281,8 +281,8 @@ export function shopInfo(shop: Shop): ShopInfo {
 export const DEFAULT_REWARDS: Reward[] = [
     { id: 'r1', name: 'سكرينة حماية مجانية', costPoints: 0, costStamps: 6 },
     { id: 'r2', name: 'كابل شحن مجاني', costPoints: 100, costStamps: 0 },
-    { id: 'r3', name: 'خصم 50 ج.م على أي شاشة', costPoints: 250, costStamps: 0 },
-    { id: 'r4', name: 'خصم 100 ج.م على موبايل', costPoints: 500, costStamps: 0 },
+    { id: 'r3', name: 'خصم ٥٠ ج.م على أي شاشة', costPoints: 250, costStamps: 0 },
+    { id: 'r4', name: 'خصم ١٠٠ ج.م على موبايل', costPoints: 500, costStamps: 0 },
 ];
 
 type SeedVisit = [daysAgo: number, amount: number];
@@ -455,7 +455,7 @@ export function tempPassword(length = 8): string {
 }
 
 export function passwordIssue(password: string, repeat?: string): string | null {
-    if (password.length < 8) return 'كلمة السر 8 حروف أو أرقام على الأقل.';
+    if (password.length < 8) return 'كلمة السر ٨ حروف أو أرقام على الأقل.';
     if (!/[0-9]/.test(password) || !/[A-Za-z؀-ۿ]/.test(password)) return 'خلي فيها حرف ورقم، عشان تبقى أسهل في التذكر وأصعب في التخمين.';
     if (repeat !== undefined && password !== repeat) return 'كلمتين السر مش زي بعض.';
     return null;

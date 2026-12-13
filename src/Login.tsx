@@ -168,7 +168,7 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
             return;
         }
         if (newPassword.length < 8) {
-            setResult({ ok: false, text: 'كلمة السر 8 حروف أو أرقام على الأقل.' });
+            setResult({ ok: false, text: 'كلمة السر ٨ حروف أو أرقام على الأقل.' });
             return;
         }
         if (newPassword !== repeat) {
@@ -289,7 +289,7 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
                     <Panel title="إعداد حساب المبرمج" sub="ده حساب مبرمج المشروع على الجهاز ده: بيعمل الفروع، ويسلّم كلمات السر، ويقدر يدخل أي فرع للدعم. مرة واحدة بس، وبكلمة سر تختارها إنت.">
                         <Field label="اسمك" value={devName} onChange={setDevName} placeholder="اسم مبرمج المشروع" />
                         <Field label="رقم موبايلك" value={devPhone} onChange={setDevPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" autoComplete="username" />
-                        <Field label="كلمة السر" value={devPass} onChange={setDevPass} type="password" hint="8 حروف أو أرقام على الأقل، وفيها حرف ورقم." autoComplete="new-password" />
+                        <Field label="كلمة السر" value={devPass} onChange={setDevPass} type="password" hint="٨ حروف أو أرقام على الأقل، وفيها حرف ورقم." autoComplete="new-password" />
                         <Field label="كرر كلمة السر" value={devRepeat} onChange={setDevRepeat} type="password" autoComplete="new-password" onEnter={() => { void createDeveloper(); }} />
                         <div className="nq-act">
                             <Btn onClick={() => { void createDeveloper(); }} disabled={busy}>
@@ -313,7 +313,7 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
                     <Field label="المنطقة" value={area} onChange={setArea} placeholder="مثال: شبين الكوم، المنوفية" />
                     <Field label="اسمك" value={ownerName} onChange={setOwnerName} placeholder="اسم صاحب المحل" />
                     <Field label="رقم موبايلك" value={newPhone} onChange={setNewPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" autoComplete="username" />
-                    <Field label="كلمة السر" value={newPassword} onChange={setNewPassword} type="password" hint="8 حروف أو أرقام على الأقل. بتتخزن مشفّرة، ومش بتتبعت لأي مكان." autoComplete="new-password" />
+                    <Field label="كلمة السر" value={newPassword} onChange={setNewPassword} type="password" hint="٨ حروف أو أرقام على الأقل. بتتخزن مشفّرة، ومش بتتبعت لأي مكان." autoComplete="new-password" />
                     <Field label="كرر كلمة السر" value={repeat} onChange={setRepeat} type="password" autoComplete="new-password" onEnter={() => { void create(); }} />
                     <div className="nq-act">
                         <Btn onClick={() => { void create(); }} disabled={busy}>{busy ? 'بجهّز الحساب…' : 'اعمل المحل وادخل'}</Btn>

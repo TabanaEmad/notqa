@@ -115,9 +115,9 @@ export function ShopPanel({ store }: { store: Store }) {
                 <Field label="الفرع" value={branch} onChange={setBranch} />
                 <Field label="تليفون المحل" value={phone} onChange={setPhone} type="tel" inputMode="tel" placeholder="01000000001" hint="بيظهر على الإيصال وفي كارت العميل." />
                 <Field label="العنوان" value={address} onChange={setAddress} placeholder="شارع الجيش، شبين الكوم" hint="العنوان اللي بيظهر للعميل." />
-                <Field label="مواعيد العمل" value={hours} onChange={setHours} placeholder="كل يوم 10 ص — 11 م، الجمعة 2 م — 11 م" />
-                <Field label="النقطة لكل كام جنيه" value={perEgp} onChange={setPerEgp} inputMode="numeric" hint="افتراضي: نقطة لكل 5 جنيه." />
-                <Field label="قيمة النقطة بالجنيه" value={pointValue} onChange={setPointValue} inputMode="decimal" hint="0٫2 يعني 5 نقاط = جنيه خصم." />
+                <Field label="مواعيد العمل" value={hours} onChange={setHours} placeholder="كل يوم ١٠ ص — ١١ م، الجمعة ٢ م — ١١ م" />
+                <Field label="النقطة لكل كام جنيه" value={perEgp} onChange={setPerEgp} inputMode="numeric" hint="افتراضي: نقطة لكل ٥ جنيه." />
+                <Field label="قيمة النقطة بالجنيه" value={pointValue} onChange={setPointValue} inputMode="decimal" hint="٠٫٢ يعني ٥ نقاط = جنيه خصم." />
                 <Field label="الختم من كام جنيه" value={stampMin} onChange={setStampMin} inputMode="numeric" hint="الزيارة الأقل من الرقم ده مش بتاخد ختم." />
                 <Field label="كام ختم للمكافأة" value={stampsFree} onChange={setStampsFree} inputMode="numeric" />
                 <Field label="حد الفئة الفضية (قيمة شراء ج.م)" value={tierSilver} onChange={setTierSilver} inputMode="numeric" hint="العميل بيتحول لفضي لما مجموع شرائه المسجل يوصل الرقم ده." />
@@ -179,7 +179,7 @@ export function ShopPanel({ store }: { store: Store }) {
                 </ul>
                 <Field label="اسم الكاشير" value={cashierName} onChange={setCashierName} />
                 <Field label="موبايل الكاشير" value={cashierPhone} onChange={setCashierPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" />
-                <Field label="كلمة السر" value={cashierPassword} onChange={setCashierPassword} type="password" hint="8 حروف على الأقل. بتتخزن مشفّرة، ومحدش يقدر يشوفها بعد كده، ولا إنت." autoComplete="new-password" />
+                <Field label="كلمة السر" value={cashierPassword} onChange={setCashierPassword} type="password" hint="٨ حروف على الأقل. بتتخزن مشفّرة، ومحدش يقدر يشوفها بعد كده، ولا إنت." autoComplete="new-password" />
                 <div className="nq-act">
                     <Btn kind="ghost" onClick={() => { void addCashier(); }} disabled={busy || !cashierName.trim() || !cashierPhone.trim() || cashierPassword.length < 8}>
                         {busy ? 'بجهّز الحساب…' : 'ضيف كاشير'}

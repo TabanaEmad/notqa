@@ -159,7 +159,7 @@ export function Shifts({ store }: { store: Store }) {
                         <li><span>متوقع الوردية في الدرج (الفكة + كاش الوردية)</span><b>{egp(totals.expected)} ج.م</b></li>
                     </ul>
                     <Field label="عدّيت كام في الدرج؟ (ج.م)" value={counted} onChange={setCounted} inputMode="decimal" placeholder={String(totals.expected)} />
-                    <Field label="ملاحظة (لو فيه فرق)" value={note} onChange={setNote} placeholder="دفعت 50 ج.م من الدرج ومتسجلتش" />
+                    <Field label="ملاحظة (لو فيه فرق)" value={note} onChange={setNote} placeholder="دفعت ٥٠ ج.م من الدرج ومتسجلتش" />
                     <div className="nq-act">
                         <Btn onClick={() => setResult(store.closeShift(Number(counted.replace(/,/g, '')), note))} disabled={!counted}>
                             اقفل الوردية وعدّ الدرج
@@ -211,7 +211,7 @@ export function Shifts({ store }: { store: Store }) {
                     <li><span>مصروف من الدرج</span><b>بيقلل المتوقع في نفس الوردية</b></li>
                     <li><span>محفظة أو فيزا</span><b>مش داخلة في عدّ الدرج</b></li>
                 </ul>
-                <p className="nq-fine">الجهاز بيحفظ آخر 24 وردية. الأقدم بيتشال من القايمة، والحركات نفسها بتفضل في الخزينة.</p>
+                <p className="nq-fine">الجهاز بيحفظ آخر ٢٤ وردية. الأقدم بيتشال من القايمة، والحركات نفسها بتفضل في الخزينة.</p>
             </Panel>
         </>
     );

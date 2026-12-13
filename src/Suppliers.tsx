@@ -73,9 +73,9 @@ export function Suppliers({ store }: { store: Store }) {
 
                 <Panel title="أعمار الدين" sub="الفواتير اللي لسه عليها فلوس، مقسومة على حسب الاستحقاق. الدفعات بتتخصم من الأقدم الأول.">
                     <ul className="nq-list">
-                        <li><span>متأخر أكتر من 30 يوم</span><b className={aging.find((row) => row.supplierId === supplier.id)?.late ? 'is-out' : ''}>{egp(aging.find((row) => row.supplierId === supplier.id)?.late || 0)} ج.م</b></li>
-                        <li><span>متأخر لحد 30 يوم</span><b>{egp(aging.find((row) => row.supplierId === supplier.id)?.late30 || 0)} ج.م</b></li>
-                        <li><span>يستحق خلال 7 أيام</span><b>{egp(aging.find((row) => row.supplierId === supplier.id)?.due7 || 0)} ج.م</b></li>
+                        <li><span>متأخر أكتر من ٣٠ يوم</span><b className={aging.find((row) => row.supplierId === supplier.id)?.late ? 'is-out' : ''}>{egp(aging.find((row) => row.supplierId === supplier.id)?.late || 0)} ج.م</b></li>
+                        <li><span>متأخر لحد ٣٠ يوم</span><b>{egp(aging.find((row) => row.supplierId === supplier.id)?.late30 || 0)} ج.م</b></li>
+                        <li><span>يستحق خلال ٧ أيام</span><b>{egp(aging.find((row) => row.supplierId === supplier.id)?.due7 || 0)} ج.م</b></li>
                         <li><span>لسه وقته</span><b>{egp(aging.find((row) => row.supplierId === supplier.id)?.current || 0)} ج.م</b></li>
                     </ul>
                     <p className="nq-fine">لو الفاتورة من غير تاريخ استحقاق، البرنامج بيعتبرها مستحقة بعد {SUPPLIER_TERMS_DAYS} يوم من تاريخها.</p>
@@ -224,7 +224,7 @@ export function Suppliers({ store }: { store: Store }) {
 
             <Panel title="أعمار الديون" sub="كل مورد والمستحق عليه مقسوم على الاستحقاق. ده اللي بيقولك مين لازم يتدفع الأول.">
                 <Table
-                    head={['المورد', 'متأخر', 'خلال 30 يوم', 'خلال 7 أيام', 'لسه', 'الإجمالي']}
+                    head={['المورد', 'متأخر', 'خلال ٣٠ يوم', 'خلال ٧ أيام', 'لسه', 'الإجمالي']}
                     rows={aging.map((row) => [row.name, egp(row.late), egp(row.late30), egp(row.due7), egp(row.current), `${egp(row.total)} ج.م`])}
                 />
                 {aging.length === 0 ? <p className="nq-sub">مفيش موردين لسه.</p> : null}
