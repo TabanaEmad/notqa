@@ -1,3 +1,19 @@
+// RULE, and it is not negotiable: the shop's language is for the staff, never
+// for the customer.
+//
+// The interface follows the language the shop chose: the dashboard, the counter,
+// the invoices, the admin screens. The customer's card page and every message
+// that reaches the customer stay in Arabic whatever the shop picked, and their
+// words do not go through t() at all: they are written in Arabic where they live.
+// The customer is the reader, and the shop cannot know their language.
+//
+// The printed receipt is Arabic today too. If a shop ever needs an English
+// receipt, that is a separate setting of its own («لغة الإيصال»), not a
+// consequence of the interface language.
+//
+// The card link accepts a `lang` parameter in its address and keeps it, but does
+// nothing with it yet. That one parameter is the door for a shop that sells to
+// visitors later, and it costs a line today to leave it open.
 // Three languages, and Arabic costs nothing.
 //
 // The app is written in Arabic, so Arabic needs no dictionary at all: every

@@ -214,12 +214,15 @@ export function balanceOf(carry: Record<string, Balance>, ledger: Entry[], custo
     return { points, stamps };
 }
 
+// Both token shapes are accepted, always: the Arabic templates a shop writes
+// ({{الاسم}}) and the Latin ones the translated set uses ({{name}}). A template
+// that mixes them still fills.
 export function renderMessage(template: string, customer: Customer, balance: Balance, shop: Shop): string {
     return template
-        .replace(/\{\{الاسم\}\}/g, customer.name.split(' ')[0])
-        .replace(/\{\{النقاط\}\}/g, String(balance.points))
-        .replace(/\{\{الأختام\}\}/g, String(balance.stamps))
-        .replace(/\{\{المحل\}\}/g, shop.name);
+        .replace(/\{\{(الاسم|name)\}\}/gi, customer.name.split(' ')[0])
+        .replace(/\{\{(النقاط|points)\}\}/gi, String(balance.points))
+        .replace(/\{\{(الأختام|stamps)\}\}/gi, String(balance.stamps))
+        .replace(/\{\{(المحل|shop)\}\}/gi, shop.name);
 }
 
 export function newShop(shopId: string, name: string, area: string): Shop {

@@ -25,7 +25,9 @@ type Saved = { ready?: boolean; message?: string };
 // so the page opens, and ignored for anything it claims. The same link is
 // scanned by the shop's camera at the counter and by the customer on their own
 // phone, and which one it is depends on whether this device is signed in.
-export type CardLink = { code: string; payload: string | null };
+// lang is read and kept, and deliberately unused: the card stays Arabic today,
+// and the parameter is the door for a shop that sells to visitors later.
+export type CardLink = { code: string; payload: string | null; lang: string | null };
 
 function readCardLink(): CardLink | null {
     if (typeof window === 'undefined' || !window.location) return null;
@@ -39,7 +41,8 @@ function readCardLink(): CardLink | null {
     const code = /[#&?]c=([A-Za-z0-9]{4})/.exec(text);
     if (!code) return null;
     const payload = /[#&?]k=([A-Za-z0-9_-]+)/.exec(text);
-    return { code: code[1].toUpperCase(), payload: payload ? payload[1] : null };
+    const lang = /[#&?]lang=([A-Za-z-]{2,5})/.exec(text);
+    return { code: code[1].toUpperCase(), payload: payload ? payload[1] : null, lang: lang ? lang[1].toLowerCase() : null };
 }
 
 export function App() {
