@@ -1,0 +1,203 @@
+// The server account: email and password against the project's own auth.
+//
+// Everything here talks to the project over plain REST, the same way the rest of
+// the app does, so there is no library to download and nothing to keep in sync.
+// The publishable key is safe in the page: it can only do what the policies in
+// the database allow, and the key that can do anything (service_role) never
+// comes near this file.
+//
+// What the browser keeps: the access token, the refresh token and the minute the
+// access token stops working. On a reload the session is read back from storage
+// and, if the token has expired, refreshed before anything else runs. Signing out
+// throws it away and revokes it on the server.
+
+export const SUPABASE_URL = 'https://tgduunwipsiqzkpgiqba.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable__trNksfS7sHHooCOvpdUgw_lfAFOulO';
+
+// Where the confirmation link lands after the user taps it in their email. It has
+// to be one of the project's allowed redirects.
+export const AUTH_REDIRECT = 'https://tabanaemad.github.io/notqa/';
+
+const SESSION_KEY = 'notqa.supa.session.v1';
+
+export type ServerUser = {
+    id: string;
+    email: string;
+    // Set from the start while confirmation is off. When confirmation comes back
+    // on, this is what tells us the account is usable: user.confirmed_at stays
+    // null even for confirmed accounts.
+    confirmedAt: string | null;
+};
+
+export type ServerSession = {
+    accessToken: string;
+    refreshToken: string;
+    // ms since epoch
+    expiresAt: number;
+    user: ServerUser;
+};
+
+export type AuthResult = { ok: true; session: ServerSession | null; needsConfirm?: boolean } | { ok: false; text: string };
+
+function readRaw(): ServerSession | null {
+    try {
+        const raw = window.localStorage.getItem(SESSION_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as Partial<ServerSession>;
+        if (!parsed || typeof parsed.accessToken !== 'string' || typeof parsed.refreshToken !== 'string') return null;
+        const user = parsed.user as ServerUser | undefined;
+        if (!user || typeof user.id !== 'string') return null;
+        return {
+            accessToken: parsed.accessToken,
+            refreshToken: parsed.refreshToken,
+            expiresAt: typeof parsed.expiresAt === 'number' ? parsed.expiresAt : 0,
+            user,
+        };
+    } catch {
+        return null;
+    }
+}
+
+export function saveSession(session: ServerSession | null) {
+    try {
+        if (!session) window.localStorage.removeItem(SESSION_KEY);
+        else window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    } catch {
+        // a browser that blocks storage just means the session lasts this visit
+    }
+}
+
+export function storedSession(): ServerSession | null {
+    return readRaw();
+}
+
+function sessionFromBody(body: unknown): ServerSession | null {
+    const data = body as { access_token?: string; refresh_token?: string; expires_in?: number; user?: { id?: string; email?: string; email_confirmed_at?: string | null } } | null;
+    if (!data || !data.access_token || !data.refresh_token || !data.user || !data.user.id) return null;
+    return {
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token,
+        expiresAt: Date.now() + Math.max(60, Number(data.expires_in) || 3600) * 1000,
+        user: {
+            id: data.user.id,
+            email: data.user.email || '',
+            confirmedAt: data.user.email_confirmed_at || null,
+        },
+    };
+}
+
+// The project's own words, translated only where the message is a known one.
+function explain(status: number, body: unknown): string {
+    const message = String((body as { msg?: string; message?: string; error_description?: string } | null)?.msg || (body as { message?: string } | null)?.message || (body as { error_description?: string } | null)?.error_description || '');
+    if (/invalid login credentials/i.test(message)) return 'الإيميل أو كلمة السر مش مظبوطين.';
+    if (/already registered|already exists/i.test(message)) return 'الإيميل ده متسجل قبل كده. جرّب تدخل بيه.';
+    if (/email not confirmed/i.test(message)) return 'الحساب محتاج تأكيد الإيميل الأول.';
+    if (/rate limit|too many/i.test(message)) return 'محاولات كتير في وقت قصير. استنى شوية وجرب تاني.';
+    if (/password/i.test(message) && status === 422) return 'كلمة السر ضعيفة: 6 حروف على الأقل.';
+    if (/invalid email|email address/i.test(message)) return 'الإيميل مش بالشكل الصح.';
+    return message ? `السيرفر رفض الطلب: ${message}` : `السيرفر رفض الطلب (كود ${status}).`;
+}
+
+async function call(path: string, init: RequestInit): Promise<{ status: number; body: unknown }> {
+    const response = await fetch(`${SUPABASE_URL}${path}`, {
+        ...init,
+        headers: {
+            apikey: SUPABASE_KEY,
+            'Content-Type': 'application/json',
+            ...(init.headers || {}),
+        },
+    });
+    let body: unknown = null;
+    const text = await response.text();
+    if (text) {
+        try {
+            body = JSON.parse(text);
+        } catch {
+            body = { message: text.slice(0, 200) };
+        }
+    }
+    return { status: response.status, body };
+}
+
+export async function signUp(email: string, password: string): Promise<AuthResult> {
+    const { status, body } = await call('/auth/v1/signup', {
+        method: 'POST',
+        body: JSON.stringify({ email, password, data: {}, email_redirect_to: AUTH_REDIRECT }),
+    });
+    if (status >= 400) return { ok: false, text: explain(status, body) };
+    const session = sessionFromBody(body);
+    if (!session) {
+        // Confirmation is on: the account exists, the session does not.
+        return { ok: true, session: null, needsConfirm: true };
+    }
+    saveSession(session);
+    return { ok: true, session };
+}
+
+export async function signIn(email: string, password: string): Promise<AuthResult> {
+    const { status, body } = await call('/auth/v1/token?grant_type=password', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+    });
+    if (status >= 400) return { ok: false, text: explain(status, body) };
+    const session = sessionFromBody(body);
+    if (!session) return { ok: false, text: 'السيرفر قبل البيانات بس مرجّعش جلسة. جرّب تاني.' };
+    saveSession(session);
+    return { ok: true, session };
+}
+
+export async function signOut(session: ServerSession | null): Promise<void> {
+    if (session) {
+        // Revoke on the server, then forget it here whatever the answer is.
+        await call('/auth/v1/logout', { method: 'POST', headers: { Authorization: `Bearer ${session.accessToken}` } });
+    }
+    saveSession(null);
+}
+
+// Refresh the access token. The refresh token rotates, so the new pair replaces
+// the old one in storage.
+export async function refreshSession(session: ServerSession): Promise<ServerSession | null> {
+    const { status, body } = await call('/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST',
+        body: JSON.stringify({ refresh_token: session.refreshToken }),
+    });
+    if (status >= 400) {
+        saveSession(null);
+        return null;
+    }
+    const next = sessionFromBody(body);
+    if (!next) {
+        saveSession(null);
+        return null;
+    }
+    saveSession(next);
+    return next;
+}
+
+// What the app calls before it uses a session: hand back a token that works for
+// at least another minute, refreshing first when it is about to expire.
+export async function liveSession(): Promise<ServerSession | null> {
+    const stored = readRaw();
+    if (!stored) return null;
+    if (stored.expiresAt - Date.now() > 60000) return stored;
+    return refreshSession(stored);
+}
+
+export type ServerProfile = { userId: string; shops: { id: string; name: string; role: string }[] };
+
+// The account's own memberships, which the policies already limit to this user.
+export async function loadProfile(session: ServerSession): Promise<ServerProfile | { error: string }> {
+    const { status, body } = await call('/rest/v1/shop_members?select=shop_id,role,shops(id,name)', {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${session.accessToken}` },
+    });
+    if (status >= 400) return { error: explain(status, body) };
+    const rows = Array.isArray(body) ? body : [];
+    return {
+        userId: session.user.id,
+        shops: rows.map((row) => {
+            const item = row as { role?: string; shops?: { id?: string; name?: string } | null };
+            return { id: item.shops?.id || '', name: item.shops?.name || '', role: item.role || '' };
+        }),
+    };
+}

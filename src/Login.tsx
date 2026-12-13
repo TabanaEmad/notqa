@@ -5,6 +5,7 @@ import type { Result } from './ui';
 import { DEMO, normalizePhone, passwordIssue, validPhone } from './lib/model';
 import type { Account } from './lib/model';
 import { PBKDF2_ITERATIONS, hashPassword, randomSaltB64, verifyPassword } from './lib/hash';
+import { ServerAuth } from './ServerAuth';
 
 // Wrong-password attempts are counted on the device, not in the form. A refresh
 // used to reset the count, which made the lock pointless: anyone could try five
@@ -198,7 +199,7 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
                 label="الدخول"
                 value={mode}
                 onChange={(next) => { setMode(next); setResult(null); }}
-                items={[{ id: 'login', label: 'دخول' }, { id: 'new', label: 'محل جديد' }, { id: 'dev', label: 'مبرمج المشروع' }]}
+                items={[{ id: 'login', label: 'دخول' }, { id: 'new', label: 'محل جديد' }, { id: 'server', label: 'حساب السيرفر' }, { id: 'dev', label: 'مبرمج المشروع' }]}
             />
 
             {mode === 'login' ? (
@@ -228,6 +229,8 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
                         <p className="nq-demo-fine">كلمتين السر مكتوبين في كود الصفحة للتجربة بس. أي محل حقيقي بيعمل كلمة سر بتاعته، ومش بتتخزن كنص.</p>
                     </div>
                 </Panel>
+            ) : mode === 'server' ? (
+                <ServerAuth />
             ) : mode === 'dev' ? (
                 developer ? (
                     <Panel title="حساب المبرمج على الجهاز ده" sub={`${developer.name} · ${developer.phone}`}>
