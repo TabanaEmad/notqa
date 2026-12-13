@@ -17,6 +17,8 @@ import { ASSISTANT_LIVE, ORDERS_LIVE } from './lib/flags';
 import { ComingSoon } from './ComingSoon';
 import { Learn } from './Learn';
 import { NoteCatchUp, NoteStrip, Notes } from './Notes';
+import { ServerShop } from './ServerShop';
+import { storedSession } from './lib/supabase';
 import { Permissions } from './Permissions';
 import { Invoices } from './Invoices';
 import { Shifts } from './Shifts';
@@ -86,6 +88,9 @@ const OWNER_GROUPS: Group[] = [
     { id: 'reports', label: 'التقارير', subs: [] },
     { id: 'learn', label: 'تعلّم', subs: [] },
     { id: 'notes', label: 'الملاحظات', subs: [] },
+    // The server's copy of the shop. It only appears on a device that holds a
+    // server session, so a shopkeeper who never signed in never sees an empty tab.
+    ...(storedSession() ? [{ id: 'server', label: 'السيرفر', subs: [] }] : []),
     { id: 'assistant', label: 'المساعد', subs: [], soon: !ASSISTANT_LIVE },
     { id: 'orders', label: 'طلبات الإيميل', subs: [], soon: !ORDERS_LIVE },
     {
@@ -257,6 +262,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'reports' ? <Reports store={store} /> : null}
             <NoteStrip store={store} />
             <NoteCatchUp store={store} />
+            {active.id === 'server' ? <ServerShop store={store} /> : null}
             {active.id === 'notes' ? (
                 <Notes
                     readOnly={store.role !== 'owner'}

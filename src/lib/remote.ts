@@ -75,7 +75,7 @@ export type MemberRow = { shop_id: string; user_id: string; role: 'owner' | 'cas
 export type CustomerRow = { id: string; name: string; phone: string; code: string; consent: boolean; created_at: string; archived_at: string | null };
 export type ItemRow = { id: string; name: string; sku: string | null; price: number; qty: number; min_qty: number; archived_at: string | null };
 export type SupplierRow = { id: string; name: string; phone: string | null; kind: string; note: string | null; archived_at: string | null };
-export type StaffRow = { id: string; name: string; phone: string | null; role: string | null };
+export type StaffRow = { id: string; name: string; phone: string | null; job: string; salary: number; active: boolean };
 export type InvoiceLineRow = { description: string; qty: number; unit_price: number; line_total: number; position: number; item_id: string | null };
 export type InvoiceRow = {
     id: string;
@@ -132,7 +132,7 @@ export async function readShopSnapshot(session: ServerSession, shopId: string): 
         get<CustomerRow[]>(session, `customers?select=id,name,phone,code,consent,created_at,archived_at&${q}&archived_at=is.null&order=created_at.desc&limit=500`),
         get<ItemRow[]>(session, `inventory_items?select=id,name,sku,price,qty,min_qty,archived_at&${q}&archived_at=is.null&order=name.asc&limit=500`),
         get<SupplierRow[]>(session, `suppliers?select=id,name,phone,kind,note,archived_at&${q}&archived_at=is.null&order=name.asc&limit=200`),
-        get<StaffRow[]>(session, `staff?select=id,name,phone,role&${q}&order=name.asc&limit=200`),
+        get<StaffRow[]>(session, `staff?select=id,name,phone,job,salary,active&${q}&active=is.true&order=name.asc&limit=200`),
         get<InvoiceRow[]>(
             session,
             `invoices?select=id,number,customer_id,issued_at,subtotal,discount,total,paid,payment_method,status,notes,invoice_items(description,qty,unit_price,line_total,position,item_id)&${q}&order=issued_at.desc&limit=100`,
