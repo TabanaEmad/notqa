@@ -12,17 +12,17 @@ import { Skeleton, Splash, ToastHost } from './motion';
 import { ChangePassword } from './ChangePassword';
 import { OPS_KEY, emptyFront, emptyOps, fitCash, seedOps } from './lib/ops';
 import type { CashBook, Front, Ops, Partners, People, Stock } from './lib/ops';
-import { decodeSnapshot } from './lib/snapshot';
+import { recordForCode } from './lib/record';
 import { CustomerPage } from './Customer';
 import type { Result } from './ui';
 
 type Saved = { ready?: boolean; message?: string };
 
-// The card link carries the customer's code, and a snapshot of their status:
-// ?c=AB12&k=<payload>. The viewer routes that into the frame as #/?c=AB12&k=…,
-// so read both the hash and a plain query, decoded. The same link is scanned by
-// the shop's camera at the counter and by the customer on their own phone, and
-// which one it is depends on whether this device is signed in to a shop.
+// The card link carries the customer's code: ?c=AB12. Old links may still carry
+// a k= payload from when the card trusted numbers in the address bar; it is read
+// so the page opens, and ignored for anything it claims. The same link is
+// scanned by the shop's camera at the counter and by the customer on their own
+// phone, and which one it is depends on whether this device is signed in.
 export type CardLink = { code: string; payload: string | null };
 
 function readCardLink(): CardLink | null {
@@ -344,7 +344,8 @@ export function App() {
     // Opened from a card by someone who is not signed in to a shop: the customer's
     // own page. No login form, no tabs, and no shop numbers.
     if (customerView && sessionReady && accountsReady) {
-        return <CustomerPage code={(card as CardLink).code} snap={(card as CardLink).payload ? decodeSnapshot((card as CardLink).payload as string) : null} onShopLogin={() => setShopLogin(true)} />;
+        const code = (card as CardLink).code;
+        return <CustomerPage code={code} snap={recordForCode(code)} onShopLogin={() => setShopLogin(true)} />;
     }
 
     return (

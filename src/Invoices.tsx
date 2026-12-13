@@ -3,7 +3,7 @@ import { Callout, CopyButton } from './kit';
 import { Btn, Empty, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
 import { formatDay, formatTime } from './lib/model';
-import { PAY_LABEL, dayLabel, egp, invoiceLabel, invoiceText, openShift } from './lib/ops';
+import { INVOICE_CAP, PAY_LABEL, dayLabel, egp, invoiceLabel, invoiceText, openShift } from './lib/ops';
 import type { Invoice } from './lib/ops';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
@@ -161,6 +161,15 @@ export function Invoices({ store }: { store: Store }) {
     return (
         <>
             <ReportBar doc={invoicesDoc(store)} note="سجل الفواتير كله في ملف Excel أو ورقة للطباعة." />
+            {store.ops.front.dropped ? (
+                <Callout title={`الجهاز شال ${store.ops.front.dropped} فاتورة قديمة من القايمة`} tone="warning">
+                    <p className="nq-callout-p">
+                        سجل الفواتير على الجهاز بيوقف عند {INVOICE_CAP} فاتورة. الفواتير اللي اتشالت مش ضايعة من الحساب: مبلغها اتحوّل لرصيد افتتاحي في الخزينة
+                        والتقارير، بس تفاصيل بنودها مش متخزنة هنا.
+                    </p>
+                    <p className="nq-callout-p">نزّل Excel من فوق دلوقتي يبقى عندك نسخة كاملة، والأرشيف اللي مش بيتشال محتاج السيرفر.</p>
+                </Callout>
+            ) : null}
             <div className="nq-kpis">
                 <Kpi value={live.length} label="فاتورة" />
                 <Kpi value={`${egp(total)}`} label="إجمالي (ج.م)" />
@@ -206,7 +215,8 @@ export function Invoices({ store }: { store: Store }) {
                     <li><span>الوردية المفتوحة</span><b>{openShift(store.ops.front) ? 'فيه وردية مفتوحة' : 'مفيش وردية مفتوحة'}</b></li>
                 </ul>
                 <p className="nq-fine">
-                    الجهاز بيحفظ آخر {60} فاتورة. الأقدم بيتشال من القائمة، لكن حركته في الخزينة بتفضل في الرصيد. لو عايز الأرشيف كله، ده اللي السيرفر بيعمله.
+                    الجهاز بيحفظ آخر {INVOICE_CAP} فاتورة، وفيه دلوقتي {all.length}. أول ما توصل للحد، أقدم فاتورة بتتشال من القايمة وحركتها بتفضل في الخزينة
+                    والرصيد، والتنبيه اللي فوق بيفضل ظاهر لحد ما تنزّل نسخة. الأرشيف الكامل اللي مش بيتشال محتاج السيرفر.
                 </p>
             </Panel>
 

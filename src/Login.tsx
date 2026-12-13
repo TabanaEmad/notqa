@@ -1,10 +1,47 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Callout } from './kit';
 import { Btn, Field, Note, Panel, Tabs } from './ui';
 import type { Result } from './ui';
 import { DEMO, normalizePhone, passwordIssue, validPhone } from './lib/model';
 import type { Account } from './lib/model';
 import { PBKDF2_ITERATIONS, hashPassword, randomSaltB64, verifyPassword } from './lib/hash';
+
+// Wrong-password attempts are counted on the device, not in the form. A refresh
+// used to reset the count, which made the lock pointless: anyone could try five
+// passwords, reload, and try five more. The count and the lock's end time live
+// in storage, so a reload continues where the last attempt stopped.
+//
+// This is a speed bump, not real protection: clearing the browser's data clears
+// the counter, and someone with the device can edit it. The lock that cannot be
+// cleared needs the server, and it is one of the things the server work brings.
+const LOCK_KEY = 'notqa.login.lock.v1';
+const LOCK_TRIES = 5;
+const LOCK_MINUTES = 1;
+
+type Fails = { count: number; until: number };
+
+function readFails(): Fails {
+    try {
+        const raw = window.localStorage.getItem(LOCK_KEY);
+        if (!raw) return { count: 0, until: 0 };
+        const parsed = JSON.parse(raw) as Partial<Fails>;
+        const until = typeof parsed.until === 'number' && Number.isFinite(parsed.until) ? parsed.until : 0;
+        const count = typeof parsed.count === 'number' && parsed.count > 0 ? Math.min(LOCK_TRIES, Math.floor(parsed.count)) : 0;
+        if (until > 0 && Date.now() >= until) return { count: 0, until: 0 };
+        return { count, until };
+    } catch {
+        return { count: 0, until: 0 };
+    }
+}
+
+function writeFails(next: Fails) {
+    try {
+        if (next.count === 0 && next.until === 0) window.localStorage.removeItem(LOCK_KEY);
+        else window.localStorage.setItem(LOCK_KEY, JSON.stringify(next));
+    } catch {
+        // a browser that blocks storage still locks within this visit
+    }
+}
 
 type Props = {
     accounts: Account[];
@@ -27,16 +64,42 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
     const [repeat, setRepeat] = useState('');
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState<Result | null>(null);
-    const [fails, setFails] = useState<{ count: number; until: number }>({ count: 0, until: 0 });
+    const [fails, setFails] = useState<Fails>(() => readFails());
+    const [now, setNow] = useState(() => Date.now());
     const [devName, setDevName] = useState('');
     const [devPhone, setDevPhone] = useState('');
     const [devPass, setDevPass] = useState('');
     const [devRepeat, setDevRepeat] = useState('');
     const developer = accounts.find((account) => account.role === 'developer') || null;
 
+    function rememberFails(next: Fails) {
+        setFails(next);
+        writeFails(next);
+        setNow(Date.now());
+    }
+
+    // While the lock is on, the button counts down and comes back on its own. The
+    // lock's end time is on disk, so a reload lands on the same countdown.
+    useEffect(() => {
+        if (fails.until <= Date.now()) return undefined;
+        setResult({ ok: false, text: `الجهاز مقفول بعد ${LOCK_TRIES} محاولات غلط. جرب تاني بعد ${LOCK_MINUTES} دقيقة.` });
+        const tick = window.setInterval(() => setNow(Date.now()), 1000);
+        const done = window.setTimeout(() => {
+            rememberFails({ count: 0, until: 0 });
+            setResult(null);
+        }, Math.max(0, fails.until - Date.now()));
+        return () => {
+            window.clearInterval(tick);
+            window.clearTimeout(done);
+        };
+    }, [fails.until]);
+
     async function login(phoneValue: string, passwordValue: string) {
         if (busy) return;
-        if (Date.now() < fails.until) return;
+        if (Date.now() < fails.until) {
+            setResult({ ok: false, text: `الجهاز مقفول بعد ${LOCK_TRIES} محاولات غلط. استنى ${Math.max(1, Math.ceil((fails.until - Date.now()) / 1000))} ثانية.` });
+            return;
+        }
         const normalized = normalizePhone(phoneValue);
         if (!normalized || !passwordValue) {
             setResult({ ok: false, text: 'اكتب رقم الموبايل وكلمة السر.' });
@@ -48,16 +111,16 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
         setBusy(false);
         if (!account || !ok) {
             const count = fails.count + 1;
-            if (count >= 5) {
-                setFails({ count: 0, until: Date.now() + 60000 });
-                setResult({ ok: false, text: '5 محاولات غلط. استنى دقيقة وجرب تاني.' });
+            if (count >= LOCK_TRIES) {
+                rememberFails({ count: 0, until: Date.now() + LOCK_MINUTES * 60000 });
+                setResult({ ok: false, text: `${LOCK_TRIES} محاولات غلط. الجهاز مقفول ${LOCK_MINUTES} دقيقة، والعدّاد مش بيترجع بالريفريش.` });
             } else {
-                setFails({ count, until: 0 });
-                setResult({ ok: false, text: `الرقم أو كلمة السر مش مظبوطين. فاضلك ${5 - count} محاولات.` });
+                rememberFails({ count, until: 0 });
+                setResult({ ok: false, text: `الرقم أو كلمة السر مش مظبوطين. فاضلك ${LOCK_TRIES - count} محاولات.` });
             }
             return;
         }
-        setFails({ count: 0, until: 0 });
+        rememberFails({ count: 0, until: 0 });
         setResult(null);
         onLogin(account);
     }
@@ -143,11 +206,15 @@ export function Login({ accounts, ready, onCreateShop, onCreateDeveloper, onLogi
                     <Field label="رقم الموبايل" value={phone} onChange={setPhone} type="tel" inputMode="tel" placeholder="01xxxxxxxxx" autoComplete="username" />
                     <Field label="كلمة السر" value={password} onChange={setPassword} type="password" autoComplete="current-password" onEnter={() => { void login(phone, password); }} />
                     <div className="nq-act">
-                        <Btn onClick={() => { void login(phone, password); }} disabled={busy || Date.now() < fails.until}>
-                            {busy ? 'بتحقق…' : 'دخول'}
+                        <Btn onClick={() => { void login(phone, password); }} disabled={busy || now < fails.until}>
+                            {busy ? 'بتحقق…' : now < fails.until ? `مقفول ${Math.max(1, Math.ceil((fails.until - now) / 1000))} ث` : 'دخول'}
                         </Btn>
                     </div>
                     <Note result={result} />
+                    <p className="nq-fine">
+                        بعد {LOCK_TRIES} محاولات غلط الجهاز بيقفل {LOCK_MINUTES} دقيقة، والقفل بيفضل لو عملت ريفريش. القفل ده على الجهاز ده: اللي بيمسح بيانات
+                        المتصفح بيرجّع العدّاد، والقفل اللي ميتخطاش محتاج سيرفر.
+                    </p>
                     <div className="nq-demo">
                         <p>تجربة سريعة بحساب جاهز:</p>
                         <div className="nq-act nq-act-row">

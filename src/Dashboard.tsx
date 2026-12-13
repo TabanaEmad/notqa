@@ -76,10 +76,14 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         }
         const aging = agingOf(store.ops.partners);
         const overdue = aging.reduce((sum, row) => sum + row.late + row.late30, 0);
+        const overdueOld = aging.reduce((sum, row) => sum + row.late, 0);
         if (overdue > 0.01) {
             rows.push({
                 title: `مستحق لموردين متأخر ${egp(overdue)} ج.م`,
-                detail: aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · '),
+                detail:
+                    overdueOld > 0.01
+                        ? `${aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ')} — منهم ${egp(overdueOld)} ج.م فاتوا 30 يوم`
+                        : `${aging.filter((row) => row.late + row.late30 > 0).map((row) => row.name).join(' · ')} — كلهم متأخرين أقل من 30 يوم`,
                 group: 'money',
                 sub: 'suppliers',
                 action: 'الموردين',

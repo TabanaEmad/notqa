@@ -37,7 +37,11 @@ export function Suppliers({ store }: { store: Store }) {
     const supplier = partners.suppliers.find((item) => item.id === openId) || null;
     const owedAll = totalOwed(partners);
     const aging = agingOf(partners);
-    const overdueAll = aging.reduce((sum, row) => sum + row.late, 0);
+    // Everything past its due date counts as late, the same rule the dashboard
+    // uses: the older-than-30-days bucket plus the one under it. The split stays
+    // visible per supplier, but the headline is the same number in both screens.
+    const overdueAll = aging.reduce((sum, row) => sum + row.late + row.late30, 0);
+    const overdueOld = aging.reduce((sum, row) => sum + row.late, 0);
 
     if (supplier) {
         const owed = supplierOwed(partners, supplier.id);
@@ -65,8 +69,8 @@ export function Suppliers({ store }: { store: Store }) {
 
                 <Panel title="أعمار الدين" sub="الفواتير اللي لسه عليها فلوس، مقسومة على حسب الاستحقاق. الدفعات بتتخصم من الأقدم الأول.">
                     <ul className="nq-list">
-                        <li><span>متأخر عن الاستحقاق</span><b className={aging.find((row) => row.supplierId === supplier.id)?.late ? 'is-out' : ''}>{egp(aging.find((row) => row.supplierId === supplier.id)?.late || 0)} ج.م</b></li>
-                        <li><span>متأخر أقل من 30 يوم</span><b>{egp(aging.find((row) => row.supplierId === supplier.id)?.late30 || 0)} ج.م</b></li>
+                        <li><span>متأخر أكتر من 30 يوم</span><b className={aging.find((row) => row.supplierId === supplier.id)?.late ? 'is-out' : ''}>{egp(aging.find((row) => row.supplierId === supplier.id)?.late || 0)} ج.م</b></li>
+                        <li><span>متأخر لحد 30 يوم</span><b>{egp(aging.find((row) => row.supplierId === supplier.id)?.late30 || 0)} ج.م</b></li>
                         <li><span>يستحق خلال 7 أيام</span><b>{egp(aging.find((row) => row.supplierId === supplier.id)?.due7 || 0)} ج.م</b></li>
                         <li><span>لسه وقته</span><b>{egp(aging.find((row) => row.supplierId === supplier.id)?.current || 0)} ج.م</b></li>
                     </ul>
@@ -193,7 +197,9 @@ export function Suppliers({ store }: { store: Store }) {
                                         <b>{item.name}</b>
                                         <i>
                                             {item.kind} · {item.phone || 'من غير رقم'}
-                                            {aging.find((row) => row.supplierId === item.id && row.late > 0.01) ? ` · متأخر ${egp(aging.find((row) => row.supplierId === item.id)?.late || 0)}` : ''}
+                                            {aging.find((row) => row.supplierId === item.id && row.late + row.late30 > 0.01)
+                                                ? ` · متأخر ${egp((aging.find((row) => row.supplierId === item.id)?.late || 0) + (aging.find((row) => row.supplierId === item.id)?.late30 || 0))}`
+                                                : ''}
                                         </i>
                                     </span>
                                     <span className={owed > 0 ? 'nq-pick-bal' : 'nq-pick-bal is-clear'}>{owed > 0 ? `مستحق ${egp(owed)}` : 'مسدد'}</span>
@@ -218,7 +224,10 @@ export function Suppliers({ store }: { store: Store }) {
                     rows={aging.map((row) => [row.name, egp(row.late), egp(row.late30), egp(row.due7), egp(row.current), `${egp(row.total)} ج.م`])}
                 />
                 {aging.length === 0 ? <p className="nq-sub">مفيش موردين لسه.</p> : null}
-                <p className="nq-fine">الإجمالي المتأخر: {egp(overdueAll)} ج.م من إجمالي {egp(owedAll)} ج.م. الدفعة بتتخصم من أقدم فاتورة الأول.</p>
+                <p className="nq-fine">
+                    الإجمالي المتأخر: {egp(overdueAll)} ج.م من إجمالي {egp(owedAll)} ج.م، منهم {egp(overdueOld)} ج.م فاتوا 30 يوم. الدفعة بتتخصم من أقدم فاتورة
+                    الأول.
+                </p>
             </Panel>
 
             <Panel title="مورد جديد" sub="اسمه ورقمه ونوعه. الحساب بيبدأ من صفر.">

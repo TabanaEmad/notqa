@@ -528,7 +528,9 @@ export type MessageLog = {
     by: string;
 };
 
-export type Front = { invoices: Invoice[]; shifts: Shift[]; messages: MessageLog[] };
+// dropped counts the receipts the cap has taken off this device. It is shown to
+// the owner until they export, so a trimmed receipt is never a silent loss.
+export type Front = { invoices: Invoice[]; shifts: Shift[]; messages: MessageLog[]; dropped?: number };
 
 export function emptyFront(): Front {
     return { invoices: [], shifts: [], messages: [] };
@@ -631,7 +633,12 @@ export const DOC_CAP = 50;
 export const PUNCH_CAP = 140;
 export const STAFF_DOC_CAP = 40;
 export const MOVE_CAP = 90;
-export const INVOICE_CAP = 60;
+// How many receipts the device keeps. The cap is stated in the invoices screen
+// and counted there, so a shop can see where it stands before anything is
+// trimmed. 500 receipts of this shape measure about 175 KB of the 5 MB a
+// browser gives one site, so the cap is set by what stays quick to write, not
+// by running out of room.
+export const INVOICE_CAP = 500;
 export const SHIFT_CAP = 24;
 export const MESSAGE_CAP = 40;
 
@@ -679,10 +686,14 @@ export function fitStock(stock: Stock): Stock {
 }
 
 export function fitFront(front: Front): Front {
+    const invoices = front.invoices.slice(0, INVOICE_CAP);
+    const trimmed = Math.max(0, front.invoices.length - invoices.length);
+    const dropped = (front.dropped || 0) + trimmed;
     return {
-        invoices: front.invoices.slice(0, INVOICE_CAP),
+        invoices,
         shifts: front.shifts.slice(0, SHIFT_CAP),
         messages: front.messages.slice(0, MESSAGE_CAP),
+        ...(dropped > 0 ? { dropped } : {}),
     };
 }
 

@@ -3,7 +3,7 @@ import { CopyButton } from './kit';
 import { Avatar, Stamp } from './ui';
 import { daysSince, formatDay, pointsLabel, renderMessage, shopInfo, stampsLabel } from './lib/model';
 import { encodeQr, qrPath } from './lib/qr';
-import { encodeSnapshot, followLink, snapshotFor } from './lib/snapshot';
+import { snapshotFor } from './lib/snapshot';
 import type { Snapshot } from './lib/snapshot';
 import type { Customer } from './lib/model';
 import type { Store } from './store';
@@ -54,8 +54,13 @@ export function cardSnapshot(store: Store, customer: Customer): Snapshot {
     });
 }
 
+// The link carries the code and nothing else. An earlier version put a snapshot
+// of the balance in it, and the card page printed whatever the link said, so
+// editing the numbers in the address bar changed what the customer saw. Numbers
+// now come from the shop's own record, and a link can only name a customer.
 export function cardFollowLink(store: Store, customer: Customer): string {
-    return followLink(SITE_URL, customer.code, encodeSnapshot(cardSnapshot(store, customer)));
+    void store;
+    return `${SITE_URL}?c=${customer.code}`;
 }
 
 export function QrSvg({ value, size = 128 }: { value: string; size?: number }) {
@@ -120,7 +125,8 @@ export function CustomerCard({ store, customer }: { store: Store; customer: Cust
                         <p className="nq-label">كارت العميل</p>
                         <p className="nq-code">{customer.code}</p>
                         <p className="nq-fine">
-                            الكاشير بيمسح الكود بكاميرا الموبايل، والبرنامج بيفتح على العميل ده على طول. ولو العميل مسحه بموبايله، بيفتح على كارت حالته: نقاطه وأختامه ومكافآته وآخر زياراته، من غير تسجيل دخول. والكود اللي تحت الكود المربع بيتكتب لو الكاميرا مش شغالة.
+                            الكاشير بيمسح الكود بكاميرا الموبايل، والبرنامج بيفتح على العميل ده على طول. والكود اللي تحت الكود المربع بيتكتب لو الكاميرا مش شغالة.
+                            على موبايل العميل، الكارت بيفتح بالكود بس ومش بيوري أرقام، لأن الأرقام بتتقرا من سجل المحل.
                         </p>
                     </div>
                 </div>
@@ -133,9 +139,13 @@ export function CustomerCard({ store, customer }: { store: Store; customer: Cust
                     <i className="nq-hint">ده اللينك اللي في الكود المربع. ابعته للعميل على واتساب، أو اطبعه على الكارت.</i>
                 </label>
                 <p className="nq-fine">
-                    اللينك جواه صورة من حالة الكارت دلوقتي (النقاط والأختام والمكافآت وآخر الزيارات) عشان يفتح على أي موبايل من غير ما يكون فيه بيانات المحل. مفيش فيه رقم موبايل ولا عنوان، وبيتحدّث كل ما حالة العميل تتغيّر، فابعته بعد كل زيارة لو بعتّه على واتساب.
+                    اللينك جواه كود العميل بس: مفيش فيه نقاط ولا أرقام ولا رقم موبايل ولا عنوان. عشان كده أي حد يعدّل فيه مش هيغيّر رقم، والكارت بيقرا الأرقام من
+                    سجل المحل نفسه.
                 </p>
-                <p className="nq-fine">أي حد معاه اللينك ده يقدر يقرا الحالة اللي جواه، زي الكارت المطبوع بالظبط. الكود الموقّع اللي بيتبطّل ويتغيّر محتاج سيرفر.</p>
+                <p className="nq-fine">
+                    معناها كمان إن الكارت على موبايل العميل لوحده مش بيوري رصيد: الأرقام مش على الموبايل. اللي بيخلي الكارت يفتح على أي موبايل بالرصيد الحقيقي هو
+                    السيرفر، وده الشغل الجاي.
+                </p>
             </div>
         </div>
     );
@@ -156,9 +166,9 @@ export function PrintCard({ store, customer }: { store: Store; customer: Custome
             <QrSvg value={link} size={168} />
             <p className="nq-printcard-name">{customer.name}</p>
             <p className="nq-printcard-code">{customer.code}</p>
-            <p className="nq-printcard-fine">امسح الكود تشوف رصيدك ومكافآتك، أو ورّيه للكاشير. من غير تطبيق.</p>
+            <p className="nq-printcard-fine">ورّي الكود ده للكاشير يفتح كارتك على شاشة المحل. من غير تطبيق.</p>
             {shopInfo(shop).cardNote ? <p className="nq-printcard-fine">{shopInfo(shop).cardNote}</p> : null}
-            <p className="nq-printcard-fine">الحالة اللي على الكارت ده وقت الطباعة. للرصيد الحالي اطلب كود المتابعة من الكاشير.</p>
+            <p className="nq-printcard-fine">رصيدك بيتحسب من سجل المحل، فالكود بيوصلك لكارتك عند الكاشير.</p>
         </div>
     );
 }
