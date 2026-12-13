@@ -24,6 +24,11 @@ export type InstallmentPlan = {
     shopId: string;
     customerId: string;
     customerName: string;
+    // Whether the customer is still a live customer in this shop, as the server
+    // says it. A plan whose customer was archived keeps its history; the screen
+    // only needs to know not to offer a new collection to somebody who left.
+    // Undefined on a plan that lives only on the device.
+    customerArchived?: boolean;
     // The invoice that opened the plan, when it came from the counter.
     invoiceId?: string;
     total: number;
