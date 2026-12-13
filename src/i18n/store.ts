@@ -51,6 +51,7 @@ export const STORE_EN: Record<string, string> = {
     'products.stockLeft': '{count} left',
     'products.noStock': 'No count kept',
     'products.ownerOnly': 'Only the shop owner adds and edits products.',
+    'products.problem': 'Part of the list could not be read',
     'products.notice': 'Reservations made by customers show in Reservations, and nothing is charged for them.',
 
     'res.title': 'Reservations',
@@ -124,6 +125,7 @@ export const STORE_IT: Record<string, string> = {
     'products.stockLeft': 'ne restano {count}',
     'products.noStock': 'Nessun conteggio',
     'products.ownerOnly': 'Solo il titolare aggiunge e modifica i prodotti.',
+    'products.problem': 'Una parte dell\'elenco non si è potuta leggere',
     'products.notice': 'Le prenotazioni dei clienti compaiono in Prenotazioni, e non si paga nulla.',
 
     'res.title': 'Prenotazioni',
