@@ -1,9 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { num } from './lib/i18n';
+import { activeLang, num, translate } from './lib/i18n';
 import { Callout, CopyButton } from './kit';
 import { Kpi, Panel, Table } from './ui';
-import { formatDay } from './lib/model';
+import { storeWord } from './i18n/store';
 import { egp, stockValue } from './lib/ops';
+
+// The screen speaks the page's language. The Arabic below is the fallback,
+// exactly like t() on the other screens.
+const tr = (key: string, arabic: string, values?: Record<string, string | number>) => translate(activeLang(), key, arabic, values);
+const sw = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(activeLang(), key, arabic, values);
+
+const LOCALE: Record<string, string> = { ar: 'ar-EG', en: 'en-GB', it: 'it-IT' };
+const dayText = (at: number) => new Intl.DateTimeFormat(LOCALE[activeLang()] || 'ar-EG', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date(at));
 import type { Store } from './store';
 
 // The export is the shop's own data as one block of JSON: what a migration to a
@@ -40,73 +48,73 @@ export function Backup({ store }: { store: Store }) {
     );
 
     const counts = [
-        ['العملاء', store.data.customers.length],
-        ['حركات الولاء', store.data.ledger.length],
-        ['المكافآت', store.data.rewards.length],
-        ['حركات الخزينة', store.ops.cash.entries.length],
-        ['الفواتير', store.ops.front.invoices.length],
-        ['الورديات', store.ops.front.shifts.length],
-        ['الرسايل المجهزة', store.ops.front.messages.length],
-        ['الموردين', store.ops.partners.suppliers.length],
-        ['مستندات الموردين', store.ops.partners.docs.length],
-        ['الموظفين', store.ops.people.staff.length],
-        ['حركات المرتبات', store.ops.people.docs.length],
-        ['تسجيلات الحضور', store.ops.people.punches.length],
-        ['الأصناف', store.ops.stock.items.length],
-        ['حركات المخزون', store.ops.stock.moves.length],
+        [sw('backup.count.customers', 'العملاء'), store.data.customers.length],
+        [tr('backup.count.loyalty_moves', 'حركات الولاء'), store.data.ledger.length],
+        [sw('backup.count.rewards', 'المكافآت'), store.data.rewards.length],
+        [tr('backup.count.cash_moves', 'حركات الخزينة'), store.ops.cash.entries.length],
+        [sw('backup.count.invoices', 'الفواتير'), store.ops.front.invoices.length],
+        [sw('backup.count.shifts', 'الورديات'), store.ops.front.shifts.length],
+        [tr('backup.count.messages', 'الرسايل المجهزة'), store.ops.front.messages.length],
+        [sw('backup.count.suppliers', 'الموردين'), store.ops.partners.suppliers.length],
+        [tr('backup.count.supplier_docs', 'مستندات الموردين'), store.ops.partners.docs.length],
+        [sw('backup.count.staff', 'الموظفين'), store.ops.people.staff.length],
+        [tr('backup.count.payroll_moves', 'حركات المرتبات'), store.ops.people.docs.length],
+        [tr('backup.count.punches', 'تسجيلات الحضور'), store.ops.people.punches.length],
+        [sw('backup.count.items', 'الأصناف'), store.ops.stock.items.length],
+        [tr('backup.count.stock_moves', 'حركات المخزون'), store.ops.stock.moves.length],
     ] as [string, number][];
 
     return (
         <>
             <div className="nq-kpis">
-                <Kpi value={store.data.customers.length} label="عميل" />
-                <Kpi value={store.ops.front.invoices.length} label="فاتورة" />
-                <Kpi value={store.ops.cash.entries.length} label="حركة خزينة" />
-                <Kpi value={`${egp(stockValue(store.ops.stock))}`} label="قيمة المخزون" />
+                <Kpi value={store.data.customers.length} label={tr('backup.kpi.customers', 'عميل')} />
+                <Kpi value={store.ops.front.invoices.length} label={tr('backup.kpi.invoices', 'فاتورة')} />
+                <Kpi value={store.ops.cash.entries.length} label={tr('backup.kpi.cash', 'حركة خزينة')} />
+                <Kpi value={`${egp(stockValue(store.ops.stock))}`} label={tr('backup.kpi.stock_value', 'قيمة المخزون')} />
             </div>
 
-            <Callout title="النسخة دي بتشتغل من غير سيرفر، فمفيش نسخة احتياطية تلقائية" tone="warning">
-                البيانات محفوظة في متصفح الجهاز ده بس. لو اتمسحت بيانات المتصفح أو فتحت من موبايل تاني، مش هتلاقي حاجة. التصدير تحت بيطلع نسخة كاملة من بيانات المحل كنص، تقدر تحفظها في ملف على جهازك أو تبعتها لنفسك على واتساب.
+            <Callout title={tr('backup.callout_title', 'النسخة دي بتشتغل من غير سيرفر، فمفيش نسخة احتياطية تلقائية')} tone="warning">
+                {tr('backup.callout_body', 'البيانات محفوظة في متصفح الجهاز ده بس. لو اتمسحت بيانات المتصفح أو فتحت من موبايل تاني، مش هتلاقي حاجة. التصدير تحت بيطلع نسخة كاملة من بيانات المحل كنص، تقدر تحفظها في ملف على جهازك أو تبعتها لنفسك على واتساب.')}
             </Callout>
 
-            <Panel title="اللي في الجهاز دلوقتي" sub={`محل ${store.data.shop.name} · ${store.data.shop.area}. كل رقم هنا عدد سطور محفوظة فعلًا.`}>
-                <Table head={['الجدول', 'عدد السطور']} rows={counts.map(([label, value]) => [label, String(value)])} />
+            <Panel title={tr('backup.contents.title', 'اللي في الجهاز دلوقتي')} sub={tr('backup.contents.sub', `محل ${store.data.shop.name} · ${store.data.shop.area}. كل رقم هنا عدد سطور محفوظة فعلًا.`, { shop: store.data.shop.name, area: store.data.shop.area })}>
+                <Table head={[tr('backup.contents.head_table', 'الجدول'), tr('backup.contents.head_rows', 'عدد السطور')]} rows={counts.map(([label, value]) => [label, num(value)])} />
                 <p className="nq-fine">
-                    كل جدول من دول هو جدول في قاعدة البيانات على السيرفر: العملاء، دفتر الحركات، الخزينة، الفواتير، الورديات، الموردين، الموظفين، الحضور، المخزون، والرسايل. خريطة النقل على Supabase مبنية على نفس الأسماء.
+                    {tr('backup.contents.note', 'كل جدول من دول هو جدول في قاعدة البيانات على السيرفر: العملاء، دفتر الحركات، الخزينة، الفواتير، الورديات، الموردين، الموظفين، الحضور، المخزون، والرسايل. خريطة النقل على Supabase مبنية على نفس الأسماء.')}
                 </p>
             </Panel>
 
-            <Panel title="تصدير نسخة" sub="نص JSON فيه بيانات المحل كاملة. مفيش فيه كلمات سر ولا حسابات.">
+            <Panel title={tr('backup.export.title', 'تصدير نسخة')} sub={tr('backup.export.sub', 'نص JSON فيه بيانات المحل كاملة. مفيش فيه كلمات سر ولا حسابات.')}>
                 <ul className="nq-list">
-                    <li><span>بيشمل</span><b>العملاء والحركات والخزينة والفواتير والموردين والموظفين والمخزون</b></li>
-                    <li><span>مش شامل</span><b>كلمات السر وحسابات الدخول</b></li>
-                    <li><span>الحجم التقريبي</span><b>{Math.round(payload.length / 1024)} كيلوبايت</b></li>
-                    <li><span>تاريخ التصدير</span><b>{formatDay(Date.now())}</b></li>
+                    <li><span>{tr('backup.export.includes', 'بيشمل')}</span><b>{tr('backup.export.includes_value', 'العملاء والحركات والخزينة والفواتير والموردين والموظفين والمخزون')}</b></li>
+                    <li><span>{tr('backup.export.excludes', 'مش شامل')}</span><b>{tr('backup.export.excludes_value', 'كلمات السر وحسابات الدخول')}</b></li>
+                    <li><span>{tr('backup.export.size', 'الحجم التقريبي')}</span><b>{tr('backup.export.size_value', `${num(Math.round(payload.length / 1024))} كيلوبايت`, { kb: num(Math.round(payload.length / 1024)) })}</b></li>
+                    <li><span>{tr('backup.export.date', 'تاريخ التصدير')}</span><b>{dayText(Date.now())}</b></li>
                 </ul>
                 <div className="nq-act nq-act-row">
-                    <CopyButton text={payload} label="انسخ النسخة" />
+                    <CopyButton text={payload} label={tr('backup.export.copy', 'انسخ النسخة')} />
                     <button type="button" className="nq-btn is-ghost is-small" onClick={() => setShowJson(!showJson)}>
-                        {showJson ? 'اقفل النص' : 'اعرض النص'}
+                        {showJson ? tr('backup.export.hide', 'اقفل النص') : tr('backup.export.show', 'اعرض النص')}
                     </button>
                 </div>
                 {showJson ? (
                     <label className="nq-field">
-                        <span>نسخة البيانات</span>
+                        <span>{tr('backup.export.field', 'نسخة البيانات')}</span>
                         <textarea rows={10} readOnly value={payload} onFocus={(event) => event.currentTarget.select()} />
-                        <i className="nq-hint">ده نص للقراءة والنسخ. الصفحة مش بتنزّل ملفات، فانسخه وحطه في ملف على جهازك.</i>
+                        <i className="nq-hint">{tr('backup.export.field_hint', 'ده نص للقراءة والنسخ. الصفحة مش بتنزّل ملفات، فانسخه وحطه في ملف على جهازك.')}</i>
                     </label>
                 ) : null}
             </Panel>
 
-            <Panel title="النسخة الاحتياطية الحقيقية" sub="اللي محتاج سيرفر، وده اللي بيتعمل قبل أي محل حقيقي.">
+            <Panel title={tr('backup.real.title', 'النسخة الاحتياطية الحقيقية')} sub={tr('backup.real.sub', 'اللي محتاج سيرفر، وده اللي بيتعمل قبل أي محل حقيقي.')}>
                 <ul className="nq-list">
-                    <li><span>نسخة يومية على السيرفر</span><b>محتاجة Supabase Pro</b></li>
-                    <li><span>استرجاع مجرَّب</span><b>مرة كل شهر على الأقل</b></li>
-                    <li><span>مزامنة بين جهازين</span><b>محتاجة السيرفر</b></li>
-                    <li><span>سجل تدقيق</span><b>محتاج السيرفر</b></li>
+                    <li><span>{tr('backup.real.daily', 'نسخة يومية على السيرفر')}</span><b>{tr('backup.real.daily_value', 'محتاجة Supabase Pro')}</b></li>
+                    <li><span>{tr('backup.real.restore', 'استرجاع مجرَّب')}</span><b>{tr('backup.real.restore_value', 'مرة كل شهر على الأقل')}</b></li>
+                    <li><span>{tr('backup.real.sync', 'مزامنة بين جهازين')}</span><b>{tr('backup.real.sync_value', 'محتاجة السيرفر')}</b></li>
+                    <li><span>{tr('backup.real.audit', 'سجل تدقيق')}</span><b>{tr('backup.real.audit_value', 'محتاج السيرفر')}</b></li>
                 </ul>
                 <p className="nq-fine">
-                    على الجهاز، النسخة الوحيدة هي اللي بتعملها بنفسك. اعملها آخر كل يوم شغل، واحفظها في مكان تاني غير الجهاز.
+                    {tr('backup.real.note', 'على الجهاز، النسخة الوحيدة هي اللي بتعملها بنفسك. اعملها آخر كل يوم شغل، واحفظها في مكان تاني غير الجهاز.')}
                 </p>
             </Panel>
         </>

@@ -194,6 +194,21 @@ export const STORE_EN: Record<string, string> = {
     'stock.move.internal': 'Internal use',
     'stock.move.adjust': 'Adjustment',
     'attendance.shift': 'Shift',
+    'staff.list.no_phone': 'No number',
+
+    // The one-line note field that sits on a customer, a supplier or an item.
+    'notes.lines_placeholder': 'A note on this one',
+    'notes.lines_aria': 'A new note',
+    'notes.lines_save': 'Save',
+
+    // The table of row counts on the backup screen.
+    'backup.count.customers': 'Customers',
+    'backup.count.rewards': 'Rewards',
+    'backup.count.invoices': 'Invoices',
+    'backup.count.shifts': 'Shifts',
+    'backup.count.suppliers': 'Suppliers',
+    'backup.count.staff': 'Staff',
+    'backup.count.items': 'Items',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -375,6 +390,19 @@ export const STORE_IT: Record<string, string> = {
     'stock.move.internal': 'Uso interno',
     'stock.move.adjust': 'Rettifica',
     'attendance.shift': 'Turno',
+    'staff.list.no_phone': 'Nessun numero',
+
+    'notes.lines_placeholder': 'Una nota su questo',
+    'notes.lines_aria': 'Una nota nuova',
+    'notes.lines_save': 'Salva',
+
+    'backup.count.customers': 'Clienti',
+    'backup.count.rewards': 'Premi',
+    'backup.count.invoices': 'Fatture',
+    'backup.count.shifts': 'Turni',
+    'backup.count.suppliers': 'Fornitori',
+    'backup.count.staff': 'Dipendenti',
+    'backup.count.items': 'Articoli',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows

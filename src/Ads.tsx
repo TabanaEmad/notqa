@@ -1,4 +1,5 @@
 import { useLang } from './lib/lang';
+import { num } from './lib/i18n';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Callout } from './kit';
 import { Btn, Empty, Field, Panel } from './ui';
@@ -347,7 +348,7 @@ export function Ads({ store }: { store: Store }) {
                             {words['ads.regen']}
                         </Btn>
                         <span className="nq-fine">
-                            {fillWords(words['ads.design'], { n: (variant % VARIANTS) + 1, total: VARIANTS })}
+                            {fillWords(words['ads.design'], { n: num((variant % VARIANTS) + 1), total: num(VARIANTS) })}
                         </span>
                     </div>
                 </Panel>
@@ -366,7 +367,7 @@ export function Ads({ store }: { store: Store }) {
                             {words['ads.regen']}
                         </Btn>
                         <span className="nq-fine">
-                            {fillWords(words['ads.design'], { n: (variant % VARIANTS) + 1, total: VARIANTS })}
+                            {fillWords(words['ads.design'], { n: num((variant % VARIANTS) + 1), total: num(VARIANTS) })}
                         </span>
                     </div>
                 </Panel>
@@ -534,7 +535,7 @@ export function Ads({ store }: { store: Store }) {
 
             <Panel
                 title={words['ads.conn.title']}
-                sub={`${words['ads.conn.sub']} ${fillWords(words['ads.conn.count'], { n: 0, total: CONNECTIONS.length })}`}
+                sub={`${words['ads.conn.sub']} ${fillWords(words['ads.conn.count'], { n: num(0), total: num(CONNECTIONS.length) })}`}
             >
                 <div className="nq-adconns">
                     {CONNECTIONS.map((row) => (

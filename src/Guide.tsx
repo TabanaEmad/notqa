@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Callout } from './kit';
+import { num } from './lib/i18n';
 import { Panel } from './ui';
 import { BROWSER_LABEL, DEVICE_LABEL, DeviceChips, InstallSteps, stepsFor, useDevice } from './lib/install';
 import type { BrowserKind, DeviceKind } from './lib/install';
@@ -156,7 +157,7 @@ function CardBox({ card, index }: { card: Card; index: number }) {
     return (
         <article className={card.tone === 'cream' ? 'nq-gcard is-cream' : 'nq-gcard'}>
             <div className="nq-ghead">
-                <span className="nq-gnum" aria-hidden="true">{index + 1}</span>
+                <span className="nq-gnum" aria-hidden="true">{num(index + 1)}</span>
                 <h3 className="nq-gtitle">{card.title}</h3>
             </div>
             <p className="nq-gwhy">{card.why}</p>

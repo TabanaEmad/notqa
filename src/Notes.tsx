@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLang } from './lib/lang';
-import { num } from './lib/i18n';
+import { activeLang, num, translate } from './lib/i18n';
 import { Btn, Empty, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
-import { formatDay, formatTime } from './lib/model';
+import { storeWord } from './i18n/store';
 import { NOTE_CAP } from './lib/ops';
 import type { Note as NoteRow, NoteTarget } from './lib/ops';
 import type { Store } from './store';
@@ -16,6 +16,17 @@ import type { Store } from './store';
 // What the browser cannot do: wake itself. A note due at 9am shows when the app
 // is opened, not at 9am. For anything that must not be missed, the calendar file
 // puts the reminder in the phone's own calendar, which does not need a server.
+
+// The screen speaks the page's language. The Arabic below is the fallback,
+// exactly like t() on the other screens.
+const tr = (key: string, arabic: string, values?: Record<string, string | number>) => translate(activeLang(), key, arabic, values);
+const sw = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(activeLang(), key, arabic, values);
+
+// The dates follow the page's language and its numerals: formatDay/formatTime
+// in lib/model are Arabic-only.
+const LOCALE: Record<string, string> = { ar: 'ar-EG', en: 'en-GB', it: 'it-IT' };
+const dayText = (at: number) => new Intl.DateTimeFormat(LOCALE[activeLang()] || 'ar-EG', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date(at));
+const timeText = (at: number) => new Intl.DateTimeFormat(LOCALE[activeLang()] || 'ar-EG', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(at));
 
 const TARGET_LABEL: Record<NoteTarget, string> = {
     shop: 'المحل',
@@ -30,13 +41,16 @@ const TARGET_LABEL: Record<NoteTarget, string> = {
 
 const TARGET_ORDER: NoteTarget[] = ['shop', 'customer', 'supplier', 'item', 'staff', 'shift', 'invoice', 'campaign'];
 
+// The target is a key in the record; the label is a word.
+const targetText = (target: NoteTarget) => tr(`notes.target.${target}`, TARGET_LABEL[target]);
+
 function dueText(note: NoteRow): string {
-    if (!note.due) return 'من غير ميعاد';
+    if (!note.due) return tr('notes.due.none', 'من غير ميعاد');
     const days = Math.ceil((note.due - Date.now()) / 86400000);
-    if (note.due <= Date.now()) return `استحقت ${formatDay(note.due)}`;
-    if (days === 0) return 'النهاردة';
-    if (days === 1) return 'بكرة';
-    return `بعد ${days} يوم · ${formatDay(note.due)}`;
+    if (note.due <= Date.now()) return tr('notes.due.past', `استحقت ${dayText(note.due)}`, { date: dayText(note.due) });
+    if (days === 0) return tr('notes.due.today', 'النهاردة');
+    if (days === 1) return tr('notes.due.tomorrow', 'بكرة');
+    return tr('notes.due.in_days', `بعد ${num(days)} يوم · ${dayText(note.due)}`, { days: num(days), date: dayText(note.due) });
 }
 
 // A note that is due: has a day, the day has come, not done, not snoozed.
@@ -62,7 +76,7 @@ function icsFor(notes: NoteRow[], shopName: string): string {
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'CALSCALE:GREGORIAN', 'PRODID:-//notqa//notes//AR'];
     for (const note of notes) {
         if (!note.due) continue;
-        const what = note.refName ? `${TARGET_LABEL[note.target]}: ${note.refName}` : TARGET_LABEL[note.target];
+        const what = note.refName ? `${targetText(note.target)}: ${note.refName}` : targetText(note.target);
         const text = (value: string) => value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
         lines.push(
             'BEGIN:VEVENT',
@@ -74,7 +88,7 @@ function icsFor(notes: NoteRow[], shopName: string): string {
             // before, which is not what "remind me that day" means.
             `DTSTART:${day(note.due)}T090000`,
             `DTEND:${day(note.due)}T091500`,
-            `SUMMARY:${text(`نقطة · ${shopName}`)}`,
+            `SUMMARY:${text(tr('notes.ics_summary', `نقطة · ${shopName}`, { shop: shopName }))}`,
             `DESCRIPTION:${text(`${what} — ${note.text}`)}`,
             'BEGIN:VALARM',
             'TRIGGER:-PT0M',
@@ -127,12 +141,12 @@ export function NoteStrip({ store }: { store: Store }) {
     return (
         <div className="nq-notestrip">
             <span>
-                <b>{TARGET_LABEL[note.target]}</b>
+                <b>{targetText(note.target)}</b>
                 {note.refName ? ` · ${note.refName}` : ''} — {note.text}
             </span>
             <div className="nq-notestrip-act">
-                <button type="button" onClick={() => { store.setNoteDone(note.id, true); setHidden([...hidden, note.id]); setResult(null); }}>تم</button>
-                <button type="button" onClick={() => { store.snoozeNote(note.id, 3); setHidden([...hidden, note.id]); setResult(null); }}>بعدين</button>
+                <button type="button" onClick={() => { store.setNoteDone(note.id, true); setHidden([...hidden, note.id]); setResult(null); }}>{tr('notes.strip.done', 'تم')}</button>
+                <button type="button" onClick={() => { store.snoozeNote(note.id, 3); setHidden([...hidden, note.id]); setResult(null); }}>{tr('notes.strip.later', 'بعدين')}</button>
             </div>
             {result ? <Note result={result} /> : null}
         </div>
@@ -163,8 +177,8 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
         if (target === 'supplier') return store.ops.partners.suppliers.map((row) => ({ id: row.id, label: row.name }));
         if (target === 'item') return store.ops.stock.items.map((row) => ({ id: row.id, label: row.name }));
         if (target === 'staff') return store.ops.people.staff.map((row) => ({ id: row.id, label: row.name }));
-        if (target === 'shift') return store.ops.front.shifts.map((row) => ({ id: row.id, label: `${formatDay(row.openedAt)} · ${row.openedBy}` }));
-        if (target === 'invoice') return store.ops.front.invoices.slice(0, 40).map((row) => ({ id: row.id, label: `${row.number} · ${Math.round(row.total)} ج.م` }));
+        if (target === 'shift') return store.ops.front.shifts.map((row) => ({ id: row.id, label: `${dayText(row.openedAt)} · ${row.openedBy}` }));
+        if (target === 'invoice') return store.ops.front.invoices.slice(0, 40).map((row) => ({ id: row.id, label: `${row.number} · ${num(Math.round(row.total))} ${tr('labels.money.unit', 'ج.م')}` }));
         if (target === 'campaign') return [];
         return [];
     }, [target, store.data.customers, store.ops.partners.suppliers, store.ops.stock.items, store.ops.people.staff, store.ops.front.shifts, store.ops.front.invoices]);
@@ -193,9 +207,9 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
     if (readOnly) {
         return (
             <>
-                <Panel title="الملاحظات" sub="الملاحظات اللي صاحب المحل كتبها للكاشير. للقراءة بس: مفيش كتابة ولا تعديل من هنا.">
+                <Panel title={tr('notes.readonly.title', 'الملاحظات')} sub={tr('notes.readonly.sub', 'الملاحظات اللي صاحب المحل كتبها للكاشير. للقراءة بس: مفيش كتابة ولا تعديل من هنا.')}>
                     {mine.length === 0 ? (
-                        <Empty title="مفيش ملاحظات ليك دلوقتي" sub="لو صاحب المحل كتب ملاحظة عليها «للكاشير كمان»، هتلاقيها هنا." />
+                        <Empty title={tr('notes.readonly.empty_title', 'مفيش ملاحظات ليك دلوقتي')} sub={tr('notes.readonly.empty_sub', 'لو صاحب المحل كتب ملاحظة عليها «للكاشير كمان»، هتلاقيها هنا.')} />
                     ) : (
                         <ul className="nq-notelist">
                             {mine.map((note) => (
@@ -203,8 +217,8 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
                                     <div className="nq-note-main">
                                         <b>{num(note.text)}</b>
                                         <i>
-                                            {TARGET_LABEL[note.target]}
-                                            {note.refName ? ` · ${note.refName}` : ''} · {dueText(note)} · {note.by} · {formatDay(note.at)} {formatTime(note.at)}
+                                            {targetText(note.target)}
+                                            {note.refName ? ` · ${note.refName}` : ''} · {dueText(note)} · {note.by} · {dayText(note.at)} {timeText(note.at)}
                                         </i>
                                     </div>
                                 </li>
@@ -218,26 +232,26 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
 
     return (
         <>
-            <Panel title="الملاحظات" sub="اكتب الحاجة مرة واحدة، وهتلاقيها على العميل أو المورد أو الصنف اللي تخصه، وقبل ميعادها لو حطيت ميعاد.">
-                <Field label="الملاحظة" value={text} onChange={setText} placeholder="مثال: الثلاجة محتاجة صيانة" />
+            <Panel title={tr('notes.title', 'الملاحظات')} sub={tr('notes.sub', 'اكتب الحاجة مرة واحدة، وهتلاقيها على العميل أو المورد أو الصنف اللي تخصه، وقبل ميعادها لو حطيت ميعاد.')}>
+                <Field label={tr('notes.field.text', 'الملاحظة')} value={text} onChange={setText} placeholder={tr('notes.field.text_placeholder', 'مثال: الثلاجة محتاجة صيانة')} />
                 <div className="nq-notegrid">
                     <label className="nq-field">
-                        <span>متعلقة بـ</span>
+                        <span>{tr('notes.field.target', 'متعلقة بـ')}</span>
                         <select value={target} onChange={(event) => { setTarget(event.target.value as NoteTarget); setRef(''); }}>
-                            {TARGET_ORDER.map((id) => <option key={id} value={id}>{TARGET_LABEL[id]}</option>)}
+                            {TARGET_ORDER.map((id) => <option key={id} value={id}>{targetText(id)}</option>)}
                         </select>
                     </label>
                     {target === 'shop' || target === 'campaign' ? null : (
                         <label className="nq-field">
-                            <span>{TARGET_LABEL[target]}</span>
+                            <span>{targetText(target)}</span>
                             <select value={ref} onChange={(event) => setRef(event.target.value)}>
-                                <option value="">اختار {TARGET_LABEL[target]}</option>
+                                <option value="">{tr('notes.field.pick_target', `اختار ${TARGET_LABEL[target]}`, { target: TARGET_LABEL[target] })}</option>
                                 {options.map((option) => <option key={option.id} value={option.id}>{num(option.label)}</option>)}
                             </select>
                         </label>
                     )}
                     <label className="nq-field">
-                        <span>تنبّهني يوم (اختياري)</span>
+                        <span>{tr('notes.field.due', 'تنبّهني يوم (اختياري)')}</span>
                         <span className="nq-datefield">
                             <input
                                 type="date"
@@ -245,47 +259,46 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
                                 lang="ar-EG"
                                 className={due ? 'is-set' : 'is-empty'}
                                 onChange={(event) => setDue(event.target.value)}
-                                aria-label="يوم التنبيه"
+                                aria-label={tr('notes.field.due_aria', 'يوم التنبيه')}
                             />
-                            {due ? null : <i className="nq-datefield-empty">يوم / شهر / سنة</i>}
+                            {due ? null : <i className="nq-datefield-empty">{tr('notes.field.due_empty', 'يوم / شهر / سنة')}</i>}
                         </span>
                     </label>
                     <label className="nq-field">
-                        <span>مين يشوفها</span>
+                        <span>{tr('notes.field.visibility', 'مين يشوفها')}</span>
                         <select value={visibility} onChange={(event) => setVisibility(event.target.value as 'owner' | 'cashier')}>
-                            <option value="owner">صاحب المحل بس</option>
-                            <option value="cashier">الكاشير كمان</option>
+                            <option value="owner">{tr('notes.field.visibility_owner', 'صاحب المحل بس')}</option>
+                            <option value="cashier">{tr('notes.field.visibility_cashier', 'الكاشير كمان')}</option>
                         </select>
                     </label>
                 </div>
                 <div className="nq-act nq-act-row">
-                    <Btn onClick={save} disabled={text.trim().length < 2}>احفظ الملاحظة</Btn>
+                    <Btn onClick={save} disabled={text.trim().length < 2}>{tr('notes.save', 'احفظ الملاحظة')}</Btn>
                 </div>
                 <Note result={result} />
                 <p className="nq-fine">
-                    الملاحظة بتتخزن على الجهاز ده. البرنامج مش بيقدر يصحّي نفسه وهو مقفول، فاللي له ميعاد بيظهر أول ما تفتح الشاشة، وشريط فوق الشاشة بيقولك
-                    في اللحظة. للحاجة اللي مينفعش تتفوّت، نزّل ملف التقويم وخلّي الموبايل ينبّهك.
+                    {tr('notes.note_body', 'الملاحظة بتتخزن على الجهاز ده. البرنامج مش بيقدر يصحّي نفسه وهو مقفول، فاللي له ميعاد بيظهر أول ما تفتح الشاشة، وشريط فوق الشاشة بيقولك في اللحظة. للحاجة اللي مينفعش تتفوّت، نزّل ملف التقويم وخلّي الموبايل ينبّهك.')}
                 </p>
             </Panel>
 
             <div className="nq-kpis">
-                <Kpi value={num(open.length)} label="ملاحظة مفتوحة" />
-                <Kpi value={num(dueNow.length)} label="استحقت دلوقتي" />
-                <Kpi value={num(open.filter((note) => note.due).length)} label="لها ميعاد" />
-                <Kpi value={num(done.length)} label="اتقفلت" />
+                <Kpi value={num(open.length)} label={tr('notes.kpi.open', 'ملاحظة مفتوحة')} />
+                <Kpi value={num(dueNow.length)} label={tr('notes.kpi.due_now', 'استحقت دلوقتي')} />
+                <Kpi value={num(open.filter((note) => note.due).length)} label={tr('notes.kpi.has_date', 'لها ميعاد')} />
+                <Kpi value={num(done.length)} label={tr('notes.kpi.done', 'اتقفلت')} />
             </div>
 
             <Panel
-                title="قايمة الملاحظات"
-                sub={`${num(mine.length)} من ${num(NOTE_CAP)} ملاحظة على الجهاز.`}
+                title={tr('notes.list.title', 'قايمة الملاحظات')}
+                sub={tr('notes.list.sub', `${num(mine.length)} من ${num(NOTE_CAP)} ملاحظة على الجهاز.`, { count: num(mine.length), cap: num(NOTE_CAP) })}
             >
-                <div className="nq-switch nq-switch-three" role="tablist" aria-label="الملاحظات">
+                <div className="nq-switch nq-switch-three" role="tablist" aria-label={tr('notes.list.filter_label', 'الملاحظات')}>
                     {([['open', 'مفتوحة'], ['done', 'اتقفلت'], ['all', 'الكل']] as const).map(([id, label]) => (
-                        <button key={id} type="button" role="tab" aria-selected={filter === id} className={filter === id ? 'is-on' : ''} onClick={() => setFilter(id)}>{num(label)}</button>
+                        <button key={id} type="button" role="tab" aria-selected={filter === id} className={filter === id ? 'is-on' : ''} onClick={() => setFilter(id)}>{tr(`notes.filter.${id}`, label)}</button>
                     ))}
                 </div>
                 {shown.length === 0 ? (
-                    <Empty title="مفيش ملاحظات هنا" sub="أول ما تكتب ملاحظة، هتظهر في المكان اللي تخصه." />
+                    <Empty title={tr('notes.list.empty_title', 'مفيش ملاحظات هنا')} sub={tr('notes.list.empty_sub', 'أول ما تكتب ملاحظة، هتظهر في المكان اللي تخصه.')} />
                 ) : (
                     <ul className="nq-notelist">
                         {shown.map((note) => (
@@ -293,23 +306,23 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
                                 <div className="nq-note-main">
                                     <b>{num(note.text)}</b>
                                     <i>
-                                        {TARGET_LABEL[note.target]}
-                                        {note.refName ? ` · ${note.refName}` : ''} · {dueText(note)} · {note.visibility === 'cashier' ? 'للكاشير' : 'لصاحب المحل'} · {note.by} · {formatDay(note.at)} {formatTime(note.at)}
+                                        {targetText(note.target)}
+                                        {note.refName ? ` · ${note.refName}` : ''} · {dueText(note)} · {note.visibility === 'cashier' ? tr('notes.row.visibility_cashier', 'للكاشير') : tr('notes.row.visibility_owner', 'لصاحب المحل')} · {note.by} · {dayText(note.at)} {timeText(note.at)}
                                     </i>
                                 </div>
                                 <div className="nq-note-act">
                                     {note.done ? (
-                                        <button type="button" onClick={() => store.setNoteDone(note.id, false)}>رجّعها</button>
+                                        <button type="button" onClick={() => store.setNoteDone(note.id, false)}>{tr('notes.row.reopen', 'رجّعها')}</button>
                                     ) : (
                                         <>
-                                            <button type="button" onClick={() => store.setNoteDone(note.id, true)}>تم</button>
-                                            <button type="button" onClick={() => store.snoozeNote(note.id, 3)}>بعد ٣ أيام</button>
+                                            <button type="button" onClick={() => store.setNoteDone(note.id, true)}>{tr('notes.strip.done', 'تم')}</button>
+                                            <button type="button" onClick={() => store.snoozeNote(note.id, 3)}>{tr('notes.row.snooze', 'بعد ٣ أيام')}</button>
                                         </>
                                     )}
                                     {note.due ? (
-                                        <button type="button" onClick={() => downloadIcs(`note-${note.id}`, icsFor([note], store.data.shop.name))}>التقويم</button>
+                                        <button type="button" onClick={() => downloadIcs(`note-${note.id}`, icsFor([note], store.data.shop.name))}>{tr('notes.row.calendar', 'التقويم')}</button>
                                     ) : null}
-                                    <button type="button" className="is-quiet" onClick={() => store.deleteNote(note.id)}>امسح</button>
+                                    <button type="button" className="is-quiet" onClick={() => store.deleteNote(note.id)}>{tr('notes.row.delete', 'امسح')}</button>
                                 </div>
                             </li>
                         ))}
@@ -318,28 +331,28 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
                 {open.some((note) => note.due) ? (
                     <div className="nq-act nq-act-row">
                         <Btn kind="ghost" small onClick={() => downloadIcs('notqa-notes', icsFor(open.filter((note) => note.due), store.data.shop.name))}>
-                            نزّل كل اللي له ميعاد للتقويم
+                            {tr('notes.download_all', 'نزّل كل اللي له ميعاد للتقويم')}
                         </Btn>
                     </div>
                 ) : null}
             </Panel>
 
-            <Panel title="فين بتظهر" sub="الملاحظة بتظهر في المكان اللي هتحتاجها فيه، مش هنا بس.">
+            <Panel title={tr('notes.where.title', 'فين بتظهر')} sub={tr('notes.where.sub', 'الملاحظة بتظهر في المكان اللي هتحتاجها فيه، مش هنا بس.')}>
                 <Table
-                    head={['بتتعلّق بـ', 'بتظهر فين']}
+                    head={[tr('notes.where.head_target', 'بتتعلّق بـ'), tr('notes.where.head_place', 'بتظهر فين')]}
                     rows={[
-                        ['عميل', 'كارت العميل وسطر العميل في الفاتورة'],
-                        ['مورد', 'شاشة المورد جنب الرصيد، وقبل ما تسجل دفعة'],
-                        ['صنف', 'سطر الصنف في المخزون، ولما يتضاف لفاتورة'],
-                        ['موظف', 'شاشة الموظف والحضور ومسير المرتب'],
-                        ['وردية', 'شاشة الورديات، وعند الفتح والقفل'],
-                        ['فاتورة', 'الفاتورة نفسها وقايمة الفواتير'],
-                        ['حملة', 'كارت الحملة في الاستوديو وشاشة النتيجة'],
-                        ['المحل', 'اللوحة، للحاجات العامة'],
+                        [tr('notes.target.customer', 'عميل'), tr('notes.where.customer', 'كارت العميل وسطر العميل في الفاتورة')],
+                        [tr('notes.target.supplier', 'مورد'), tr('notes.where.supplier', 'شاشة المورد جنب الرصيد، وقبل ما تسجل دفعة')],
+                        [tr('notes.target.item', 'صنف'), tr('notes.where.item', 'سطر الصنف في المخزون، ولما يتضاف لفاتورة')],
+                        [tr('notes.target.staff', 'موظف'), tr('notes.where.staff', 'شاشة الموظف والحضور ومسير المرتب')],
+                        [tr('notes.target.shift', 'وردية'), tr('notes.where.shift', 'شاشة الورديات، وعند الفتح والقفل')],
+                        [tr('notes.target.invoice', 'فاتورة'), tr('notes.where.invoice', 'الفاتورة نفسها وقايمة الفواتير')],
+                        [tr('notes.target.campaign', 'حملة'), tr('notes.where.campaign', 'كارت الحملة في الاستوديو وشاشة النتيجة')],
+                        [tr('notes.target.shop', 'المحل'), tr('notes.where.shop', 'اللوحة، للحاجات العامة')],
                     ]}
                 />
                 <div className="nq-act nq-act-row">
-                    <Btn kind="ghost" small onClick={() => onGo('dashboard')}>اللوحة</Btn>
+                    <Btn kind="ghost" small onClick={() => onGo('dashboard')}>{tr('notes.where.dashboard', 'اللوحة')}</Btn>
                 </div>
             </Panel>
         </>
@@ -384,27 +397,27 @@ export function NoteCatchUp({ store }: { store: Store }) {
     });
     if (closed || missed.length === 0) return null;
     return (
-        <Sheet title="اللي فات" meta="تنبيهات استحقت وإنت مش فاتح البرنامج">
+        <Sheet title={tr('notes.catchup.title', 'اللي فات')} meta={tr('notes.catchup.meta', 'تنبيهات استحقت وإنت مش فاتح البرنامج')}>
             <ul className="nq-notelist">
                 {missed.map((note) => (
                     <li key={note.id} className="is-due">
                         <div className="nq-note-main">
                             <b>{num(note.text)}</b>
                             <i>
-                                {TARGET_LABEL[note.target]}
+                                {targetText(note.target)}
                                 {note.refName ? ` · ${note.refName}` : ''} · {dueText(note)}
                             </i>
                         </div>
                         <div className="nq-note-act">
-                            <button type="button" onClick={() => store.setNoteDone(note.id, true)}>تم</button>
-                            <button type="button" onClick={() => store.snoozeNote(note.id, 3)}>بعدين</button>
+                            <button type="button" onClick={() => store.setNoteDone(note.id, true)}>{tr('notes.strip.done', 'تم')}</button>
+                            <button type="button" onClick={() => store.snoozeNote(note.id, 3)}>{tr('notes.strip.later', 'بعدين')}</button>
                         </div>
                     </li>
                 ))}
             </ul>
-            <p className="nq-fine">لو فيه أكتر من كده، الباقي في تبويب الملاحظات. البرنامج مش بيصحّي نفسه وهو مقفول، فالحاجات اللي مينفعش تتفوّت خدها للتقويم.</p>
+            <p className="nq-fine">{tr('notes.catchup.note', 'لو فيه أكتر من كده، الباقي في تبويب الملاحظات. البرنامج مش بيصحّي نفسه وهو مقفول، فالحاجات اللي مينفعش تتفوّت خدها للتقويم.')}</p>
             <div className="nq-act nq-act-row">
-                <Btn onClick={() => { markCatchupSeen(); setClosed(true); }}>تمام</Btn>
+                <Btn onClick={() => { markCatchupSeen(); setClosed(true); }}>{tr('notes.catchup.ok', 'تمام')}</Btn>
             </div>
         </Sheet>
     );
@@ -429,22 +442,22 @@ export function NoteLines({ store, target, ref: recordRef, name }: { store: Stor
                             <div className="nq-note-main">
                                 <b>{num(note.text)}</b>
                                 <i>
-                                    {note.visibility === 'cashier' ? 'للكاشير' : 'لصاحب المحل'} · {note.by}
+                                    {note.visibility === 'cashier' ? tr('notes.row.visibility_cashier', 'للكاشير') : tr('notes.row.visibility_owner', 'لصاحب المحل')} · {note.by}
                                     {note.due ? ` · ${dueText(note)}` : ''}
                                 </i>
                             </div>
                             <div className="nq-note-act">
-                                <button type="button" onClick={() => store.setNoteDone(note.id, true)}>تم</button>
+                                <button type="button" onClick={() => store.setNoteDone(note.id, true)}>{tr('notes.strip.done', 'تم')}</button>
                             </div>
                         </li>
                     ))}
                 </ul>
             ) : (
-                <p className="nq-fine">{t('notes.empty_on', `مفيش ملاحظات على ${name || TARGET_LABEL[target]}.`, { name: name || TARGET_LABEL[target] })}</p>
+                <p className="nq-fine">{t('notes.empty_on', `مفيش ملاحظات على ${name || targetText(target)}.`, { name: name || targetText(target) })}</p>
             )}
             {open ? (
                 <div className="nq-notelines-add">
-                    <input value={text} onChange={(event) => setText(event.target.value)} placeholder="ملاحظة على الحاجة دي" aria-label="ملاحظة جديدة" />
+                    <input value={text} onChange={(event) => setText(event.target.value)} placeholder={sw('notes.lines_placeholder', 'ملاحظة على الحاجة دي')} aria-label={sw('notes.lines_aria', 'ملاحظة جديدة')} />
                     <button
                         type="button"
                         onClick={() => {
@@ -456,7 +469,7 @@ export function NoteLines({ store, target, ref: recordRef, name }: { store: Stor
                             }
                         }}
                     >
-                        احفظ
+                        {sw('notes.lines_save', 'احفظ')}
                     </button>
                 </div>
             ) : (
