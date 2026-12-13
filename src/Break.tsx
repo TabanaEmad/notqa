@@ -1,15 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { num } from './lib/i18n';
 import { Btn } from './ui';
+import { useLang } from './lib/lang';
+import { FilmGame } from './FilmGame';
 import { continueAfterWin, emptyBoard, loadBoard, saveBoard, slide } from './lib/game2048';
 import type { Board, Dir } from './lib/game2048';
 
-// A break, not a work tool. One small game, calm on purpose: no clock, no
-// sound, nothing to win but the next tile. It sits at the end of the tab list,
-// it reads and writes nothing of the shop's, and its board is kept under its
-// own device-store key, so closing it never touches the books.
+// A break, not a work tool: a small games corner at the end of the tab list.
+// Two games sit here, and neither has a clock or a sound. The 2048 board is
+// kept under its own device key, the film round under another, and neither
+// reads or writes a single row of the shop's.
 //
-// The rules come from 2048 by Gabriele Cirulli (MIT, Copyright (c) 2014
+// The words go through t() like every other staff screen, so a shop that picked
+// English gets English here too. The numbers go through num(), so they are
+// Arabic-Indic in Arabic and Latin in the other two languages.
+//
+// 2048's rules come from 2048 by Gabriele Cirulli (MIT, Copyright (c) 2014
 // Gabriele Cirulli). The source and the licence line are in the tab, small, and
 // the full notice is in LICENSES/2048-MIT.txt.
 
@@ -40,7 +45,8 @@ function isTyping(target: EventTarget | null) {
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
-export function Break() {
+export function Game2048() {
+    const { t, num } = useLang();
     const [board, setBoard] = useState<Board>(() => loadBoard());
     const start = useRef<{ x: number; y: number } | null>(null);
 
@@ -89,21 +95,18 @@ export function Break() {
     const justWon = board.won && !board.keepGoing;
 
     return (
-        <section className="nq-panel nq-break-card">
-            <h2 className="nq-h2">استراحة</h2>
-            <p className="nq-sub">لعبة صغيرة تسلّي نفسك في وقت الفراغ. مفيش وقت ولا صوت، ومش بتقرا ولا بتكتب أي حاجة في المحل.</p>
-            <div className="nq-g2048-shell">
+        <div className="nq-g2048-shell">
                 <div className="nq-g2048-top">
                     <div className="nq-g2048-score">
-                        <span>النقط</span>
+                        <span>{t('game.score', 'النقط')}</span>
                         <b>{num(board.score)}</b>
                     </div>
                     <div className="nq-g2048-score">
-                        <span>أحسن نتيجة</span>
+                        <span>{t('game.best', 'أحسن نتيجة')}</span>
                         <b>{num(board.best)}</b>
                     </div>
                     <Btn kind="ghost" small onClick={restart}>
-                        لعبة جديدة
+                        {t('game.new', 'لعبة جديدة')}
                     </Btn>
                 </div>
 
@@ -112,7 +115,7 @@ export function Break() {
                         className="nq-g2048"
                         dir="ltr"
                         role="group"
-                        aria-label="لوحة اللعبة، أربعة في أربعة"
+                        aria-label={t('g2048.board', 'لوحة اللعبة، أربعة في أربعة')}
                         onPointerDown={onPointerDown}
                         onPointerUp={onPointerUp}
                         onPointerCancel={() => {
@@ -136,49 +139,86 @@ export function Break() {
                                     .join(' ')}
                                 style={{ '--x': tile.x, '--y': tile.y } as React.CSSProperties}
                             >
-                                {tile.value}
+                                {num(tile.value)}
                             </div>
                         ))}
                     </div>
 
                     {justWon ? (
                         <div className="nq-g2048-over">
-                            <p className="nq-g2048-over-title">وصلت ٢٠٤٨</p>
-                            <p className="nq-g2048-over-sub">تقدر تكمّل، أو تبدأ من الأول.</p>
+                            <p className="nq-g2048-over-title">{t('g2048.won', 'وصلت ٢٠٤٨')}</p>
+                            <p className="nq-g2048-over-sub">{t('g2048.wonSub', 'تقدر تكمّل، أو تبدأ من الأول.')}</p>
                             <div className="nq-g2048-over-act">
                                 <Btn kind="teal" small onClick={() => setBoard((current) => continueAfterWin(current))}>
-                                    كمّل
+                                    {t('g2048.keepGoing', 'كمّل')}
                                 </Btn>
                                 <Btn kind="ghost" small onClick={restart}>
-                                    لعبة جديدة
+                                    {t('game.new', 'لعبة جديدة')}
                                 </Btn>
                             </div>
                         </div>
                     ) : finished ? (
                         <div className="nq-g2048-over">
-                            <p className="nq-g2048-over-title">مفيش حركة تانية</p>
+                            <p className="nq-g2048-over-title">{t('g2048.over', 'مفيش حركة تانية')}</p>
                             <p className="nq-g2048-over-sub">
-                                خلصت بـ<b>{num(board.score)}</b> نقطة.
+                                {t('g2048.overSub', 'خلصت بـ{score} نقطة.', { score: num(board.score) })}
                             </p>
                             <div className="nq-g2048-over-act">
                                 <Btn kind="teal" small onClick={restart}>
-                                    العب تاني
+                                    {t('g2048.again', 'العب تاني')}
                                 </Btn>
                             </div>
                         </div>
                     ) : null}
                 </div>
 
-                <p className="nq-g2048-hint">حرّك المربعات بالأسهم في الكيبورد، أو اسحب بإيدك على اللوحة. المربعين اللي زي بعض بيتجمعوا في واحد.</p>
+                <p className="nq-g2048-hint">
+                    {t('g2048.hint', 'حرّك المربعات بالأسهم في الكيبورد، أو اسحب بإيدك على اللوحة. المربعين اللي زي بعض بيتجمعوا في واحد.')}
+                </p>
 
                 <p className="nq-g2048-credit">
-                    قواعد اللعبة من{' '}
+                    {t('g2048.creditBefore', 'قواعد اللعبة من')}{' '}
                     <a href="https://github.com/gabrielecirulli/2048" target="_blank" rel="noreferrer noopener">
                         2048
                     </a>{' '}
-                    لـ Gabriele Cirulli، رخصة MIT، © ٢٠١٤.
+                    {t('g2048.creditAfter', 'لـ Gabriele Cirulli، رخصة MIT، © ٢٠١٤.')}
                 </p>
+        </div>
+    );
+}
+
+// The tab itself: a heading, and one switch between the two games.
+export function Break() {
+    const { t } = useLang();
+    const [game, setGame] = useState<'2048' | 'films'>('2048');
+
+    return (
+        <section className="nq-panel nq-break-card">
+            <h2 className="nq-h2">{t('break.title', 'استراحة')}</h2>
+            <p className="nq-sub">
+                {t('break.sub', 'لعبة صغيرة تسلّي نفسك في وقت الفراغ. مفيش وقت ولا صوت، ومش بتقرا ولا بتكتب أي حاجة في المحل.')}
+            </p>
+            <div className="nq-switch nq-switch-two" role="tablist" aria-label={t('break.games', 'الألعاب')}>
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={game === '2048'}
+                    className={game === '2048' ? 'is-on' : ''}
+                    onClick={() => setGame('2048')}
+                >
+                    {t('break.game2048', '٢٠٤٨')}
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={game === 'films'}
+                    className={game === 'films' ? 'is-on' : ''}
+                    onClick={() => setGame('films')}
+                >
+                    {t('break.gameFilms', 'تخمين أفلام')}
+                </button>
             </div>
+            {game === '2048' ? <Game2048 /> : <FilmGame />}
         </section>
     );
 }
