@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Panel } from './ui';
 import { formatDay, formatTime } from './lib/model';
 import { isShopError, listPublicProducts, placeOrder, productImageUrl } from './lib/storefront';
+import { customerMessage } from './lib/customerError';
 import type { Product } from './lib/storefront';
 
 // The shop's shelf on the customer's own card.
@@ -67,7 +68,7 @@ export function CustomerShop({ code, shopId, customerName }: { code: string; sho
             const rows = await listPublicProducts(shopId);
             if (!alive) return;
             if (isShopError(rows)) {
-                setProblem(rows.error);
+                setProblem(customerMessage(rows.error));
                 setProducts([]);
                 return;
             }
@@ -100,7 +101,7 @@ export function CustomerShop({ code, shopId, customerName }: { code: string; sho
         setSending(false);
         if (isShopError(answer)) {
             // The server's own Arabic, word for word: it knows why it refused.
-            setError(answer.error);
+            setError(customerMessage(answer.error));
             return;
         }
         const receipt: Done = { id: answer.id, title: chosen.title, qty, total: chosen.price * qty, at: Date.now() };
