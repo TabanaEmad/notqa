@@ -237,13 +237,15 @@ export function GroupNav({ groups, active, onPick }: { groups: Group[]; active: 
                 {edge !== 'none' ? (
                     <button
                         type="button"
-                        className="nq-tabswrap-more"
+                        className={`nq-tabswrap-more is-${edge}`}
                         onClick={() => scrollTabs(edge)}
                         aria-label="في أقسام تانية — اسحب الشريط"
                         title="في أقسام تانية"
                     >
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d={edge === 'end' ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'} />
+                            {/* The chevron points at the tabs that are out of sight: at the inline-end
+                            edge in a right-to-left bar that is the left side. */}
+                        <path d={edge === 'end' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} />
                         </svg>
                     </button>
                 ) : null}

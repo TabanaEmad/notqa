@@ -2078,6 +2078,10 @@ body,
     z-index: 3;
 }
 .nq-tabswrap-more:hover { color: var(--nq-green); border-color: var(--nq-green); }
+/* The arrow belongs on the side that still holds something: when the hidden
+   tabs are past the inline-start edge, it moves there, or it does the right
+   thing while pointing the wrong way. */
+.nq-tabswrap-more.is-start { inset-inline-end: auto; inset-inline-start: -4px; }
 [dir='rtl'] .nq-tabswrap::after { --nq-fade-dir: left; }
 [dir='ltr'] .nq-tabswrap::after { --nq-fade-dir: left; }
 
