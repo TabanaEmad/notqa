@@ -4,9 +4,11 @@ import { storeWord } from './i18n/store';
 import { Btn, Empty, Field, Kpi, Note, Panel, Sheet, Tabs, Table } from './ui';
 import type { Result } from './ui';
 import { CopyButton } from './kit';
+import { cardLink } from './Card';
+import { downloadCardPicture, whatsappShareLink } from './cardImage';
 import { PAY_KINDS, PAY_LABEL, egp } from './lib/ops';
 import type { PayMethod } from './lib/ops';
-import { addDays, daysBetween, installmentLink, partStatus, planStatusOf, scheduleOf, standingOf } from './lib/installments';
+import { addMonths, daysBetween, installmentLink, partStatus, planStatusOf, scheduleOf, standingOf } from './lib/installments';
 import { todayKey } from './lib/model';
 import type { InstallmentPart, InstallmentPayment, InstallmentPlan, PartStatus } from './lib/installments';
 import type { Store } from './store';
@@ -73,6 +75,7 @@ export function Installments({ store, plans = [], parts = [], payments = [], tod
     const [newDay, setNewDay] = useState('');
     const [result, setResult] = useState<Result | null>(null);
     const [receiptId, setReceiptId] = useState<string | null>(null);
+    const [cardNote, setCardNote] = useState<string | null>(null);
 
     const rows = useMemo<Row[]>(
         () =>
@@ -268,7 +271,7 @@ export function Installments({ store, plans = [], parts = [], payments = [], tod
                 ) : null}
             </Panel>
 
-            {open ? <ContractCard row={open} today={today} payments={payments} onClose={() => setOpenId(null)} onCollect={openCollect} onPostpone={(part) => { setPostponing({ planId: open.plan.id, partId: part.id }); setNewDay(addDays(part.dueOn, open.plan.everyDays)); setResult(null); }} onReceipt={() => setReceiptId(open.plan.id)} store={store} /> : null}
+            {open ? <ContractCard row={open} today={today} payments={payments} cardNote={cardNote} onNote={setCardNote} onClose={() => setOpenId(null)} onCollect={openCollect} onPostpone={(part) => { setPostponing({ planId: open.plan.id, partId: part.id }); setNewDay(addMonths(part.dueOn, Math.max(1, open.plan.everyMonths))); setResult(null); }} onReceipt={() => setReceiptId(open.plan.id)} store={store} /> : null}
 
             {collectRow && collectPart ? (
                 <Panel
@@ -344,8 +347,12 @@ function ContractCard({
     onCollect,
     onPostpone,
     onReceipt,
+    cardNote,
+    onNote,
 }: {
     row: Row;
+    cardNote: string | null;
+    onNote: (text: string) => void;
     today: string;
     payments: InstallmentPayment[];
     store: Store;
@@ -409,10 +416,36 @@ function ContractCard({
             </ul>
             <div className="nq-row">
                 <Btn kind="ghost" onClick={onReceipt}>{sw('inst.card.receipt', 'إيصال')}</Btn>
+                <Btn
+                    kind="ghost"
+                    onClick={() => {
+                        void downloadCardPicture({ shopName: store.data.shop.name, customerName: plan.customerName, code, link: cardLink(code) }).then((ok) => onNote(ok ? sw('card.send.downloaded', 'الصورة نزلت على الجهاز.') : sw('card.send.failed', 'الصورة مطلعتش. جرّب تاني.')));
+                    }}
+                    disabled={!code}
+                >
+                    {sw('card.send.download', 'نزّل كارت العميل')}
+                </Btn>
+                <Btn
+                    kind="ghost"
+                    disabled={!code}
+                    onClick={() => {
+                        const text = sw('card.send.message', `أهلاً ${plan.customerName}، ده كود كارتك في ${store.data.shop.name}: ${code}. امسح الـ QR في الصورة، أو قول الكود ده في المحل.`, {
+                            name: plan.customerName,
+                            shop: store.data.shop.name,
+                            code,
+                        });
+                        const phone = store.data.customers.find((item) => item.id === plan.customerId)?.phone || '';
+                        window.open(whatsappShareLink(phone, text), '_blank', 'noopener');
+                    }}
+                >
+                    {sw('card.send.whatsapp', 'ابعت على واتساب')}
+                </Btn>
                 {code ? <CopyButton text={code} label={sw('inst.card.code', `كود العميل: ${code}`, { code })} /> : null}
                 {link ? <CopyButton text={link} label={sw('inst.card.link', 'لينك القسط')} /> : null}
                 <Btn kind="ghost" onClick={onClose}>{sw('inst.card.close', 'اقفل الكارت')}</Btn>
             </div>
+            {cardNote ? <p className="nq-fine">{cardNote}</p> : null}
+            <p className="nq-fine">{sw('card.send.soon', 'الإرسال التلقائي على واتساب محتاج واتساب API مربوط بالمحل — قريبًا. دلوقتي الصورة بتنزل على جهازك، وإنت بترفقها في المحادثة.')}</p>
             {plan.note ? <p className="nq-fine">{plan.note}</p> : null}
             {schedulePreview(plan)}
         </Panel>
@@ -463,6 +496,104 @@ export function InstallmentsSection({ plans = [], parts = [], payments = [], cus
                     row.standing.late > 0 ? sw('inst.state.late', 'متأخر') : row.standing.remaining <= 0.005 ? sw('inst.state.done', 'مقفول') : sw('inst.state.open', 'ماشي'),
                 ])}
             />
+        </Panel>
+    );
+}
+
+// قسم «تقسيطي» في صفحة العميل اللي بتتفتح بالكود.
+//
+// الصفحة دي للعميل، فكل كلامها عربي زي باقي الكارت، وأرقامها عربي-هندي في أي
+// لغة اختارها المحل على شاشاته. الأرقام من نفس دوال العقد، والخطط بتوصل من
+// اللي بيقرا السيرفر — الشاشة مابتعملش حساب لوحدها.
+const arNum = (value: number) => new Intl.NumberFormat('ar-EG').format(value);
+const arMoney = (value: number) => new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100);
+
+export function CustomerInstalments({
+    plans = [],
+    parts = [],
+    payments = [],
+    today = todayKey(),
+}: {
+    // The plans that belong to the customer whose card this is.
+    plans?: InstallmentPlan[];
+    parts?: InstallmentPart[];
+    payments?: InstallmentPayment[];
+    today?: string;
+}) {
+    const [focus] = useState(() => {
+        try {
+            return new URLSearchParams(window.location.search).get('p') || '';
+        } catch {
+            return '';
+        }
+    });
+    const rows = plans.map((plan) => ({
+        plan,
+        parts: parts.filter((part) => part.planId === plan.id).sort((a, b) => a.seq - b.seq),
+        standing: standingOf(plan, parts.filter((part) => part.planId === plan.id), payments, today),
+    }));
+    const left = rows.reduce((total, row) => total + row.standing.remaining, 0);
+    const late = rows.reduce((total, row) => total + row.standing.late, 0);
+
+    return (
+        <Panel title="تقسيطي" sub="الأقساط اللي عليك في المحل ده، والباقي وأقرب ميعاد.">
+            {rows.length === 0 ? (
+                <p className="nq-sub">{focus ? 'اللينك ده بيخص قسط معيّن، ولسه مفيش أقساط متسجلة على الكارت ده.' : 'مفيش أقساط عليك دلوقتي.'}</p>
+            ) : (
+                <>
+                    <ul className="nq-list">
+                        <li>
+                            <span>الباقي عليك</span>
+                            <b>{arMoney(left)} ج.م</b>
+                        </li>
+                        {late > 0 ? (
+                            <li>
+                                <span>منه متأخر</span>
+                                <b>{arMoney(late)} ج.م</b>
+                            </li>
+                        ) : null}
+                        {rows
+                            .filter((row) => row.standing.nextDueOn)
+                            .map((row) => (
+                                <li key={row.plan.id}>
+                                    <span>أقرب ميعاد</span>
+                                    <b>
+                                        {dayLabel(row.standing.nextDueOn as string)} · {arMoney(row.standing.nextDueAmount)} ج.م
+                                    </b>
+                                </li>
+                            ))}
+                    </ul>
+                    {rows.map((row) => (
+                        <div key={row.plan.id}>
+                            <p className="nq-fine">{`${arNum(row.plan.parts)} قسط من ${arMoney(row.plan.total)} ج.م`}</p>
+                            <ul className="nq-pick">
+                                {row.parts.map((part) => {
+                                    const paid = payments.filter((payment) => payment.partId === part.id).reduce((total, payment) => total + payment.amount, 0);
+                                    const status = partStatus(part, payments, today);
+                                    const isFocus = part.id === focus;
+                                    return (
+                                        <li key={part.id}>
+                                            <div className={isFocus ? 'nq-pick-row is-on' : 'nq-pick-row'}>
+                                                <span>
+                                                    <b>{`القسط ${arNum(part.seq)}`}</b>
+                                                    <i>
+                                                        {dayLabel(part.dueOn)} ·{' '}
+                                                        {status === 'paid' ? 'مدفوع' : status === 'late' ? 'متأخر' : status === 'due' ? 'مستحق النهاردة' : 'لسه'}
+                                                    </i>
+                                                </span>
+                                                <span className={status === 'paid' ? 'nq-pick-bal is-clear' : 'nq-pick-bal'}>
+                                                    {status === 'paid' ? `${arMoney(part.amount)} ج.م` : `فاضل ${arMoney(Math.max(0, part.amount - paid))} ج.م`}
+                                                </span>
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+                    ))}
+                </>
+            )}
+            <p className="nq-fine">الأرقام دي من دفتر المحل، ولو حصل اختلاف اسأل المحل بكود الكارت.</p>
         </Panel>
     );
 }

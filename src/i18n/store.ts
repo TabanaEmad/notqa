@@ -529,6 +529,19 @@ export const STORE_EN: Record<string, string> = {
     'posts.soon.title': 'Publishing on WhatsApp',
     'posts.soon.sub': 'The last post goes to the shop\'s WhatsApp status, and the customer gets it on WhatsApp.',
     'posts.soon.missing': 'Missing: a WhatsApp API connected to the shop. The post is written and published on the customer\'s card fine; only WhatsApp is missing.',
+    // The one-tap way back into a shop the shopkeeper signed out of.
+    'auth.enter.sub': 'You are still signed in to the server account, and your shop on this device is untouched. One tap takes you back to it.',
+    'auth.enter.button': 'Enter the shop',
+    'auth.enter.note': 'Nothing reopens by itself: the shop waits for your tap. "Sign out of the server account" is for when you really want another account.',
+    // The customer's card as a picture, and sending it on WhatsApp.
+    'card.send.title': 'The customer card',
+    'card.send.sub': 'Download the card as a picture, or send it to the customer on WhatsApp.',
+    'card.send.download': 'Download the customer card',
+    'card.send.whatsapp': 'Send on WhatsApp',
+    'card.send.message': 'Hello {name}, this is your card code at {shop}: {code}. Scan the QR in the picture, or say the code at the shop.',
+    'card.send.soon': 'Sending on WhatsApp by itself needs a WhatsApp API connected to the shop, soon. For now the picture lands on your device and you attach it in the chat.',
+    'card.send.downloaded': 'The picture is on your device.',
+    'card.send.failed': 'The picture did not come out. Try again.',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -1040,6 +1053,19 @@ export const STORE_IT: Record<string, string> = {
     'posts.soon.title': 'Pubblicare su WhatsApp',
     'posts.soon.sub': 'L\'ultimo post va sullo stato WhatsApp del negozio, e il cliente lo riceve su WhatsApp.',
     'posts.soon.missing': 'Manca: una WhatsApp API collegata al negozio. Il post si scrive e si pubblica sulla carta del cliente; manca solo WhatsApp.',
+    // The one-tap way back into a shop the shopkeeper signed out of.
+    'auth.enter.sub': 'Sei ancora dentro con l\'account del server, e il tuo negozio su questo dispositivo è intatto. Un tocco ti riporta dentro.',
+    'auth.enter.button': 'Entra nel negozio',
+    'auth.enter.note': 'Niente si riapre da solo: il negozio aspetta il tuo tocco. "Esci dall\'account del server" serve quando vuoi davvero un altro account.',
+    // The customer's card as a picture, and sending it on WhatsApp.
+    'card.send.title': 'La carta del cliente',
+    'card.send.sub': 'Scarica la carta come immagine, o mandala al cliente su WhatsApp.',
+    'card.send.download': 'Scarica la carta del cliente',
+    'card.send.whatsapp': 'Manda su WhatsApp',
+    'card.send.message': 'Ciao {name}, questo è il codice della tua carta da {shop}: {code}. Inquadra il QR nell\'immagine, o di\' il codice in negozio.',
+    'card.send.soon': 'L\'invio automatico su WhatsApp richiede una WhatsApp API collegata al negozio, presto. Per ora l\'immagine arriva sul tuo dispositivo e la alleghi tu in chat.',
+    'card.send.downloaded': 'L\'immagine è sul tuo dispositivo.',
+    'card.send.failed': 'L\'immagine non è uscita. Riprova.',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows

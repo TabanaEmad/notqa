@@ -1117,6 +1117,8 @@
   "errors.xlsx.default_sheet": "Sheet",
   "errors.xlsx.sheet": "Sheet {index}",
   "group.admin": "Admin",
+  "group.posts": "Posts",
+  "sub.installments": "Instalments",
   "group.ads": "Ads",
   "group.assistant": "Assistant",
   "group.break": "Break",

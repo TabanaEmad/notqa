@@ -3,7 +3,9 @@ import { Btn, Field, Note } from './ui';
 import type { Result } from './ui';
 import { CONFIRM_EMAIL } from './lib/flags';
 import { useLang } from './lib/lang';
-import { createShopOnServer, loadProfile, liveSession, signIn, signOut, signUp, storedSession } from './lib/supabase';
+import { SESSION_EVENT, createShopOnServer, loadProfile, liveSession, signIn, signOut, signUp, storedSession } from './lib/supabase';
+import { clearSignedOut, signedOutShop } from './lib/sync';
+import { storeWord } from './i18n/store';
 import type { ServerSession } from './lib/supabase';
 
 // The server account, kept inside «دخول» and «محل جديد» instead of its own tab:
@@ -64,10 +66,23 @@ function shopsText(shops: Shops, t: (key: string, arabic: string, values?: Recor
     return shops.shops.map((shop) => shop.name || shop.id).join(' · ');
 }
 
-function SignedIn({ session, shops, onLeave }: { session: ServerSession; shops: Shops; onLeave: () => void }) {
-    const { t } = useLang();
+function SignedIn({ session, shops, onLeave, onEnter }: { session: ServerSession; shops: Shops; onLeave: () => void; onEnter?: () => void }) {
+    const { t, lang } = useLang();
+    const w = (key: string, arabic: string) => storeWord(lang, key, arabic);
+    // A shop this device already opened, left on purpose: one tap brings it back.
+    const held = Boolean(onEnter);
     return (
         <div className="nq-serverbox">
+            {held ? (
+                <>
+                    <p className="nq-sub">{w('auth.enter.sub', 'إنت لسه داخل بحساب السيرفر، ومحلك على الجهاز ده زي ما هو. دوسة واحدة ترجّعك له.')}</p>
+                    <div className="nq-act nq-act-row">
+                        <Btn onClick={onEnter}>{w('auth.enter.button', 'ادخل المحل')}</Btn>
+                        <Btn kind="ghost" small onClick={onLeave}>{t('auth.leave', 'خروج من حساب السيرفر')}</Btn>
+                    </div>
+                    <p className="nq-fine">{w('auth.enter.note', 'مفيش رجوع تلقائي: المحل مش بيفتح لوحده لحد ما تدوس. و«خروج من حساب السيرفر» للحالة اللي عايز تدخل بحساب تاني.')}</p>
+                </>
+            ) : null}
             <p className="nq-sub">{t('auth.in_as', 'إنت داخل بحساب السيرفر:')}</p>
             <ul className="nq-list">
                 <li><span>{t('auth.account', 'الحساب')}</span><b>{session.user.email}</b></li>
@@ -78,9 +93,11 @@ function SignedIn({ session, shops, onLeave }: { session: ServerSession; shops: 
                 <li><span>{t('auth.branch', 'الفرع')}</span><b>{shopsText(shops, t)}</b></li>
             </ul>
             <p className="nq-fine">{t('auth.session.note', 'الجلسة محفوظة على الجهاز ده، وبترجع لوحدها بعد الريفريش، وبتتجدد قبل ما تنتهي. الخروج بيمسحها من الجهاز ومن السيرفر.')}</p>
-            <div className="nq-act nq-act-row">
-                <Btn kind="ghost" small onClick={onLeave}>{t('auth.leave', 'خروج من حساب السيرفر')}</Btn>
-            </div>
+            {held ? null : (
+                <div className="nq-act nq-act-row">
+                    <Btn kind="ghost" small onClick={onLeave}>{t('auth.leave', 'خروج من حساب السيرفر')}</Btn>
+                </div>
+            )}
         </div>
     );
 }
@@ -92,9 +109,24 @@ export function ServerSignIn() {
     const [password, setPassword] = useState('');
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState<Result | null>(null);
+    // Held from the last deliberate sign-out: show the one-tap way back instead
+    // of making the shopkeeper type a password he already proved.
+    const [held, setHeld] = useState(() => Boolean(signedOutShop()));
+
+    // The tap: let the shop open again and tell the page to look for it. The
+    // page's own auto-open does the rest, the same way it does after a sign-in.
+    function backToShop() {
+        // The shop the shopkeeper signed out of, on purpose, comes back here.
+        clearSignedOut();
+        setHeld(false);
+        window.dispatchEvent(new Event(SESSION_EVENT));
+    }
 
     async function enter() {
         if (busy) return;
+        // A fresh sign-in is a deliberate entry of its own: it lifts the hold.
+        clearSignedOut();
+        setHeld(false);
         if (!emailOk(email)) {
             setResult({ ok: false, text: t('auth.email.bad', 'اكتب إيميل بالشكل الصح.') });
             return;
@@ -120,6 +152,7 @@ export function ServerSignIn() {
 
     async function leave() {
         await signOut(session);
+        setHeld(false);
         setSession(null);
         setShops({ status: 'ok', shops: [] });
         setResult({ ok: true, text: t('auth.left', 'خرجت، والجلسة اتمسحت من الجهاز.') });
@@ -128,7 +161,7 @@ export function ServerSignIn() {
     if (session) {
         return (
             <>
-                <SignedIn session={session} shops={shops} onLeave={() => { void leave(); }} />
+                <SignedIn session={session} shops={shops} onLeave={() => { void leave(); }} onEnter={held ? backToShop : undefined} />
                 <Note result={result} />
             </>
         );

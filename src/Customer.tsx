@@ -9,6 +9,7 @@ import type { Offer, PublicShop } from './lib/offers';
 import { ChipRow, PHONE_LABEL, StepList, cardStepsFor, useDevice } from './lib/install';
 import { CustomerShop } from './CustomerShop';
 import type { PhoneKind } from './lib/install';
+import { CustomerInstalments } from './Installments';
 // What a customer sees when they open the code on their card. It never shows the
 // shop's money, staff, suppliers or other customers: only the record inside the
 // link, which is this customer's own status.
@@ -275,6 +276,8 @@ export function CustomerPage({
                     </p>
                 </Callout>
             )}
+
+            <CustomerInstalments />
 
             <OffersBlock offers={offers} shopName={shop ? `${shop.name}${shop.branch ? ` · ${shop.branch}` : ''}` : undefined} />
 

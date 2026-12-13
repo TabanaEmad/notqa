@@ -1117,6 +1117,8 @@
   "errors.xlsx.default_sheet": "Foglio",
   "errors.xlsx.sheet": "Foglio {index}",
   "group.admin": "Gestione",
+  "group.posts": "Post",
+  "sub.installments": "Rate",
   "group.ads": "Annunci",
   "group.assistant": "Assistente",
   "group.break": "Pausa",

@@ -5,7 +5,8 @@ import { storeWord } from './i18n/store';
 import { Callout, CopyButton } from './kit';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Stamp, Table } from './ui';
 import type { Result } from './ui';
-import { CustomerCard, WhatsAppPreview } from './Card';
+import { CustomerCard, WhatsAppPreview, cardLink } from './Card';
+import { downloadCardPicture, whatsappShareLink } from './cardImage';
 import { InstallmentsSection } from './Installments';
 import { ageOf, balanceOf, birthdayDays, birthdayLabel, daysSince, lifetimeOf, shopInfo, tagList, tierOf, tierProgress } from './lib/model';
 import type { Customer } from './lib/model';
@@ -42,6 +43,7 @@ export function CustomerFile({ store, customer, onBack }: { store: Store; custom
     const [editNotes, setEditNotes] = useState(customer.notes || '');
     const [editAddress, setEditAddress] = useState(customer.address || '');
     const [saved, setSaved] = useState<Result | null>(null);
+    const [cardResult, setCardResult] = useState<Result | null>(null);
     const [showSheet, setShowSheet] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [deleteNote, setDeleteNote] = useState<Result | null>(null);
@@ -216,6 +218,39 @@ export function CustomerFile({ store, customer, onBack }: { store: Store; custom
                         stampsSpent: num(life.stampsSpent),
                     })}
                 </p>
+            </Panel>
+
+            <Panel title={w('card.send.title', 'كارت العميل')} sub={w('card.send.sub', 'نزّل صورة الكارت، أو ابعتها للعميل على واتساب.')}>
+                <div className="nq-row">
+                    <Btn
+                        onClick={() => {
+                            void downloadCardPicture({ shopName: shop.name, customerName: customer.name, code: customer.code, link: cardLink(customer.code) }).then((ok) =>
+                                setCardResult(
+                                    ok
+                                        ? { ok: true, text: w('card.send.downloaded', 'الصورة نزلت على الجهاز.') }
+                                        : { ok: false, text: w('card.send.failed', 'الصورة مطلعتش. جرّب تاني.') },
+                                ),
+                            );
+                        }}
+                    >
+                        {w('card.send.download', 'نزّل كارت العميل')}
+                    </Btn>
+                    <Btn
+                        kind="ghost"
+                        onClick={() => {
+                            const text = w('card.send.message', `أهلاً ${customer.name}، ده كود كارتك في ${shop.name}: ${customer.code}. امسح الـ QR في الصورة، أو قول الكود ده في المحل.`, {
+                                name: customer.name,
+                                shop: shop.name,
+                                code: customer.code,
+                            });
+                            window.open(whatsappShareLink(customer.phone, text), '_blank', 'noopener');
+                        }}
+                    >
+                        {w('card.send.whatsapp', 'ابعت على واتساب')}
+                    </Btn>
+                </div>
+                <p className="nq-fine">{w('card.send.soon', 'الإرسال التلقائي على واتساب محتاج واتساب API مربوط بالمحل — قريبًا. دلوقتي الصورة بتنزل على جهازك، وإنت بترفقها في المحادثة.')}</p>
+                <Note result={cardResult} />
             </Panel>
 
             <Panel title={t('customerFile.invoices.title', 'فواتيره')} sub={invoices.length ? t('customerFile.invoices.sub', 'آخر {shown} فاتورة، بنفس الأرقام اللي في شاشة الفواتير.', { shown: num(Math.min(invoices.length, 8)) }) : undefined}>
