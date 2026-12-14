@@ -14,8 +14,8 @@ import { liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import { reverseInvoice } from './lib/deliveryApi';
 import { cleanReason, markReversed, reversedAt, serverInvoiceId } from './serverInvoices';
-import { reissueCode, reviveCard } from './lib/customersApi';
-import { ensureLinkedShop, flushQueue, linkedShop, pendingSales } from './lib/sync';
+import { listCustomers, reissueCode, reviveCard } from './lib/customersApi';
+import { customerMap, ensureLinkedShop, flushQueue, linkedShop, pendingSales } from './lib/sync';
 import { listInvoices } from './lib/invoicesApi';
 import type { InvoiceRow } from './lib/invoicesApi';
 
@@ -314,6 +314,26 @@ export function Invoices({ store }: { store: Store }) {
         return value;
     };
 
+
+    // عميل السيرفر ورا فاتورة محلية: من الربط المحفوظ، وإلا بالكود من السيرفر
+    // (بالأرشيف كمان، لأن اللي اتوقف كارتّه هو نفسه اللي محتاج نرجّعه).
+    async function serverCustomerFor(localInvoiceId: string): Promise<string | null> {
+        const sale = pendingSales().find((item) => item.localInvoiceId === localInvoiceId);
+        if (sale && sale.customerId) return sale.customerId;
+        const local = store.ops.front.invoices.find((row) => row.id === localInvoiceId);
+        const customer = local && local.customerId ? store.data.customers.find((row) => row.id === local.customerId) || null : null;
+        const mapped = customer ? customerMap()[customer.id] : '';
+        if (mapped) return mapped;
+        if (!customer || !customer.code) return null;
+        const live = await liveSession();
+        const shopId = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+        if (!live || !shopId) return null;
+        const found = await listCustomers(live, shopId, { search: customer.code, includeArchived: true, limit: 50 });
+        if ('error' in found) return null;
+        const row = found.customers.find((item) => item.code === customer.code);
+        return row ? row.id : null;
+    }
+
     // رجّع الفاتورة على السيرفر: الفلوس والنقط والبضاعة بترجع في عملية واحدة.
     // صاحب المحل بس (نفس صلاحية تراجع الخزنة)، وسبب مكتوب إلزامي، والفاتورة
     // المحلية بتتعلّم إنها مرتجعة عشان مينفعش تترجع تاني من الجهاز ده.
@@ -590,7 +610,7 @@ export function Invoices({ store }: { store: Store }) {
                                             </p>
                                             {/* تعارض كود عميل: يا إما نفس العميل اتوقف كارتّه، يا إما
                                                 شخص تاني صادف نفس الكود. الاتنين ليهم زرار. */}
-                                            {pendingSales().find((sale) => sale.localInvoiceId === row.id)?.customerId ? (
+                                            {true ? (
                                                 <div className="nq-act nq-act-row">
                                                     <Btn
                                                         small
@@ -598,10 +618,14 @@ export function Invoices({ store }: { store: Store }) {
                                                         onClick={() => {
                                                             void (async () => {
                                                                 const live = await liveSession();
-                                                                const sale = pendingSales().find((item) => item.localInvoiceId === row.id);
-                                                                if (!live || !sale || !sale.customerId) return;
+                                                                if (!live) return;
+                                                                const customerId = await serverCustomerFor(row.id);
+                                                                if (!customerId) {
+                                                                    setResult({ ok: false, text: w('invoices.revive.no_customer', 'مش لاقي العميل ده على السيرفر، فمفيش كارت نرجّعه.') });
+                                                                    return;
+                                                                }
                                                                 setUploading(true);
-                                                                const revived = await reviveCard(live, sale.customerId);
+                                                                const revived = await reviveCard(live, customerId);
                                                                 if ('error' in revived) {
                                                                     setUploading(false);
                                                                     setResult({ ok: false, text: cleanReason(revived.error) });
@@ -643,10 +667,14 @@ export function Invoices({ store }: { store: Store }) {
                                                             onClick={() => {
                                                                 void (async () => {
                                                                     const live = await liveSession();
-                                                                    const sale = pendingSales().find((item) => item.localInvoiceId === row.id);
-                                                                    if (!live || !sale || !sale.customerId) return;
+                                                                    if (!live) return;
+                                                                    const customerId = await serverCustomerFor(row.id);
+                                                                    if (!customerId) {
+                                                                        setResult({ ok: false, text: w('invoices.revive.no_customer', 'مش لاقي العميل ده على السيرفر، فمفيش كارت نرجّعه.') });
+                                                                        return;
+                                                                    }
                                                                     setUploading(true);
-                                                                    const changed = await reissueCode(live, sale.customerId, newCode);
+                                                                    const changed = await reissueCode(live, customerId, newCode);
                                                                     if ('error' in changed) {
                                                                         setUploading(false);
                                                                         setResult({ ok: false, text: cleanReason(changed.error) });

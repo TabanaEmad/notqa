@@ -3154,5 +3154,6 @@
   "invoices.reissue.action": "Issue a new code",
   "invoices.reissue.label": "New code (4 letters or digits)",
   "invoices.reissue.confirm": "Change the code and upload",
-  "invoices.reissue.done": "The code was changed, and the invoice was uploaded."
+  "invoices.reissue.done": "The code was changed, and the invoice was uploaded.",
+  "invoices.revive.no_customer": "Cannot find this customer on the server, so there is no card to bring back."
 }

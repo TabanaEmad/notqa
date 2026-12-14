@@ -3154,5 +3154,6 @@
   "invoices.reissue.action": "Emetti un codice nuovo",
   "invoices.reissue.label": "Nuovo codice (4 lettere o cifre)",
   "invoices.reissue.confirm": "Cambia il codice e invia",
-  "invoices.reissue.done": "Il codice è stato cambiato e la fattura è stata inviata."
+  "invoices.reissue.done": "Il codice è stato cambiato e la fattura è stata inviata.",
+  "invoices.revive.no_customer": "Non trovo questo cliente sul server, quindi non c’è una tessera da riportare."
 }
