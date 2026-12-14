@@ -189,6 +189,16 @@ export function CustomerPage({
                 </Panel>
                 <OffersBlock offers={offers} shopName={shop ? `${shop.name}${shop.branch ? ` · ${shop.branch}` : ''}` : undefined} />
 
+                {/* اللينك اللي معاه كود بس (كارت مطبوع، أو لينك اتبعت من غير
+                    الصورة) لازم يفتح المتجر و«طلباتي» برضه: المحل في اللينك،
+                    والمنتجات بتيجي من السيرفر من غير أي حساب. */}
+                {shopId ? <MyOrders shopId={shopId} code={code} /> : null}
+                {shopId ? (
+                    <div id="notqa-shelf">
+                        <CustomerShop code={code} shopId={shopId} customerName={shop ? shop.name : ''} points={0} />
+                    </div>
+                ) : null}
+
                 {/* How to keep the card on the phone belongs on every card page,
                     including this one where the code arrived without its state. */}
                 <Panel title="خلي الكارت على موبايلك" sub="زي اختصار على الشاشة الرئيسية، من غير تطبيق ولا حساب.">
