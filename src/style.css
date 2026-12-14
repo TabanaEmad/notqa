@@ -2159,7 +2159,8 @@ ul.nq-shop-grid > li { list-style: none; margin: 0; }
 @media (min-width: 640px) { .nq-shop-grid { grid-template-columns: repeat(3, 1fr); } }
 ul.nq-shop-grid > li.nq-shop-card { display: flex; flex-direction: column; border: 1px solid var(--ds-hairline); border-radius: 14px; background: #fff; overflow: hidden; }
 .nq-shop-card img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #f0f2f1; display: block; }
-.nq-shop-card-empty { width: 100%; aspect-ratio: 1 / 1; display: grid; place-items: center; background: #f4f6f5; color: var(--ds-ink-3); font-size: 26px; }
+/* منتج بلا صورة: مساحة صغيرة، مش مربع فاضي بيطول الكارت لـ٥٨٠px */
+.nq-shop-card-empty { width: 100%; height: 64px; display: grid; place-items: center; background: #f4f6f5; color: var(--ds-ink-3); font-size: 22px; }
 .nq-shop-card b { display: block; padding: 8px 10px 0; font-size: var(--nq-fs-small); font-weight: 700; line-height: 1.5; }
 .nq-shop-card p { margin: 3px 0 0; padding: 0 10px; font-size: var(--nq-fs-fine); line-height: 1.7; color: var(--ds-ink-2); }
 .nq-shop-card-price { display: block; padding: 6px 10px 8px; font-size: var(--nq-fs-small); font-weight: 700; color: #2f6f5e; font-variant-numeric: tabular-nums; }

@@ -3229,5 +3229,9 @@
   "servershop.compare.net_row": "From the server — net sales (live invoices)",
   "customers.from_device": "from this device",
   "customers.kpi.spend_device": "Recorded spend (EGP) · from this device",
-  "customers.kpi.birthday_device": "Birthday soon · from this device"
+  "customers.kpi.birthday_device": "Birthday soon · from this device",
+  "customers.loyalty.earn": "Points earned",
+  "customers.loyalty.redeem": "Points deducted",
+  "customers.loyalty.undo": "Points returned",
+  "customers.loyalty.other": "Points movement"
 }

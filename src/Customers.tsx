@@ -33,6 +33,57 @@ const SEGMENTS: { id: Segment; arabic: string; rule: string }[] = [
 // The two rules that carry a number in their sentence.
 const RULE_NUMBER: Record<string, number> = { lapsed: 30, birthday: 30, top: 10 };
 
+
+// حركة الولاء بكلام عربي: الـkind اللي جاي من السيرفر (earn/redeem/undo) عمره ما
+// بيتعرض للعميل، والملاحظة اللي جواها اسم حالة إنجليزي (cancelled، delivered…)
+// بتتكتب عربي برضه. والإشارة بتتبع المعنى: «إرجاع» معناه نقاط رجعت للعميل.
+function loyaltyWord(kind: string, t: (key: string, arabic: string, values?: Record<string, string | number>) => string): string {
+    const key = String(kind || '').toLowerCase();
+    if (key === 'earn') return t('customers.loyalty.earn', 'كسب نقاط');
+    if (key === 'redeem') return t('customers.loyalty.redeem', 'خصم نقاط');
+    if (key === 'undo') return t('customers.loyalty.undo', 'إرجاع نقاط');
+    return t('customers.loyalty.other', 'حركة نقاط');
+}
+
+const STATUS_WORDS: Record<string, string> = {
+    cancelled: 'طلب ملغي',
+    canceled: 'طلب ملغي',
+    pending: 'طلب جديد',
+    confirmed: 'طلب متأكد',
+    preparing: 'طلب بيتجهز',
+    ready: 'طلب جاهز',
+    out: 'طلب في الطريق',
+    collected: 'طلب اتسلّم',
+    delivered: 'طلب اتسلّم',
+    rejected: 'طلب مرفوض',
+    reversed: 'فاتورة مرتجعة',
+    void: 'فاتورة ملغية',
+    paid: 'مدفوعة',
+};
+
+function cleanNote(note: string, t: (key: string, arabic: string, values?: Record<string, string | number>) => string): string {
+    return String(note || '').replace(/\b([a-z_]+)\b/gi, (word) => {
+        const arabic = STATUS_WORDS[word.toLowerCase()];
+        if (!arabic) return word;
+        return t(`customers.status.${word.toLowerCase()}`, arabic);
+    });
+}
+
+function loyaltyPoints(
+    kind: string,
+    points: number,
+    t: (key: string, arabic: string, values?: Record<string, string | number>) => string,
+    num: (value: number) => string,
+): string {
+    const value = Math.abs(Number(points) || 0);
+    if (value === 0) return num(0);
+    // «إرجاع نقاط» معناه إن النقاط رجعت للعميل، فالإشارة موجبة دايمًا مهما كان
+    // الرقم الخام في الصف.
+    const key = String(kind || '').toLowerCase();
+    if (key === 'undo' || key === 'earn') return `+${num(value)}`;
+    return `-${num(value)}`;
+}
+
 export function Customers({ store, openId, onOpen, onStartSale }: { store: Store; openId: string | null; onOpen: (id: string | null) => void; onStartSale: (id: string) => void }) {
     const { t, lang, num, money } = useLang();
     // The words this screen needed that the app's dictionary does not carry yet
@@ -323,6 +374,9 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                                         const keys = { id: row.customer.id, code: row.customer.code, phone: row.customer.phone };
                                         const points = seatPoints.pointsOf(keys);
                                         const stamps = seatPoints.stampsOf(keys);
+                                        // قبل ما السيرفر يرد: حالة تحميل، مش رقم من
+                                        // دفتر الجهاز ولو لثانية.
+                                        if (!seatPoints.ready) return '…';
                                         // عميل على الجهاز ومالوش صف على السيرفر: رقمه من
                                         // الدفتر ومكتوب جنبه مصدره — مش «—» ومش رقم مجهول.
                                         if (points === null) {
@@ -372,6 +426,7 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                                     <i>{birthdayDate(birthdayLabel(row.customer), num)} · {birthdayWord(row.birth, t, num)}</i>
                                 </span>
                                 <b>{(() => {
+                                    if (!seatPoints.ready) return '…';
                                     const points = seatPoints.pointsOf({ id: row.customer.id, code: row.customer.code, phone: row.customer.phone });
                                     if (points === null) return `${countWord('points', row.balance.points, t, num)} · ${t('customers.from_device', 'من الجهاز')}`;
                                     return countWord('points', points, t, num);
@@ -450,8 +505,8 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                             <ul className="nq-list">
                                 {detail.loyalty.slice(0, 8).map((row) => (
                                     <li key={row.id}>
-                                        <span>{row.kind}{row.note ? ` · ${row.note}` : ''}</span>
-                                        <b>{num(row.points)}</b>
+                                        <span>{loyaltyWord(row.kind, t)}{row.note ? ` · ${cleanNote(row.note, t)}` : ''}</span>
+                                        <b>{loyaltyPoints(row.kind, row.points, t, num)}</b>
                                     </li>
                                 ))}
                             </ul>
