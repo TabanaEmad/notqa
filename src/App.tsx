@@ -661,7 +661,11 @@ export function App() {
                 <MissingShopPanel onBack={() => setSession(null)} onWipe={handleDeleteShop} />
             ) : (
                 <Suspense fallback={<LoadingPanel />}>
+                {/* مفتاح الجلسة: تبديل الحساب على نفس الصفحة بيبدأ الشاشة من
+                    أول وجديد، فمفيش اسم أو دور أو رقم قديم بيفضل من الحساب اللي
+                    قبله. الريلود مش لازم، والبقايا هي اللي مش مسموحة. */}
                 <Workspace
+                    key={`${session ? session.accountId : 'none'}:${session ? session.shopId : ''}:${session && session.support ? session.support : ''}`}
                     me={me}
                     data={core}
                     ops={ops}
