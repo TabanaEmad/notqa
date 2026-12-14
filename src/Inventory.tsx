@@ -72,6 +72,9 @@ export function Inventory({ store }: { store: Store }) {
 
     const low = lowStock(stock);
     const item = stock.items.find((row) => row.id === openId) || null;
+    // المتاح لازم يساوي مجموع حركات الصنف. لو اختلفوا، الفرق بيبان في سطر صغير
+    // بدل ما يفضل مستخبي — وأي جرد بعد كده بيطابق.
+    const movesQty = item ? stock.moves.filter((row) => row.it === item.id).reduce((sum, row) => sum + (Number(row.q) || 0), 0) : 0;
 
     const list = useMemo(() => {
         const q = query.trim();
@@ -111,6 +114,15 @@ export function Inventory({ store }: { store: Store }) {
 
                 <div className="nq-kpis">
                     <Kpi value={num(item.qty)} label={tr('stock.kpi.available', 'المتاح')} />
+                    <Kpi value={num(movesQty)} label={tr('stock.kpi.moves', 'حركات المخزون')} />
+                    {movesQty !== item.qty ? (
+                        <p className="nq-fine">
+                            {tr('stock.moves.gap', 'المتاح {qty} وحركات المخزون {moves}: فيه فرق من قبل ما الحركات تتسجل.', {
+                                qty: num(item.qty),
+                                moves: num(movesQty),
+                            })}
+                        </p>
+                    ) : null}
                     <Kpi value={egp(item.price)} label={tr('stock.kpi.price', 'سعر البيع')} />
                     {canCost ? <Kpi value={egp(item.cost)} label={tr('stock.kpi.cost', 'تكلفة الوحدة')} /> : null}
                     {canCost ? <Kpi value={`${num(stats.marginPct)}%`} label={tr('stock.kpi.margin', 'الهامش')} /> : null}
