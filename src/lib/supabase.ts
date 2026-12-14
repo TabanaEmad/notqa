@@ -360,7 +360,9 @@ export type ServerProfile = { userId: string; shops: { id: string; name: string;
 export async function loadProfile(session: ServerSession): Promise<ServerProfile | { error: string }> {
     // Opening the app is the moment the shop learns somebody came back.
     touchMemberInBackground(session);
-    const { status, body } = await call('/rest/v1/shop_members?select=shop_id,role,display_name,phone,user_id,shops(id,name,area)', {
+    // عضوية الشخص ده بس. من غير الفلتر، أي سياسة قراءة أوسع (زي سياسة المشرف في
+    // وضع الدعم) بترجّع عضوية كل المحلات، والحساب بيتفتح على محل مش بتاعه.
+    const { status, body } = await call(`/rest/v1/shop_members?select=shop_id,role,display_name,phone,user_id,shops(id,name,area)&user_id=eq.${session.user.id}`, {
         method: 'GET',
         headers: { Authorization: `Bearer ${session.accessToken}` },
     });

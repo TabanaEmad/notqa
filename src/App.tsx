@@ -123,13 +123,17 @@ function AppHeader({ me, core, loggedIn }: { me: Account | null; core: ShopData 
               ? (seat.role === 'owner' ? 'owner' : 'cashier')
               : me.role
         : null;
+    // الدور مايتخترعش: لو السيرفر رد إن مفيش عضوية، الشاشة تقول كده — مش
+    // «كاشير» بالافتراض. (حساب مشرف بيقرا كل المحلات، وكان بياخد دور من الهوا.)
     const roleText = shownRole
         ? shownRole === 'owner'
             ? t('app.role.owner', 'صاحب المحل')
             : shownRole === 'developer'
               ? t('app.role.developer', 'مبرمج المشروع')
               : t('app.role.cashier', 'كاشير')
-        : '';
+        : seat.ready && seat.session && seat.answered
+          ? t('app.role.no_member', 'مش عضو في محل')
+          : '';
     return (
         <Header
             title={brand}
