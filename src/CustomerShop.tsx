@@ -418,14 +418,24 @@ export function CustomerShop({
             points: pointsAsked,
         });
         if ('error' in answer) {
+            // الحجز نفسه اتسجل على السيرفر. البانر لازم يظهر بالرقم على طول،
+            // وإلا العميل يحسبها فشلت ويعيد الحجز — وده اللي بيعمل طلبات مكررة.
+            const receipt = receiptOf(orderId, '');
+            writeJson(LAST_KEY(code), receipt);
+            rememberOrder(code, receipt);
+            setDone(receipt);
             setHalfDone({ orderId, token: '', needProof: false });
-            setError('الحجز اتسجل، بس بيانات التوصيل ماتسجلتش.');
+            setError('الحجز اتسجل، بس بيانات التوصيل لسه. اضغط «كمّل البيانات» — متحجزش تاني.');
             return false;
         }
         const proofLanded = await sendProof(orderId, answer.token);
         if (!proofLanded) {
+            const receipt = receiptOf(orderId, answer.token);
+            writeJson(LAST_KEY(code), receipt);
+            rememberOrder(code, receipt);
+            setDone(receipt);
             setHalfDone({ orderId, token: answer.token, needProof: true });
-            setError('الحجز اتسجل، بس بيانات التحويل ماتسجلتش.');
+            setError('الحجز اتسجل، بس صورة التحويل لسه. اضغط «كمّل البيانات» — متحجزش تاني.');
             return false;
         }
         const receipt = receiptOf(orderId, answer.token);
