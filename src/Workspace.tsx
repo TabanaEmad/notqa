@@ -17,6 +17,7 @@ import { Treasury } from './Treasury';
 import { Suppliers } from './Suppliers';
 import { StaffPanel } from './StaffPanel';
 import { MembersPanel } from './MembersPanel';
+import { useServerSeat } from './serverRole';
 import { Attendance } from './Attendance';
 import { Inventory } from './Inventory';
 import { Reports } from './Reports';
@@ -43,7 +44,7 @@ import { Shifts } from './Shifts';
 import { Messages } from './Messages';
 import { Backup } from './Backup';
 import { customersLabel } from './lib/model';
-import type { Account, ShopData } from './lib/model';
+import type { Account, Role, ShopData } from './lib/model';
 import type { Ops } from './lib/ops';
 import { makeStore } from './store';
 import { Skeleton } from './motion';
@@ -172,8 +173,16 @@ const CASHIER_GROUPS: Group[] = [
 export function Workspace({ me, data, ops, accounts, support, addAccountRow, selfTest, storageMessage, storageSaved, focusCode, onSave, onSaveOps, onChangePassword, onExitSupport, onLogout, onDeleteShop }: Props) {
     // Inside a branch, the developer works with the owner's rights. Outside one
     // he has no shop at all, so this screen never renders for him without it.
-    const isOwner = me.role === 'owner' || me.role === 'developer';
-    const asDeveloper = me.role === 'developer';
+    //
+    // الدور بييجي من جلسة السيرفر لما يكون فيه جلسة: حساب الجهاز ممكن يكون
+    // صاحب المحل والسيرفر داخل بكاشير، والواجهة لازم تتبع السيرفر — اللي
+    // بيفتح الشاشات وبعدها كل طلب يترفض أسوأ من إن الشاشة تفضل مقفولة.
+    const seat = useServerSeat();
+    const serverRole: Role | null = seat.ready && seat.session ? (seat.role === 'owner' ? 'owner' : 'cashier') : null;
+    const effectiveRole: Role = me.role === 'developer' ? 'developer' : serverRole || me.role;
+    const asMe = effectiveRole === me.role ? me : { ...me, role: effectiveRole };
+    const isOwner = effectiveRole === 'owner' || effectiveRole === 'developer';
+    const asDeveloper = effectiveRole === 'developer';
     const groups = isOwner ? OWNER_GROUPS : CASHIER_GROUPS;
     const { t, num, lang, money } = useLang();
     const roleText = asDeveloper ? t('app.role.developer', 'مبرمج المشروع') : isOwner ? t('app.role.owner', 'صاحب المحل') : t('app.role.cashier', 'كاشير');
@@ -203,8 +212,8 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
     }, [focusCode, data.customers]);
 
     const store = useMemo(
-        () => makeStore({ me, data, accounts, selfTest, storage: { ready: true, message: storageMessage }, ops, saveData: onSave, saveOps: onSaveOps, addAccountRow, onLogout, onDeleteShop }),
-        [me, data, accounts, selfTest, storageMessage, ops, onSave, onSaveOps, addAccountRow, onLogout, onDeleteShop],
+        () => makeStore({ me: asMe, data, accounts, selfTest, storage: { ready: true, message: storageMessage }, ops, saveData: onSave, saveOps: onSaveOps, addAccountRow, onLogout, onDeleteShop }),
+        [asMe, data, accounts, selfTest, storageMessage, ops, onSave, onSaveOps, addAccountRow, onLogout, onDeleteShop],
     );
 
     const active = groups.find((item) => item.id === group) || groups[0];

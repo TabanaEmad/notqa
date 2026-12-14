@@ -9,7 +9,7 @@ import { ensureLinkedShop } from './lib/sync';
 import { shopPublic } from './lib/offers';
 import type { SelfTest } from './lib/hash';
 import { DEMO, KEY, emptyShopData, id, seedShopData, tempPassword } from './lib/model';
-import type { Account, Branch, Session, ShopData } from './lib/model';
+import type { Account, Branch, Role, Session, ShopData } from './lib/model';
 import { DevConsole } from './DevConsole';
 import { Skeleton, Splash, ToastHost } from './motion';
 import { ChangePassword } from './ChangePassword';
@@ -24,6 +24,7 @@ import { LangProvider, useLang } from './lib/lang';
 import { ScreenBoundary } from './ErrorBoundary';
 import { SESSION_EVENT, liveSession, loadProfile } from './lib/supabase';
 import { autoOpenedShop, linkedShop, linkShop, markAutoOpened, markSignedOut, signedOutShop } from './lib/sync';
+import { useServerSeat } from './serverRole';
 import type { Result } from './ui';
 
 type Saved = { ready?: boolean; message?: string };
@@ -88,6 +89,9 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 function AppHeader({ me, core, loggedIn }: { me: Account | null; core: ShopData | null; loggedIn: boolean }) {
     const { t, brand } = useLang();
+    // مين داخل على المحل على السيرفر: الهيدر بيقول الدور الحقيقي، مش دور حساب
+    // الجهاز. الحسابين مش دايمًا نفس الشخص.
+    const seat = useServerSeat();
     // اسم المحل من السيرفر لما يكون فيه حساب: صاحب المحل بيغيّر اسمه هناك،
     // والجهاز بيفضل شايل الاسم القديم للأبد لو سيبنا الدفتر هو اللي يكسب.
     const [serverShopName, setServerShopName] = useState('');
@@ -104,10 +108,17 @@ function AppHeader({ me, core, loggedIn }: { me: Account | null; core: ShopData 
             alive = false;
         };
     }, []);
-    const roleText = me
-        ? me.role === 'owner'
+    const shownRole: Role | null = me
+        ? me.role === 'developer'
+            ? 'developer'
+            : seat.ready && seat.session
+              ? (seat.role === 'owner' ? 'owner' : 'cashier')
+              : me.role
+        : null;
+    const roleText = shownRole
+        ? shownRole === 'owner'
             ? t('app.role.owner', 'صاحب المحل')
-            : me.role === 'developer'
+            : shownRole === 'developer'
               ? t('app.role.developer', 'مبرمج المشروع')
               : t('app.role.cashier', 'كاشير')
         : '';
