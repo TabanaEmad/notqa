@@ -50,7 +50,18 @@ function useServerSession() {
             const next = await loadProfile(live);
             if (!alive) return;
             if ('error' in next) setShops({ status: 'error', text: next.error });
-            else setShops({ status: 'ok', shops: next.shops });
+            else {
+                // صف لكل عضوية، والمحل الواحد ممكن يكون ليه أكتر من عضوية: القايمة
+                // بتعرض المحل مرة واحدة، مرتّب بالاسم.
+                const seen = new Map<string, { id: string; name: string; role: string }>();
+                for (const shop of next.shops) {
+                    if (!shop || !shop.id) continue;
+                    const known = seen.get(shop.id);
+                    if (!known) seen.set(shop.id, shop);
+                    else if (shop.role === 'owner' && known.role !== 'owner') seen.set(shop.id, shop);
+                }
+                setShops({ status: 'ok', shops: Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name, 'ar')) });
+            }
         })();
         return () => {
             alive = false;

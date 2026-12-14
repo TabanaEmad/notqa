@@ -8,6 +8,7 @@ import type { Result } from './ui';
 import { CustomerCard, WhatsAppPreview, cardLink } from './Card';
 import { downloadCardPicture, whatsappShareLink } from './cardImage';
 import { InstallmentsSection, PlanForm } from './Installments';
+import { useServerPoints } from './serverPoints';
 import { ageOf, balanceOf, birthdayDays, birthdayLabel, daysSince, lifetimeOf, shopInfo, tagList, tierOf, tierProgress } from './lib/model';
 import type { Customer } from './lib/model';
 import { PAY_LABEL, invoiceLabel } from './lib/ops';
@@ -27,7 +28,12 @@ export function CustomerFile({ store, customer, onBack }: { store: Store; custom
     const life = useMemo(() => lifetimeOf(store.data.carry, store.data.ledger, customer.id), [store.data.carry, store.data.ledger, customer.id]);
     const progress = tierProgress(life.spend, shop);
     const tier = tierOf(life.spend, shop);
-    const worth = Math.floor(balance.points * shop.pointValueEgp);
+    // النقاط من السيرفر. قبل ما يرد: «…» مش رقم دفتر الجهاز — الرقم المحلي
+    // بيظهر معلّم «من الجهاز» بس لو العميل مش على السيرفر خالص.
+    const seatPoints = useServerPoints();
+    const livePoints = seatPoints.ready ? seatPoints.pointsOf({ id: customer.id, code: customer.code, phone: customer.phone }) : undefined;
+    const pointsLabelNow = !seatPoints.ready ? '…' : livePoints === null ? `${num(balance.points)} · من الجهاز` : num(livePoints);
+    const worth = Math.floor((livePoints || 0) * shop.pointValueEgp);
     const entries = store.data.ledger.filter((entry) => entry.customerId === customer.id);
     const carried = store.data.carry[customer.id];
     const invoices = store.ops.front.invoices.filter((invoice) => invoice.customerId === customer.id).sort((a, b) => b.at - a.at);
@@ -111,7 +117,7 @@ export function CustomerFile({ store, customer, onBack }: { store: Store; custom
                     value={lastDays === null ? '—' : lastDays === 0 ? t('customerFile.kpi.today', 'النهاردة') : t('customerFile.kpi.days', '{days} يوم', { days: num(lastDays) })}
                     label={t('customerFile.kpi.last_visit', 'آخر زيارة')}
                 />
-                <Kpi value={num(balance.points)} label={t('customerFile.kpi.points', 'نقطة')} />
+                <Kpi value={pointsLabelNow} label={t('customerFile.kpi.points', 'نقطة')} />
                 <Kpi value={num(balance.stamps)} label={t('customerFile.kpi.stamps', 'ختم')} />
             </div>
 
