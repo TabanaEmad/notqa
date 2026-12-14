@@ -1,0 +1,143 @@
+// The shop's customers, read from the server, with the balance the card shows.
+//
+// The balance rules are the ones card_public uses, on purpose: the points are the
+// sum of every loyalty row, and the stamps are the ones earned since the last real
+// reward. A reversal row (kind 'undo') carries negative stamps but is not a
+// reward, so it must not close the stamp window — otherwise a corrected sale would
+// wipe the customer's stamps.
+//
+// Columns read: customers(id, code, name, phone, consent, created_at, archived_at)
+// and loyalty_entries(customer_id, kind, points, stamps, occurred_at).
+
+import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
+import type { ServerSession } from './supabase';
+import { num, say } from './i18n';
+
+export type CustomerRow = {
+    id: string;
+    code: string;
+    name: string;
+    phone: string;
+    points: number;
+    stamps: number;
+    lastVisit: number;
+    createdAt: number;
+    archivedAt: number | null;
+};
+
+export type CustomerError = { ok: false; error: string };
+
+type ServerCustomer = {
+    id: string;
+    code: string | null;
+    name: string | null;
+    phone: string | null;
+    consent: boolean | null;
+    created_at: string | null;
+    archived_at: string | null;
+};
+
+type ServerLoyalty = { customer_id: string | null; kind: string | null; points: number | string | null; stamps: number | string | null; occurred_at: string | null };
+
+function failure(text: string, status: number): CustomerError {
+    let message = '';
+    try {
+        const body = JSON.parse(text) as { message?: string; code?: string };
+        if (body.code === '42501' || status === 401 || status === 403) {
+            return { ok: false, error: say('cust.err.denied', 'الحساب اللي داخل بيه مش مسموح له يقرا عملاء المحل.') };
+        }
+        message = body.message || '';
+    } catch {
+        message = '';
+    }
+    if (message && /[\u0600-\u06FF]/.test(message)) return { ok: false, error: message };
+    return { ok: false, error: say('cust.err.read', 'العملاء ماقروش من السيرفر (كود {code}).', { code: num(status) }) };
+}
+
+export async function listCustomers(
+    session: ServerSession,
+    shopId: string,
+    opts?: { search?: string; limit?: number; includeArchived?: boolean },
+): Promise<{ ok: true, customers: CustomerRow[] } | CustomerError> {
+    if (!shopId) return { ok: false, error: say('cust.err.no_shop', 'مفيش محل مربوط بالسيرفر.') };
+    const limit = Math.min(Math.max(Math.round(opts?.limit ?? 300), 1), 1000);
+    const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, Accept: 'application/json' };
+    const archiveFilter = opts?.includeArchived ? '' : '&archived_at=is.null';
+
+    try {
+        const [peopleRes, loyaltyRes] = await Promise.all([
+            fetch(
+                `${SUPABASE_URL}/rest/v1/customers?select=id,code,name,phone,consent,created_at,archived_at&shop_id=eq.${shopId}${archiveFilter}&order=name.asc&limit=${limit}`,
+                { headers },
+            ),
+            fetch(
+                `${SUPABASE_URL}/rest/v1/loyalty_entries?select=customer_id,kind,points,stamps,occurred_at&shop_id=eq.${shopId}&order=occurred_at.asc&limit=5000`,
+                { headers },
+            ),
+        ]);
+        const peopleText = await peopleRes.text();
+        if (!peopleRes.ok) return failure(peopleText, peopleRes.status);
+        const people = (peopleText ? JSON.parse(peopleText) : []) as ServerCustomer[];
+
+        const loyaltyText = await loyaltyRes.text();
+        const loyalty = loyaltyRes.ok ? ((loyaltyText ? JSON.parse(loyaltyText) : []) as ServerLoyalty[]) : [];
+
+        // One pass over the book: points add up, and the stamp window restarts at a
+        // real reward (a negative stamp count that is not an undo).
+        const points = new Map<string, number>();
+        const stamps = new Map<string, number>();
+        const lastVisit = new Map<string, number>();
+        const rewardAt = new Map<string, number>();
+        for (const row of loyalty) {
+            if (!row.customer_id) continue;
+            points.set(row.customer_id, (points.get(row.customer_id) || 0) + (Number(row.points) || 0));
+            const at = new Date(row.occurred_at || 0).getTime();
+            if (at > (lastVisit.get(row.customer_id) || 0)) lastVisit.set(row.customer_id, at);
+            const stampCount = Number(row.stamps) || 0;
+            if (stampCount < 0 && (row.kind || '') !== 'undo' && at > (rewardAt.get(row.customer_id) || 0)) {
+                rewardAt.set(row.customer_id, at);
+            }
+            stamps.set(row.customer_id, (stamps.get(row.customer_id) || 0) + stampCount);
+        }
+
+        const customers: CustomerRow[] = (Array.isArray(people) ? people : []).map((row) => ({
+            id: row.id,
+            code: (row.code || '').trim(),
+            name: row.name || '',
+            phone: row.phone || '',
+            points: Math.max(points.get(row.id) || 0, 0),
+            // The stamp count is what came after the last reward: the running total
+            // minus everything earned up to that moment would need a second pass, so
+            // the book is walked once more only for the customers who had a reward.
+            stamps: 0,
+            lastVisit: lastVisit.get(row.id) || 0,
+            createdAt: new Date(row.created_at || 0).getTime(),
+            archivedAt: row.archived_at ? new Date(row.archived_at).getTime() : null,
+        }));
+
+        // Stamps since the last reward, for the customers who have one.
+        for (const customer of customers) {
+            const cut = rewardAt.get(customer.id) || 0;
+            let count = 0;
+            for (const row of loyalty) {
+                if (row.customer_id !== customer.id) continue;
+                const at = new Date(row.occurred_at || 0).getTime();
+                if (cut && at <= cut) continue;
+                count += Number(row.stamps) || 0;
+            }
+            customer.stamps = Math.max(count, 0);
+        }
+
+        const needle = (opts?.search || '').trim().toLowerCase();
+        const filtered = needle
+            ? customers.filter((customer) =>
+                  customer.name.toLowerCase().includes(needle) ||
+                  customer.code.toLowerCase().includes(needle) ||
+                  customer.phone.includes(needle))
+            : customers;
+
+        return { ok: true, customers: filtered };
+    } catch {
+        return { ok: false, error: say('lib.err.no_net', 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.') };
+    }
+}

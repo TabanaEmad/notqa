@@ -14,11 +14,14 @@
 
 import { activeLang, formatDay as langDay, formatNumber, formatTime as langTime, translate } from './i18n';
 import { storeWord } from '../i18n/store';
+import type { InvoiceRow as ServerInvoiceRow } from './invoicesApi';
+import type { CashEntryRow as ServerCashEntry } from './cashApi';
 import type { Lang } from './i18n';
 import { dayKey, lifetimeOf, balanceOf, daysSince, summaryOf, tierOf, tierLabel, roleLabel, todayKey } from './model';
 import type { Customer, Entry } from './model';
 import {
     CASH_LABEL,
+    CASH_SIGN,
     CASH_KINDS,
     PAY_LABEL,
     agingOf,
@@ -537,7 +540,12 @@ export function attendanceDoc(store: Store, month: string): ReportDoc {
 
 // ---------- the counter ----------
 
-export function invoicesDoc(store: Store, day?: string): ReportDoc {
+// `server` is the shop's own book read from the server (listInvoices). When it is
+// given, the paper is built from it — a delivery sale is written on the server and
+// never on the device, so the device's book alone would print a total that is
+// missing those sales. Without it the function behaves exactly as before.
+export function invoicesDoc(store: Store, day?: string, server?: ServerInvoiceRow[]): ReportDoc {
+    if (server) return invoicesDocFromServer(store, server, day);
     const invoices = store.ops.front.invoices.filter((invoice) => (day ? dayKey(invoice.at) === day : true)).slice(0, 300);
     const live = invoices.filter((invoice) => !invoice.voidedAt);
     const byMethod = (['cash', 'wallet', 'card'] as PayMethod[]).map((method) => {
@@ -627,7 +635,10 @@ export function invoiceDoc(store: Store, invoice: { number: number; at: number; 
     };
 }
 
-export function cashDoc(store: Store, month?: string): ReportDoc {
+// `server` is the till read from the server (listCashEntries). Given, the paper is
+// built from those rows instead of the device's book.
+export function cashDoc(store: Store, month?: string, server?: ServerCashEntry[]): ReportDoc {
+    if (server) return cashDocFromServer(store, server, month);
     const book = store.ops.cash;
     const entries = book.entries.filter((entry) => (month ? monthKey(entry.at) === month : true)).slice(0, 300);
     const totals = cashTotals(book, (entry) => (month ? monthKey(entry.at) === month : true));
@@ -962,5 +973,114 @@ export function installmentsDoc(
             },
         ],
         foot: tr('doc.inst.foot', 'الأرقام دي من خطط الأقساط المسجلة على السيرفر. القسط بيتحسب مدفوع لما اللي اتدفع عليه يغطي مبلغه، والدفع بيسجل حركة في الخزينة.'),
+    };
+}
+
+// ---------- the same two papers, from the server's rows ----------
+
+function serverPayMethod(method: string): PayMethod {
+    const value = (method || '').toLowerCase();
+    if (value === 'wallet') return 'wallet';
+    if (value === 'card') return 'card';
+    return 'cash';
+}
+
+function invoicesDocFromServer(store: Store, rows: ServerInvoiceRow[], day?: string): ReportDoc {
+    const invoices = rows.filter((row) => (day ? dayKey(row.issuedAt) === day : true)).slice(0, 300);
+    const voidStates = ['void', 'reversed', 'cancelled', 'canceled'];
+    const live = invoices.filter((invoice) => !voidStates.includes((invoice.status || '').toLowerCase()));
+    const byMethod = (['cash', 'wallet', 'card'] as PayMethod[]).map((method) => {
+        const mine = live.filter((invoice) => serverPayMethod(invoice.paymentMethod) === method);
+        return { method, count: mine.length, total: mine.reduce((sum, invoice) => sum + invoice.total, 0) };
+    });
+    const at = day ? new Date(`${day}T12:00:00Z`).getTime() : 0;
+    return {
+        file: `notqa-invoices-${day || todayKey()}`,
+        title: day ? tr('doc.invoices.title_day', 'فواتير {date}', { date: dayOf(at) }) : tr('doc.invoices.title_all', 'سجل الفواتير'),
+        meta: meta(store, [stamp()]),
+        summary: [
+            { label: tr('doc.invoices.count', 'فواتير'), value: m(live.length) },
+            { label: tr('doc.invoices.total', 'إجمالي'), value: m(live.reduce((sum, invoice) => sum + invoice.total, 0)) },
+            { label: tr('doc.invoices.voided', 'ملغية'), value: m(invoices.length - live.length) },
+        ],
+        tables: [
+            {
+                title: tr('doc.invoices.by_method', 'الإجمالي بطريقة الدفع'),
+                head: [tr('doc.day.pay_head_method', 'طريقة الدفع'), tr('doc.day.pay_head_count', 'فواتير'), tr('doc.day.pay_head_amount', 'المبلغ (ج.م)')],
+                rows: byMethod.map((row) => [payWord(row.method), m(row.count), m(row.total)]),
+                total: [totalLabel(), m(byMethod.reduce((sum, row) => sum + row.count, 0)), m(byMethod.reduce((sum, row) => sum + row.total, 0))],
+            },
+            {
+                title: tr('doc.invoices.list_title', 'الفواتير'),
+                head: [
+                    tr('doc.invoices.head_number', 'رقم الفاتورة'),
+                    tr('doc.invoices.head_time', 'الوقت'),
+                    tr('doc.invoices.head_customer', 'العميل'),
+                    tr('doc.invoices.head_lines', 'أصناف'),
+                    tr('doc.invoices.head_total', 'الإجمالي (ج.م)'),
+                    tr('doc.invoices.head_method', 'الدفع'),
+                    tr('doc.invoices.head_state', 'الحالة'),
+                    tr('doc.invoices.head_cashier', 'الكاشير'),
+                ],
+                rows: invoices.map((invoice) => [
+                    invoice.number,
+                    `${dayOf(invoice.issuedAt)} ${timeOf(invoice.issuedAt)}`,
+                    invoice.customerName || tr('doc.invoices.guest', 'زائر'),
+                    n(invoice.lines.reduce((sum, line) => sum + line.qty, 0)),
+                    m(invoice.total),
+                    payWord(serverPayMethod(invoice.paymentMethod)),
+                    voidStates.includes((invoice.status || '').toLowerCase())
+                        ? tr('doc.invoices.voided_plain', 'ملغية')
+                        : tr('doc.invoices.valid', 'سارية'),
+                    '',
+                ]),
+            },
+        ],
+        foot: foot(),
+    };
+}
+
+function cashDocFromServer(store: Store, rows: ServerCashEntry[], month?: string): ReportDoc {
+    const entries = rows.filter((row) => (month ? monthKey(row.occurredAt) === month : true)).slice(0, 300);
+    // The server's kinds are the same enum the till uses; 'adjust' is already
+    // signed, everything else is signed by its kind.
+    const signed = (row: ServerCashEntry) => {
+        const sign = (CASH_SIGN as Record<string, number>)[row.kind];
+        return row.kind === 'adjust' || sign === undefined ? row.amount : sign * row.amount;
+    };
+    const inTotal = entries.filter((row) => signed(row) > 0).reduce((sum, row) => sum + signed(row), 0);
+    const outTotal = entries.filter((row) => signed(row) < 0).reduce((sum, row) => sum + signed(row), 0);
+    return {
+        file: `notqa-cash-${month || todayKey()}`,
+        title: month ? tr('doc.cash.title_month', 'خزينة {month}', { month: monthLabel(month, lang()) }) : tr('doc.cash.title_all', 'دفتر الخزينة'),
+        meta: meta(store, [stamp()]),
+        summary: [
+            { label: tr('doc.cash.in', 'داخل'), value: m(inTotal) },
+            { label: tr('doc.cash.out', 'خارج'), value: m(outTotal) },
+            { label: tr('doc.cash.net', 'الصافي'), value: m(inTotal + outTotal) },
+        ],
+        tables: [
+            {
+                title: tr('doc.cash.moves_title', 'الحركات'),
+                head: [
+                    tr('doc.cash.head_date', 'التاريخ'),
+                    tr('doc.cash.head_kind', 'النوع'),
+                    tr('doc.cash.head_statement', 'البيان'),
+                    tr('doc.cash.head_category', 'البند'),
+                    tr('doc.cash.head_amount', 'المبلغ (ج.م)'),
+                    tr('doc.cash.head_by', 'اللي سجّلها'),
+                ],
+                rows: entries.map((row) => [
+                    `${dayOf(row.occurredAt)} ${timeOf(row.occurredAt)}`,
+                    kindWord(row.kind as never),
+                    row.note || (row.invoiceNumber ? `${tr('doc.cash.invoice', 'فاتورة')} ${row.invoiceNumber}` : ''),
+                    row.place === 'custody' ? tr('doc.cash.place_custody', 'عهدة مندوب') : row.place === 'drawer' ? tr('doc.cash.place_drawer', 'الدرج') : tr('doc.cash.place_account', 'الحساب'),
+                    m(signed(row)),
+                    '',
+                ]),
+                total: ['', '', '', tr('doc.cash.net', 'الصافي'), m(entries.reduce((sum, row) => sum + signed(row), 0)), ''],
+            },
+        ],
+        foot: foot(),
     };
 }
