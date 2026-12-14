@@ -373,6 +373,22 @@ begin
         update public.orders set pay_status = 'refunded' where id = v_order.id;
     end if;
 
+    if p_status in ('rejected', 'cancelled', 'failed', 'returned') then
+        declare
+            v_item2 uuid;
+        begin
+            for v_item2 in
+                select distinct (select pp.item_id from public.published_products pp
+                                  where pp.id = (l->>'product_id')::uuid and pp.shop_id = v_order.shop_id)
+                from jsonb_array_elements(v_order.lines) l
+                where (select pp.item_id from public.published_products pp
+                        where pp.id = (l->>'product_id')::uuid and pp.shop_id = v_order.shop_id) is not null
+            loop
+                perform private.sync_stock(v_order.shop_id, v_item2);
+            end loop;
+        end;
+    end if;
+
     -- جديد: الكمية اللي اتحجزت في place_order بترجع للرف. مرة واحدة، والعلامة
     -- على سبب الحركة نفسه (مفيش عمود طلب على inventory_moves).
     -- لو الطلب له فاتورة، reverse_invoice هو اللي بيرجّع المخزون — فمفيش لمسة.
@@ -409,22 +425,6 @@ begin
         end loop;
     end if;
 
-    if p_status in ('rejected', 'cancelled', 'failed', 'returned') then
-        declare
-            v_item2 uuid;
-        begin
-            for v_item2 in
-                select distinct (select pp.item_id from public.published_products pp
-                                  where pp.id = (l->>'product_id')::uuid and pp.shop_id = v_order.shop_id)
-                from jsonb_array_elements(v_order.lines) l
-                where (select pp.item_id from public.published_products pp
-                        where pp.id = (l->>'product_id')::uuid and pp.shop_id = v_order.shop_id) is not null
-            loop
-                perform private.sync_stock(v_order.shop_id, v_item2);
-            end loop;
-        end;
-    end if;
-
     -- جديد: نفس حالات المخزون فوق بالحرف. الطلب اللي اترفض أو فشل أو رجع
     -- مبيخلّيش العميل يدفع نقاطه على بضاعة ماراحتلوش.
     if p_status in ('rejected', 'cancelled', 'failed', 'returned')
@@ -445,7 +445,9 @@ begin
                  reverses_id, created_by, dedupe_key, order_id)
             values
                 (v_order.shop_id, v_order.customer_id, 'undo', -coalesce(v_redeem.points, 0), 0, 0,
-                 left('إرجاع نقاط طلب ' || p_status || coalesce(': ' || nullif(trim(p_note), ''), ''), 200),
+                 left('إرجاع نقاط طلب ' || case p_status when 'cancelled' then 'ملغي' when 'rejected' then 'مرفوض'
+                      when 'failed' then 'فشل' when 'returned' then 'مرتجع' else p_status end
+                 || coalesce(': ' || nullif(trim(p_note), ''), ''), 200),
                  now(), v_redeem.id, coalesce(auth.uid(), v_redeem.created_by),
                  'order-back:' || v_order.id::text, v_order.id);
             perform set_config('notqa.invoice_reversal', '', true);
