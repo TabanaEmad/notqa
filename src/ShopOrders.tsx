@@ -6,7 +6,7 @@ import type { Result } from './ui';
 import { liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import { ensureLinkedShop, linkedShop } from './lib/sync';
-import { assignCourier, clearCourier, confirmOrderTransfer, courierCustody, deliverAndInvoice, shopOrders, setOrderStatus } from './lib/deliveryApi';
+import { assignCourier, clearCourier, confirmOrderTransfer, courierCustody, deliverAndInvoice, recordCourierHandover, shopOrders, setOrderStatus } from './lib/deliveryApi';
 import type { CustodyRow, OrderStatus, ShopOrder } from './lib/deliveryApi';
 import type { Store } from './store';
 
@@ -84,6 +84,12 @@ export function ShopOrders({ store }: { store: Store }) {
     const [courierFor, setCourierFor] = useState('');
     const [rejectFor, setRejectFor] = useState('');
     const [rejectWhy, setRejectWhy] = useState('');
+    // The handover: which courier, how much, and the id that makes a retry the
+    // same handover instead of a second one.
+    const [handoverFor, setHandoverFor] = useState('');
+    const [handoverAmount, setHandoverAmount] = useState('');
+    const [handoverNote, setHandoverNote] = useState('');
+    const [handoverId, setHandoverId] = useState('');
 
     useEffect(() => {
         let alive = true;
@@ -206,6 +212,38 @@ export function ShopOrders({ store }: { store: Store }) {
             return;
         }
         setNote({ ok: true, text: t('orders.delivered', 'اتسلّم، والفاتورة اتعملت.') });
+        setRound((value) => value + 1);
+    }
+
+    async function handOver(row: CustodyRow) {
+        if (!session || busy) return;
+        const held = Number(row.held) || 0;
+        const amount = Number(String(handoverAmount).replace(/[^\d.]/g, '')) || 0;
+        if (amount <= 0) {
+            setNote({ ok: false, text: t('orders.handoverNeed', 'اكتب المبلغ اللي اتورّد.') });
+            return;
+        }
+        if (amount > held) {
+            setNote({
+                ok: false,
+                text: t('orders.handoverTooMuch', 'التوريد أكبر من العهدة: العهدة {held} والمكتوب {amount}.', { held: money(held), amount: money(amount) }),
+            });
+            return;
+        }
+        setBusy(row.staff_id);
+        const id = handoverId || `ho-${row.staff_id}-${Date.now().toString(36)}`;
+        setHandoverId(id);
+        const answer = await recordCourierHandover(session, row.staff_id, amount, handoverNote.trim() || null, id);
+        setBusy('');
+        if ('error' in answer) {
+            setNote({ ok: false, text: answer.error });
+            return;
+        }
+        setHandoverFor('');
+        setHandoverAmount('');
+        setHandoverNote('');
+        setHandoverId('');
+        setNote({ ok: true, text: t('orders.handoverDone', 'التوريد اتسجل.') });
         setRound((value) => value + 1);
     }
 
@@ -343,6 +381,28 @@ export function ShopOrders({ store }: { store: Store }) {
                             <li key={`${row.staff_id || i}`}>
                                 <span>{row.staff_name || ''}</span>
                                 <b>{money(Number(row.held) || 0)}</b>
+                                <Btn
+                                    small
+                                    kind="ghost"
+                                    onClick={() => {
+                                        setHandoverFor(handoverFor === row.staff_id ? '' : row.staff_id);
+                                        setHandoverAmount(String(Number(row.held) || 0));
+                                        setHandoverNote('');
+                                        setHandoverId('');
+                                    }}
+                                    disabled={busy === row.staff_id}
+                                >
+                                    {t('orders.handover', 'اتورّد {amount} من {name}', { amount: money(Number(row.held) || 0), name: row.staff_name || '' })}
+                                </Btn>
+                                {handoverFor === row.staff_id ? (
+                                    <div className="nq-order-handover">
+                                        <Field label={t('orders.handoverAmount', 'المبلغ')} value={handoverAmount} onChange={setHandoverAmount} inputMode="decimal" />
+                                        <Field label={t('orders.handoverNote', 'ملاحظة')} value={handoverNote} onChange={setHandoverNote} />
+                                        <Btn small onClick={() => { void handOver(row); }} disabled={busy === row.staff_id}>
+                                            {t('orders.handoverSave', 'سجّل التوريد')}
+                                        </Btn>
+                                    </div>
+                                ) : null}
                             </li>
                         ))}
                     </ul>
