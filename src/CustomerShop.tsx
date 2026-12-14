@@ -259,12 +259,15 @@ export function CustomerShop({
                 if (!alive) return;
                 setQuoting(false);
                 if ('error' in answer) {
-                    // الرد الخام في الكونسول بس. العميل بيشوف جملة قصيرة، ومش
-                    // بنقفل الطلب في وشه: السيرفر بيحسب الإجمالي الحقيقي وقت
-                    // التأكيد، فالسلة تقدر تكمل من غير المعاينة دي.
-                    console.warn('quote_order', answer.error);
+                    // جملة السيرفر العربي بتتعرض زي ما هي (زي «كود العميل مش في
+                    // المحل ده»)، وأي كود أو تفاصيل تقنية بتطلع في الكونسول وبس.
+                    // ومش بنقفل الطلب في وش العميل: السيرفر بيحسب الإجمالي
+                    // الحقيقي وقت التأكيد، فالسلة تقدر تكمل من غير المعاينة دي.
+                    const message = answer.error || '';
+                    const clean = message.length > 0 && /[\u0600-\u06FF]/.test(message) && !/PGRST|schema|transaction|error/i.test(message);
+                    if (!clean) console.warn('quote_order', message);
                     setQuote(null);
-                    setQuoteProblem('مش قادر أعرض الإجمالي دلوقتي. كمّل عادي، والإجمالي هيتحسب عند التأكيد.');
+                    setQuoteProblem(clean ? `${message} الإجمالي هيتحسب عند التأكيد.` : 'مش قادر أعرض الإجمالي دلوقتي. كمّل عادي، والإجمالي هيتحسب عند التأكيد.');
                     return;
                 }
                 setQuoteProblem('');
