@@ -71,9 +71,13 @@ begin
     -- A reward spends stamps, so the count on the card is the stamps since the
     -- last time one was taken. Without a redemption in the book it is every stamp
     -- ever earned.
+    -- A reversal also carries negative stamps, but it is not a reward: it must not
+    -- restart the stamp count. Only a real redemption closes the window.
     select max(l.occurred_at) into v_last_reward
     from public.loyalty_entries l
-    where l.customer_id = v_customer.id and l.stamps < 0;
+    where l.customer_id = v_customer.id
+      and l.stamps < 0
+      and l.kind <> 'undo';
 
     select coalesce(sum(l.stamps), 0)::int into v_stamps
     from public.loyalty_entries l
