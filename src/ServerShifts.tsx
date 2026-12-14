@@ -94,9 +94,22 @@ export function ServerShifts() {
         setBusy(true);
         // نفس رقم القفل بالظبط: من `shift_expected`، مش من `drawer_balance`.
         const answer0 = await shiftExpected(session, shift.id);
-        const expected = answer0.ok ? answer0.expected : null;
-        const diff = expected === null ? 0 : Math.round((value - expected) * 100) / 100;
-        if (expected !== null && Math.abs(diff) >= 0.01 && !closeNote.trim()) {
+        // لو المتوقع مجاش، مش بنقفل على العمياني: القفل من غير الرقم ده معناه
+        // وردية بفرق بتتقفل من غير سبب.
+        if (!answer0.ok) {
+            const missing = 'missing' in answer0 ? answer0.missing === true : false;
+            setBusy(false);
+            setResult({
+                ok: false,
+                text: missing
+                    ? w('shift.noExpected', 'السيرفر مش بيرجّع المتوقع دلوقتي، فمش هقفل الوردية من غير ما أعرف الفرق. جرّب تاني.')
+                    : w('shift.noExpectedNet', 'مش قادر أجيب المتوقع من السيرفر. مش هقفل الوردية من غير ما أعرف الفرق. جرّب تاني.'),
+            });
+            return;
+        }
+        const expected = answer0.expected;
+        const diff = Math.round((value - expected) * 100) / 100;
+        if (Math.abs(diff) >= 0.01 && !closeNote.trim()) {
             setBusy(false);
             setResult({
                 ok: false,
