@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLang } from './lib/lang';
+import { liveSession } from './lib/supabase';
+import { ensureLinkedShop, linkedShop } from './lib/sync';
+import { listCustomers } from './lib/customersApi';
+import type { CustomerRow } from './lib/customersApi';
 import { storeWord } from './i18n/store';
 import { birthdayDate, birthdayWord, countWord, tierWord, visitWord } from './i18n/counts';
 import { Btn, Field, Kpi, Note, Panel } from './ui';
@@ -31,6 +35,34 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
     // live in the shop's own file, so they are read through storeWord.
     const w = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
     const { shop, customers, ledger } = store.data;
+    // العملاء من السيرفر لما المحل مربوط بحساب: عميل موجود هناك ومش ظاهر هنا
+    // معناه الكاشير بيقول «مش موجود» وهو موجود. دفتر الجهاز بيفضل لللي لسه
+    // مارفعش بس، وعليه علامة.
+    const [serverRows, setServerRows] = useState<CustomerRow[] | null>(null);
+    const [serverProblem, setServerProblem] = useState('');
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const session = await liveSession();
+            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            if (!session || !shopId) {
+                if (alive) setServerRows([]);
+                return;
+            }
+            const answer = await listCustomers(session, shopId, { limit: 500 });
+            if (!alive) return;
+            if ('error' in answer) {
+                setServerProblem(answer.error);
+                setServerRows([]);
+                return;
+            }
+            setServerProblem('');
+            setServerRows(answer.customers);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
     const [query, setQuery] = useState('');
     // What the list actually filters on: the query, 120ms after the last key, so
     // a fast typist is not filtering on every letter.
@@ -127,7 +159,7 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
     return (
         <>
             <div className="nq-kpis">
-                <Kpi value={num(customers.length)} label={t('customers.kpi.customers', 'عميل مسجل')} />
+                <Kpi value={num(serverRows && serverRows.length > 0 ? serverRows.length : customers.length)} label={t('customers.kpi.customers', 'عميل مسجل')} />
                 <Kpi value={num(spendTotal)} label={t('customers.kpi.spend', 'قيمة الشراء المسجلة (ج.م)')} />
                 <Kpi value={num(openPoints)} label={t('customers.kpi.points', 'نقاط مفتوحة')} />
                 <Kpi value={num(rows.filter((row) => row.birth !== null && row.birth <= 30).length)} label={t('customers.kpi.birthday', 'عيد ميلاد قريب')} />
@@ -135,8 +167,32 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
 
             <Panel
                 title={t('customers.title', 'العملاء')}
-                sub={t('customers.sub', '{count} على الجهاز ده. كل واحد ليه ملف كامل: قيمة شرائه، زياراته، أعياده، وملاحظاته.', { count: countWord('customers', customers.length, t, num) })}
+                sub={
+                    serverRows && serverRows.length > 0
+                        ? w('customers.sub_server', 'العملاء من السيرفر. أي عميل لسه مارفعش من الجهاز بيظهر تحته بعلامة.')
+                        : t('customers.sub', '{count}. كل واحد ليه ملف كامل: قيمة شرائه، زياراته، أعياده، وملاحظاته.', { count: countWord('customers', customers.length, t, num) })
+                }
             >
+                {serverProblem ? <p className="nq-note is-err">{serverProblem}</p> : null}
+                {serverRows && serverRows.length > 0 ? (
+                    <ul className="nq-list">
+                        {serverRows.slice(0, 40).map((row) => (
+                            <li key={row.id}>
+                                <span>
+                                    {row.name} · {row.code} · {String(row.phone || '').slice(-4)} · {countWord('points', row.points, t, num)}
+                                </span>
+                                <b>{row.lastVisit ? new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short' }).format(new Date(row.lastVisit)) : w('customers.server.never', 'لسه ما اشتراش')}</b>
+                            </li>
+                        ))}
+                    </ul>
+                ) : null}
+                {serverRows && serverRows.length > 0 && customers.filter((local) => !serverRows.some((row) => row.code === local.code)).length > 0 ? (
+                    <p className="nq-fine">
+                        {w('customers.server.local_only', 'فيه {count} عميل على الجهاز لسه مارفعوش للسيرفر، وهما تحت في القايمة المحلية.', {
+                            count: num(customers.filter((local) => !serverRows.some((row) => row.code === local.code)).length),
+                        })}
+                    </p>
+                ) : null}
                 <div
                     ref={searchRef}
                     onKeyDown={(event) => {

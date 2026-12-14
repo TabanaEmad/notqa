@@ -295,7 +295,14 @@ export function Invoices({ store }: { store: Store }) {
 
     return (
         <>
-            <ReportBar doc={invoicesDoc(store)} note={t('invoices.list.reportbar', 'سجل الفواتير كله في ملف Excel أو ورقة للطباعة.')} />
+            <ReportBar
+                    doc={invoicesDoc(store, undefined, serverRows && serverRows.length > 0 ? serverRows : undefined)}
+                    note={
+                        serverRows && serverRows.length > 0
+                            ? w('invoices.list.reportbar_server', 'السجل ده من فواتير السيرفر، واللي لسه مارفعش بيتكتب معاها ومعلّم.')
+                            : t('invoices.list.reportbar', 'سجل الفواتير كله في ملف Excel أو ورقة للطباعة.')
+                    }
+                />
             {!store.ops.front.dropped && all.length >= INVOICE_CAP - 25 ? (
                 <Callout title={w('invoices.cap.title', 'فاضل {count} فاتورة على حد الجهاز', { count: num(INVOICE_CAP - all.length) })} tone="note">
                     <p className="nq-callout-p">

@@ -3033,5 +3033,7 @@
   "invoices.server.more": "Newest 25 of {count} invoices.",
   "invoices.list.sub_server": "Server invoices are above; below them are the ones this device has not uploaded yet. Tap a local invoice to see it.",
   "day.drawer.sales": "of it, cash sales",
-  "day.drawer.installments": "of it, installments"
+  "day.drawer.installments": "of it, installments",
+  "invoices.list.reportbar_server": "This register comes from the server invoices, and anything not uploaded yet is written with them, marked.",
+  "customers.sub_server": "Customers come from the server. Any customer this device has not uploaded yet is listed below, marked."
 }

@@ -3033,5 +3033,7 @@
   "invoices.server.more": "Le 25 fatture più recenti di {count}.",
   "invoices.list.sub_server": "Sopra ci sono le fatture del server; sotto quelle non ancora inviate da questo dispositivo. Tocca una fattura locale per vederla.",
   "day.drawer.sales": "di cui vendite in contanti",
-  "day.drawer.installments": "di cui rate"
+  "day.drawer.installments": "di cui rate",
+  "invoices.list.reportbar_server": "Questo registro viene dalle fatture del server; quelle non ancora inviate sono incluse e segnate.",
+  "customers.sub_server": "I clienti vengono dal server. Quelli non ancora inviati da questo dispositivo sono elencati sotto, segnati."
 }
