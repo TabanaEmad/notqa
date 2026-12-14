@@ -181,7 +181,7 @@ begin
   end if;
   return p_id;
 end;
-$function$
+$function$;
 
 -- ---------- the reversal, corrected ----------
 create or replace function public.reverse_invoice(p_invoice uuid, p_note text)

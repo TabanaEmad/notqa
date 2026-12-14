@@ -128,7 +128,7 @@ begin
      jsonb_build_array(jsonb_build_object('status', 'pending', 'at', now(), 'by', null)));
   return v_order;
 end;
-$function$
+$function$;
 
 -- ---------- what the customer can see ----------
 -- A product with no shelf item, or with nothing left on the shelf, is not shown
