@@ -253,7 +253,7 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                 ) : null}
                 {serverRows && serverRows.length > 0 && localOnly.length > 0 ? (
                     <p className="nq-fine">
-                        {w('customers.server.local_only', 'فيه {count} عميل على الجهاز لسه مارفعوش للسيرفر، وهما تحت في القايمة المحلية.', {
+                        {w('customers.server.local_only', 'فيه {count} عميل على الجهاز لسه ما اترفعش للسيرفر — تحت في القايمة المحلية.', {
                             count: num(localOnly.length),
                         })}
                     </p>

@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Btn, Panel } from './ui';
+import { liveSession } from './lib/supabase';
+import { ensureLinkedShop, linkedShop } from './lib/sync';
+import { shopPublic } from './lib/offers';
+import { listCustomers } from './lib/customersApi';
 import { GroupNav } from './Nav';
 import { Cashier } from './Cashier';
 import { Customers } from './Customers';
@@ -204,6 +208,26 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
     const active = groups.find((item) => item.id === group) || groups[0];
     const activeSub = active.subs.length ? sub[active.id] || active.subs[0].id : '';
 
+    // سطر المحل فوق: الاسم وعدد العملاء من السيرفر لما يكون فيه حساب مربوط،
+    // عشان اسم اتغيّر هناك ما يفضلش قديم هنا، والعدد يطابق كارت «عميل مسجل».
+    const [serverHead, setServerHead] = useState<{ name: string; customers: number } | null>(null);
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const session = await liveSession();
+            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            if (!session || !shopId) return;
+            const [head, people] = await Promise.all([shopPublic(shopId), listCustomers(session, shopId, { limit: 500 })]);
+            if (!alive) return;
+            const name = 'error' in head ? '' : head.name;
+            const count = 'error' in people ? null : people.customers.length;
+            if (name || count !== null) setServerHead({ name, customers: count === null ? -1 : count });
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+
     function openGroup(id: string) {
         setGroup(id);
         setCustomerFile(null);
@@ -224,9 +248,9 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
 
             <div className="nq-bar nq-bar-top">
                 <div>
-                    <p className="nq-name">{data.shop.name}</p>
+                    <p className="nq-name">{serverHead && serverHead.name ? serverHead.name : data.shop.name}</p>
                     <p className="nq-sub">
-                        {t('app.identity_line', `${me.name} · ${roleText}`, { shop: me.name, role: roleText })} · {t('ws.customers_count', `${num(data.customers.length)} عميل`, { count: num(data.customers.length) })}
+                        {t('app.identity_line', `${me.name} · ${roleText}`, { shop: me.name, role: roleText })} · {t('ws.customers_count', `${num(serverHead && serverHead.customers >= 0 ? serverHead.customers : data.customers.length)} عميل`, { count: num(serverHead && serverHead.customers >= 0 ? serverHead.customers : data.customers.length) })}
                     </p>
                 </div>
                 <div className="nq-act nq-act-row">

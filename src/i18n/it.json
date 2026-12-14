@@ -3054,5 +3054,6 @@
   "customers.server.close": "Chiudi",
   "day.held.unassigned": "Non assegnato a un corriere: {amount}",
   "customers.server.no_match": "Nessun cliente sul server con quel nome o codice.",
-  "customers.server.count_fine": "Sul server: {count} clienti."
+  "customers.server.count_fine": "Sul server: {count} clienti.",
+  "customers.server.local_only": "{count} clienti su questo dispositivo non sono ancora stati inviati al server — sono nell’elenco locale sotto."
 }

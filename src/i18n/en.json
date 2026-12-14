@@ -3054,5 +3054,6 @@
   "customers.server.close": "Close",
   "day.held.unassigned": "Not assigned to a courier: {amount}",
   "customers.server.no_match": "No customer on the server with that name or code.",
-  "customers.server.count_fine": "On the server: {count} customers."
+  "customers.server.count_fine": "On the server: {count} customers.",
+  "customers.server.local_only": "{count} customers on this device have not been uploaded to the server yet — they are in the local list below."
 }
