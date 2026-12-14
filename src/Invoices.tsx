@@ -67,6 +67,12 @@ export function Invoices({ store }: { store: Store }) {
     // بيوري اللي لسه مارفعش بس، وعليه علامة، عشان ما يبقاش في رقمين لدفترين.
     const [serverRows, setServerRows] = useState<InvoiceRow[] | null>(null);
     const [serverProblem, setServerProblem] = useState('');
+    const [round, setRound] = useState(0);
+    // فاتورة السيرفر اللي مفتوحة دلوقتي، وحالتها بعد الإرجاع.
+    const [openServer, setOpenServer] = useState<InvoiceRow | null>(null);
+    const [serverReverse, setServerReverse] = useState('');
+    const [serverNote, setServerNote] = useState<Result | null>(null);
+    const [serverBusy, setServerBusy] = useState(false);
     useEffect(() => {
         let alive = true;
         void (async () => {
@@ -90,7 +96,7 @@ export function Invoices({ store }: { store: Store }) {
         return () => {
             alive = false;
         };
-    }, []);
+    }, [round]);
 
     const all = store.ops.front.invoices;
     const onServer = serverRows !== null && serverRows.length > 0;
@@ -280,9 +286,15 @@ export function Invoices({ store }: { store: Store }) {
     // صاحب المحل بس (نفس صلاحية تراجع الخزنة)، وسبب مكتوب إلزامي، والفاتورة
     // المحلية بتتعلّم إنها مرتجعة عشان مينفعش تترجع تاني من الجهاز ده.
     async function reverseNow(invoiceId: string) {
+        // فاتورة لسه في الطابور: مالهاش صف على السيرفر، فالإرجاع مايتحاولش أصلاً
+        // بدل ما السيرفر يرد «مش موجودة» وهي قدام عين صاحب المحل.
+        if (queued.has(invoiceId)) {
+            setResult({ ok: false, text: w('invoices.reverse.unsynced', 'الفاتورة دي لسه مارفعتش للسيرفر، مش هينفع ترجعها دلوقتي.') });
+            return;
+        }
         const serverId = serverInvoiceId(invoiceId);
         if (!serverId) {
-            setResult({ ok: false, text: w('invoices.reverse.no_server', 'الفاتورة دي ما وصلتش للسيرفر، فمفيش حاجة أرجّعها هناك.') });
+            setResult({ ok: false, text: w('invoices.reverse.unsynced', 'الفاتورة دي لسه مارفعتش للسيرفر، مش هينفع ترجعها دلوقتي.') });
             return;
         }
         setReverseBusy(true);
@@ -367,15 +379,86 @@ export function Invoices({ store }: { store: Store }) {
                         <ul className="nq-list">
                             {serverRows.slice(0, 25).map((row) => (
                                 <li key={row.id}>
-                                    <span>
-                                        {row.number} · {row.customerName || w('invoices.server.guest', 'زائر')} · {day(row.issuedAt)}
-                                    </span>
-                                    <b>{money(row.total)}</b>
+                                    <button type="button" className="nq-pick-row" onClick={() => { setOpenServer(row); setServerNote(null); setServerReverse(''); }}>
+                                        <span>
+                                            {row.number} · {row.customerName || w('invoices.server.guest', 'زائر')} · {day(row.issuedAt)}
+                                            {String(row.status || '') === 'reversed' ? ` · ${w('invoices.reversed_tag', '· مرتجعة')}` : ''}
+                                        </span>
+                                        <b>{money(row.total)}</b>
+                                    </button>
                                 </li>
                             ))}
                         </ul>
                         {serverRows.length > 25 ? <p className="nq-fine">{w('invoices.server.more', 'أحدث ٢٥ فاتورة من {count}.', { count: num(serverRows.length) })}</p> : null}
                     </div>
+                ) : null}
+                {openServer ? (
+                    <Panel
+                        title={w('invoices.server.open_title', 'فاتورة {number}', { number: openServer.number })}
+                        sub={`${openServer.customerName || w('invoices.server.guest', 'زائر')} · ${day(openServer.issuedAt)} ${time(openServer.issuedAt)}`}
+                    >
+                        <ul className="nq-list">
+                            {openServer.lines.map((line, i) => (
+                                <li key={`${openServer.id}-${i}`}>
+                                    <span>{line.description} × {num(line.qty)}</span>
+                                    <b>{money(line.lineTotal)}</b>
+                                </li>
+                            ))}
+                            <li><span>{t('cashier.sum.total', 'الإجمالي')}</span><b>{money(openServer.total)}</b></li>
+                            <li><span>{t('invoices.kpi.method', 'طريقة الدفع')}</span><b>{openServer.paymentMethod || '—'}</b></li>
+                            <li><span>{w('invoices.server.status', 'الحالة')}</span><b>{openServer.status || '—'}</b></li>
+                        </ul>
+                        {String(openServer.status || '') === 'reversed' ? (
+                            <Callout title={w('invoices.reversed_title', 'الفاتورة دي مرتجعة')} tone="warning">
+                                {w('invoices.reversed_body', 'اترجعت والفلوس والنقط والبضاعة رجعوا. مش هينفع تترجع تاني.')}
+                            </Callout>
+                        ) : null}
+                        {store.can('cash.undo') && String(openServer.status || '') !== 'reversed' ? (
+                            <div className="nq-quick">
+                                <Field
+                                    label={w('invoices.reverse.reason', 'سبب الإرجاع')}
+                                    value={serverReverse}
+                                    onChange={setServerReverse}
+                                    placeholder={w('invoices.reverse.reason_placeholder', 'العميل رجع البضاعة')}
+                                />
+                                <div className="nq-act">
+                                    <Btn
+                                        onClick={() => {
+                                            void (async () => {
+                                                const live = await liveSession();
+                                                if (!live) {
+                                                    setServerNote({ ok: false, text: w('invoices.reverse.no_session', 'محتاج تسجيل دخول للسيرفر الأول.') });
+                                                    return;
+                                                }
+                                                setServerBusy(true);
+                                                const answer = await reverseInvoice(live, openServer.id, serverReverse.trim());
+                                                setServerBusy(false);
+                                                if ('error' in answer) {
+                                                    const message = answer.error || '';
+                                                    const clean = message.length > 0 && /[\u0600-\u06FF]/.test(message) && !/PGRST|schema|transaction|error/i.test(message);
+                                                    if (!clean) console.warn('reverse_invoice', message);
+                                                    setServerNote({ ok: false, text: clean ? message : w('invoices.reverse.err', 'مش قادر أرجّع الفاتورة دلوقتي. جرّب تاني.') });
+                                                    return;
+                                                }
+                                                setServerNote({ ok: true, text: w('invoices.reverse.done', 'الفاتورة اترجعت: الفلوس والنقط والبضاعة رجعوا.') });
+                                                setServerReverse('');
+                                                setOpenServer(null);
+                                                setRound((value) => value + 1);
+                                            })();
+                                        }}
+                                        disabled={serverBusy || !serverReverse.trim()}
+                                    >
+                                        {serverBusy ? w('invoices.reverse.busy', 'بيرجّع…') : w('invoices.reverse.confirm', 'أيوه، رجّع الفاتورة')}
+                                    </Btn>
+                                </div>
+                                <p className="nq-fine">{w('invoices.reverse.note', 'هترجّع الفاتورة والفلوس والنقط. متأكد؟')}</p>
+                            </div>
+                        ) : null}
+                        <Note result={serverNote} />
+                        <div className="nq-act nq-act-row">
+                            <Btn small kind="ghost" onClick={() => setOpenServer(null)}>{t('invoices.back', 'رجوع للفواتير')}</Btn>
+                        </div>
+                    </Panel>
                 ) : null}
                 <div className="nq-switch nq-switch-three" role="tablist" aria-label={t('invoices.list.range_label', 'مدة الفواتير')}>
                     {SCOPES.map((item) => (
@@ -411,10 +494,10 @@ export function Invoices({ store }: { store: Store }) {
 
             <Panel title={t('invoices.period.title', 'ملخص المدة')} sub={t('invoices.period.sub', 'نفس الأرقام من الفواتير المحفوظة على الجهاز.')}>
                 <ul className="nq-list">
-                    <li><span>{t('invoices.period.count', 'عدد الفواتير')}</span><b>{num(live.length)}</b></li>
-                    <li><span>{t('invoices.period.sales', 'إجمالي المبيعات')}</span><b>{money(total)}</b></li>
-                    <li><span>{t('invoices.kpi.average', 'متوسط الفاتورة')}</span><b>{money(average)}</b></li>
-                    <li><span>{t('invoices.period.voided', 'فواتير ملغية')}</span><b>{num(list.length - live.length)}</b></li>
+                    <li><span>{t('invoices.period.count', 'عدد الفواتير')}</span><b>{num(kpi.count)}</b></li>
+                    <li><span>{t('invoices.period.sales', 'إجمالي المبيعات')}</span><b>{money(kpi.total)}</b></li>
+                    <li><span>{t('invoices.kpi.average', 'متوسط الفاتورة')}</span><b>{money(kpi.average)}</b></li>
+                    <li><span>{t('invoices.period.voided', 'فواتير ملغية')}</span><b>{num(serverRows && serverRows.length > 0 ? serverRows.filter((row) => String(row.status || '') === 'reversed').length : list.length - live.length)}</b></li>
                     <li><span>{t('invoices.period.open_shift', 'الوردية المفتوحة')}</span><b>{openShift(store.ops.front) ? t('invoices.period.has_shift', 'فيه وردية مفتوحة') : t('invoices.period.no_shift', 'مفيش وردية مفتوحة')}</b></li>
                 </ul>
                 <p className="nq-fine">

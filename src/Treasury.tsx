@@ -1,6 +1,9 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Btn, Field, Kpi, Note, Panel } from './ui';
 import { DayMoney } from './DayMoney';
+import { ServerTreasury } from './ServerTreasury';
+import { liveSession } from './lib/supabase';
+import { linkedShop } from './lib/sync';
 import type { Result } from './ui';
 import { CASH_LABEL, EXPENSE_CATS, cashBalance, cashTotals, categoryTotals, dayLabel, drawerBalance, egp, monthKey, monthReport, signedAmount } from './lib/ops';
 import type { CashEntry, CashKind } from './lib/ops';
@@ -53,6 +56,21 @@ const CAT_AR: Record<string, string> = {
 };
 
 export function Treasury({ store }: { store: Store }) {
+    // المحل اللي على سيرفر بيشوف الخزينة من السيرفر بس: رقم واحد للفلوس.
+    // الجهاز اللي مش على سيرفر بيفضل على دفتره زي ما هو.
+    const [serverMode, setServerMode] = useState(false);
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const session = await liveSession();
+            const linked = linkedShop() || '';
+            if (alive) setServerMode(Boolean(session && linked));
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+
     const { t, money, num, lang, day: dayText, time: timeText } = useLang();
     const catText = (name: string) => t(CAT_KEY[name] || 'labels.expense.other', CAT_AR[name] || name);
     const book = store.ops.cash;
@@ -103,6 +121,15 @@ export function Treasury({ store }: { store: Store }) {
 
     function undo(entry: CashEntry) {
         setUndoNote(store.undoCash(entry.id));
+    }
+
+    if (serverMode) {
+        return (
+            <>
+                <DayMoney />
+                <ServerTreasury />
+            </>
+        );
     }
 
     return (
