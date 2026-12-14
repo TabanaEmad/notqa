@@ -3023,5 +3023,7 @@
   "contest.empty": "Ancora nessun risultato in questo periodo.",
   "contest.plays": "Tutti i giri ({count})",
   "contest.show": "Rimettilo",
-  "contest.hide": "Nascondi"
+  "contest.hide": "Nascondi",
+  "dash.line.drawer_today": "Cassetto oggi (dal server)",
+  "dash.line.unsynced": "Ci sono movimenti non ancora arrivati al server"
 }

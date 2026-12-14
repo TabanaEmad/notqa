@@ -3023,5 +3023,7 @@
   "contest.empty": "No results in this period yet.",
   "contest.plays": "All plays ({count})",
   "contest.show": "Show again",
-  "contest.hide": "Hide"
+  "contest.hide": "Hide",
+  "dash.line.drawer_today": "Drawer today (from the server)",
+  "dash.line.unsynced": "Some movements have not reached the server yet"
 }

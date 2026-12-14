@@ -809,7 +809,8 @@ export function makeStore(args: StoreArgs): Store {
             if (!can(role, 'staff.manage')) return deny('staff.manage', say('act.add_staff', 'إضافة موظف'));
             if (input.name.trim().length < 2) return { ok: false, text: say('store.err.staff_name', 'اكتب اسم الموظف.') };
             const salary = money(input.salary);
-            if (!Number.isFinite(salary) || salary <= 0) return { ok: false, text: say('store.err.salary', 'اكتب الراتب.') };
+            // صفر مسموح: مندوب بالعمولة مالوش راتب شهري، والسيرفر بقى بيقبل >= 0.
+            if (!Number.isFinite(salary) || salary < 0) return { ok: false, text: say('store.err.salary', 'الراتب ما ينفعش يكون بالسالب.') };
             if (parseClock(input.shiftStart) === null || parseClock(input.shiftEnd) === null) return { ok: false, text: say('store.err.shift_shape', 'وقت الشيفت لازم يكون بالشكل ١٠:٠٠.') };
             const staff: Staff = {
                 id: id('st'),

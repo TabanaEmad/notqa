@@ -28,6 +28,9 @@ const STATUS_WORD: Record<string, string> = {
     ready: 'جاهز للاستلام',
     out: 'مع المندوب',
     collected: 'اتسلّم',
+    // السيرفر بيسميها delivered؛ بنعرضها بنفس كلمة «اتسلّم» عشان ما يطلعش
+    // نص إنجليزي جوه تاب عربي.
+    delivered: 'اتسلّم',
     cancelled: 'ملغي',
 };
 
@@ -63,8 +66,11 @@ const MOVES: Record<string, { status: OrderStatus; label: string }[]> = {
 //
 // و«اتسلّم» مش انتقال حالة عادي: لازم تعدّي على deliver_and_invoice عشان الفاتورة
 // تتكتب. عشان كده هي شايلة زرار لوحدها، ومش موجودة في اللستة دي.
-const movesFor = (order: ShopOrder) => (MOVES[order.status] || []).filter((step) => step.status !== 'out' || order.fulfillment === 'delivery');
+const movesFor = (order: ShopOrder) => (isFinished(order.status) ? [] : (MOVES[order.status] || [])).filter((step) => step.status !== 'out' || order.fulfillment === 'delivery');
 const canCollect = (order: ShopOrder) => order.status === 'ready' || order.status === 'out';
+// «خلص» عند السيرفر ممكن تكون collected أو delivered، والاتنين مش لازم يظهر
+// عليهم زرار مندوب ولا زرار تسليم تاني.
+const isFinished = (status: string) => status === 'collected' || status === 'delivered' || status === 'cancelled';
 
 // رقم الفاتورة لازم يكون uuid (العمود uuid على السيرفر)، وبيتولد مرة واحدة
 // وبيتحفظ مع الطلب: إعادة المحاولة بتروح بنفس الرقم، والسيرفر بيرجّع نفس
@@ -272,13 +278,25 @@ export function ShopOrders({ store }: { store: Store }) {
         setBusy(order.id);
         const invoiceId = invoiceIdFor(order.id);
         const answer = await deliverAndInvoice(session, order.id, invoiceId);
-        setBusy('');
         if ('error' in answer) {
+            setBusy('');
             setNote({ ok: false, text: t('orders.deliverFailed', 'الفاتورة ماتعملتش والطلب زي ما هو.') });
             return;
         }
-        setNote({ ok: true, text: t('orders.delivered', 'اتسلّم، والفاتورة اتعملت.') });
+        // النداء رجع «تم» مش معناه إن الفاتورة اتكتبت: بنقرا الطلب تاني ونتأكد
+        // إنه بقى مسلَّم فعلًا قبل ما نقول للراجل إن الفاتورة اتعملت.
+        const after = await shopOrders(session, shopId, scope);
+        setBusy('');
+        const fresh = 'error' in after ? null : after.orders.find((row) => row.id === order.id) || null;
         setRound((value) => value + 1);
+        if (fresh && isFinished(fresh.status) && fresh.status !== 'cancelled') {
+            setNote({ ok: true, text: t('orders.delivered', 'اتسلّم، والفاتورة اتعملت.') });
+            return;
+        }
+        setNote({
+            ok: false,
+            text: t('orders.deliverUnclear', 'السيرفر قبل التسليم بس الطلب لسه مش مسلَّم في القراءة الجديدة. افتح الطلب وشوف حالته قبل ما تقول للعميل إن الفاتورة جاهزة.'),
+        });
     }
 
     async function handOver(row: CustodyRow) {
@@ -456,7 +474,7 @@ export function ShopOrders({ store }: { store: Store }) {
                                 {step.label}
                             </Btn>
                         ))}
-                        {isOwner && openOrder.fulfillment === 'delivery' && openOrder.status !== 'collected' && openOrder.status !== 'cancelled' ? (
+                        {isOwner && openOrder.fulfillment === 'delivery' && !isFinished(openOrder.status) ? (
                             <Btn small kind="ghost" onClick={() => setCourierFor(courierFor === openOrder.id ? '' : openOrder.id)} disabled={busy === openOrder.id}>
                                 {t('orders.assign', 'اسند مندوب')}
                             </Btn>
@@ -551,7 +569,7 @@ export function ShopOrders({ store }: { store: Store }) {
                                         {step.label}
                                     </Btn>
                                 ))}
-                                {isOwner && order.fulfillment === 'delivery' && order.status !== 'collected' && order.status !== 'cancelled' ? (
+                                {isOwner && order.fulfillment === 'delivery' && !isFinished(order.status) ? (
                                     <Btn small kind="ghost" onClick={() => setCourierFor(courierFor === order.id ? '' : order.id)} disabled={busy === order.id}>
                                         {t('orders.assign', 'اسند مندوب')}
                                     </Btn>
