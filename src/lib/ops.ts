@@ -627,9 +627,12 @@ export function nextInvoiceNumber(invoices: Invoice[]): number {
 
 // رقم الفاتورة من السيرفر. اللي لسه مارفعش بيقول «معلّق» — رقم محلي مش رقم.
 export function invoiceLabel(invoice: Invoice): string {
-    const number = invoice.number || serverInvoiceNumber(invoice.id);
-    if (!number) return say('invoice.number.pending', 'معلّق');
-    return `INV-${String(number).padStart(4, '0')}`;
+    // رقم السيرفر بيتطبع زي ما هو (20261214-010). دفتر جهاز لوحده لسه بيطبع
+    // INV-0007 من عدّاده. واللي لسه مارفعش: «معلّق»، مش رقم مخترع.
+    const fromServer = serverInvoiceNumber(invoice.id);
+    if (fromServer) return fromServer;
+    if (invoice.number) return `INV-${String(invoice.number).padStart(4, '0')}`;
+    return say('invoice.number.pending', 'معلّق');
 }
 
 // The receipt as text, for the shop's WhatsApp or for writing by hand when the

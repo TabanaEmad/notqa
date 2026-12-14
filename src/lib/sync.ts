@@ -338,20 +338,22 @@ export async function resolveCustomer(
 // network); the number arrives with the upload and is shown as «معلّق» until it
 // does. `create_invoice_v2` is the one that answers with the number; while it is
 // not on the database yet, the old function is used and the number stays pending.
-function invoiceNumberIn(text: string): number {
+function invoiceNumberIn(text: string): string {
     try {
         const body = JSON.parse(text) as unknown;
         const row = Array.isArray(body) ? body[0] : body;
-        if (typeof row === 'number') return Math.round(row);
+        if (typeof row === 'string') return row.trim();
+        if (typeof row === 'number') return String(row);
         if (row && typeof row === 'object') {
             const record = row as { number?: unknown; invoice_number?: unknown };
-            const value = Number(record.number ?? record.invoice_number ?? 0);
-            return Number.isFinite(value) ? Math.round(value) : 0;
+            const value = record.number ?? record.invoice_number ?? '';
+            const text = String(value === null || value === undefined ? '' : value).trim();
+            return text === '0' ? '' : text;
         }
     } catch {
         // مش JSON — مفيش رقم
     }
-    return 0;
+    return '';
 }
 
 async function pushInvoice(
@@ -399,7 +401,7 @@ async function pushInvoice(
         return { ok: false, error: message };
     }
     const number = invoiceNumberIn(text);
-    if (number > 0) rememberInvoiceNumber(row.localInvoiceId, number);
+    if (number) rememberInvoiceNumber(row.localInvoiceId, number);
     return { ok: true };
 }
 

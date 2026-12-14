@@ -8,17 +8,17 @@
 // بتعرض أو بتطبع رقم فاتورة بتقراه من هنا. قبل ما يوصل: «معلّق».
 const KEY = 'notqa.server.invoiceNumbers.v1';
 
-function read(): Record<string, number> {
+function read(): Record<string, string> {
     try {
         const raw = window.localStorage.getItem(KEY);
-        const parsed = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+        const parsed = raw ? (JSON.parse(raw) as Record<string, string>) : {};
         return parsed && typeof parsed === 'object' ? parsed : {};
     } catch {
         return {};
     }
 }
 
-function write(map: Record<string, number>) {
+function write(map: Record<string, string>) {
     try {
         window.localStorage.setItem(KEY, JSON.stringify(map));
     } catch {
@@ -26,9 +26,10 @@ function write(map: Record<string, number>) {
     }
 }
 
-export function rememberInvoiceNumber(localInvoiceId: string, number: number) {
-    const value = Math.round(Number(number) || 0);
-    if (!localInvoiceId || value <= 0) return;
+export function rememberInvoiceNumber(localInvoiceId: string, number: string | number) {
+    // رقم السيرفر نص: «20261214-010». بيتحفظ زي ما هو، واللي بيطبعه بيطبعه زي ما هو.
+    const value = String(number === null || number === undefined ? '' : number).trim();
+    if (!localInvoiceId || !value || value === '0') return;
     const map = read();
     if (map[localInvoiceId] === value) return;
     map[localInvoiceId] = value;
@@ -40,7 +41,7 @@ export function rememberInvoiceNumber(localInvoiceId: string, number: number) {
     }
 }
 
-export function serverInvoiceNumber(localInvoiceId: string): number {
-    if (!localInvoiceId) return 0;
-    return Math.round(Number(read()[localInvoiceId]) || 0);
+export function serverInvoiceNumber(localInvoiceId: string): string {
+    if (!localInvoiceId) return '';
+    return String(read()[localInvoiceId] || '');
 }
