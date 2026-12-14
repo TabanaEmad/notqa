@@ -186,7 +186,9 @@ export function makeStore(args: StoreArgs): Store {
         if (customer && !redeemed && points <= 0 && stamps <= 0) {
             return { ok: false, text: say('store.err.below_points_min', 'الفاتورة دي أقل من {min} جنيه، فمش هتاخد نقطة ولا ختم. تقدر تسجلها كفاتورة زائر من غير كارت.', { min: num(shop.pointsPerEgp) }) };
         }
-        if (customer) {
+        // فاتورة استبدال بإجمالي صفر: العميل ممكن يستبدل مكافأتين ورا بعض بنفس
+        // القيمة، ودي مش تكرار بيع.
+        if (customer && !redeemed) {
             const duplicate = data.ledger.find(
                 (entry) => entry.customerId === customer.id && entry.kind === 'earn' && entry.key === invoiceKey(customer.id, totals.total) && Date.now() - entry.at < 90000,
             );

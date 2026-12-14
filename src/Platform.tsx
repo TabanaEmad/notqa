@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Btn, Field, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { useLang } from './lib/lang';
-import { liveSession } from './lib/supabase';
+import { SESSION_EVENT, liveSession } from './lib/supabase';
 import { createMemberAccount } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import { generatePassword } from './lib/membersApi';
@@ -125,6 +125,26 @@ export function Platform() {
         setMemberName('');
         await load(session);
     }
+
+    // طريق واحد للدخول: لو حد فتح #platform قبل ما يسجّل، يسجّل هنا ويرجع
+    // للكونسول على طول — مش لقايمة المحلات. أي دخول بيعلن عن نفسه، فبنسمعه
+    // وبنرجّع المسار وبنقرا تاني.
+    useEffect(() => {
+        const heard = () => {
+            void (async () => {
+                const live = await liveSession();
+                if (!live) return;
+                setSession(live);
+                if (!/platform/i.test(`${window.location.hash}${window.location.search}`)) {
+                    window.location.hash = '#/platform';
+                }
+                await load(live);
+            })();
+        };
+        window.addEventListener(SESSION_EVENT, heard);
+        return () => window.removeEventListener(SESSION_EVENT, heard);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     useEffect(() => {
         let alive = true;
