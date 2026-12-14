@@ -3035,5 +3035,21 @@
   "day.drawer.sales": "di cui vendite in contanti",
   "day.drawer.installments": "di cui rate",
   "invoices.list.reportbar_server": "Questo registro viene dalle fatture del server; quelle non ancora inviate sono incluse e segnate.",
-  "customers.sub_server": "I clienti vengono dal server. Quelli non ancora inviati da questo dispositivo sono elencati sotto, segnati."
+  "customers.sub_server": "I clienti vengono dal server. Quelli non ancora inviati da questo dispositivo sono elencati sotto, segnati.",
+  "customers.server.file_title": "{name} — scheda dal server",
+  "customers.server.file_sub": "Questi dati vengono dal server. Ciò che la libreria non porta è segnato come non disponibile e non viene letto da questo dispositivo.",
+  "customers.server.code": "Codice",
+  "customers.server.phone": "Telefono",
+  "customers.server.points": "Punti",
+  "customers.server.stamps": "Timbri",
+  "customers.server.last": "Ultima visita",
+  "customers.server.birthday": "Compleanno",
+  "customers.server.notes": "Note",
+  "customers.server.na": "Non disponibile dal server",
+  "customers.server.loading": "Carico le sue fatture…",
+  "customers.server.invoices": "Le sue fatture sul server",
+  "customers.server.no_invoices": "Nessuna fattura per questo cliente sul server.",
+  "customers.server.open_local": "Apri la sua scheda su questo dispositivo",
+  "customers.server.no_local": "Questo cliente non è sul dispositivo: un contratto a rate richiede ancora che ci sia.",
+  "customers.server.close": "Chiudi"
 }

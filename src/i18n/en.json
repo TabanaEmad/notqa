@@ -3035,5 +3035,21 @@
   "day.drawer.sales": "of it, cash sales",
   "day.drawer.installments": "of it, installments",
   "invoices.list.reportbar_server": "This register comes from the server invoices, and anything not uploaded yet is written with them, marked.",
-  "customers.sub_server": "Customers come from the server. Any customer this device has not uploaded yet is listed below, marked."
+  "customers.sub_server": "Customers come from the server. Any customer this device has not uploaded yet is listed below, marked.",
+  "customers.server.file_title": "{name} — file from the server",
+  "customers.server.file_sub": "These details come from the server. Anything the layer does not carry is marked unavailable, and is not read from this device.",
+  "customers.server.code": "Code",
+  "customers.server.phone": "Phone",
+  "customers.server.points": "Points",
+  "customers.server.stamps": "Stamps",
+  "customers.server.last": "Last visit",
+  "customers.server.birthday": "Birthday",
+  "customers.server.notes": "Notes",
+  "customers.server.na": "Not available from the server",
+  "customers.server.loading": "Getting their invoices…",
+  "customers.server.invoices": "Their invoices on the server",
+  "customers.server.no_invoices": "No invoices for this customer on the server.",
+  "customers.server.open_local": "Open their file on this device",
+  "customers.server.no_local": "This customer is not on the device, so an instalment contract still needs them to be on it.",
+  "customers.server.close": "Close"
 }

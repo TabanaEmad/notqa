@@ -3,6 +3,8 @@ import { useLang } from './lib/lang';
 import { liveSession } from './lib/supabase';
 import { ensureLinkedShop, linkedShop } from './lib/sync';
 import { listCustomers } from './lib/customersApi';
+import { listInvoices } from './lib/invoicesApi';
+import type { InvoiceRow } from './lib/invoicesApi';
 import type { CustomerRow } from './lib/customersApi';
 import { storeWord } from './i18n/store';
 import { birthdayDate, birthdayWord, countWord, tierWord, visitWord } from './i18n/counts';
@@ -40,6 +42,34 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
     // مارفعش بس، وعليه علامة.
     const [serverRows, setServerRows] = useState<CustomerRow[] | null>(null);
     const [serverProblem, setServerProblem] = useState('');
+    // ملف العميل اللي جاي من السيرفر: بيتفتح من اللستة دي، وبيقرا من السيرفر
+    // بس. أي حاجة مش موجودة في الطبقة بتتقال «مش متاح من السيرفر» بدل ما
+    // تتقري من دفتر الجهاز.
+    const [openRow, setOpenRow] = useState<CustomerRow | null>(null);
+    const [rowInvoices, setRowInvoices] = useState<InvoiceRow[] | null>(null);
+    const [rowProblem, setRowProblem] = useState('');
+
+    useEffect(() => {
+        if (!openRow) return;
+        let alive = true;
+        setRowInvoices(null);
+        setRowProblem('');
+        void (async () => {
+            const session = await liveSession();
+            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            if (!session || !shopId) return;
+            const answer = await listInvoices(session, shopId, { limit: 500 });
+            if (!alive) return;
+            if ('error' in answer) {
+                setRowProblem(answer.error);
+                return;
+            }
+            setRowInvoices(answer.invoices.filter((row) => row.customerCode === openRow.code || row.customerName === openRow.name));
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [openRow]);
     useEffect(() => {
         let alive = true;
         void (async () => {
@@ -178,10 +208,12 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                     <ul className="nq-list">
                         {serverRows.slice(0, 40).map((row) => (
                             <li key={row.id}>
-                                <span>
-                                    {row.name} · {row.code} · {String(row.phone || '').slice(-4)} · {countWord('points', row.points, t, num)}
-                                </span>
-                                <b>{row.lastVisit ? new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short' }).format(new Date(row.lastVisit)) : w('customers.server.never', 'لسه ما اشتراش')}</b>
+                                <button type="button" className="nq-pick-row" onClick={() => setOpenRow(row)}>
+                                    <span>
+                                        {row.name} · {row.code} · {String(row.phone || '').slice(-4)} · {countWord('points', row.points, t, num)}
+                                    </span>
+                                    <b>{row.lastVisit ? new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short' }).format(new Date(row.lastVisit)) : w('customers.server.never', 'لسه ما اشتراش')}</b>
+                                </button>
                             </li>
                         ))}
                     </ul>
@@ -323,6 +355,53 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                     onStartSale={(id) => { setSheetId(null); onStartSale(id); }}
                     onOpenFile={(id) => { setSheetId(null); onOpen(id); }}
                 />
+            ) : null}
+            {openRow ? (
+                <Panel
+                    title={w('customers.server.file_title', 'ملف {name} — من السيرفر', { name: openRow.name })}
+                    sub={w('customers.server.file_sub', 'البيانات دي جاية من السيرفر. اللي مش موجود في الطبقة مكتوب إنه مش متاح، ومش بيتقري من دفتر الجهاز.')}
+                >
+                    <ul className="nq-list">
+                        <li><span>{w('customers.server.code', 'الكود')}</span><b>{openRow.code}</b></li>
+                        <li><span>{w('customers.server.phone', 'الموبايل')}</span><b>{openRow.phone || '—'}</b></li>
+                        <li><span>{w('customers.server.points', 'النقط')}</span><b>{num(openRow.points)}</b></li>
+                        <li><span>{w('customers.server.stamps', 'الأختام')}</span><b>{num(openRow.stamps)}</b></li>
+                        <li>
+                            <span>{w('customers.server.last', 'آخر زيارة')}</span>
+                            <b>{openRow.lastVisit ? new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long' }).format(new Date(openRow.lastVisit)) : w('customers.server.never', 'لسه ما اشتراش')}</b>
+                        </li>
+                        <li><span>{w('customers.server.birthday', 'عيد الميلاد')}</span><b>{w('customers.server.na', 'مش متاح من السيرفر')}</b></li>
+                        <li><span>{w('customers.server.notes', 'الملاحظات')}</span><b>{w('customers.server.na', 'مش متاح من السيرفر')}</b></li>
+                    </ul>
+                    {rowProblem ? <p className="nq-note is-err">{rowProblem}</p> : null}
+                    {rowInvoices === null && !rowProblem ? <p className="nq-sub">{w('customers.server.loading', 'بجيب فواتيره…')}</p> : null}
+                    {rowInvoices && rowInvoices.length > 0 ? (
+                        <>
+                            <p className="nq-label">{w('customers.server.invoices', 'فواتيره على السيرفر')}</p>
+                            <ul className="nq-list">
+                                {rowInvoices.slice(0, 20).map((row) => (
+                                    <li key={row.id}>
+                                        <span>{row.number} · {new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short' }).format(new Date(row.issuedAt))}</span>
+                                        <b>{money(row.total)}</b>
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    ) : null}
+                    {rowInvoices && rowInvoices.length === 0 ? <p className="nq-sub">{w('customers.server.no_invoices', 'مفيش فواتير على السيرفر للعميل ده.')}</p> : null}
+                    {customers.some((local) => local.code === openRow.code) ? (
+                        <div className="nq-act nq-act-row">
+                            <Btn small kind="ghost" onClick={() => { const local = customers.find((item) => item.code === openRow.code); setOpenRow(null); if (local) onOpen(local.id); }}>
+                                {w('customers.server.open_local', 'افتح ملفه على الجهاز')}
+                            </Btn>
+                        </div>
+                    ) : (
+                        <p className="nq-fine">{w('customers.server.no_local', 'العميل ده مش على الجهاز، فعقد التقسيط لسه محتاج إنه يكون على الجهاز.')}</p>
+                    )}
+                    <div className="nq-act nq-act-row">
+                        <Btn small kind="ghost" onClick={() => setOpenRow(null)}>{w('customers.server.close', 'اقفل')}</Btn>
+                    </div>
+                </Panel>
             ) : null}
         </>
     );
