@@ -20,8 +20,12 @@ import type { CashPlaceRow, CustodyRow } from './lib/deliveryApi';
 const money = (value: number) => `${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100)} ج.م`;
 const arNum = (value: number) => new Intl.NumberFormat('ar-EG').format(value);
 
-const isDrawer = (place: string) => /drawer|cash|درج|كاش/i.test(place);
-const isAccount = (place: string) => /bank|account|wallet|transfer|حساب|تحويل|بنك|محفظة/i.test(place);
+// The server has exactly three places: drawer, account, custody. Anything else is
+// shown under its own name: a line with a strange name is better than money in
+// the wrong line.
+const DRAWER = 'drawer';
+const ACCOUNT = 'account';
+const CUSTODY = 'custody';
 
 export function DayMoney() {
     const { lang } = useLang();
@@ -34,7 +38,7 @@ export function DayMoney() {
     const [day, setDay] = useState('');
     const [problem, setProblem] = useState('');
     // The last numbers we actually saw, so a failed read never prints zeros.
-    const [lastGood, setLastGood] = useState<{ drawer: number; account: number; held: number } | null>(null);
+    const [lastGood, setLastGood] = useState<{ drawer: number | null; account: number | null; held: number | null; others: CashPlaceRow[] } | null>(null);
 
     useEffect(() => {
         let alive = true;
@@ -68,12 +72,20 @@ export function DayMoney() {
             }
             setProblem('');
             setPlaces(report.rows);
-            const rows = 'error' in held ? [] : held.rows;
-            setCustody(rows);
-            const drawer = report.rows.filter((row) => isDrawer(row.place)).reduce((sum, row) => sum + row.net, 0);
-            const account = report.rows.filter((row) => !isDrawer(row.place)).reduce((sum, row) => sum + row.net, 0);
-            const totalHeld = rows.reduce((sum, row) => sum + (Number(row.held) || 0), 0);
-            setLastGood({ drawer, account, held: totalHeld });
+            // The breakdown only: the custody line itself is the report's own row,
+            // never a sum of these.
+            setCustody('error' in held ? [] : held.rows);
+            const find = (place: string) => report.rows.find((row) => String(row.place || '').trim() === place);
+            const drawerRow = find(DRAWER);
+            const accountRow = find(ACCOUNT);
+            const custodyRow = find(CUSTODY);
+            const others = report.rows.filter((row) => ![DRAWER, ACCOUNT, CUSTODY].includes(String(row.place || '').trim()));
+            setLastGood({
+                drawer: drawerRow ? drawerRow.net : null,
+                account: accountRow ? accountRow.net : null,
+                held: custodyRow ? custodyRow.net : null,
+                others,
+            });
         })();
         return () => {
             alive = false;
@@ -91,6 +103,7 @@ export function DayMoney() {
     const drawer = lastGood ? lastGood.drawer : null;
     const account = lastGood ? lastGood.account : null;
     const held = lastGood ? lastGood.held : null;
+    const others = lastGood ? lastGood.others : [];
     const nothing = places !== null && places.length === 0 && custody.length === 0;
 
     return (
@@ -114,6 +127,12 @@ export function DayMoney() {
                     <span>{t('day.held', 'عهدة مع مندوبين')}</span>
                     <b>{held === null ? '—' : money(held)}</b>
                 </li>
+                {others.map((row, i) => (
+                    <li key={`other-${i}`}>
+                        <span>{row.place}</span>
+                        <b>{money(row.net)}</b>
+                    </li>
+                ))}
             </ul>
 
             {custody.length > 0 ? (
