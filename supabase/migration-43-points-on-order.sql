@@ -77,9 +77,24 @@ alter table public.loyalty_entries
 -- rejected/cancelled. والصف اللي بيتضاف بيساوي بالظبط اللي points_of كانت
 -- بتشيله، فالرصيد لكل عميل بيفضل زي ما هو بعد الخطوة ٤.
 --
--- created_by = صاحب المحل لو موجود، وإلا null. (مش customer_id: العمود مفتاح
--- خارجي على auth.users، وcustomers.id مش user id.)
+-- شرطين إلزاميين في الـinsert، من شكل الجدول نفسه:
+--   • customer_id NOT NULL — فالطلب من غير عميل بيتخطى (وده كمان مالوش رصيد
+--     يتنقص أصلًا).
+--   • created_by NOT NULL ومفتاح خارجي على auth.users — فمينفعش null، ومينفعش
+--     customers.id (ده مش user id). فبيتكتب صاحب المحل، والطلب اللي محله بلا
+--     صاحب حيّ بيتخطى (ومحل زي ده أصلًا مش بيقدر يستقبل طلبات).
 -- مضاف بس، ومأمّن بـnot exists فلو الملف اتنفذ تاني مايكررش صف.
+--
+-- قبل التنفيذ، ده لازم يرجع صفر صفوف (طلبات محتاجة ترحيل ومحلها بلا صاحب):
+--
+--   select o.shop_id, count(*) from public.orders o
+--   where o.points_used > 0 and o.customer_id is not null
+--     and o.points_refunded_at is null
+--     and o.status not in ('rejected', 'cancelled')
+--     and not exists (select 1 from public.loyalty_entries le where le.order_id = o.id)
+--     and not exists (select 1 from public.shop_members m
+--                      where m.shop_id = o.shop_id and m.role = 'owner' and m.active)
+--   group by 1;
 
 insert into public.loyalty_entries
   (shop_id, customer_id, kind, points, amount, order_id, note, occurred_at, dedupe_key, created_by)
@@ -93,11 +108,15 @@ select
   'ترحيل: نقاط طلب قديم',
   o.created_at,
   'order:' || o.id::text,
-  (select m.user_id from public.shop_members m
-    where m.shop_id = o.shop_id and m.role = 'owner' and m.active
-    order by m.created_at limit 1)
+  v_owner.user_id
 from public.orders o
+join lateral (
+  select m.user_id from public.shop_members m
+   where m.shop_id = o.shop_id and m.role = 'owner' and m.active
+   order by m.created_at limit 1
+) v_owner on true
 where o.points_used > 0
+  and o.customer_id is not null
   and o.points_refunded_at is null
   and o.status not in ('rejected', 'cancelled')
   and not exists (select 1 from public.loyalty_entries le where le.order_id = o.id);
@@ -396,7 +415,10 @@ begin
         end;
     end if;
 
-    if p_status in ('rejected', 'cancelled') and v_order.points_used > 0 and v_order.points_refunded_at is null then
+    -- جديد: نفس حالات المخزون فوق بالحرف. الطلب اللي اترفض أو فشل أو رجع
+    -- مبيخلّيش العميل يدفع نقاطه على بضاعة ماراحتلوش.
+    if p_status in ('rejected', 'cancelled', 'failed', 'returned')
+       and v_order.points_used > 0 and v_order.points_refunded_at is null then
         -- جديد: النقاط ترجع صف واحد مربوط بالصف اللي خصمها، مرة واحدة.
         select * into v_redeem from public.loyalty_entries le
         where le.order_id = v_order.id and le.kind = 'redeem'
