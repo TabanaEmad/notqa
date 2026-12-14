@@ -407,6 +407,26 @@ export function CustomerShop({
     }
 
     async function finish(orderId: string) {
+        // الطلب بقى موجود على السيرفر من لحظة `placeOrder`. أي حاجة بعد كده —
+        // رد بخطأ، أو استثناء، أو شبكة قطعت — مش مسموح إنها تخفي البانر.
+        const showReceipt = (token: string, why: string, needProof: boolean) => {
+            const receipt = receiptOf(orderId, token);
+            writeJson(LAST_KEY(code), receipt);
+            rememberOrder(code, receipt);
+            setDone(receipt);
+            setHalfDone({ orderId, token, needProof });
+            setError(why);
+        };
+        try {
+            return await finishRest(orderId, showReceipt);
+        } catch (error) {
+            console.warn('finish', error);
+            showReceipt('', 'الحجز اتسجل، بس بيانات التوصيل لسه. اضغط «كمّل البيانات» — متحجزش تاني.', false);
+            return false;
+        }
+    }
+
+    async function finishRest(orderId: string, showReceipt: (token: string, why: string, needProof: boolean) => void) {
         const answer = await attachDelivery(orderId, shopId, code, {
             // Without this the server saves a pickup order with no fee.
             fulfillment: how,
@@ -418,24 +438,12 @@ export function CustomerShop({
             points: pointsAsked,
         });
         if ('error' in answer) {
-            // الحجز نفسه اتسجل على السيرفر. البانر لازم يظهر بالرقم على طول،
-            // وإلا العميل يحسبها فشلت ويعيد الحجز — وده اللي بيعمل طلبات مكررة.
-            const receipt = receiptOf(orderId, '');
-            writeJson(LAST_KEY(code), receipt);
-            rememberOrder(code, receipt);
-            setDone(receipt);
-            setHalfDone({ orderId, token: '', needProof: false });
-            setError('الحجز اتسجل، بس بيانات التوصيل لسه. اضغط «كمّل البيانات» — متحجزش تاني.');
+            showReceipt('', 'الحجز اتسجل، بس بيانات التوصيل لسه. اضغط «كمّل البيانات» — متحجزش تاني.', false);
             return false;
         }
         const proofLanded = await sendProof(orderId, answer.token);
         if (!proofLanded) {
-            const receipt = receiptOf(orderId, answer.token);
-            writeJson(LAST_KEY(code), receipt);
-            rememberOrder(code, receipt);
-            setDone(receipt);
-            setHalfDone({ orderId, token: answer.token, needProof: true });
-            setError('الحجز اتسجل، بس صورة التحويل لسه. اضغط «كمّل البيانات» — متحجزش تاني.');
+            showReceipt(answer.token, 'الحجز اتسجل، بس صورة التحويل لسه. اضغط «كمّل البيانات» — متحجزش تاني.', true);
             return false;
         }
         const receipt = receiptOf(orderId, answer.token);

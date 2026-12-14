@@ -218,7 +218,10 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
                     طلباتي
                     {news > 0 ? <span className="nq-myorders-dot" aria-label={`${arNum(news)} طلب اتغيرت حالته`} /> : null}
                 </h2>
-                <p>{news > 0 ? `${arNum(news)} طلب اتغيرت حالته من آخر مرة فتحت.` : 'كل طلب وحالته دلوقتي، من غير ما تسجّل دخول.'}</p>
+                <p>
+                    {news > 0 ? `${arNum(news)} طلب اتغيرت حالته من آخر مرة فتحت.` : 'كل طلب وحالته دلوقتي، من غير ما تسجّل دخول.'}
+                    {stage === 'list' ? ` · ${arNum(orders.length)} طلب على الكارت${phone4 ? ` (بالرقم ${phone4.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])})` : ''}.` : ''}
+                </p>
             </div>
 
             {stage === 'ask' ? (
