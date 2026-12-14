@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
 import { Callout, CopyButton } from './kit';
@@ -44,6 +44,8 @@ export function Invoices({ store }: { store: Store }) {
     const [showReverse, setShowReverse] = useState(false);
     const [reverseReason, setReverseReason] = useState('');
     const [reverseBusy, setReverseBusy] = useState(false);
+    // دبّوس نداء واحد للإرجاع (شوف reverseNow).
+    const reverseLock = useRef(false);
     const [reversed, setReversed] = useState<Record<string, number>>(() => reversedAt());
     // الفواتير اللي لسه في طابور الرفع: بتظهر في الدفتر المحلي بس لحد ما توصل
     // السيرفر، فبتتعلّم عشان صاحب المحل يعرف إنها مش محسوبة هناك.
@@ -84,6 +86,7 @@ export function Invoices({ store }: { store: Store }) {
     const [serverReverse, setServerReverse] = useState('');
     const [serverNote, setServerNote] = useState<Result | null>(null);
     const [serverBusy, setServerBusy] = useState(false);
+    const serverReverseLock = useRef(false);
     const [uploading, setUploading] = useState(false);
     // كود جديد لعميل صادم كود عميل تاني: صاحب المحل بيكتبه بنفسه.
     const [newCodeFor, setNewCodeFor] = useState('');
@@ -352,6 +355,9 @@ export function Invoices({ store }: { store: Store }) {
     // صاحب المحل بس (نفس صلاحية تراجع الخزنة)، وسبب مكتوب إلزامي، والفاتورة
     // المحلية بتتعلّم إنها مرتجعة عشان مينفعش تترجع تاني من الجهاز ده.
     async function reverseNow(invoiceId: string) {
+        // دبّوس ضد الضغطتين: زرار معطّل مش كفاية لو الضغطة التانية سبقت الرندر،
+        // وإرجاعين على نفس الفاتورة معناهم نقاط بتترجع مرتين.
+        if (reverseLock.current) return;
         // فاتورة لسه في الطابور: مالهاش صف على السيرفر، فالإرجاع مايتحاولش أصلاً
         // بدل ما السيرفر يرد «مش موجودة» وهي قدام عين صاحب المحل.
         if (queued.has(invoiceId)) {
@@ -364,6 +370,7 @@ export function Invoices({ store }: { store: Store }) {
             return;
         }
         setReverseBusy(true);
+        reverseLock.current = true;
         try {
             const session = await liveSession();
             if (!session) {
@@ -396,6 +403,7 @@ export function Invoices({ store }: { store: Store }) {
             setResult({ ok: false, text: w('invoices.reverse.err', 'مش قادر أرجّع الفاتورة دلوقتي. جرّب تاني.') });
         } finally {
             setReverseBusy(false);
+            reverseLock.current = false;
         }
     }
 
@@ -515,15 +523,19 @@ export function Invoices({ store }: { store: Store }) {
                                 <div className="nq-act">
                                     <Btn
                                         onClick={() => {
+                                            if (serverReverseLock.current) return;
+                                            serverReverseLock.current = true;
                                             void (async () => {
                                                 const live = await liveSession();
                                                 if (!live) {
+                                                    serverReverseLock.current = false;
                                                     setServerNote({ ok: false, text: w('invoices.reverse.no_session', 'محتاج تسجيل دخول للسيرفر الأول.') });
                                                     return;
                                                 }
                                                 setServerBusy(true);
                                                 const answer = await reverseInvoice(live, openServer.id, serverReverse.trim());
                                                 setServerBusy(false);
+                                                serverReverseLock.current = false;
                                                 if ('error' in answer) {
                                                     const message = answer.error || '';
                                                     const clean = message.length > 0 && /[\u0600-\u06FF]/.test(message) && !/PGRST|schema|transaction|error/i.test(message);

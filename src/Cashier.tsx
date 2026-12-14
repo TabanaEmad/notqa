@@ -18,6 +18,7 @@ import type { CustomerRow } from './lib/customersApi';
 import { CountUp } from './motion';
 import { printReport } from './lib/report';
 import { invoiceDoc } from './lib/docs';
+import { serverInvoiceNumber } from './lib/invoiceNumbers';
 import { NoteLines } from './Notes';
 import { useLang } from './lib/lang';
 
@@ -86,10 +87,20 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
     // يفضل «معلّق» على فاتورة اترقّمت خلاص.
     const [, setNumberTick] = useState(0);
     useEffect(() => {
-        const heard = () => setNumberTick((value) => value + 1);
+        const heard = () => {
+            setNumberTick((value) => value + 1);
+            // جملة النجاح اللي تحت الإيصال اتكتبت وقت البيع وفيها «معلّق». أول ما
+            // رقم السيرفر يوصل، بنكتبه هو — الشاشة والمطبوع رقم واحد.
+            setResult((current) => {
+                if (!current || !current.ok || !lastInvoice) return current;
+                const number = serverInvoiceNumber(lastInvoice);
+                if (!number || !current.text.includes('معلّق')) return current;
+                return { ...current, text: current.text.replace('معلّق', number) };
+            });
+        };
         window.addEventListener('notqa:invoice-number', heard);
         return () => window.removeEventListener('notqa:invoice-number', heard);
-    }, []);
+    }, [lastInvoice]);
 
     const [voidReason, setVoidReason] = useState('');
     const [showVoid, setShowVoid] = useState(false);
@@ -194,7 +205,15 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
         };
     }, []);
 
-    const totals = invoiceTotals(lines, Number(discount.replace(/,/g, '')) || 0);
+    // قيمة المكافأة بالفلوس = النقاط × قيمة النقطة عند المحل. لازم تدخل في الخصم
+    // اللي بيروح مع الفاتورة للسيرفر: `create_invoice_redeem` بتخصم النقاط بس،
+    // والفلوس بتيجي من `p_discount` — من غيرها العميل بيدفع كامل ويفقد نقاطه.
+    const rewardMoney = pickedReward && pickedReward.costPoints > 0
+        ? Math.round(pickedReward.costPoints * Number(shop.pointValueEgp || 0) * 100) / 100
+        : 0;
+    const typedDiscount = Number(discount.replace(/,/g, '')) || 0;
+    const saleDiscount = Math.round((typedDiscount + rewardMoney) * 100) / 100;
+    const totals = invoiceTotals(lines, saleDiscount);
     const points = customer ? pointsFor(totals.total, shop) : 0;
     const stamps = customer ? stampFor(totals.total, shop) : 0;
 
@@ -206,6 +225,11 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
         return () => onDraft(null);
     }, [onDraft, lines, totals.total]);
     const invoice = lastInvoice ? store.ops.front.invoices.find((row) => row.id === lastInvoice) || null : null;
+    // جملة النجاح بتتقري وقت الرندر: أول ما رقم السيرفر يوصل، «معلّق» بتبقى الرقم
+    // نفسه — الشاشة والمطبوع رقم واحد، من غير ما نستنى حدث.
+    const shownResult = result && result.ok && invoice && result.text.includes('معلّق')
+        ? { ...result, text: result.text.replace('معلّق', invoiceLabel(invoice)) }
+        : result;
 
     function resetSale() {
         setLines([]);
@@ -311,7 +335,7 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
             customerId: guest ? null : selected,
             rewardId: pickedReward ? pickedReward.id : undefined,
             lines: lines.map((line) => ({ itemId: line.itemId, name: line.name, qty: line.qty, price: line.price })),
-            discount: Number(discount.replace(/,/g, '')) || 0,
+            discount: saleDiscount,
             method,
             note,
             paid,
@@ -466,7 +490,7 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                             </Btn>
                         ) : null}
                     </div>
-                    <Note result={result} />
+                    <Note result={shownResult} />
                 </Panel>
             </>
         );
@@ -829,6 +853,12 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                         <ul className="nq-list">
                             <li><span>{t('cashier.sum.subtotal', 'المجموع')}</span><b>{money(totals.subtotal)}</b></li>
                             <li><span>{t('cashier.sum.discount', 'خصم')}</span><b>−{money(Math.max(0, totals.subtotal - totals.total))}</b></li>
+                            {rewardMoney > 0 ? (
+                                <li>
+                                    <span>{t('cashier.sum.reward', 'مكافأة {name}', { name: pickedReward ? pickedReward.name : '' })}</span>
+                                    <b>−{money(rewardMoney)}</b>
+                                </li>
+                            ) : null}
                             <li>
                                 <span>{t('cashier.sum.total', 'الإجمالي')}</span>
                                 <b>
@@ -859,11 +889,13 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                         </ul>
 
                         <div className="nq-act">
-                            <Btn onClick={() => void submit()} disabled={lines.length === 0 || totals.total <= 0}>
+                            {/* فاتورة استبدال: البضاعة اتاخدت بالنقاط، فالإجمالي ٠
+                                ومع ذلك لازم تتسجل — الخصم هو المكافأة. */}
+                            <Btn onClick={() => void submit()} disabled={lines.length === 0 || (totals.total <= 0 && !pickedReward)}>
                                 {t('cashier.submit', `سجّل الفاتورة (${money(totals.total)})`, { total: num(totals.total) })}
                             </Btn>
                         </div>
-                        <Note result={result} />
+                        <Note result={shownResult} />
                         <p className="nq-fine">{t('cashier.submit_note', 'الفاتورة بتتكتب مرة واحدة: إيصال بتفاصيل الأصناف، وحركة في الخزينة بطريقة الدفع، وحركة في المخزون لكل صنف، ونقاط العميل لو معاه كارت. لو الكاشير داس مرتين، نفس الفاتورة للعميل نفسه خلال دقيقة ونص بتترفض.')}</p>
                     </Panel>
 

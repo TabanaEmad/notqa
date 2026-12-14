@@ -174,12 +174,16 @@ export function makeStore(args: StoreArgs): Store {
             if (need > item.qty) return { ok: false, text: say('store.err.stock_short', 'المتاح من {item} {qty} بس.', { item: item.name, qty: num(item.qty) }) };
         }
         const totals = invoiceTotals(lines, input.discount || 0);
-        if (totals.total <= 0) return { ok: false, text: say('store.err.total_zero', 'إجمالي الفاتورة لازم يكون أكبر من صفر.') };
+        // فاتورة استبدال: البضاعة اتاخدت بالنقاط، فإجماليها صفر وده صح. أي
+        // فاتورة تانية بصفر مش فاتورة.
+        const redeemed = Boolean(input.rewardId);
+        if (totals.total < 0) return { ok: false, text: say('store.err.total_negative', 'الخصم أكبر من إجمالي الفاتورة.') };
+        if (totals.total <= 0 && !redeemed) return { ok: false, text: say('store.err.total_zero', 'إجمالي الفاتورة لازم يكون أكبر من صفر.') };
         const customer = input.customerId ? data.customers.find((item) => item.id === input.customerId) || null : null;
         if (input.customerId && !customer) return { ok: false, text: say('store.err.customer_missing', 'العميل مش موجود.') };
         const points = pointsFor(totals.total, shop);
         const stamps = stampFor(totals.total, shop);
-        if (customer && points <= 0 && stamps <= 0) {
+        if (customer && !redeemed && points <= 0 && stamps <= 0) {
             return { ok: false, text: say('store.err.below_points_min', 'الفاتورة دي أقل من {min} جنيه، فمش هتاخد نقطة ولا ختم. تقدر تسجلها كفاتورة زائر من غير كارت.', { min: num(shop.pointsPerEgp) }) };
         }
         if (customer) {
