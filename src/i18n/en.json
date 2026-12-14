@@ -3026,5 +3026,12 @@
   "contest.hide": "Hide",
   "dash.line.drawer_today": "Drawer today (from the server)",
   "dash.line.unsynced": "Some movements have not reached the server yet",
-  "invoices.unsynced_tag": "· not sent to the server yet"
+  "invoices.unsynced_tag": "· not sent to the server yet",
+  "invoices.server.title": "Server invoices",
+  "invoices.server.total": "total",
+  "invoices.server.guest": "guest",
+  "invoices.server.more": "Newest 25 of {count} invoices.",
+  "invoices.list.sub_server": "Server invoices are above; below them are the ones this device has not uploaded yet. Tap a local invoice to see it.",
+  "day.drawer.sales": "of it, cash sales",
+  "day.drawer.installments": "of it, installments"
 }

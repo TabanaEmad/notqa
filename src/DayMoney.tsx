@@ -6,6 +6,7 @@ import { liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import { ensureLinkedShop, linkedShop } from './lib/sync';
 import { courierCustody, dayReportCash, shopToday } from './lib/deliveryApi';
+import { listInstallments } from './lib/installmentsApi';
 import type { CashPlaceRow, CustodyRow } from './lib/deliveryApi';
 
 // فلوس النهاردة فين: تلات سطور بدل رقم واحد.
@@ -42,6 +43,9 @@ export function DayMoney() {
     const [problem, setProblem] = useState('');
     // The last numbers we actually saw, so a failed read never prints zeros.
     const [lastGood, setLastGood] = useState<{ drawer: number | null; account: number | null; held: number | null; others: CashPlaceRow[] } | null>(null);
+    // الأقساط اللي اتقبضت النهاردة. الدرج بيرجع رقم واحد مخلوط (مبيعات + أقساط)،
+    // والتفصيل بيتحسب من هنا عشان الرقم الكبير يفضل هو الدرج ومش يتعرض مرتين.
+    const [installmentsToday, setInstallmentsToday] = useState<number | null>(null);
 
     useEffect(() => {
         let alive = true;
@@ -83,6 +87,19 @@ export function DayMoney() {
             const accountRow = find(ACCOUNT);
             const custodyRow = find(CUSTODY);
             const others = report.rows.filter((row) => ![DRAWER, ACCOUNT, CUSTODY].includes(String(row.place || '').trim()));
+            const plans = await listInstallments(session, shopId);
+            if (alive) {
+                if ('error' in plans) {
+                    setInstallmentsToday(null);
+                } else {
+                    const sameDay = (at: number) => {
+                        const a = new Date(at);
+                        const b = new Date();
+                        return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+                    };
+                    setInstallmentsToday(Math.round(plans.payments.filter((row) => sameDay(Number(row.at) || 0)).reduce((sum, row) => sum + (Number(row.amount) || 0), 0) * 100) / 100);
+                }
+            }
             setLastGood({
                 drawer: drawerRow ? drawerRow.net : null,
                 account: accountRow ? accountRow.net : null,
@@ -119,17 +136,31 @@ export function DayMoney() {
 
             <ul className="nq-daymoney">
                 <li>
-                    <span>{t('day.drawer', 'الدرج (حركة النهاردة)')}</span>
+                    <span>{t('day.drawer', 'الدرج النهاردة')}</span>
                     <b>{drawer === null ? '—' : money(drawer)}</b>
                 </li>
+                {drawer !== null && installmentsToday !== null && installmentsToday > 0 ? (
+                    <>
+                        <li className="is-sub">
+                            <span>{t('day.drawer.sales', 'منها مبيعات كاش')}</span>
+                            <b>{money(Math.round((drawer - installmentsToday) * 100) / 100)}</b>
+                        </li>
+                        <li className="is-sub">
+                            <span>{t('day.drawer.installments', 'منها أقساط')}</span>
+                            <b>{money(installmentsToday)}</b>
+                        </li>
+                    </>
+                ) : null}
                 <li>
                     <span>{t('day.account', 'حساب / تحويل (النهاردة)')}</span>
                     <b>{account === null ? '—' : money(account)}</b>
                 </li>
-                <li>
-                    <span>{t('day.held', 'عهدة مع مندوبين')}</span>
-                    <b>{held === null ? '—' : money(held)}</b>
-                </li>
+                {held === null || held > 0 ? (
+                    <li>
+                        <span>{t('day.held', 'عهدة مع مندوبين')}</span>
+                        <b>{held === null ? '—' : money(held)}</b>
+                    </li>
+                ) : null}
                 {others.map((row, i) => (
                     <li key={`other-${i}`}>
                         <span>{row.place}</span>

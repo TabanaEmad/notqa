@@ -3026,5 +3026,12 @@
   "contest.hide": "Nascondi",
   "dash.line.drawer_today": "Cassetto oggi (dal server)",
   "dash.line.unsynced": "Ci sono movimenti non ancora arrivati al server",
-  "invoices.unsynced_tag": "· non ancora inviata al server"
+  "invoices.unsynced_tag": "· non ancora inviata al server",
+  "invoices.server.title": "Fatture del server",
+  "invoices.server.total": "totale",
+  "invoices.server.guest": "ospite",
+  "invoices.server.more": "Le 25 fatture più recenti di {count}.",
+  "invoices.list.sub_server": "Sopra ci sono le fatture del server; sotto quelle non ancora inviate da questo dispositivo. Tocca una fattura locale per vederla.",
+  "day.drawer.sales": "di cui vendite in contanti",
+  "day.drawer.installments": "di cui rate"
 }

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
 import { Callout, CopyButton } from './kit';
@@ -11,9 +11,12 @@ import { ReportBar } from './ReportBar';
 import { NoteLines } from './Notes';
 import { invoiceDoc, invoicesDoc } from './lib/docs';
 import { liveSession } from './lib/supabase';
+import type { ServerSession } from './lib/supabase';
 import { reverseInvoice } from './lib/deliveryApi';
 import { markReversed, reversedAt, serverInvoiceId } from './serverInvoices';
-import { pendingSales } from './lib/sync';
+import { ensureLinkedShop, linkedShop, pendingSales } from './lib/sync';
+import { listInvoices } from './lib/invoicesApi';
+import type { InvoiceRow } from './lib/invoicesApi';
 
 type Scope = 'today' | 'week' | 'all';
 
@@ -43,12 +46,42 @@ export function Invoices({ store }: { store: Store }) {
     // الفواتير اللي لسه في طابور الرفع: بتظهر في الدفتر المحلي بس لحد ما توصل
     // السيرفر، فبتتعلّم عشان صاحب المحل يعرف إنها مش محسوبة هناك.
     const queued = useMemo(() => new Set(pendingSales().map((sale) => sale.localInvoiceId)), []);
+    // الفواتير من السيرفر هي الأساس لما المحل مربوط بحساب. دفتر الجهاز بيفضل
+    // بيوري اللي لسه مارفعش بس، وعليه علامة، عشان ما يبقاش في رقمين لدفترين.
+    const [serverRows, setServerRows] = useState<InvoiceRow[] | null>(null);
+    const [serverProblem, setServerProblem] = useState('');
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const session: ServerSession | null = await liveSession();
+            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            if (!session || !shopId) {
+                if (alive) setServerRows([]);
+                return;
+            }
+            const answer = await listInvoices(session, shopId, { limit: 500 });
+            if (!alive) return;
+            if ('error' in answer) {
+                // جملة السيرفر العربي بتتعرض زي ما هي، والدفتر المحلي بيفضل ظاهر.
+                setServerProblem(answer.error);
+                setServerRows([]);
+                return;
+            }
+            setServerProblem('');
+            setServerRows(answer.invoices);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
 
     const all = store.ops.front.invoices;
+    const onServer = serverRows !== null && serverRows.length > 0;
+    const localList = onServer ? all.filter((invoice) => queued.has(invoice.id)) : all;
     const list = useMemo(() => {
         const now = Date.now();
         const q = query.trim();
-        return all
+        return localList
             .filter((invoice) => {
                 if (scope === 'today') return formatDay(invoice.at) === formatDay(now);
                 if (scope === 'week') return now - invoice.at < 7 * 86400000;
@@ -60,8 +93,9 @@ export function Invoices({ store }: { store: Store }) {
                 return invoiceLabel(invoice).includes(upper) || (invoice.customerName || '').includes(q) || (invoice.note || '').includes(q);
             })
             .sort((a, b) => b.at - a.at);
-    }, [all, scope, query]);
+    }, [localList, scope, query]);
 
+    const serverTotal = Math.round((serverRows || []).filter((row) => String(row.status || '') !== 'reversed').reduce((sum, row) => sum + (Number(row.total) || 0), 0) * 100) / 100;
     const live = list.filter((invoice) => !invoice.voidedAt && !reversed[invoice.id]);
     const total = Math.round(live.reduce((sum, invoice) => sum + invoice.total, 0) * 100) / 100;
     const average = live.length ? Math.round((total / live.length) * 100) / 100 : 0;
@@ -286,7 +320,26 @@ export function Invoices({ store }: { store: Store }) {
                 <Kpi value={num(pieces)} label={t('invoices.kpi.pieces_sold', 'قطعة اتباعت')} />
             </div>
 
-            <Panel title={t('invoices.list.title', 'الفواتير')} sub={t('invoices.list.sub', 'كل فاتورة بتتكتب مرة واحدة بتفاصيل أصنافها وطريقة دفعها. اضغط عليها تشوفها وتطبعها أو تلغيها.')}>
+            <Panel title={t('invoices.list.title', 'الفواتير')} sub={serverRows && serverRows.length > 0 ? w('invoices.list.sub_server', 'فواتير السيرفر فوق، وتحتها اللي لسه مارفعش من الجهاز. اضغط على أي فاتورة محلية تشوفها.') : t('invoices.list.sub', 'كل فاتورة بتتكتب مرة واحدة بتفاصيل أصنافها وطريقة دفعها. اضغط عليها تشوفها وتطبعها أو تلغيها.')}>
+                {serverProblem ? <p className="nq-note is-err">{serverProblem}</p> : null}
+                {serverRows && serverRows.length > 0 ? (
+                    <div className="nq-order-block">
+                        <p className="nq-label">
+                            {w('invoices.server.title', 'فواتير السيرفر')} · {num(serverRows.length)} · {w('invoices.server.total', 'إجمالي')} {money(serverTotal)}
+                        </p>
+                        <ul className="nq-list">
+                            {serverRows.slice(0, 25).map((row) => (
+                                <li key={row.id}>
+                                    <span>
+                                        {row.number} · {row.customerName || w('invoices.server.guest', 'زائر')} · {day(row.issuedAt)}
+                                    </span>
+                                    <b>{money(row.total)}</b>
+                                </li>
+                            ))}
+                        </ul>
+                        {serverRows.length > 25 ? <p className="nq-fine">{w('invoices.server.more', 'أحدث ٢٥ فاتورة من {count}.', { count: num(serverRows.length) })}</p> : null}
+                    </div>
+                ) : null}
                 <div className="nq-switch nq-switch-three" role="tablist" aria-label={t('invoices.list.range_label', 'مدة الفواتير')}>
                     {SCOPES.map((item) => (
                         <button key={item.id} type="button" role="tab" aria-selected={scope === item.id} className={scope === item.id ? 'is-on' : ''} onClick={() => setScope(item.id)}>
