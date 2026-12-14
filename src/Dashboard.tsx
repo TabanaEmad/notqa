@@ -4,9 +4,9 @@ import { Btn, Kpi, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { balanceOf, customersLabel, dayKey, daysSince, entryText, formatDay, formatTime, pointsLabel, stampsLabel, summaryOf, summaryText, todayKey } from './lib/model';
 import { PAY_LABEL, agingOf, dayLabel, dayReport, egp, lowStock, monthKey, monthReport, openShift, totalOwed } from './lib/ops';
-import { liveSession } from './lib/supabase';
+import { SESSION_EVENT, liveSession } from './lib/supabase';
 import { ensureLinkedShop, linkedShop, pendingSales } from './lib/sync';
-import { dayReport as serverDayReport, dayReportCash, shopToday } from './lib/deliveryApi';
+import { dayReportCash, shopToday } from './lib/deliveryApi';
 import { listInvoices } from './lib/invoicesApi';
 import { listCustomers } from './lib/customersApi';
 import type { Store } from './store';
@@ -40,35 +40,13 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         };
     }, []);
 
-    // الأرقام اللي فوق: من السيرفر لما المحل على السيرفر.
+    // أرقام اليوم والأسبوع من السيرفر، من **مصدر واحد**: فواتير المحل (`list_invoices`)
+    // — نفس اللي شاشة الفواتير وكارت «الدفع النهاردة» بيقراها، فمستحيل رقمين
+    // لنفس الحاجة يختلفوا. يوم المحل بييجي من `shop_today`، والتجميع على يوم
+    // القاهرة مش على UTC، عشان اليوم ما يتقسمش نصين.
     //
-    // دفتر الجهاز فيه عملاء ونقاط من أيام الشغل على الجهاز، والسيرفر فيه الحقيقة
-    // الحالية. مجموع النقاط من الدفتر طلع ٦٬٧٦٨ والمصحح على السيرفر ٢٦ — رقم
-    // واحد على الشاشة، ومصدره السيرفر. نفس القراءة اللي شاشة العملاء بتقراها
-    // (listCustomers) عشان الرقمين ما يختلفوش.
-    const [serverCards, setServerCards] = useState<{ customers: number; points: number; stamps: number } | null>(null);
-    useEffect(() => {
-        let alive = true;
-        void (async () => {
-            const live = await liveSession();
-            const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
-            if (!live || !shop || !alive) return;
-            const answer = await listCustomers(live, shop);
-            if (!alive || !('ok' in answer) || !answer.ok) return;
-            const open = answer.customers.filter((row) => !row.archivedAt);
-            setServerCards({
-                customers: open.length,
-                points: open.reduce((sum, row) => sum + (Number(row.points) || 0), 0),
-                stamps: open.reduce((sum, row) => sum + (Number(row.stamps) || 0), 0),
-            });
-        })();
-        return () => {
-            alive = false;
-        };
-    }, []);
-
-    // أرقام اليوم والأسبوع من السيرفر، بنفس استعلام التقارير (`day_report`) —
-    // مش حساب جديد في الواجهة. دفتر الجهاز بيفضل للحاجات اللي مالهاش مقابل.
+    // ولو السيرفر وقع: الرقم اللي اتقرا آخر مرة بيفضل زي ما هو، ومحاولة تانية
+    // بتحصل لوحدها أول ما الشبكة ترجع أو الصفحة تبقى نشطة — مش لازم ريلود.
     const [serverDay, setServerDay] = useState<{
         day: string;
         sales: number;
@@ -80,58 +58,83 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         week: { day: string; sales: number }[];
         yesterday: number;
     } | null>(null);
+    const [serverCards, setServerCards] = useState<{ customers: number; points: number; stamps: number } | null>(null);
     useEffect(() => {
         let alive = true;
-        void (async () => {
+        const cairoDay = (ms: number) =>
+            new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+        const shift = (day: string, by: number) => new Date(new Date(`${day}T12:00:00Z`).getTime() + by * 86400000).toISOString().slice(0, 10);
+
+        const read = async () => {
             const live = await liveSession();
             const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
             if (!live || !shop || !alive) return;
             const today = await shopToday(live, shop);
-            if ('error' in today) return;
             // يوم المحل من السيرفر؛ لو مجابش، بنستعمل يوم الجهاز زي ما التقارير بتعمل.
-            const day = today.day || todayKey();
-            const back = (n: number) => {
-                const at = new Date(`${day}T12:00:00Z`).getTime() - n * 86400000;
-                return new Date(at).toISOString().slice(0, 10);
-            };
-            const days = [0, 1, 2, 3, 4, 5, 6].map(back);
-            const [reports, bills, people] = await Promise.all([
-                Promise.all(days.map((key) => serverDayReport(live, shop, key))),
-                listInvoices(live, shop, { from: day, to: day, limit: 500 }),
+            const day = !('error' in today) && today.day ? today.day : todayKey();
+            const days = [-6, -5, -4, -3, -2, -1, 0].map((by) => shift(day, by));
+            const [bills, people] = await Promise.all([
+                listInvoices(live, shop, { from: days[0], to: day, limit: 500 }),
                 listCustomers(live, shop),
             ]);
             if (!alive) return;
-            const todayReport = reports[0];
-            if ('error' in todayReport) return;
-            const rows = 'ok' in bills && bills.ok ? bills.invoices.filter((row) => row.status !== 'void' && row.status !== 'reversed') : [];
+            // قراءة فشلت مش صفر: بنسيب اللي على الشاشة زي ما هو بدل ما نكتب رقم غلط.
+            if (!('ok' in bills) || !bills.ok) return;
+            const rows = bills.invoices.filter((row) => row.status !== 'void' && row.status !== 'reversed');
+            const todayRows = rows.filter((row) => cairoDay(row.issuedAt) === day);
             const methods = new Map<string, { total: number; count: number }>();
-            for (const row of rows) {
+            for (const row of todayRows) {
                 const key = row.paymentMethod || 'cash';
                 const seen = methods.get(key) || { total: 0, count: 0 };
                 methods.set(key, { total: seen.total + row.total, count: seen.count + 1 });
             }
-            const named = new Set(rows.map((row) => row.customerCode || row.customerName).filter(Boolean));
+            const named = new Set(todayRows.map((row) => row.customerCode || row.customerName).filter(Boolean));
             const startOfDay = new Date(`${day}T00:00:00+02:00`).getTime();
             const fresh = 'ok' in people && people.ok ? people.customers.filter((row) => row.createdAt >= startOfDay).length : 0;
-            const sales = todayReport.report.sales;
-            const yesterday = (() => {
-                const row = reports[1];
-                return 'error' in row ? 0 : row.report.sales;
-            })();
+            const sales = todayRows.reduce((sum, row) => sum + row.total, 0);
+            const week = days.map((key) => ({
+                day: key,
+                sales: rows.filter((row) => cairoDay(row.issuedAt) === key).reduce((sum, row) => sum + row.total, 0),
+            }));
             setServerDay({
                 day,
                 sales,
-                invoices: todayReport.report.sales_count,
-                average: todayReport.report.sales_count > 0 ? Math.round(sales / todayReport.report.sales_count) : 0,
+                invoices: todayRows.length,
+                average: todayRows.length > 0 ? Math.round(sales / todayRows.length) : 0,
                 customers: named.size,
                 newCustomers: fresh,
                 methods: Array.from(methods, ([method, value]) => ({ method, total: value.total, count: value.count })).sort((a, b) => b.total - a.total),
-                week: reports.map((row, index) => ({ day: days[index], sales: 'error' in row ? 0 : row.report.sales })),
-                yesterday,
+                week,
+                yesterday: week[week.length - 2] ? week[week.length - 2].sales : 0,
             });
-        })();
+            if ('ok' in people && people.ok) {
+                const open = people.customers.filter((row) => !row.archivedAt);
+                setServerCards({
+                    customers: open.length,
+                    points: open.reduce((sum, row) => sum + (Number(row.points) || 0), 0),
+                    stamps: open.reduce((sum, row) => sum + (Number(row.stamps) || 0), 0),
+                });
+            }
+        };
+
+        void read();
+        // المحاولة التانية: الشبكة رجعت، الصفحة بقت نشطة، الجلسة اتغيرت، أو كل دقيقة.
+        const tick = () => {
+            void read();
+        };
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') tick();
+        };
+        window.addEventListener('online', tick);
+        window.addEventListener(SESSION_EVENT, tick);
+        document.addEventListener('visibilitychange', onVisible);
+        const timer = window.setInterval(tick, 60000);
         return () => {
             alive = false;
+            window.removeEventListener('online', tick);
+            window.removeEventListener(SESSION_EVENT, tick);
+            document.removeEventListener('visibilitychange', onVisible);
+            window.clearInterval(timer);
         };
     }, []);
 
