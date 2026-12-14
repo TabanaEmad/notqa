@@ -108,14 +108,28 @@ function headers(session?: ServerSession | null): Record<string, string> {
     return base;
 }
 
+// كلام السيرفر الخام عمره ما بيوصل لصاحب المحل. الكود والرسالة الأصليين في
+// الكونسول للمبرمج، واللي على الشاشة جملة عربية بتقول اللي حصل واللي يتعمل.
 async function readError(response: Response): Promise<ShopError> {
     const text = await response.text();
+    let message = '';
+    let code = '';
     try {
         const body = JSON.parse(text) as { message?: string; error?: string; code?: string };
-        return { error: body.message || body.error || `كود ${response.status}`, code: body.code };
+        message = body.message || body.error || '';
+        code = body.code || '';
     } catch {
-        return { error: text.slice(0, 200) || `كود ${response.status}` };
+        message = text.slice(0, 200);
     }
+    if (code || message) console.warn('[notqa] server refused', response.status, code, message);
+    // مفتاح مكرر: الصف موجود بالفعل (صف واحد لكل صنف في المحل).
+    if (code === '23505' || /duplicate key/i.test(message)) return { error: 'الحاجة دي موجودة بالفعل.', code: code || '23505' };
+    if (code === '23503') return { error: 'الحاجة دي مربوطة بحاجة تانية، مش ممكن تتمسح دلوقتي.', code };
+    if (code === '42501' || response.status === 401 || response.status === 403) return { error: 'الحساب اللي داخل بيه مش مسموح له بالحاجة دي.', code };
+    if (response.status === 404) return { error: 'الحاجة دي مش موجودة على السيرفر.', code };
+    // الرسالة عربية؟ يبقى هي اللي السيرفر كتبها للمحل، وبتوصل زي ما هي.
+    if (/[\u0600-\u06FF]/.test(message)) return { error: message, code: code || undefined };
+    return { error: `مش اتعمل — السيرفر رفض الطلب (كود ${response.status}). جرّب تاني، ولو فضل كده كلم الدعم.`, code: code || undefined };
 }
 
 export function productImageUrl(path: string | null | undefined): string | null {
@@ -215,23 +229,80 @@ export async function listShopProducts(session: ServerSession, shopId: string): 
     }
 }
 
-export async function createProduct(session: ServerSession, shopId: string, input: ProductInput): Promise<Product | ShopError> {
-    const body: Record<string, unknown> = {
-        shop_id: shopId,
+// النشر مش إدخال جديد وبس.
+//
+// `published_products` فيها فهرس واحد لكل (محل، صنف): صنف واحد في الرف بيبقى
+// منتج واحد في المتجر. فالنشر التاني لنفس الصنف مش خطأ — معناه «حدّث بياناته».
+// الأول بنقرا: لو الصف موجود بنعدّله، ولو لأ بنضيفه. ولو حصل سباق (حد نشر نفس
+// الصنف في نفس اللحظة) والمفتاح المكرر رجع من الإضافة، بنعدّل بدل ما نفشل.
+type Published = Product & { updated?: boolean };
+
+async function publishedIdForItem(session: ServerSession, shopId: string, itemId: string): Promise<string | null | ShopError> {
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/published_products?select=id&shop_id=eq.${encodeURIComponent(shopId)}&item_id=eq.${encodeURIComponent(itemId)}&limit=1`,
+            { headers: headers(session) },
+        );
+        if (!response.ok) return await readError(response);
+        const rows = (await response.json()) as { id?: string }[];
+        return Array.isArray(rows) && rows[0] && rows[0].id ? String(rows[0].id) : null;
+    } catch {
+        return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
+    }
+}
+
+async function patchPublished(session: ServerSession, id: string, body: Record<string, unknown>): Promise<Published | ShopError> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/published_products?id=eq.${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            headers: { ...headers(session), Prefer: 'return=representation' },
+            body: JSON.stringify(body),
+        });
+        if (!response.ok) return await readError(response);
+        const rows = (await response.json()) as (Product & { item_id?: string | null })[];
+        if (!rows[0]) return { error: 'السيرفر مرجّعش المنتج.' };
+        return { ...rows[0], itemId: rows[0].item_id || null, stock: null, updated: true };
+    } catch {
+        return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
+    }
+}
+
+export async function createProduct(session: ServerSession, shopId: string, input: ProductInput): Promise<Published | ShopError> {
+    const fields: Record<string, unknown> = {
         title: input.title,
         description: input.description || null,
         price: input.price,
         image_path: input.imagePath || null,
         available: input.available === undefined ? true : input.available,
     };
-    if (input.itemId !== undefined) body.item_id = input.itemId || null;
+    if (input.itemId !== undefined) fields.item_id = input.itemId || null;
+    const itemId = input.itemId || '';
+    if (itemId) {
+        const existing = await publishedIdForItem(session, shopId, itemId);
+        if (existing !== null) {
+            // مش نص؟ يبقى السيرفر رفض القراءة نفسها.
+            if (typeof existing !== 'string') return existing;
+            return await patchPublished(session, existing, fields);
+        }
+    }
     try {
         const response = await fetch(`${SUPABASE_URL}/rest/v1/published_products`, {
             method: 'POST',
             headers: { ...headers(session), Prefer: 'return=representation' },
-            body: JSON.stringify(body),
+            body: JSON.stringify({ shop_id: shopId, ...fields }),
         });
-        if (!response.ok) return await readError(response);
+        if (!response.ok) {
+            const refused = await readError(response);
+            // سباق على نفس الصنف: الصف اتكتب بين القراءة والإضافة، فبنعدّله.
+            if (itemId && refused.code === '23505') {
+                const again = await publishedIdForItem(session, shopId, itemId);
+                if (again !== null) {
+                    if (typeof again !== 'string') return again;
+                    return await patchPublished(session, again, fields);
+                }
+            }
+            return refused;
+        }
         const rows = (await response.json()) as (Product & { item_id?: string | null })[];
         if (!rows[0]) return { error: 'السيرفر مرجّعش المنتج.' };
         return { ...rows[0], itemId: rows[0].item_id || null, stock: null };
@@ -256,7 +327,15 @@ export async function updateProduct(session: ServerSession, productId: string, p
             headers: { ...headers(session), Prefer: 'return=minimal' },
             body: JSON.stringify(body),
         });
-        if (!response.ok) return await readError(response);
+        if (!response.ok) {
+            const refused = await readError(response);
+            // ربط صنف رف بمنتج تاني: صف واحد لكل صنف في المحل، والمقصود هنا
+            // إن حد تاني واخد الصنف، مش إن فيه عيب.
+            if (refused.code === '23505' && patch.itemId) {
+                return { error: 'صنف الرف ده مربوط بمنتج تاني في المتجر — افتح التاني وفكّ الربط منه الأول.', code: refused.code };
+            }
+            return refused;
+        }
         return { ok: true };
     } catch {
         return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
