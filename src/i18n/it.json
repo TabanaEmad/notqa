@@ -2925,9 +2925,9 @@
   "treasury.kind.income_hint": "Qualsiasi soldi in entrata che non è una fattura di cassa",
   "treasury.kpi.balance": "Saldo di cassa (EGP)",
   "treasury.kpi.drawer": "di cui contanti nel cassetto",
-  "treasury.kpi.in_today": "Entrate oggi",
+  "treasury.kpi.in_today": "Entrate oggi (libro del dispositivo)",
   "treasury.kpi.month_net": "Netto del mese",
-  "treasury.kpi.out_today": "Uscite oggi",
+  "treasury.kpi.out_today": "Uscite oggi (libro del dispositivo)",
   "treasury.last.empty": "Ancora nessun movimento.",
   "treasury.last.linked": "legato alla sua origine",
   "treasury.last.sub": "Gli ultimi 14 movimenti. Un movimento manuale si annulla con un movimento inverso lo stesso giorno, e un movimento che viene da una fattura si annulla da dove è nato.",
@@ -3051,5 +3051,8 @@
   "customers.server.no_invoices": "Nessuna fattura per questo cliente sul server.",
   "customers.server.open_local": "Apri la sua scheda su questo dispositivo",
   "customers.server.no_local": "Questo cliente non è sul dispositivo: un contratto a rate richiede ancora che ci sia.",
-  "customers.server.close": "Chiudi"
+  "customers.server.close": "Chiudi",
+  "day.held.unassigned": "Non assegnato a un corriere: {amount}",
+  "customers.server.no_match": "Nessun cliente sul server con quel nome o codice.",
+  "customers.server.count_fine": "Sul server: {count} clienti."
 }

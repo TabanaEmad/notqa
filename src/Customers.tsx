@@ -131,6 +131,34 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
         [customers, ledger, shop, store.data.carry, store.data.rewards],
     );
 
+    // بحث السيرفر: اسم أو كود أو آخر ٤ أرقام. قبل كده البحث كان بيفلتر القايمة
+    // المحلية بس، وقايمة السيرفر كانت بتفضل زي ما هي.
+    const serverFiltered = useMemo(() => {
+        const rows = serverRows || [];
+        const q = live.trim().toLowerCase();
+        if (!q) return rows;
+        return rows.filter((row) => {
+            const phone = String(row.phone || '');
+            return (
+                row.name.toLowerCase().includes(q) ||
+                row.code.toLowerCase().includes(q) ||
+                phone.includes(q) ||
+                phone.slice(-4).includes(q)
+            );
+        });
+    }, [serverRows, live]);
+
+    // عميل على الجهاز ومالوش مقابل على السيرفر: المقارنة بالكود أو بالموبايل،
+    // لأن الكود ممكن يختلف بين الجهاز والسيرفر.
+    const localOnly = useMemo(() => {
+        const rows = serverRows || [];
+        if (rows.length === 0) return [];
+        return customers.filter((local) => {
+            const phone = String(local.phone || '');
+            return !rows.some((row) => row.code === local.code || (phone.length > 0 && String(row.phone || '') === phone));
+        });
+    }, [serverRows, customers]);
+
     const list = useMemo(() => {
         const found = findCustomers(customers, live);
         const filtered = rows.filter((row) => {
@@ -206,7 +234,7 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                 {serverProblem ? <p className="nq-note is-err">{serverProblem}</p> : null}
                 {serverRows && serverRows.length > 0 ? (
                     <ul className="nq-list">
-                        {serverRows.slice(0, 40).map((row) => (
+                        {serverFiltered.slice(0, 40).map((row) => (
                             <li key={row.id}>
                                 <button type="button" className="nq-pick-row" onClick={() => setOpenRow(row)}>
                                     <span>
@@ -218,12 +246,15 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                         ))}
                     </ul>
                 ) : null}
-                {serverRows && serverRows.length > 0 && customers.filter((local) => !serverRows.some((row) => row.code === local.code)).length > 0 ? (
+                {serverRows && serverRows.length > 0 && localOnly.length > 0 ? (
                     <p className="nq-fine">
                         {w('customers.server.local_only', 'فيه {count} عميل على الجهاز لسه مارفعوش للسيرفر، وهما تحت في القايمة المحلية.', {
-                            count: num(customers.filter((local) => !serverRows.some((row) => row.code === local.code)).length),
+                            count: num(localOnly.length),
                         })}
                     </p>
+                ) : null}
+                {serverRows && serverRows.length > 0 && serverFiltered.length === 0 && live.trim() ? (
+                    <p className="nq-sub">{w('customers.server.no_match', 'مفيش عميل على السيرفر بالاسم أو الكود ده.')}</p>
                 ) : null}
                 <div
                     ref={searchRef}
@@ -256,7 +287,11 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                         </button>
                     ))}
                 </div>
-                <p className="nq-fine">{t('customers.segment_fine', '{rule} — {count} عميل في القايمة دي.', { rule: ruleOf(segment), count: num(list.length) })}</p>
+                <p className="nq-fine">
+                    {serverRows && serverRows.length > 0
+                        ? w('customers.server.count_fine', 'السيرفر: {count} عميل.', { count: num(serverFiltered.length) })
+                        : t('customers.segment_fine', '{rule} — {count} عميل في القايمة دي.', { rule: ruleOf(segment), count: num(list.length) })}
+                </p>
                 <ul className="nq-pick">
                     {list.map((row) => (
                         <li key={row.customer.id}>

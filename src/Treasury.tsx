@@ -109,12 +109,11 @@ export function Treasury({ store }: { store: Store }) {
         <>
             <DayMoney />
             <ReportBar doc={cashDoc(store)} note={t('treasury.reportbar', 'دفتر الخزينة كامل بكل حركة، ملف أو ورقة.')} />
+            {/* أرقام الفلوس من دفتر الجهاز اتشالت من هنا: الرقم الصح في «فلوس
+                النهاردة» من السيرفر، ورقمين لنفس الحاجة على شاشة واحدة ممنوعين. */}
             <div className="nq-kpis">
-                <Kpi value={num(balance)} label={t('treasury.kpi.balance', 'رصيد الخزينة (ج.م)')} />
-                <Kpi value={num(drawer)} label={t('treasury.kpi.drawer', 'منه كاش في الدرج')} />
-                <Kpi value={num(todayTotals.in)} label={t('treasury.kpi.in_today', 'داخل النهاردة')} />
-                <Kpi value={num(todayTotals.out)} label={t('treasury.kpi.out_today', 'خارج النهاردة')} />
-                <Kpi value={num(month.net)} label={t('treasury.kpi.month_net', 'صافي الشهر')} />
+                <Kpi value={num(todayTotals.in)} label={t('treasury.kpi.in_today', 'داخل النهاردة (دفتر الجهاز)')} />
+                <Kpi value={num(todayTotals.out)} label={t('treasury.kpi.out_today', 'خارج النهاردة (دفتر الجهاز)')} />
             </div>
 
             <Panel

@@ -169,6 +169,13 @@ export function DayMoney() {
                 ))}
             </ul>
 
+            {held !== null && held > 0 && Math.round((held - custody.reduce((sum, row) => sum + (Number(row.held) || 0), 0)) * 100) / 100 > 0 ? (
+                <p className="nq-fine">
+                    {t('day.held.unassigned', 'غير منسوب لمندوب: {amount}', {
+                        amount: money(Math.round((held - custody.reduce((sum, row) => sum + (Number(row.held) || 0), 0)) * 100) / 100),
+                    })}
+                </p>
+            ) : null}
             {custody.length > 0 ? (
                 <div className="nq-daymoney-each">
                     <p className="nq-label">{t('day.each', 'مع كل مندوب')}</p>

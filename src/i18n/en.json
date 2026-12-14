@@ -2925,9 +2925,9 @@
   "treasury.kind.income_hint": "Any money coming in that is not a counter invoice",
   "treasury.kpi.balance": "Cash box balance (EGP)",
   "treasury.kpi.drawer": "of which cash in the drawer",
-  "treasury.kpi.in_today": "In today",
+  "treasury.kpi.in_today": "In today (device book)",
   "treasury.kpi.month_net": "Net for the month",
-  "treasury.kpi.out_today": "Out today",
+  "treasury.kpi.out_today": "Out today (device book)",
   "treasury.last.empty": "No movements yet.",
   "treasury.last.linked": "tied to its source",
   "treasury.last.sub": "The last 14 movements. A manual movement is cancelled with a reversing entry the same day, and a movement that came from an invoice is cancelled from where it came.",
@@ -3051,5 +3051,8 @@
   "customers.server.no_invoices": "No invoices for this customer on the server.",
   "customers.server.open_local": "Open their file on this device",
   "customers.server.no_local": "This customer is not on the device, so an instalment contract still needs them to be on it.",
-  "customers.server.close": "Close"
+  "customers.server.close": "Close",
+  "day.held.unassigned": "Not assigned to a courier: {amount}",
+  "customers.server.no_match": "No customer on the server with that name or code.",
+  "customers.server.count_fine": "On the server: {count} customers."
 }

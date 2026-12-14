@@ -117,6 +117,17 @@ export function Invoices({ store }: { store: Store }) {
     const total = Math.round(live.reduce((sum, invoice) => sum + invoice.total, 0) * 100) / 100;
     const average = live.length ? Math.round((total / live.length) * 100) / 100 : 0;
     const pieces = live.reduce((sum, invoice) => sum + invoice.lines.reduce((count, line) => count + line.qty, 0), 0);
+    // الكروت فوق: نفس مصدر اللستة بالظبط.
+    const kpi = (() => {
+        if (serverRows && serverRows.length > 0) {
+            const rows = serverRows.filter((row) => String(row.status || '') !== 'reversed');
+            const sum = Math.round(rows.reduce((acc, row) => acc + (Number(row.total) || 0), 0) * 100) / 100;
+            const count = rows.length;
+            const pcs = rows.reduce((acc, row) => acc + row.lines.reduce((n, line) => n + (Number(line.qty) || 0), 0), 0);
+            return { count, total: sum, average: count ? Math.round((sum / count) * 100) / 100 : 0, pieces: pcs };
+        }
+        return { count: live.length, total, average, pieces };
+    })();
 
     const invoice = all.find((row) => row.id === openId) || null;
 
@@ -337,11 +348,13 @@ export function Invoices({ store }: { store: Store }) {
                     <p className="nq-callout-p">{t('invoices.dropped.p2', 'نزّل Excel من فوق دلوقتي يبقى عندك نسخة كاملة، والأرشيف اللي مش بيتشال محتاج السيرفر.')}</p>
                 </Callout>
             ) : null}
+            {/* الأرقام دي من نفس المصدر اللي اللستة بتقرا منه: فواتير السيرفر لما
+                تكون موجودة، وإلا دفتر الجهاز. مفيش رقمين لسجلين على شاشة واحدة. */}
             <div className="nq-kpis">
-                <Kpi value={num(live.length)} label={t('invoices.kpi.count', 'فاتورة')} />
-                <Kpi value={num(total)} label={t('invoices.kpi.sum', 'إجمالي (ج.م)')} />
-                <Kpi value={num(average)} label={t('invoices.kpi.average', 'متوسط الفاتورة')} />
-                <Kpi value={num(pieces)} label={t('invoices.kpi.pieces_sold', 'قطعة اتباعت')} />
+                <Kpi value={num(kpi.count)} label={t('invoices.kpi.count', 'فاتورة')} />
+                <Kpi value={num(kpi.total)} label={t('invoices.kpi.sum', 'إجمالي (ج.م)')} />
+                <Kpi value={num(kpi.average)} label={t('invoices.kpi.average', 'متوسط الفاتورة')} />
+                <Kpi value={num(kpi.pieces)} label={t('invoices.kpi.pieces_sold', 'قطعة اتباعت')} />
             </div>
 
             <Panel title={t('invoices.list.title', 'الفواتير')} sub={serverRows && serverRows.length > 0 ? w('invoices.list.sub_server', 'فواتير السيرفر فوق، وتحتها اللي لسه مارفعش من الجهاز. اضغط على أي فاتورة محلية تشوفها.') : t('invoices.list.sub', 'كل فاتورة بتتكتب مرة واحدة بتفاصيل أصنافها وطريقة دفعها. اضغط عليها تشوفها وتطبعها أو تلغيها.')}>
