@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الشرشابي للاستالس — سفرة وطرابيزات ومرايات على المقاس</title>
+<meta name="description" content="ورشة الشرشابي للاستالس: سفرة وطرابيزات ومرايات بتتصنع على مقاسك في ورشتنا. اختار المقاس والخامة والتشطيب، عربون وتأكيد أدمن، توصيل وتركيب.">
+<meta name="theme-color" content="#0b0b0c">
+<meta property="og:title" content="الشرشابي للاستالس">
+<meta property="og:description" content="قطع استانلس بتتعمل على مقاس بيتك — سفرة، طرابيزات، مرايات.">
+<meta property="og:type" content="website">
+
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/IBMPlexSansArabic-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/Alexandria-700-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" as="image" type="image/avif" fetchpriority="high"
+      imagesrcset="assets/img/hero-2-800.avif 800w, assets/img/hero-2-1600.avif 1600w"
+      imagesizes="100vw">
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/util.js">
+<link rel="modulepreload" href="js/config.js">
+<link rel="modulepreload" href="js/api.js">
+<link rel="modulepreload" href="js/data.js">
+<link rel="modulepreload" href="js/images.js">
+<link rel="modulepreload" href="js/components.js">
+<link rel="modulepreload" href="js/motion.js">
+<link rel="modulepreload" href="js/actions.js">
+<link rel="modulepreload" href="js/pages/home.js">
+<link rel="modulepreload" href="js/pages/shop.js">
+<link rel="modulepreload" href="js/pages/product.js">
+<link rel="modulepreload" href="js/pages/cart.js">
+<link rel="modulepreload" href="js/pages/checkout.js">
+<link rel="modulepreload" href="js/pages/custom.js">
+<link rel="modulepreload" href="js/pages/order.js">
+<link rel="modulepreload" href="js/pages/orders.js">
+<link rel="modulepreload" href="js/pages/admin.js">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/pages.css">
+</head>
+<body>
+<a class="skip" href="#view">تخطي للمحتوى</a>
+
+<header class="hdr hdr--hero">
+  <div class="hdr__in">
+    <a class="brand" href="#/" aria-label="الشرشابي للاستالس — الرئيسية">
+      <span class="brand__mark" aria-hidden="true">ش</span>
+      <span class="brand__txt">
+        <span class="brand__name">الشرشابي</span>
+        <span class="brand__sub">للاستالس · ELSHARSHABY</span>
+      </span>
+    </a>
+    <nav class="hdr__nav" aria-label="التنقل">
+      <a href="#/shop" data-nav="shop">المنتجات</a>
+      <a href="#/custom" data-nav="custom">مقاس خاص</a>
+      <a href="#/orders" data-nav="orders">طلباتي</a>
+      <a href="#/admin" data-nav="admin">الأدمن</a>
+    </nav>
+    <div class="hdr__acts">
+      <a class="iconbtn" href="#/shop" aria-label="بحث">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+      </a>
+      <a class="iconbtn" href="#/cart" data-cart-btn aria-label="السلة">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 7h12l-1.2 12.2a2 2 0 0 1-2 1.8H9.2a2 2 0 0 1-2-1.8L6 7Z"/><path d="M9 7V5.6A3 3 0 0 1 12 3a3 3 0 0 1 3 2.6V7"/></svg>
+        <span class="cart-badge" data-cart-count data-count="0"></span>
+      </a>
+      <button class="iconbtn hdr__burger" data-menu-open aria-label="القايمة" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<div class="progress" aria-hidden="true"><i data-progress></i></div>
+
+<div class="menu" role="dialog" aria-label="قايمة التنقل">
+  <button class="menu__close" data-menu-close aria-label="قفل">✕</button>
+  <a href="#/shop" style="--i:0">المنتجات</a>
+  <a href="#/custom" style="--i:1">مقاس خاص</a>
+  <a href="#/cart" style="--i:2">السلة</a>
+  <a href="#/orders" style="--i:3">طلباتي</a>
+  <a href="#/admin" style="--i:4">الأدمن</a>
+  <p class="menu__foot">الشرشابي للاستالس — تصنيع على المقاس. الإطلاق الأول بفودافون كاش وإنستاباي بعربون وتأكيد أدمن.</p>
+</div>
+
+<main id="view"></main>
+
+<footer class="ftr">
+  <div class="container">
+    <div class="ftr__grid">
+      <div class="ftr__brand">
+        <a class="brand" href="#/" style="color:#fff">
+          <span class="brand__mark" aria-hidden="true">ش</span>
+          <span class="brand__txt"><span class="brand__name">الشرشابي</span><span class="brand__sub">للاستالس · ELSHARSHABY</span></span>
+        </a>
+        <p>ورشة تصنيع استانلس: سفرة، طرابيزات، مرايات ووحدات — على مقاس المكان، بأسعار بتتحسب قبل الطلب.</p>
+      </div>
+      <div>
+        <h3>تسوّق</h3>
+        <a href="#/shop">كل المنتجات</a>
+        <a href="#/shop?cat=dining">سفرة</a>
+        <a href="#/shop?cat=tables">طرابيزات</a>
+        <a href="#/shop?cat=mirrors">مرايات</a>
+        <a href="#/shop?offer=1">عرض الإطلاق</a>
+      </div>
+      <div>
+        <h3>مساعدة</h3>
+        <a href="#/custom">طلب مقاس خاص</a>
+        <a href="#/orders">متابعة طلب</a>
+        <a href="#/p/sufra-nile">سياسة الإرجاع</a>
+        <a href="#/admin">لوحة الأدمن</a>
+      </div>
+      <div>
+        <h3>الدفع</h3>
+        <p class="small" style="margin:0 0 8px">فودافون كاش وإنستاباي — بعربون وتأكيد من الأدمن.</p>
+        <div class="ftr__pay">
+          <span>فودافون كاش</span><span>إنستاباي</span><span>كارت — قريبًا</span>
+        </div>
+        <h3 style="margin-top:18px">الدومين</h3>
+        <p class="small" style="margin:0">elsharshaby.com — قريبًا</p>
+      </div>
+    </div>
+    <div class="ftr__bottom">
+      <span>© 2026 الشرشابي للاستالس · نسخة تجريبية للعرض — الصور توضيحية وبتتبدل بصور الورشة، وبيانات التحويل مؤقتة.</span>
+      <span>الأسعار بالجنيه المصري · سياسة الإرجاع: 14 يوم للجاهز، والمقاس الخاص مش بيرجع بعد بدء التصنيع إلا لو فيه عيب.</span>
+    </div>
+  </div>
+</footer>
+
+<div id="toasts"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
