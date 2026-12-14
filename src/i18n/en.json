@@ -2171,7 +2171,7 @@
   "shifts.kpi.closed_count": "Closed shifts",
   "shifts.kpi.counted": "What was counted",
   "shifts.kpi.current": "The current shift",
-  "shifts.kpi.drawer_all": "Drawer cash (all movements)",
+  "shifts.kpi.drawer_all": "Drawer cash (from the server)",
   "shifts.kpi.expected": "Expected in the drawer",
   "shifts.kpi.invoices": "Invoices",
   "shifts.kpi.sales": "Shift sales",

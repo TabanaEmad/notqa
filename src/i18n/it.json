@@ -2171,7 +2171,7 @@
   "shifts.kpi.closed_count": "Turni chiusi",
   "shifts.kpi.counted": "Quello che è stato contato",
   "shifts.kpi.current": "Il turno attuale",
-  "shifts.kpi.drawer_all": "Contanti nel cassetto (tutti i movimenti)",
+  "shifts.kpi.drawer_all": "Contanti in cassetto (dal server)",
   "shifts.kpi.expected": "Atteso nel cassetto",
   "shifts.kpi.invoices": "Fatture",
   "shifts.kpi.sales": "Vendite del turno",

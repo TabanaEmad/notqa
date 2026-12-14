@@ -4,7 +4,7 @@ import { Callout } from './kit';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
 import { storeWord } from './i18n/store';
-import { PAY_KINDS, PAY_LABEL, drawerBalance, egp, openShift, shiftTotals, signedAmount } from './lib/ops';
+import { PAY_KINDS, PAY_LABEL, egp, openShift, shiftTotals, signedAmount } from './lib/ops';
 import type { Shift } from './lib/ops';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
@@ -168,7 +168,9 @@ export function Shifts({ store }: { store: Store }) {
             <ReportBar doc={shiftsDoc(store)} note={tr('shifts.reportbar', 'كل الورديات والفرق في الدرج، ملف أو ورقة.')} />
             <div className="nq-kpis">
                 <Kpi value={current ? timeText(current.openedAt) : tr('shifts.kpi.closed', 'مقفولة')} label={tr('shifts.kpi.current', 'الوردية الحالية')} />
-                <Kpi value={`${egp(drawerBalance(store.ops.cash))}`} label={tr('shifts.kpi.drawer_all', 'كاش الدرج (كل الحركات)')} />
+                {/* كاش الدرج مبقاش بيتعرض من دفتر الجهاز: الرقم الصح من السيرفر،
+                    ورقمين متعارضين على نفس المحل أسوأ من رقم غايب. */}
+                <Kpi value="—" label={tr('shifts.kpi.drawer_all', 'كاش الدرج (من السيرفر)')} />
                 <Kpi value={totals ? `${egp(totals.sales)}` : '0'} label={tr('shifts.kpi.sales', 'مبيعات الوردية')} />
                 <Kpi value={history.length} label={tr('shifts.kpi.closed_count', 'وردية مقفولة')} />
             </div>
