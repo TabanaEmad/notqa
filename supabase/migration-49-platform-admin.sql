@@ -12,19 +12,14 @@
 --   ٣) platform_add_member(p_shop, p_user, p_role, p_display_name)
 --   ٤) platform_shops_overview()
 --   ٥) سياسات قراءة للمشرف على جداول المحل (وضع الدعم: قراءة بس)
+--   ٦) create_shop الحقيقية: بتكتب email العضو من الـJWT (تعديل مطلوب)
+--   ٧) بذرة platform_admins بعماد
 --
 -- الحساب نفسه (إيميل + باسورد) بيتعمل من الشاشة بـ`/auth/v1/signup` بمفتاح
 -- anon، والتأكيد مقفول على المشروع (`mailer_autoconfirm: true`)، فالجلسة
 -- بترجع على طول ومفيش إيميل بيتبعت. الشاشة بتاخد `user.id` من الرد وترمي
 -- الجلسة، وبتنادي الدوال دي بالـuuid. عشان كده مفيش دالة هنا بتعمل حساب،
 -- ومفيش أي اعتماد على Admin API أو service_role.
---
--- الأعمدة المستخدمة هنا متأكدة بالاسم من `information_schema` على القاعدة
--- الحيّة: shops(id,name,area,created_by,created_at)،
--- shop_members(id,shop_id,user_id,role,display_name,email,active,created_at)،
--- customers(shop_id)، invoices(shop_id,created_at)، orders(shop_id,created_at).
--- جداول وضع الدعم التانية بتتفحص بـ`to_regclass` قبل ما تتلمس: اللي مش موجود
--- بيتخطّى ويقول اسمه في notice بدل ما يكسّر الميجريشن.
 --
 -- مفيش أي كتابة مالية ولا حذف للمشرف: سياسات القراءة SELECT بس.
 
@@ -61,10 +56,6 @@ revoke all on function public.is_platform_admin() from public, anon;
 grant execute on function public.is_platform_admin() to authenticated;
 
 -- ---------- ٢) محل جديد لحساب موجود ----------
---
--- الحساب بيتعمل في الشاشة الأول (signup)، والدالة دي بتاخد الـuuid بتاعه.
--- زي `create_shop` بالظبط: صف محل + صف عضوية owner. الفرق إن العضوية بتاخد
--- الإيميل كمان، عشان البحث بالإيميل يشتغل من غير ما حد يقرا `auth.users`.
 
 create or replace function public.platform_create_shop(
     p_user uuid,
@@ -114,9 +105,6 @@ revoke all on function public.platform_create_shop(uuid, text, text, text) from 
 grant execute on function public.platform_create_shop(uuid, text, text, text) to authenticated;
 
 -- ---------- ٣) عضو جديد لمحل قائم ----------
---
--- بدون الاعتماد على قيد unique على (shop_id, user_id): بنحدّث الأول، ولو مفيش
--- صف بنضيف. كده الدالة شغالة سواء القيد موجود أو لأ، ومش بتعمل صف مكرر.
 
 create or replace function public.platform_add_member(
     p_shop uuid,
@@ -173,10 +161,6 @@ revoke all on function public.platform_add_member(uuid, uuid, public.shop_role, 
 grant execute on function public.platform_add_member(uuid, uuid, public.shop_role, text) to authenticated;
 
 -- ---------- ٤) قايمة المحلات بأعدادها ----------
---
--- الأرقام من نفس الجداول اللي شاشات المحل بتقراها، فمفيش رقم بيتحسب هنا من
--- حاجة تانية. آخر نشاط = آخر فاتورة أو آخر طلب. إيميل الصاحب من
--- `shop_members.email` — `auth.users` مش بتتقرا هنا خالص.
 
 create or replace function public.platform_shops_overview()
 returns table (
@@ -210,13 +194,11 @@ begin
         (select count(*) from public.customers c where c.shop_id = s.id),
         (select count(*) from public.invoices i where i.shop_id = s.id),
         (select count(*) from public.orders ord where ord.shop_id = s.id),
-        -- محل جديد مفيهوش ولا فاتورة ولا طلب: آخر نشاط = فاضي، مش ١٩٧٠.
         nullif(greatest(
             coalesce((select max(i.created_at) from public.invoices i where i.shop_id = s.id), 'epoch'::timestamptz),
             coalesce((select max(ord.created_at) from public.orders ord where ord.shop_id = s.id), 'epoch'::timestamptz)
         ), 'epoch'::timestamptz)
     from public.shops s
-    -- صاحب واحد بس لكل محل: لو فيه أكتر من صف owner، المحل كان هيطلع مرتين.
     left join lateral (
         select m.display_name, m.email
         from public.shop_members m
@@ -232,9 +214,6 @@ revoke all on function public.platform_shops_overview() from public, anon;
 grant execute on function public.platform_shops_overview() to authenticated;
 
 -- ---------- ٥) وضع الدعم: قراءة بس ----------
---
--- المشرف بيقرا بيانات أي محل عشان يحل مشكلة. مفيش كتابة: ولا بيع، ولا إلغاء
--- فاتورة، ولا حذف. كل سياسة هنا FOR SELECT، ومافيش سياسة كتابة للمشرف.
 
 do $$
 declare
@@ -247,7 +226,6 @@ begin
         'rewards'
     ]
     loop
-        -- جدول مش موجود ميكسّرش الميجريشن كلها: بيتخطّى ويقول اسمه.
         if to_regclass(format('public.%I', t)) is null then
             raise notice 'migration-49: الجدول % مش موجود — اتخطّى', t;
             continue;
@@ -261,25 +239,34 @@ begin
 end;
 $$;
 
+-- ---------- ٦) create_shop الحقيقية: email العضو من الـJWT ----------
+-- نفس الـsignature بالحرف. التغيير الوحيد: عمود email في insert العضوية.
+
+create or replace function public.create_shop(p_name text, p_area text, p_owner_name text)
+returns uuid
+language plpgsql
+set search_path to ''
+as $function$
+declare v_id uuid := gen_random_uuid();
+begin
+  if (select auth.uid()) is null then
+    raise exception 'لازم تسجل دخول الأول.' using errcode = '42501';
+  end if;
+  if length(trim(p_name)) < 2 then
+    raise exception 'اكتب اسم المحل.' using errcode = '22023';
+  end if;
+  insert into public.shops (id, name, area) values (v_id, trim(p_name), p_area);
+  insert into public.shop_members (shop_id, user_id, role, display_name, email)
+  values (v_id, (select auth.uid()), 'owner', trim(p_owner_name), (select auth.jwt() ->> 'email'));
+  return v_id;
+end;
+$function$;
+
+-- ---------- ٧) بذرة المشرف: عماد ----------
+-- الـuid متأكد من shop_members (owner على c3c5eecc) ومن auth.users بنفس الإيميل.
+
+insert into public.platform_admins (user_id, note)
+values ('c794f0b0-abdc-490c-8016-e22381b33c29', 'Emad — emadtabana123@gmail.com')
+on conflict (user_id) do nothing;
+
 commit;
-
--- ---------- بعد التنفيذ، مرة واحدة، بيد عماد ----------
--- insert into public.platform_admins (user_id, note)
--- select id, 'Emad' from auth.users where lower(email) = lower('PUT_EMAD_EMAIL_HERE')
--- on conflict (user_id) do nothing;
-
--- ---------- بره الميجريشن دي (تعديل على دالة موجودة) ----------
--- `create_shop` الحقيقية مش بتكتب email في shop_members، فكل محل جديد من
--- التطبيق إيميله null. الإصلاح بدون تغيير الـsignature:
---
--- create or replace function public.create_shop(p_name text, p_area text, p_owner_name text)
--- returns uuid language plpgsql set search_path to '' as $function$
--- declare v_id uuid := gen_random_uuid();
--- begin
---   if (select auth.uid()) is null then raise exception 'لازم تسجل دخول الأول.' using errcode='42501'; end if;
---   if length(trim(p_name)) < 2 then raise exception 'اكتب اسم المحل.' using errcode='22023'; end if;
---   insert into public.shops (id, name, area) values (v_id, trim(p_name), p_area);
---   insert into public.shop_members (shop_id, user_id, role, display_name, email)
---   values (v_id, (select auth.uid()), 'owner', trim(p_owner_name), (select auth.jwt() ->> 'email'));
---   return v_id;
--- end; $function$
