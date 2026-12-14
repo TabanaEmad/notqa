@@ -3216,5 +3216,9 @@
   "products.toggle.unlinked": "This product is not linked to a shelf item, so it will not reach the store — link it first.",
   "products.qtyFromShelf": "The customer sees the shelf count of this item: {count}",
   "products.notVisibleYet": "It will not show to the customer until it is linked to a shelf item and that item has more than zero on the shelf.",
-  "products.outOfStock": "Out of stock — not shown to the customer"
+  "products.outOfStock": "Out of stock — not shown to the customer",
+  "dash.kpi.customers_device": "Registered customers · from this device",
+  "dash.kpi.visits_today_device": "Visits today · from this device",
+  "dash.kpi.open_points_device": "Open points · from this device",
+  "dash.kpi.open_stamps_device": "Open stamps · from this device"
 }

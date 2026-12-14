@@ -3216,5 +3216,9 @@
   "products.toggle.unlinked": "Questo prodotto non è collegato a un articolo, quindi non arriverà al negozio: collegalo prima.",
   "products.qtyFromShelf": "Il cliente vede la giacenza di questo articolo: {count}",
   "products.notVisibleYet": "Non sarà visibile al cliente finché non è collegato a un articolo con giacenza maggiore di zero.",
-  "products.outOfStock": "Esaurito — non mostrato al cliente"
+  "products.outOfStock": "Esaurito — non mostrato al cliente",
+  "dash.kpi.customers_device": "Clienti registrati · da questo dispositivo",
+  "dash.kpi.visits_today_device": "Visite oggi · da questo dispositivo",
+  "dash.kpi.open_points_device": "Punti aperti · da questo dispositivo",
+  "dash.kpi.open_stamps_device": "Timbri aperti · da questo dispositivo"
 }

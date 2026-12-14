@@ -7,6 +7,7 @@ import { PAY_LABEL, agingOf, dayLabel, dayReport, egp, lowStock, monthKey, month
 import { liveSession } from './lib/supabase';
 import { ensureLinkedShop, linkedShop, pendingSales } from './lib/sync';
 import { dayReportCash, shopToday } from './lib/deliveryApi';
+import { listCustomers } from './lib/customersApi';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { dayDoc } from './lib/docs';
@@ -32,6 +33,33 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
             if (!alive || 'error' in report) return;
             const row = report.rows.find((place) => String(place.place || '').trim() === 'drawer');
             setDrawerToday(row ? Number(row.net) || 0 : null);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+
+    // الأرقام اللي فوق: من السيرفر لما المحل على السيرفر.
+    //
+    // دفتر الجهاز فيه عملاء ونقاط من أيام الشغل على الجهاز، والسيرفر فيه الحقيقة
+    // الحالية. مجموع النقاط من الدفتر طلع ٦٬٧٦٨ والمصحح على السيرفر ٢٦ — رقم
+    // واحد على الشاشة، ومصدره السيرفر. نفس القراءة اللي شاشة العملاء بتقراها
+    // (listCustomers) عشان الرقمين ما يختلفوش.
+    const [serverCards, setServerCards] = useState<{ customers: number; points: number; stamps: number } | null>(null);
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const live = await liveSession();
+            const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            if (!live || !shop || !alive) return;
+            const answer = await listCustomers(live, shop);
+            if (!alive || !('ok' in answer) || !answer.ok) return;
+            const open = answer.customers.filter((row) => !row.archivedAt);
+            setServerCards({
+                customers: open.length,
+                points: open.reduce((sum, row) => sum + (Number(row.points) || 0), 0),
+                stamps: open.reduce((sum, row) => sum + (Number(row.stamps) || 0), 0),
+            });
         })();
         return () => {
             alive = false;
@@ -172,10 +200,22 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         <>
             <ReportBar doc={dayDoc(store, todayKey())} note={t('dash.reportbar', 'تقرير النهاردة، ملف Excel أو ورقة للطباعة.')} />
             <div className="nq-kpis">
-                <Kpi value={num(customers.length)} label={t('dash.kpi.customers', 'عميل مسجل')} />
-                <Kpi value={num(numbers.todayVisits)} label={t('dash.kpi.visits_today', 'زيارة النهاردة')} />
-                <Kpi value={num(numbers.points)} label={t('dash.kpi.open_points', 'نقاط مفتوحة')} />
-                <Kpi value={num(numbers.stamps)} label={t('dash.kpi.open_stamps', 'أختام مفتوحة')} />
+                <Kpi
+                    value={num(serverCards ? serverCards.customers : customers.length)}
+                    label={serverCards ? t('dash.kpi.customers', 'عميل مسجل') : t('dash.kpi.customers_device', 'عميل مسجل · من الجهاز')}
+                />
+                <Kpi
+                    value={num(numbers.todayVisits)}
+                    label={serverCards ? t('dash.kpi.visits_today_device', 'زيارة النهاردة · من الجهاز') : t('dash.kpi.visits_today', 'زيارة النهاردة')}
+                />
+                <Kpi
+                    value={num(serverCards ? serverCards.points : numbers.points)}
+                    label={serverCards ? t('dash.kpi.open_points', 'نقاط مفتوحة') : t('dash.kpi.open_points_device', 'نقاط مفتوحة · من الجهاز')}
+                />
+                <Kpi
+                    value={num(serverCards ? serverCards.stamps : numbers.stamps)}
+                    label={serverCards ? t('dash.kpi.open_stamps', 'أختام مفتوحة') : t('dash.kpi.open_stamps_device', 'أختام مفتوحة · من الجهاز')}
+                />
             </div>
 
             <div className="nq-charts">
