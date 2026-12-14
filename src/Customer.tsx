@@ -200,19 +200,25 @@ export function CustomerPage({
         );
     }
 
-    // الرصيد الحي هو اللي بيتعرض؛ صورة اللينك بتفضل تحت كمرجع تاريخي.
-    const pointsNow = card ? card.points : snap.points;
-    const stampsNow = card ? card.stamps : snap.stamps;
+    // الرصيد اللي بيتعرض هو رصيد السيرفر (`card_public`) وبس.
+    //
+    // صورة اللينك وأرقام دفتر الجهاز حاجات تاريخية: بعد ما الطلب خصم النقاط على
+    // السيرفر، الدفتر لسه شايل الرصيد القديم — ورقمين لنفس العميل على نفس الشاشة
+    // أسوأ من رقم واحد متأخر. لو السيرفر لسه مجابش، بنقول إن الرصيد مش متقرا
+    // ونطلب من العميل يحدّثه، بدل ما نعرض رقم من مكان تاني.
+    const pointsNow = card ? card.points : null;
+    const stampsNow = card ? card.stamps : 0;
     const stampsForFree = card ? card.stampsForFree : snap.stampsForFree;
+    const shownPoints = pointsNow === null ? 0 : pointsNow;
     const left = Math.max(0, stampsForFree - stampsNow);
     const stampRounds = Math.floor(stampsNow / stampsForFree);
-    const worth = Math.floor(pointsNow * (card ? card.pointValue : snap.pointValue));
-    const ready = snap.rewards.filter(
-        (reward) => (reward.points === 0 || pointsNow >= reward.points) && (reward.stamps === 0 || stampsNow >= reward.stamps),
-    );
+    const worth = Math.floor(shownPoints * (card ? card.pointValue : snap.pointValue));
+    const ready = card
+        ? snap.rewards.filter((reward) => (reward.points === 0 || shownPoints >= reward.points) && (reward.stamps === 0 || stampsNow >= reward.stamps))
+        : [];
     const short = snap.rewards
         .filter((reward) => !ready.includes(reward))
-        .map((reward) => ({ ...reward, needPoints: Math.max(0, reward.points - pointsNow), needStamps: Math.max(0, reward.stamps - stampsNow) }))
+        .map((reward) => ({ ...reward, needPoints: Math.max(0, reward.points - shownPoints), needStamps: Math.max(0, reward.stamps - stampsNow) }))
         .sort((a, b) => a.needPoints - b.needPoints || a.needStamps - b.needStamps)
         .slice(0, 2);
     const stampReward = snap.rewards.find((reward) => reward.stamps > 0);
@@ -229,18 +235,24 @@ export function CustomerPage({
 
             <p className="nq-cust-stamp">
                 {card
-                    ? 'الرصيد ده متقرا من سجل المحل دلوقتي.'
+                    ? 'الرصيد ده متقرا من سجل المحل على السيرفر دلوقتي.'
                     : live
-                    ? 'الأرقام دي متقراة من سجل المحل على الجهاز ده دلوقتي.'
+                    ? 'الرصيد مش متقرا من السيرفر دلوقتي — الأرقام اللي تحت هي صورة اللينك وقت ما اتعمل.'
                     : snap.at
                       ? `الأرقام دي حالة الكارت يوم ${formatDay(dayStart(snap.day))} الساعة ${formatTime(snap.at)}، وقت ما اللينك ده اتعمل.`
                       : `الأرقام دي حالة الكارت يوم ${formatDay(dayStart(snap.day))}، وقت ما اللينك ده اتعمل.`}
             </p>
 
             <div className="nq-cust-hero">
-                <b>{arNum(pointsNow)}</b>
+                <b>{pointsNow === null ? '—' : arNum(pointsNow)}</b>
                 <span>نقطة</span>
-                {worth > 0 ? <i>تساوي خصم {arNum(worth)} ج.م على أي فاتورة</i> : <i>أول ما تجمع نقاط هتلاقيها هنا</i>}
+                {pointsNow === null ? (
+                    <i>الرصيد بيتقرا من سجل المحل — اضغط «حدّث رصيدي» تحت.</i>
+                ) : worth > 0 ? (
+                    <i>تساوي خصم {arNum(worth)} ج.م على أي فاتورة</i>
+                ) : (
+                    <i>أول ما تجمع نقاط هتلاقيها هنا</i>
+                )}
             </div>
 
             {card ? (
@@ -300,7 +312,7 @@ export function CustomerPage({
 
             {shopId ? (
                 <div id="notqa-shelf">
-                    <CustomerShop code={snap.code} shopId={shopId} customerName={snap.name} points={pointsNow} />
+                    <CustomerShop code={snap.code} shopId={shopId} customerName={snap.name} points={shownPoints} />
                 </div>
             ) : null}
 

@@ -128,7 +128,14 @@ export function ServerShop({ store }: { store: Store }) {
         );
     }
 
+    // رقمين مختلفين، وكل واحد باسمه:
+    // - «مبيعات الدرج قبل التسويات» = `day_report.sales`، وفيه الفواتير الملغية.
+    // - «صافي المبيعات» = الفواتير الحيّة (غير `reversed`/`void`) — نفس استعلام
+    //   لوحة صاحب المحل بالحرف، عشان الرقمين يتطابقوا على الشاشتين.
     const serverSales = report ? Number(report.sales) : null;
+    const isReversedStatus = (status: string) => ['reversed', 'void'].includes(String(status || '').toLowerCase());
+    const liveBills = snapshot ? snapshot.invoices.filter((row) => !isReversedStatus(row.status)) : [];
+    const liveSales = liveBills.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
     // A difference is either a different total or a different count. Comparing the
     // total alone would call 250 ج.م from one invoice and 250 ج.م from three the
     // same, which is exactly the kind of quiet agreement this screen must not do.
@@ -167,14 +174,16 @@ export function ServerShop({ store }: { store: Store }) {
                         <Kpi value={snapshot.customers.length} label={tr('servershop.kpi.customers', 'عميل · من السيرفر')} />
                         <Kpi value={snapshot.items.length} label={tr('servershop.kpi.items', 'صنف · من السيرفر')} />
                         <Kpi value={snapshot.invoices.length} label={tr('servershop.kpi.invoices', 'فاتورة · من السيرفر')} />
-                        <Kpi value={egp(Number(report.sales))} label={tr('servershop.kpi.sales', 'مبيعات النهاردة · من السيرفر')} />
+                        <Kpi value={egp(Number(report.sales))} label={tr('servershop.kpi.sales', 'مبيعات الدرج قبل التسويات · من السيرفر')} />
+                        <Kpi value={egp(liveSales)} label={tr('servershop.kpi.net_sales', 'صافي المبيعات (الفواتير الحيّة) · من السيرفر')} />
                     </div>
 
                     <Panel title={tr('servershop.compare.title', 'مبيعات النهاردة: السيرفر والجهاز')} sub={tr('servershop.compare.sub', 'نفس اليوم من المصدرين، كل واحد باسمه.')}>
                         <Table
                             head={[tr('servershop.compare.head.source', 'المصدر'), tr('servershop.compare.head.count', 'عدد الفواتير'), tr('servershop.compare.head.total', 'الإجمالي')]}
                             rows={[
-                                [tr('servershop.compare.server_row', 'من السيرفر (invoices)'), num(report.sales_count), `${egp(Number(report.sales))} ${tr('labels.money.unit', 'ج.م')}`],
+                                [tr('servershop.compare.server_row', 'من السيرفر — مبيعات الدرج قبل التسويات'), num(report.sales_count), `${egp(Number(report.sales))} ${tr('labels.money.unit', 'ج.م')}`],
+                                [tr('servershop.compare.net_row', 'من السيرفر — صافي المبيعات (الفواتير الحيّة)'), num(liveBills.length), `${egp(liveSales)} ${tr('labels.money.unit', 'ج.م')}`],
                                 [tr('servershop.compare.device_row', 'من كتب الجهاز ده (الفواتير المحفوظة هنا)'), num(local.count), `${egp(local.total)} ${tr('labels.money.unit', 'ج.م')}`],
                             ]}
                         />

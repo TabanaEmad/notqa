@@ -2178,7 +2178,7 @@
   "servershop.kpi.customers": "Clienti · dal server",
   "servershop.kpi.invoices": "Fatture · dal server",
   "servershop.kpi.items": "Articoli · dal server",
-  "servershop.kpi.sales": "Vendite di oggi · dal server",
+  "servershop.kpi.sales": "Vendite di cassa prima delle rettifiche · dal server",
   "servershop.no_branch_body": "Crea una filiale da \"Nuovo negozio\" sul server, e i suoi dati saranno qui.",
   "servershop.no_branch_title": "Questo account non ha ancora una filiale sul server",
   "servershop.no_data_body": "Scegli una filiale, o controlla che l'account ne faccia parte.",
@@ -3224,5 +3224,7 @@
   "dash.today.rewards_device": "Premio riscattato · da questo dispositivo",
   "orders.cancelNeedsReason": "L’annullamento richiede un motivo — scrivilo sotto il pulsante, poi premi «Annulla l’ordine».",
   "orders.cancelWhy": "Per esempio: il cliente ha cambiato idea",
-  "orders.cancelNow": "Annulla l’ordine"
+  "orders.cancelNow": "Annulla l’ordine",
+  "servershop.kpi.net_sales": "Vendite nette (fatture attive) · dal server",
+  "servershop.compare.net_row": "Dal server — vendite nette (fatture attive)"
 }

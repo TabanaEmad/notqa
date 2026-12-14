@@ -308,7 +308,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     points={week.days.map((row) => ({ day: row.day, label: dayLabel(row.day, lang), value: row.sales }))}
                 />
                 <MethodBars
-                    title={t('dash.chart.methods_title', 'الدفع النهاردة')}
+                    title={t('dash.chart.methods_title', 'الدفع النهاردة (طرق دفع الفواتير)')}
                     rows={(serverDay ? serverDay.methods : day.methods).map((row) => ({ label: t(`labels.pay.${row.method}`, PAY_LABEL[row.method]), value: row.total, count: row.count }))}
                 />
                 <StampsRing
@@ -357,7 +357,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 <div className="nq-summary">
                     <div className="nq-summary-main">
                         <b>{num(serverDay ? serverDay.sales : summary.revenue)}</b>
-                        <span>{t('dash.today.revenue_label', 'جنيه مبيعات مسجلة')}</span>
+                        <span>{t('dash.today.revenue_label', 'جنيه مبيعات مسجلة (صافي، بدون الملغية)')}</span>
                     </div>
                     <div className="nq-summary-grid">
                         <div><b>{num(serverDay ? serverDay.invoices : summary.visits)}</b><span>{t('dash.today.visits', 'زيارة')}</span></div>

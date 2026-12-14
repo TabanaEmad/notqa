@@ -4,9 +4,10 @@ import { formatDay, formatTime } from './lib/model';
 import { isShopError, listPublicProducts, placeOrder, productImageUrl } from './lib/storefront';
 import { customerMessage } from './lib/customerError';
 import type { Product } from './lib/storefront';
-import { attachDelivery, attachPaymentProof, listPublicZones, quoteOrder, uploadPaymentProof } from './lib/deliveryApi';
+import { attachDelivery, attachPaymentProof, cardPublic, listPublicZones, quoteOrder, uploadPaymentProof } from './lib/deliveryApi';
 import type { PublicZone, Quote } from './lib/deliveryApi';
 import { SUPABASE_KEY, SUPABASE_URL } from './lib/supabase';
+import { savedPhone4 } from './cardBalance';
 
 // The shop's shelf on the customer's own card.
 //
@@ -175,6 +176,9 @@ export function CustomerShop({
     const [payRef, setPayRef] = useState('');
     const [proofFile, setProofFile] = useState<File | null>(null);
     const [usePoints, setUsePoints] = useState('');
+    // رصيد النقاط اللي بيتعرض واللي الخانة بتتقص عليه: من السيرفر وبس —
+    // `quote_order` في كل مرة، وبعد الطلب `card_public` عشان الرصيد ينزل على طول.
+    const [balance, setBalance] = useState<number | null>(null);
     // أرقام التحويل بتاعة المحل، ومن غيرها التحويل مقفول.
     const [payInfo, setPayInfo] = useState<PayInfo | null>(null);
 
@@ -279,6 +283,7 @@ export function CustomerShop({
                 }
                 setQuoteProblem('');
                 setQuote(answer.quote);
+                setBalance(Math.max(0, answer.quote.points_balance));
             })();
         }, 250);
         return () => {
@@ -288,7 +293,8 @@ export function CustomerShop({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [basketKey, zone, how, pointsAsked, shopId, code, cart.length]);
 
-    const pointsCeiling = quote ? Math.max(0, quote.points_balance) : Math.max(0, points || 0);
+    // مفيش رقم من دفتر الجهاز: الحد الأقصى هو اللي السيرفر قاله في المعاينة.
+    const pointsCeiling = balance === null ? 0 : balance;
 
     function add(product: Product) {
         setError('');
@@ -411,6 +417,15 @@ export function CustomerShop({
         setCart([]);
         setCheckout(false);
         setError('');
+        // النقاط اللي الطلب خصمها لازم تختفي من الشاشة دي على طول، من السيرفر.
+        void (async () => {
+            const digits = savedPhone4(code);
+            if (!digits) return;
+            const fresh = await cardPublic(shopId, code, digits);
+            if ('error' in fresh) return;
+            setBalance(Math.max(0, fresh.card.points));
+            setUsePoints('');
+        })();
         return true;
     }
 
@@ -793,16 +808,21 @@ export function CustomerShop({
                             <span>استخدم نقطك</span>
                             <input
                                 value={usePoints}
-                                onChange={(event) => { setUsePoints(event.target.value); setError(''); }}
+                                onChange={(event) => {
+                                    const typed = latinDigits(event.target.value);
+                                    const clean = typed === '' ? '' : String(Math.min(Number(typed) || 0, pointsCeiling));
+                                    setUsePoints(clean);
+                                    setError('');
+                                }}
                                 inputMode="numeric"
                                 placeholder={pointsCeiling > 0 ? `لحد ${count(pointsCeiling)} نقطة` : 'مفيش نقط تستخدمها'}
                             />
                             <i className="nq-hint">
-                                {quote && quote.points_balance > 0
-                                    ? `عندك ${count(quote.points_balance)} نقطة.`
-                                    : typeof points === 'number' && points > 0
-                                        ? `عندك ${count(points)} نقطة.`
-                                        : 'لسه مفيش نقط على كارتك.'}
+                                {balance === null
+                                    ? 'بقرا رصيدك من المحل…'
+                                    : balance > 0
+                                      ? `عندك ${count(balance)} نقطة.`
+                                      : 'لسه مفيش نقط على كارتك.'}
                             </i>
                         </label>
 
