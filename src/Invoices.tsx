@@ -46,7 +46,16 @@ export function Invoices({ store }: { store: Store }) {
     const [reversed, setReversed] = useState<Record<string, number>>(() => reversedAt());
     // الفواتير اللي لسه في طابور الرفع: بتظهر في الدفتر المحلي بس لحد ما توصل
     // السيرفر، فبتتعلّم عشان صاحب المحل يعرف إنها مش محسوبة هناك.
-    const queued = useMemo(() => new Set(pendingSales().map((sale) => sale.localInvoiceId)), []);
+    // الطابور بيتقرا في كل رسمة (مش memo): بعد أي رفع — تلقائي أو بزرار —
+    // الفاتورة لازم تخرج من «لسه مارفعتش» فورًا. والتكة دي بتعيد الرسمة كل ١٠
+    // ثواني عشان الفلوش التلقائي في الشل يبان من غير ما حد يعمل حاجة.
+    const [tick, setTick] = useState(0);
+    useEffect(() => {
+        const timer = window.setInterval(() => setTick((value) => value + 1), 10000);
+        return () => window.clearInterval(timer);
+    }, []);
+    void tick;
+    const queued = new Set(pendingSales().map((sale) => sale.localInvoiceId));
     // اللي لسه في طابور الرفع: بيتكتب في الورقة مع فواتير السيرفر وعليه مصدره،
     // وأرقامه من الفاتورة المحلية نفسها مش محسوبة هنا.
     const pendingDocs = useMemo(
@@ -106,6 +115,7 @@ export function Invoices({ store }: { store: Store }) {
     const all = store.ops.front.invoices;
     const onServer = serverRows !== null && serverRows.length > 0;
     const localList = onServer ? all.filter((invoice) => queued.has(invoice.id)) : all;
+    void queued;
     const list = useMemo(() => {
         const now = Date.now();
         const q = query.trim();
