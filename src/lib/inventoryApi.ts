@@ -164,6 +164,117 @@ export async function listItems(session: ServerSession, shopId: string): Promise
     }
 }
 
+export type ItemMove = {
+    id: string;
+    qtyDelta: number;
+    source: string;
+    reason: string;
+    occurredAt: number;
+    invoiceId: string | null;
+};
+
+export type ItemDetail = {
+    item: ServerItem;
+    // the sum over every movement, and null when the shelf's history is not this
+    // account's to read (a cashier reads the item, not its movements)
+    movesSum: number | null;
+    moves: ItemMove[];
+    // true when the item has more movements than the sum was taken over
+    truncated: boolean;
+    movesVisible: boolean;
+};
+
+type ServerMoveRow = {
+    id: string;
+    qty_delta: number | string | null;
+    source: string | null;
+    reason: string | null;
+    occurred_at: string | null;
+    invoice_id: string | null;
+};
+
+// One item, its count, its history and the sum of that history. A screen can open
+// an item file from the server even when the item was never on this device.
+//
+// The sum is added up from the movements, so a very busy item is capped: past the
+// cap the flag says so instead of handing back a number that is quietly short.
+// stock_ledger (migration-37) answers the same question on the server once it is
+// in, and that one has no cap.
+export async function getItemDetail(
+    session: ServerSession,
+    shopId: string,
+    itemId: string,
+): Promise<{ ok: true; detail: ItemDetail } | InventoryError> {
+    if (!shopId) return { ok: false, error: say('inv.err.no_shop', 'مفيش محل مربوط بالسيرفر.') };
+    if (!itemId) return { ok: false, error: say('inv.err.not_found', 'الصنف ده مش موجود.') };
+
+    const base = `${SUPABASE_URL}/rest/v1`;
+    const head = headers(session);
+    const CAP = 5000;
+
+    try {
+        const [itemRes, movesRes, sumRes] = await Promise.all([
+            fetch(`${base}/inventory_items?select=id,name,sku,price,qty,min_qty&id=eq.${itemId}&shop_id=eq.${shopId}&limit=1`, { headers: head }),
+            fetch(`${base}/inventory_moves?select=id,qty_delta,source,reason,occurred_at,invoice_id&item_id=eq.${itemId}&shop_id=eq.${shopId}&order=occurred_at.desc&limit=50`, { headers: head }),
+            fetch(`${base}/inventory_moves?select=qty_delta&item_id=eq.${itemId}&shop_id=eq.${shopId}&limit=${CAP + 1}`, { headers: head }),
+        ]);
+
+        const itemText = await itemRes.text();
+        if (!itemRes.ok) return failure(itemText, itemRes.status);
+        const rows = (itemText ? JSON.parse(itemText) : []) as ServerItemRow[];
+        const row = rows[0];
+        if (!row) return { ok: false, error: say('inv.err.not_found', 'الصنف ده مش موجود.') };
+
+        const item: ServerItem = {
+            id: row.id,
+            name: row.name,
+            sku: row.sku || '',
+            price: Number(row.price) || 0,
+            qty: Number(row.qty) || 0,
+            minQty: Number(row.min_qty) || 0,
+        };
+
+        // The movements belong to the owner's policy (moves_select_owner). A
+        // cashier opening the item file sees the item and is told the history is
+        // not theirs to read, rather than an error or an empty list pretending to
+        // be the whole story.
+        let moves: ItemMove[] = [];
+        let movesVisible = true;
+        const movesText = await movesRes.text();
+        if (movesRes.ok) {
+            const list = (movesText ? JSON.parse(movesText) : []) as ServerMoveRow[];
+            moves = (Array.isArray(list) ? list : []).map((move) => ({
+                id: move.id,
+                qtyDelta: Number(move.qty_delta) || 0,
+                source: move.source || '',
+                reason: move.reason || '',
+                occurredAt: new Date(move.occurred_at || 0).getTime(),
+                invoiceId: move.invoice_id,
+            }));
+        } else if (movesRes.status === 401 || movesRes.status === 403) {
+            movesVisible = false;
+        } else {
+            return failure(movesText, movesRes.status);
+        }
+
+        let movesSum: number | null = null;
+        let truncated = false;
+        const sumText = await sumRes.text();
+        if (sumRes.ok) {
+            const all = (sumText ? JSON.parse(sumText) : []) as { qty_delta: number | string | null }[];
+            truncated = Array.isArray(all) && all.length > CAP;
+            const counted = (Array.isArray(all) ? all : []).slice(0, CAP);
+            movesSum = counted.reduce((total, move) => total + (Number(move.qty_delta) || 0), 0);
+        } else if (!(sumRes.status === 401 || sumRes.status === 403)) {
+            return failure(sumText, sumRes.status);
+        }
+
+        return { ok: true, detail: { item, movesSum, moves, truncated, movesVisible } };
+    } catch {
+        return { ok: false, error: NO_NET() };
+    }
+}
+
 // The count of one item, for the counter's check before a sale. Cheap on purpose:
 // a screen that only needs one number should not pull the whole shelf.
 export async function itemQty(session: ServerSession, shopId: string, itemId: string): Promise<{ ok: true; qty: number } | InventoryError> {

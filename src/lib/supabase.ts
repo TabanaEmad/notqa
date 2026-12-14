@@ -170,24 +170,77 @@ export async function signOut(session: ServerSession | null): Promise<void> {
     saveSession(null);
 }
 
+// One attempt at a refresh, with the three answers told apart.
+//
+//   ok        the pair came back
+//   transient nothing was decided: no connection, a rate limit, or the auth
+//             service having a bad moment. This is not a refusal, so it must not
+//             throw a good session away — a deploy, a flaky connection or a 503
+//             used to sign the shopkeeper out and make them type the password
+//             again for nothing.
+//   refused   the server said this refresh token is no good, in its own words.
+type RefreshAttempt =
+    | { kind: 'ok'; session: ServerSession }
+    | { kind: 'transient' }
+    | { kind: 'refused'; status: number; body: unknown };
+
+async function tryRefresh(refreshToken: string): Promise<RefreshAttempt> {
+    let status = 0;
+    let body: unknown = null;
+    try {
+        const answer = await call('/auth/v1/token?grant_type=refresh_token', {
+            method: 'POST',
+            body: JSON.stringify({ refresh_token: refreshToken }),
+        });
+        status = answer.status;
+        body = answer.body;
+    } catch {
+        // the request never got an answer: nothing is known, nothing is cleared
+        return { kind: 'transient' };
+    }
+    if (status === 0 || status === 429 || status >= 500) return { kind: 'transient' };
+    if (status >= 400) return { kind: 'refused', status, body };
+    const next = sessionFromBody(body);
+    if (!next) return { kind: 'transient' };
+    return { kind: 'ok', session: next };
+}
+
+// Another tab on the same account may have refreshed first, which makes this
+// tab's refresh token the old one. That is not a sign-out: the newer pair is
+// already in storage, so it is used instead of throwing the person out.
+function newerSession(current: ServerSession): ServerSession | null {
+    const stored = readRaw();
+    if (!stored) return null;
+    if (stored.refreshToken === current.refreshToken) return null;
+    if (stored.expiresAt <= Date.now()) return null;
+    return stored;
+}
+
 // Refresh the access token. The refresh token rotates, so the new pair replaces
 // the old one in storage.
+//
+// Only a refusal clears the session, and only after a second look: a transient
+// failure is retried once, and a rotated token is checked against storage before
+// the door is closed. Signing the shopkeeper out is the last resort, not the
+// first reaction to a bad minute on the server.
 export async function refreshSession(session: ServerSession): Promise<ServerSession | null> {
-    const { status, body } = await call('/auth/v1/token?grant_type=refresh_token', {
-        method: 'POST',
-        body: JSON.stringify({ refresh_token: session.refreshToken }),
-    });
-    if (status >= 400) {
-        saveSession(null);
-        return null;
+    let attempt = await tryRefresh(session.refreshToken);
+
+    if (attempt.kind === 'transient') {
+        attempt = await tryRefresh(session.refreshToken);
+        if (attempt.kind === 'transient') return null; // undecided: storage is left alone
     }
-    const next = sessionFromBody(body);
-    if (!next) {
-        saveSession(null);
-        return null;
+
+    if (attempt.kind === 'ok') {
+        saveSession(attempt.session);
+        return attempt.session;
     }
-    saveSession(next);
-    return next;
+
+    const rotated = newerSession(session);
+    if (rotated) return rotated;
+
+    saveSession(null);
+    return null;
 }
 
 // What the app calls before it uses a session: hand back a token that works for
