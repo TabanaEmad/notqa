@@ -134,6 +134,10 @@ export type DueRow = {
     amount: number;
     paid: number;
     late: boolean;
+    // The customer was deleted from the shop. Their contract still stands and the
+    // money is still owed — the archive is not a cancellation — but the screen
+    // shows them apart from a live customer who is simply late.
+    customerArchived: boolean;
 };
 
 export async function dueInstallments(session: ServerSession, shopId: string, from: string, to: string): Promise<DueRow[] | { error: string }> {
@@ -147,6 +151,7 @@ export async function dueInstallments(session: ServerSession, shopId: string, fr
         const rows = (await response.json()) as {
             plan_id: string; part_id: string; customer_id: string; customer_name: string; customer_phone: string | null;
             due_on: string; amount: number | string; paid: number | string; late: boolean;
+            customer_archived: boolean | null;
         }[];
         return rows.map((row) => ({
             planId: row.plan_id,
@@ -158,6 +163,7 @@ export async function dueInstallments(session: ServerSession, shopId: string, fr
             amount: Number(row.amount),
             paid: Number(row.paid),
             late: row.late,
+            customerArchived: row.customer_archived === true,
         }));
     } catch {
         return { error: NO_NET() };
