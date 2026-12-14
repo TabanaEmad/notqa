@@ -169,6 +169,9 @@ export function Invoices({ store }: { store: Store }) {
                         </p>
                         <p className="nq-sub">
                             {day(invoice.at)} · {time(invoice.at)} · {invoice.customerName || guest}
+                            {invoice.paid !== undefined && invoice.paid < invoice.total
+                                ? ` · ${t('invoices.paid_part', 'مدفوع {paid} · آجل {due}', { paid: money(invoice.paid), due: money(Math.round((invoice.total - invoice.paid) * 100) / 100) })}`
+                                : ''}
                         </p>
                     </div>
                     <Btn kind="ghost" small onClick={() => { setOpenId(null); setShowSheet(false); setShowVoid(false); setShowReverse(false); setReverseReason(''); setResult(null); }}>{t('invoices.back', 'رجوع للفواتير')}</Btn>

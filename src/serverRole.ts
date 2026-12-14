@@ -61,8 +61,11 @@ async function refresh() {
     // الصف بتاع العضوية اللي داخلة فعلاً، مش أول صف في القايمة: الجدول ممكن
     // يرجّع أكتر من عضو (أو كل أعضاء المحل)، وأول واحد فيهم مش بالضرورة اللي
     // واقف على الشاشة — ده اللي خلّى اسم الكاشير الجديد يبان في هيدر صاحب المحل.
+    // صف المحل المفتوح للحساب الداخل. مش أول صف في القايمة، ومش صف محل تاني:
+    // الحساب ممكن يكون عضو في أكتر من محل، والاسم بيتبع المحل اللي على الشاشة.
     const rows = profile && !('error' in profile) ? profile.shops : [];
-    const member = rows.find((row) => row.userId && live && row.userId === live.user.id) || rows.find((row) => row.id === shop) || rows[0] || null;
+    const member =
+        rows.find((row) => row.id === shop && row.userId && live && row.userId === live.user.id) || rows.find((row) => row.id === shop) || null;
     publish({
         session: live,
         role: answered && role && 'role' in role ? role.role : null,

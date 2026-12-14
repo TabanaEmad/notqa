@@ -537,6 +537,8 @@ export type Invoice = {
     subtotal: number;
     discount: number;
     total: number;
+    // اللي اتدفع من الإجمالي. الأقل منه آجل على العميل.
+    paid?: number;
     method: PayMethod;
     by: string;
     entryId?: string;

@@ -69,6 +69,9 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
     const [customName, setCustomName] = useState('');
     const [customPrice, setCustomPrice] = useState('');
     const [discount, setDiscount] = useState('');
+    // المدفوع دلوقتي. فاضي = الإجمالي (دفع كامل). أقل من الإجمالي = الباقي آجل
+    // على العميل، وبيتسجل على الفاتورة وعلى السيرفر (p_paid).
+    const [paidNow, setPaidNow] = useState('');
     const [method, setMethod] = useState<PayMethod>('cash');
     const [note, setNote] = useState('');
     const [result, setResult] = useState<Result | null>(null);
@@ -77,6 +80,15 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
     // was due, what was handed over, and what goes back. It is one screen, one
     // number, and it never waits for an animation to be correct.
     const [change, setChange] = useState<{ invoiceId: string; received: string } | null>(null);
+    // رقم الفاتورة بييجي من السيرفر بعد الرفع. الشاشة لازم تسمعه، وإلا الإيصال
+    // يفضل «معلّق» على فاتورة اترقّمت خلاص.
+    const [, setNumberTick] = useState(0);
+    useEffect(() => {
+        const heard = () => setNumberTick((value) => value + 1);
+        window.addEventListener('notqa:invoice-number', heard);
+        return () => window.removeEventListener('notqa:invoice-number', heard);
+    }, []);
+
     const [voidReason, setVoidReason] = useState('');
     const [showVoid, setShowVoid] = useState(false);
     const [voidResult, setVoidResult] = useState<Result | null>(null);
@@ -276,12 +288,15 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                 }
             }
         }
+        const typedPaid = Number(paidNow.replace(/,/g, ''));
+        const paid = paidNow.trim() === '' ? undefined : Math.max(0, Math.round((Number.isFinite(typedPaid) ? typedPaid : 0) * 100) / 100);
         const outcome = store.sell({
             customerId: guest ? null : selected,
             lines: lines.map((line) => ({ itemId: line.itemId, name: line.name, qty: line.qty, price: line.price })),
             discount: Number(discount.replace(/,/g, '')) || 0,
             method,
             note,
+            paid,
         });
         // وانت أوفلاين: الفاتورة على الجهاز بس، والكاشير لازم يعرف ده مش يفكرها
         // وصلت السيرفر.
@@ -627,7 +642,15 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                                                 placeholder={t('cashier.void.reason_placeholder', 'العميل رجع البضاعة')}
                                             />
                                             <div className="nq-act">
-                                                <Btn onClick={() => setVoidResult(store.voidInvoice(invoice.id, voidReason))} disabled={!voidReason.trim()}>
+                                                <Btn
+                                                    onClick={() => {
+                                                        if (!voidReason.trim()) {
+                                                            setVoidResult({ ok: false, text: t('cashier.void.need_reason', 'اكتب سبب الإرجاع الأول.') });
+                                                            return;
+                                                        }
+                                                        setVoidResult(store.voidInvoice(invoice.id, voidReason));
+                                                    }}
+                                                >
                                                     {t('cashier.void.confirm', 'أيوه، الغِ الفاتورة')}
                                                 </Btn>
                                             </div>
@@ -740,6 +763,14 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                             placeholder={t('cashier.note_placeholder', 'اتفقنا على التركيب بكرة')}
                         />
 
+                        <Field
+                            label={t('cashier.paid_now', 'المدفوع دلوقتي (فاضي = كامل)')}
+                            value={paidNow}
+                            onChange={setPaidNow}
+                            inputMode="decimal"
+                            placeholder={num(totals.total)}
+                            hint={t('cashier.paid_now_hint', 'لو العميل دفع جزء، اكتبه هنا. الباقي بيتسجل آجل على العميل وبيبان في كشفه.')}
+                        />
                         <p className="nq-label">{t('cashier.method', 'طريقة الدفع')}</p>
                         <div className="nq-switch nq-switch-three" role="tablist" aria-label={t('cashier.method', 'طريقة الدفع')}>
                             {PAY_KINDS.map((kind) => (

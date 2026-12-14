@@ -62,7 +62,7 @@ export type Store = {
 
     balance: (customerId: string) => Balance;
     award: (customerId: string, amount: number) => Result;
-    sell: (input: { customerId?: string | null; lines: InvoiceLine[]; discount: number; method: PayMethod; note?: string }) => Result;
+    sell: (input: { customerId?: string | null; lines: InvoiceLine[]; discount: number; method: PayMethod; note?: string; paid?: number }) => Result;
     voidInvoice: (invoiceId: string, reason: string, opts?: { force?: boolean }) => Result;
     redeem: (customerId: string, rewardId: string) => Result;
     undoEntry: (entryId: string) => Result;
@@ -155,7 +155,7 @@ export function makeStore(args: StoreArgs): Store {
     // One sale, written once: the receipt, the loyalty entry when the customer
     // has a card, the cash row, and the stock it took off the shelf. Every report
     // reads these same rows, so a receipt and the cash box cannot disagree.
-    function sellRow(input: { customerId?: string | null; lines: InvoiceLine[]; discount: number; method: PayMethod; note?: string }): Result {
+    function sellRow(input: { customerId?: string | null; lines: InvoiceLine[]; discount: number; method: PayMethod; note?: string; paid?: number }): Result {
         if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', say('act.sale', 'تسجيل فاتورة'));
         const lines = input.lines
             .map((line) => ({ ...line, name: line.name.trim(), qty: Math.max(0, Math.round(line.qty)), price: money(line.price) }))
@@ -222,6 +222,8 @@ export function makeStore(args: StoreArgs): Store {
             discount: Math.round((totals.subtotal - totals.total) * 100) / 100,
             total: totals.total,
             method: input.method,
+            // المدفوع: اللي الكاشير كتبه، أو الإجمالي لو مدفعش رقم.
+            paid: Math.max(0, Math.min(totals.total, input.paid === undefined ? totals.total : Number(input.paid) || 0)),
             by: me.name,
             entryId: entry ? entry.id : undefined,
             cashId: cashRow.id,
@@ -282,7 +284,7 @@ export function makeStore(args: StoreArgs): Store {
                     unit_cost: line.cost,
                     position: index,
                 })),
-                paid: invoice.total,
+                paid: invoice.paid === undefined ? invoice.total : invoice.paid,
             };
             // بنحط الفاتورة في الطابور هنا بدل ما نسيب دالة الإرسال تعمله، عشان
             // نعرف المعرّف اللي بيتبعت للسيرفر ونحفظه مع الفاتورة المحلية.
@@ -387,7 +389,7 @@ export function makeStore(args: StoreArgs): Store {
             return sellRow({ customerId, lines: [{ name: 'فاتورة كاشير', qty: 1, price: money(amount) }], discount: 0, method: 'cash' });
         },
 
-        sell(input: { customerId?: string | null; lines: InvoiceLine[]; discount: number; method: PayMethod; note?: string }): Result {
+        sell(input: { customerId?: string | null; lines: InvoiceLine[]; discount: number; method: PayMethod; note?: string; paid?: number }): Result {
             return sellRow(input);
         },
 
