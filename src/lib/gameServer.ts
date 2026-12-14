@@ -64,7 +64,7 @@ export type GameQuestion = { i: number; clues: string[]; options: GameOption[] }
 export type GameFail = { ok: false; reason: string };
 export type GameRound = { ok: true; round: string; played: boolean; films: GameQuestion[] };
 export type GameAnswer = { i: number; pick: string; clue: number };
-export type GameResult = { ok: true; score: number; rank: number; of: number; nickname: string };
+export type GameResult = { ok: true; score: number; rank: number; of: number; nickname: string; phone?: string | null };
 export type BoardRow = { nickname: string; score: number };
 
 export function gameQuestions(shopId: string, code: string): Promise<GameRound | GameFail | GameError> {
@@ -87,8 +87,20 @@ export function isGameFail(value: unknown): value is GameFail {
     return Boolean(value) && typeof value === 'object' && (value as { ok?: unknown }).ok === false;
 }
 
-export function gameSubmit(shopId: string, code: string, nickname: string, answers: GameAnswer[]): Promise<GameResult | GameFail | GameError> {
-    return post<GameResult | GameFail>('game_submit', { p_shop: shopId, p_code: code, p_nickname: nickname, p_answers: answers });
+export async function gameSubmit(shopId: string, code: string, nickname: string, answers: GameAnswer[], phone?: string): Promise<GameResult | GameFail | GameError> {
+    const base = { p_shop: shopId, p_code: code, p_nickname: nickname, p_answers: answers };
+    const answer = await post<GameResult | GameFail>('game_submit', { ...base, p_phone: phone && phone.trim() ? phone.trim() : null });
+    // سيرفر لسه على النسخة اللي مفيهاش p_phone: بنبعت من غيره بدل ما اللعب يقع.
+    // النتيجة بتتحفظ، والرقم بس هو اللي بيتأجل لحد ما السكيما تتحدث.
+    if (isGameError(answer) && isNotOpenYet(answer)) {
+        return post<GameResult | GameFail>('game_submit', base);
+    }
+    return answer;
+}
+
+// الرقم بعد الجولة: اللاعب اللي لعب ونسي رقمه يضيفه، لنفسه وفي نفس اليوم بس.
+export function gameSetPhone(shopId: string, code: string, phone: string): Promise<{ ok: true; phone: string } | GameFail | GameError> {
+    return post<{ ok: true; phone: string } | GameFail>('game_set_phone', { p_shop: shopId, p_code: code, p_phone: phone });
 }
 
 export function gameBoard(shopId: string, period: 'today' | 'week' = 'today'): Promise<BoardRow[] | GameError> {
@@ -122,12 +134,12 @@ export async function readGameSettings(session: ServerSession, shopId: string): 
 
 // قراءة ورق اللعب لصاحب المحل: من الجدول مباشرة، لأن السياسة في الداتابيز بتسمح
 // لصاحب المحل بس. الشاشة محتاجة الصف نفسه عشان تقدر تخفي اسم.
-export type PlayRow = { id: string; nickname: string; score: number; created_at: string; hidden: boolean };
+export type PlayRow = { id: string; nickname: string; score: number; created_at: string; hidden: boolean; phone: string | null };
 
 export async function listPlays(session: ServerSession, shopId: string): Promise<PlayRow[] | GameError> {
     try {
         const response = await fetch(
-            `${SUPABASE_URL}/rest/v1/game_plays?select=id,nickname,score,created_at,hidden&shop_id=eq.${shopId}&order=created_at.desc&limit=50`,
+            `${SUPABASE_URL}/rest/v1/game_plays?select=id,nickname,score,created_at,hidden,phone&shop_id=eq.${shopId}&order=created_at.desc&limit=50`,
             { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, Accept: 'application/json' } },
         );
         const text = await response.text();

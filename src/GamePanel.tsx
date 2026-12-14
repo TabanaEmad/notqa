@@ -217,6 +217,13 @@ export function GamePanel({ shopId }: { shopId?: string }) {
                         {plays.map((row) => (
                             <li key={row.id}>
                                 <span>{row.nickname}</span>
+                                {row.phone ? (
+                                    <a className="nq-cgame-tel" href={`tel:${row.phone}`} dir="ltr">
+                                        {row.phone}
+                                    </a>
+                                ) : (
+                                    <span className="nq-fine">مفيش رقم</span>
+                                )}
                                 <b>{num(row.score)}</b>
                                 <Btn kind="ghost" small onClick={() => void hide(row)}>
                                     {row.hidden ? t('contest.show', 'رجّعه') : t('contest.hide', 'اخفيه')}
