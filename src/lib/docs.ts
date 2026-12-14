@@ -544,8 +544,21 @@ export function attendanceDoc(store: Store, month: string): ReportDoc {
 // given, the paper is built from it — a delivery sale is written on the server and
 // never on the device, so the device's book alone would print a total that is
 // missing those sales. Without it the function behaves exactly as before.
-export function invoicesDoc(store: Store, day?: string, server?: ServerInvoiceRow[]): ReportDoc {
-    if (server) return invoicesDocFromServer(store, server, day);
+// A sale that is still on the device and has not reached the server yet. The
+// screen builds these from the upload queue (pendingSales in sync.ts), so a paper
+// printed before the queue drains is still complete — and every row says which of
+// the two books it came from.
+export type PendingInvoice = {
+    id: string;
+    at: number;
+    customerName?: string;
+    total: number;
+    method?: string;
+    lines?: { description: string; qty: number }[];
+};
+
+export function invoicesDoc(store: Store, day?: string, server?: ServerInvoiceRow[], pending?: PendingInvoice[]): ReportDoc {
+    if (server || pending) return invoicesDocFromServer(store, server || [], day, pending || []);
     const invoices = store.ops.front.invoices.filter((invoice) => (day ? dayKey(invoice.at) === day : true)).slice(0, 300);
     const live = invoices.filter((invoice) => !invoice.voidedAt);
     const byMethod = (['cash', 'wallet', 'card'] as PayMethod[]).map((method) => {
@@ -985,13 +998,22 @@ function serverPayMethod(method: string): PayMethod {
     return 'cash';
 }
 
-function invoicesDocFromServer(store: Store, rows: ServerInvoiceRow[], day?: string): ReportDoc {
-    const invoices = rows.filter((row) => (day ? dayKey(row.issuedAt) === day : true)).slice(0, 300);
+function invoicesDocFromServer(store: Store, rows: ServerInvoiceRow[], day?: string, pending: PendingInvoice[] = []): ReportDoc {
     const voidStates = ['void', 'reversed', 'cancelled', 'canceled'];
-    const live = invoices.filter((invoice) => !voidStates.includes((invoice.status || '').toLowerCase()));
+    const fromServer = rows.filter((row) => (day ? dayKey(row.issuedAt) === day : true));
+    const fromDevice = pending.filter((row) => (day ? dayKey(row.at) === day : true));
+    const invoices = fromServer;
+    const live = fromServer.filter((invoice) => !voidStates.includes((invoice.status || '').toLowerCase()));
+    const serverLabel = tr('doc.invoices.source_server', 'السيرفر');
+    const deviceLabel = tr('doc.invoices.source_device', 'لسه مارفعش');
     const byMethod = (['cash', 'wallet', 'card'] as PayMethod[]).map((method) => {
         const mine = live.filter((invoice) => serverPayMethod(invoice.paymentMethod) === method);
-        return { method, count: mine.length, total: mine.reduce((sum, invoice) => sum + invoice.total, 0) };
+        const waiting = fromDevice.filter((invoice) => serverPayMethod(invoice.method || '') === method);
+        return {
+            method,
+            count: mine.length + waiting.length,
+            total: mine.reduce((sum, invoice) => sum + invoice.total, 0) + waiting.reduce((sum, invoice) => sum + invoice.total, 0),
+        };
     });
     const at = day ? new Date(`${day}T12:00:00Z`).getTime() : 0;
     return {
@@ -999,9 +1021,11 @@ function invoicesDocFromServer(store: Store, rows: ServerInvoiceRow[], day?: str
         title: day ? tr('doc.invoices.title_day', 'فواتير {date}', { date: dayOf(at) }) : tr('doc.invoices.title_all', 'سجل الفواتير'),
         meta: meta(store, [stamp()]),
         summary: [
-            { label: tr('doc.invoices.count', 'فواتير'), value: m(live.length) },
-            { label: tr('doc.invoices.total', 'إجمالي'), value: m(live.reduce((sum, invoice) => sum + invoice.total, 0)) },
+            { label: tr('doc.invoices.count', 'فواتير'), value: m(live.length + fromDevice.length) },
+            { label: tr('doc.invoices.total', 'إجمالي'), value: m(live.reduce((sum, invoice) => sum + invoice.total, 0) + fromDevice.reduce((sum, invoice) => sum + invoice.total, 0)) },
             { label: tr('doc.invoices.voided', 'ملغية'), value: m(invoices.length - live.length) },
+            { label: tr('doc.invoices.source_server', 'السيرفر'), value: m(live.reduce((sum, invoice) => sum + invoice.total, 0)) },
+            { label: tr('doc.invoices.source_device', 'لسه مارفعش'), value: m(fromDevice.reduce((sum, invoice) => sum + invoice.total, 0)) },
         ],
         tables: [
             {
@@ -1020,20 +1044,34 @@ function invoicesDocFromServer(store: Store, rows: ServerInvoiceRow[], day?: str
                     tr('doc.invoices.head_total', 'الإجمالي (ج.م)'),
                     tr('doc.invoices.head_method', 'الدفع'),
                     tr('doc.invoices.head_state', 'الحالة'),
-                    tr('doc.invoices.head_cashier', 'الكاشير'),
+                    tr('doc.invoices.head_source', 'المصدر'),
                 ],
-                rows: invoices.map((invoice) => [
-                    invoice.number,
-                    `${dayOf(invoice.issuedAt)} ${timeOf(invoice.issuedAt)}`,
-                    invoice.customerName || tr('doc.invoices.guest', 'زائر'),
-                    n(invoice.lines.reduce((sum, line) => sum + line.qty, 0)),
-                    m(invoice.total),
-                    payWord(serverPayMethod(invoice.paymentMethod)),
-                    voidStates.includes((invoice.status || '').toLowerCase())
-                        ? tr('doc.invoices.voided_plain', 'ملغية')
-                        : tr('doc.invoices.valid', 'سارية'),
-                    '',
-                ]),
+                rows: [
+                    ...fromServer.map((invoice) => ({ at: invoice.issuedAt, cells: [
+                        invoice.number,
+                        `${dayOf(invoice.issuedAt)} ${timeOf(invoice.issuedAt)}`,
+                        invoice.customerName || tr('doc.invoices.guest', 'زائر'),
+                        n(invoice.lines.reduce((sum, line) => sum + line.qty, 0)),
+                        m(invoice.total),
+                        payWord(serverPayMethod(invoice.paymentMethod)),
+                        voidStates.includes((invoice.status || '').toLowerCase())
+                            ? tr('doc.invoices.voided_plain', 'ملغية')
+                            : tr('doc.invoices.valid', 'سارية'),
+                        serverLabel,
+                    ] })),
+                    ...fromDevice.map((invoice) => ({ at: invoice.at, cells: [
+                        invoice.id.slice(0, 8),
+                        `${dayOf(invoice.at)} ${timeOf(invoice.at)}`,
+                        invoice.customerName || tr('doc.invoices.guest', 'زائر'),
+                        n((invoice.lines || []).reduce((sum, line) => sum + (Number(line.qty) || 0), 0)),
+                        m(invoice.total),
+                        payWord(serverPayMethod(invoice.method || '')),
+                        tr('doc.invoices.waiting', 'مستنية الرفع'),
+                        deviceLabel,
+                    ] })),
+                ]
+                    .sort((a, b) => b.at - a.at)
+                    .map((row) => row.cells),
             },
         ],
         foot: foot(),
