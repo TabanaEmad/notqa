@@ -74,6 +74,8 @@ function rememberOrder(code: string, order: Done) {
         const list = Array.isArray(rows) ? rows.filter((row) => row && row.id !== order.id) : [];
         list.unshift(order);
         window.localStorage.setItem(ORDERS_KEY(code), JSON.stringify(list.slice(0, 20)));
+        // «طلباتي» في نفس الصفحة تسمع بالحجز الجديد وتحدّث قايمتها على طول.
+        window.dispatchEvent(new Event('notqa:orders'));
     } catch {
         // مفيش تخزين: الحجز يفضل على السيرفر، والشاشة تعرضه من هناك
     }

@@ -94,11 +94,20 @@ const dayOf = (iso: string): string => {
 export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
     const [phone4, setPhone4] = useState(() => readPhone4(code));
     const [typed, setTyped] = useState('');
+    // السيرفر بيطلب الكود وآخر ٤ أرقام مع بعض عن قصد (الكود لوحده بيخلي أي حد
+    // يقرا طلبات الناس)، فالرقم شرط. ولو الرقم محفوظ على الجهاز من مرة قبل كده
+    // بنبعته تلقائي من غير ما نسأل.
     const [stage, setStage] = useState<'ask' | 'loading' | 'list' | 'empty' | 'error'>(() => (readPhone4(code) ? 'loading' : 'ask'));
     const [orders, setOrders] = useState<MyOrder[]>([]);
     const [message, setMessage] = useState('');
     const [copied, setCopied] = useState('');
     const [round, setRound] = useState(0);
+    // حجز جديد على نفس الجهاز: بنقرا تاني بدل ما نستنى ريلود.
+    useEffect(() => {
+        const onNew = () => setRound((value) => value + 1);
+        window.addEventListener('notqa:orders', onNew);
+        return () => window.removeEventListener('notqa:orders', onNew);
+    }, []);
     // How many orders were news when this page was opened. It stays for the visit
     // and clears next time, so the dot is not gone before it is read.
     const [news, setNews] = useState(0);
@@ -177,7 +186,7 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
                     <label className="nq-field">
                         <span>آخر ٤ أرقام من موبايلك</span>
                         <input value={typed} onChange={(event) => setTyped(event.target.value)} inputMode="numeric" maxLength={4} placeholder="٤ أرقام" />
-                        <i className="nq-hint">عشان نعرف نطلع طلباتك إنت بس. بتتحفظ على الموبايل ده.</i>
+                        <i className="nq-hint">آخر ٤ أرقام من رقمك إنت — بيسأل عنها عشان محدش يقدر يقرا طلبات حد تاني بالكود لوحده. بتتحفظ على الموبايل ده.</i>
                     </label>
                     <button type="button" className="nq-myorders-cta" onClick={usePhone4}>
                         ورّيني طلباتي
@@ -188,7 +197,11 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
 
             {stage === 'loading' ? <p className="nq-myorders-note">بجيب طلباتك…</p> : null}
 
-            {stage === 'empty' ? <p className="nq-myorders-note">مفيش طلبات لسه.</p> : null}
+            {stage === 'empty' ? (
+                <p className="nq-myorders-note">
+                    مفيش طلبات على الكارت ده.
+                </p>
+            ) : null}
 
             {stage === 'error' ? (
                 <div className="nq-myorders-ask">
