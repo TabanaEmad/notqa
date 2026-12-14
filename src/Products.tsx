@@ -274,9 +274,18 @@ export function Products({ store }: { store: Store }) {
         resetForm();
         await load(shopId, session);
         if (wanted) {
+            // مخزون صفر معناه المنتج مش ظاهر للعميل، والكلام لازم يطابق الصف.
+            const shelfQty = wanted ? (shelf.find((row) => row.id === wanted) || { qty: 0 }).qty : null;
+            const emptyShelf = shelfQty !== null && shelfQty <= 0;
             setResult({
                 ok: true,
-                text: `${editing || wasUpdated ? t('products.updated', 'الصنف ده كان منشور بالفعل، فبياناته اتحدّثت — مفيش منتج مكرر.') : t('products.published', 'المنتج اتنشر، وبقى ظاهر على كارت العميل.')} ${linkText}`.trim(),
+                text: `${
+                    emptyShelf
+                        ? t('products.published.empty', 'المنتج اتنشر، بس مخزونه صفر فمش ظاهر للعميل لحد ما تضيف كمية.')
+                        : editing || wasUpdated
+                          ? t('products.updated', 'الصنف ده كان منشور بالفعل، فبياناته اتحدّثت — مفيش منتج مكرر.')
+                          : t('products.published', 'المنتج اتنشر، وبقى ظاهر على كارت العميل.')
+                } ${emptyShelf ? '' : linkText}`.trim(),
             });
             return;
         }

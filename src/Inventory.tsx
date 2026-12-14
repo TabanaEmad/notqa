@@ -462,6 +462,20 @@ export function Inventory({ store }: { store: Store }) {
                     <div className="nq-act">
                         <Btn
                             onClick={() => {
+                                // التحقق هنا قبل أي نداء: الزرار اللي مابيعملش حاجة ولا
+                                // بيقول حاجة أسوأ من رسالة تقول الناقص.
+                                if (name.trim().length < 2) {
+                                    setAddResult({ ok: false, text: tr('stock.new.need_name', 'اكتب اسم الصنف.') });
+                                    return;
+                                }
+                                if (newQty.trim() && !Number.isFinite(Number(newQty))) {
+                                    setAddResult({ ok: false, text: tr('stock.new.need_qty', 'الكمية لازم تكون رقم.') });
+                                    return;
+                                }
+                                if (!newPrice.trim() || !(Number(newPrice) > 0)) {
+                                    setAddResult({ ok: false, text: tr('stock.new.need_price', 'اكتب سعر بيع أكبر من صفر.') });
+                                    return;
+                                }
                                 // محل على سيرفر: الصنف بيتعمل بـcreateItem عشان الحركة
                                 // الافتتاحية تتكتب هناك معاه (qty = مجموع الحركات).
                                 void (async () => {
@@ -504,7 +518,6 @@ export function Inventory({ store }: { store: Store }) {
                                     }
                                 })();
                             }}
-                            disabled={!name.trim() || !newPrice}
                         >
                             {tr('stock.new.submit', 'ضيف الصنف')}
                         </Btn>

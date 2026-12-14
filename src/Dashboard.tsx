@@ -10,6 +10,7 @@ import { resolveShopId } from './serverShop';
 import { dayReportCash, shopToday } from './lib/deliveryApi';
 import { listInvoices } from './lib/invoicesApi';
 import { listCustomers } from './lib/customersApi';
+import { drawerBalance } from './lib/cashApi';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { dayDoc } from './lib/docs';
@@ -30,11 +31,16 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
             const session = await liveSession();
             const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
             if (!session || !shopId || !alive) return;
-            const today = await shopToday(session, shopId);
-            const report = await dayReportCash(session, shopId, 'error' in today ? undefined : today.day);
-            if (!alive || 'error' in report) return;
-            const row = report.rows.find((place) => String(place.place || '').trim() === 'drawer');
-            setDrawerToday(row ? Number(row.net) || 0 : null);
+            // نفس الرقم اللي في «الخزينة» بالظبط: رصيد الدرج من `drawer_balance`،
+            // مش صافي حركة اليوم من تقرير تاني. رقمين لنفس الدرج على شاشتين
+            // معناهما إن واحد فيهم غلط، والمستخدم مش عنده طريقة يعرف مين.
+            const drawer = await drawerBalance(session, shopId);
+            if (!alive) return;
+            if ('error' in drawer) {
+                setDrawerToday(null);
+                return;
+            }
+            setDrawerToday(Number(drawer.balance.drawer) || 0);
         })();
         return () => {
             alive = false;
@@ -341,7 +347,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
 
             <Panel title={t('dash.line.title', 'المحل في سطر')} sub={t('dash.line.sub', 'أرقام الموردين والمخزون والحضور من دفتر الجهاز، والدرج من السيرفر زي «فلوس النهاردة».')}>
                 <ul className="nq-list">
-                    <li><span>{t('dash.line.drawer_today', 'الدرج النهاردة (من السيرفر)')}</span><b>{drawerToday === null ? '—' : money(drawerToday)}</b></li>
+                    <li><span>{t('dash.line.drawer_today', 'رصيد الدرج دلوقتي (فكة + مبيعات − مصروفات)')}</span><b>{drawerToday === null ? '—' : money(drawerToday)}</b></li>
                     {waiting > 0 ? <li><span>{t('dash.line.unsynced', 'في حركات لسه مارفعتش للسيرفر')}</span><b>—</b></li> : null}
                     <li><span>{t('dash.line.owed_suppliers', 'مستحق للموردين')}</span><b>{money(totalOwed(store.ops.partners))}</b></li>
                     <li><span>{t('dash.line.low_items', 'أصناف تحت الحد الأدنى')}</span><b>{num(lowStock(store.ops.stock).length)} / {num(store.ops.stock.items.length)}</b></li>

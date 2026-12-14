@@ -34,7 +34,7 @@ import {
     supplierOwed,
 } from './lib/ops';
 import { NOTE_CAP } from './lib/ops';
-import { archiveCustomerInBackground, flushQueue, linkedShop, queueSale, syncCustomerInBackground } from './lib/sync';
+import { archiveCustomerInBackground, flushQueue, linkedShop, mapCustomer, queueSale, syncCustomerInBackground } from './lib/sync';
 import { liveSession } from './lib/supabase';
 import { rememberServerInvoice } from './serverInvoices';
 import type { CashEntry, CashKind, Invoice, InvoiceLine, Item, MessageLog, Move, Note, NoteTarget, Ops, PayMethod, Punch, Shift, Staff, StaffDoc, Supplier, SupplierDoc } from './lib/ops';
@@ -72,6 +72,9 @@ export type Store = {
     deleteNote: (noteId: string) => Result;
     notesFor: (target: NoteTarget, ref?: string) => Note[];
     addCustomer: (name: string, phone: string, consent: boolean, extra?: { birthday?: string; notes?: string; tags?: string[] }) => Result;
+    // عميل موجود على السيرفر بينزل على الجهاز نسخة مطابقة بكوده، عشان الكاشير
+    // يبيع له من أي جهاز. مفيش دفع للسيرفر هنا: الصف موجود هناك أصلاً.
+    importCustomer: (input: { serverId: string; name: string; phone: string; code: string }) => Result;
     setCustomerInfo: (customerId: string, patch: Partial<Customer>) => Result;
     setConsent: (customerId: string, consent: boolean) => void;
     removeCustomer: (customerId: string) => Result;
@@ -532,6 +535,31 @@ export function makeStore(args: StoreArgs): Store {
             // in the background, not on the first sale.
             syncCustomerInBackground({ id: customer.id, name: customer.name, phone: customer.phone, code: customer.code });
             return { ok: true, ref: customer.id, text: say('store.customer.added', 'تم. {name} اتضاف بكود {code}.', { name: customer.name, code: customer.code }) };
+        },
+
+        importCustomer(input: { serverId: string; name: string; phone: string; code: string }): Result {
+            if (!can(role, 'loyalty.customers')) return deny('loyalty.customers', say('act.add_customer', 'إضافة عميل'));
+            const wanted = (input.code || '').trim().toUpperCase().slice(0, 4);
+            const phone = normalizePhone(input.phone || '');
+            // نفس الشخص موجود عند الجهاز بكوده أو بموبايله: بنربطه بالسيرفر بس.
+            const already = data.customers.find((row) => (wanted && row.code.toUpperCase() === wanted) || (phone && row.phone === phone));
+            if (already) {
+                mapCustomer(already.id, input.serverId);
+                return { ok: true, ref: already.id, text: say('store.customer.linked', '{name} كان على الجهاز، واتربط بحسابه على السيرفر.', { name: already.name }) };
+            }
+            if (data.customers.length >= CUSTOMER_LIMIT) return { ok: false, text: say('store.err.customer_cap', 'النسخة دي بتشيل {cap} عميل. امسح عميل قديم أو استخدم النسخة اللي على سيرفر.', { cap: num(CUSTOMER_LIMIT) }) };
+            const customerId = id('c');
+            const customer: Customer = {
+                id: customerId,
+                name: (input.name || '').trim() || say('store.customer.no_name', 'عميل'),
+                phone,
+                code: wanted || codeFor(customerId + phone).slice(0, 4),
+                consent: true,
+                createdAt: Date.now(),
+            };
+            mapCustomer(customerId, input.serverId);
+            saveData({ ...data, customers: [customer, ...data.customers] });
+            return { ok: true, ref: customerId, text: say('store.customer.imported', '{name} جه من السيرفر بكوده {code}.', { name: customer.name, code: customer.code }) };
         },
 
         setCustomerInfo(customerId: string, patch: Partial<Customer>): Result {

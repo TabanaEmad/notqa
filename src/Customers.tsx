@@ -3,7 +3,7 @@ import { useLang } from './lib/lang';
 import { liveSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
-import { listCustomers } from './lib/customersApi';
+import { findCustomerByPhone, listCustomers } from './lib/customersApi';
 import { useServerPoints } from './serverPoints';
 import { ReportBar } from './ReportBar';
 import { customersDoc } from './lib/docs';
@@ -285,7 +285,31 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
         return value === undefined ? t(`customers.seg.${id}_rule`, item.rule) : t(`customers.seg.${id}_rule`, item.rule, { days: num(value), count: num(value) });
     };
 
-    function add() {
+    async function add() {
+        // نفس الموبايل على السيرفر = نفس الشخص. التسجيل التاني بيتوقف هنا بدل ما
+        // يتعمل كود تاني بصمت لنفس الرقم.
+        const live = await liveSession();
+        const shop = (live ? await resolveShopId(live) : null) || linkedShop() || '';
+        if (live && shop) {
+            const found = await findCustomerByPhone(live, shop, phone);
+            if ('error' in found) {
+                setResult({ ok: false, text: found.error });
+                return;
+            }
+            if (found.customer) {
+                const made = store.importCustomer({ serverId: found.customer.id, name: found.customer.name, phone: found.customer.phone, code: found.customer.code });
+                setResult({
+                    ok: false,
+                    text: t(
+                        'customers.dup',
+                        'فيه عميل بنفس الرقم بالفعل: {name} (كود {code}). نزّلناه على الجهاز — افتحه من القايمة بدل ما تسجّل واحد جديد.',
+                        { name: found.customer.name || '—', code: found.customer.code || '—' },
+                    ),
+                });
+                if (made.ok && made.ref) setName('');
+                return;
+            }
+        }
         const outcome = store.addCustomer(name, phone, consent, { birthday, notes });
         setResult(outcome);
         if (outcome.ok) {

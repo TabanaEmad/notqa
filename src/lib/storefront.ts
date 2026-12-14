@@ -122,13 +122,15 @@ async function readError(response: Response): Promise<ShopError> {
         message = text.slice(0, 200);
     }
     if (code || message) console.warn('[notqa] server refused', response.status, code, message);
+    // الجملة اللي السيرفر كتبها للمحل بالعربي هي الأدق، وبتوصل زي ما هي — حتى لو
+    // الكود 42501. نفس الكود معناه حاجة مختلفة حسب الجدول (كارت مش معروف، صنف مش
+    // موجود، صلاحية مرفوضة)، فالكود لوحده مايحددش الرسالة.
+    if (/[\u0600-\u06FF]/.test(message)) return { error: message, code: code || undefined };
     // مفتاح مكرر: الصف موجود بالفعل (صف واحد لكل صنف في المحل).
     if (code === '23505' || /duplicate key/i.test(message)) return { error: 'الحاجة دي موجودة بالفعل.', code: code || '23505' };
     if (code === '23503') return { error: 'الحاجة دي مربوطة بحاجة تانية، مش ممكن تتمسح دلوقتي.', code };
     if (code === '42501' || response.status === 401 || response.status === 403) return { error: 'الحساب اللي داخل بيه مش مسموح له بالحاجة دي.', code };
     if (response.status === 404) return { error: 'الحاجة دي مش موجودة على السيرفر.', code };
-    // الرسالة عربية؟ يبقى هي اللي السيرفر كتبها للمحل، وبتوصل زي ما هي.
-    if (/[\u0600-\u06FF]/.test(message)) return { error: message, code: code || undefined };
     return { error: `مش اتعمل — السيرفر رفض الطلب (كود ${response.status}). جرّب تاني، ولو فضل كده كلم الدعم.`, code: code || undefined };
 }
 

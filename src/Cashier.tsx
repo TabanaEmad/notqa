@@ -11,6 +11,8 @@ import { SUPABASE_KEY, SUPABASE_URL, liveSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
 import { itemQty, listItems } from './lib/inventoryApi';
+import { findCustomerByPhone, listCustomers } from './lib/customersApi';
+import type { CustomerRow } from './lib/customersApi';
 import { CountUp } from './motion';
 import { printReport } from './lib/report';
 import { invoiceDoc } from './lib/docs';
@@ -80,12 +82,40 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
     const [voidResult, setVoidResult] = useState<Result | null>(null);
     const [redeemResult, setRedeemResult] = useState<Result | null>(null);
 
+    // عملاء السيرفر: الكاشير على جهاز جديد مش عنده دفتر الجهاز، والعميل الحقيقي
+    // موجود على السيرفر بس. البحث لازم يقرا الاتنين، وإلا مفيش نقاط ولا أختام
+    // لأي حد مسجّل من جهاز تاني.
+    const [serverPeople, setServerPeople] = useState<CustomerRow[]>([]);
+    const [serverPick, setServerPick] = useState<{ text: string } | null>(null);
+    // عميل بنفس الموبايل على السيرفر: بنوقف وننسأل قبل ما نعمل كود تاني.
+    const [dupFound, setDupFound] = useState<{ id: string; code: string; name: string; phone: string } | null>(null);
+
     const [quickName, setQuickName] = useState('');
     const [quickPhone, setQuickPhone] = useState('');
     const [quickBirthday, setQuickBirthday] = useState('');
     const [quickResult, setQuickResult] = useState<Result | null>(null);
 
     const matches = useMemo(() => findCustomers(store.data.customers, query).slice(0, 6), [store.data.customers, query]);
+    // اللي على السيرفر ومش على الجهاز. اللي على الجهاز فوق، والباقي هنا.
+    const serverMatches = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        const digits = q.replace(/\D/g, '');
+        const known = (row: CustomerRow) =>
+            store.data.customers.some(
+                (local) => local.code.toUpperCase() === (row.code || '').toUpperCase() || (row.phone && local.phone === row.phone),
+            );
+        const pool = serverPeople.filter((row) => !known(row));
+        if (!q) return store.data.customers.length === 0 ? pool.slice(0, 5) : [];
+        return pool
+            .filter((row) => {
+                const phone = String(row.phone || '').replace(/\D/g, '');
+                const byName = String(row.name || '').toLowerCase().includes(q);
+                const byCode = String(row.code || '').toLowerCase().includes(q);
+                const byPhone = digits.length >= 3 && phone.includes(digits);
+                return byName || byCode || byPhone;
+            })
+            .slice(0, 6);
+    }, [serverPeople, query, store.data.customers]);
     const itemMatches = useMemo(() => {
         const q = itemQuery.trim();
         const pool = serverItems.length > 0 ? serverItems : store.ops.stock.items;
@@ -96,6 +126,26 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
 
     const customer = store.data.customers.find((item) => item.id === selected) || null;
     const balance = customer ? store.balance(customer.id) : null;
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const session = await liveSession();
+            const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
+            if (!session || !shopId) return;
+            try {
+                const people = await listCustomers(session, shopId, { limit: 500 });
+                if (!alive) return;
+                if ('error' in people) setServerPick({ text: people.error });
+                else setServerPeople(people.customers);
+            } catch (error) {
+                console.warn('customers', error);
+            }
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+
     useEffect(() => {
         let alive = true;
         void (async () => {
@@ -148,6 +198,18 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
         setView('invoice');
         resetSale();
         setRedeemResult(null);
+    }
+
+    // عميل السيرفر بينزل نسخة على الجهاز بنفس الكود، وبعدها البيع بياخد مساره
+    // العادي (نقاط وأختام وخزينة ومخزون).
+    function pickServer(row: CustomerRow) {
+        const made = store.importCustomer({ serverId: row.id, name: row.name, phone: row.phone, code: row.code });
+        if (!made.ok || !made.ref) {
+            setServerPick({ text: made.text || t('cashier.server.import_failed', 'العميل ده ماقدرش ينزل على الجهاز. جرّب تاني.') });
+            return;
+        }
+        setServerPick(null);
+        pick(made.ref);
     }
 
     function addItem(itemId: string, name: string, price: number) {
@@ -239,7 +301,25 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
         }
     }
 
-    function quickAdd() {
+    // التسجيل التاني بنفس الموبايل مش بيتعمل بصمت: بنسأل الأول، وبنعرض العميل
+    // اللي موجود أصلاً عشان يتفتح بدل ما يتكرر بكود تاني.
+    async function quickAdd(force = false) {
+        setDupFound(null);
+        if (!force) {
+            const session = await liveSession();
+            const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
+            if (session && shopId) {
+                const found = await findCustomerByPhone(session, shopId, quickPhone);
+                if ('error' in found) {
+                    setQuickResult({ ok: false, text: found.error });
+                    return;
+                }
+                if (found.customer) {
+                    setDupFound(found.customer);
+                    return;
+                }
+            }
+        }
         const outcome = store.addCustomer(quickName, quickPhone, true, { birthday: quickBirthday });
         setQuickResult(outcome);
         if (outcome.ok && outcome.ref) {
@@ -364,7 +444,29 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                             );
                         })}
                     </ul>
-                    {matches.length === 0 ? <p className="nq-sub">{t('cashier.pick.not_found', 'مفيش عميل بالاسم ده. سجّله من هنا في نفس الشاشة، أو سجّل الفاتورة كزائر.')}</p> : null}
+                    <ul className="nq-pick">
+                        {serverMatches.map((row) => (
+                            <li key={row.id}>
+                                <button type="button" className="nq-pick-row" onClick={() => pickServer(row)}>
+                                    <span>
+                                        <b>{row.name}</b>
+                                        <i>
+                                            {String(row.phone || '').slice(-4)} · {row.code} · {t('cashier.pick.from_server', 'من السيرفر')}
+                                        </i>
+                                    </span>
+                                    <span className="nq-pick-bal">
+                                        {pointsText(row.points)} · {stampsText(row.stamps)}
+                                    </span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                    {serverPick ? <p className="nq-sub">{serverPick.text}</p> : null}
+                    {matches.length === 0 && serverMatches.length === 0 ? (
+                        <p className="nq-sub">
+                            {t('cashier.pick.not_found', 'مفيش عميل بالاسم أو الكود أو الرقم ده — دوّرنا في السيرفر كمان. سجّله من هنا في نفس الشاشة، أو سجّل الفاتورة كزائر.')}
+                        </p>
+                    ) : null}
 
                     <div className="nq-act nq-act-row">
                         <Btn
@@ -391,9 +493,42 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                         placeholder={t('cashier.new.birthday_placeholder', '14-03')}
                         hint={t('cashier.new.birthday_hint', 'يوم-شهر، أو ١٩٩٧-٠٣-١٤ لو عايز السن.')}
                     />
-                    <div className="nq-act">
-                        <Btn kind="ghost" onClick={quickAdd} disabled={!quickName.trim() || !quickPhone.trim()}>{t('cashier.new.submit', 'سجّله وابدأ الفاتورة')}</Btn>
-                    </div>
+                    {dupFound ? (
+                        <div className="nq-act">
+                            <p className="nq-sub">
+                                {t('cashier.new.dup', 'فيه عميل بنفس الرقم بالفعل: {name} (كود {code}). تحب تفتحه ولا تسجّل واحد جديد؟', { name: dupFound.name || '—', code: dupFound.code || '—' })}
+                            </p>
+                            <Btn
+                                kind="ghost"
+                                onClick={() => {
+                                    const made = store.importCustomer({ serverId: dupFound.id, name: dupFound.name, phone: dupFound.phone, code: dupFound.code });
+                                    if (!made.ok || !made.ref) {
+                                        setQuickResult({ ok: false, text: made.text || '' });
+                                        return;
+                                    }
+                                    setDupFound(null);
+                                    setQuickResult(null);
+                                    setQuickName('');
+                                    setQuickPhone('');
+                                    setQuickBirthday('');
+                                    setQuery('');
+                                    pick(made.ref);
+                                }}
+                            >
+                                {t('cashier.new.dup_open', 'افتح العميل الموجود')}
+                            </Btn>
+                            <Btn kind="ghost" onClick={() => { void quickAdd(true); }}>
+                                {t('cashier.new.dup_force', 'سجّل واحد جديد رغم كده')}
+                            </Btn>
+                            <Btn kind="ghost" onClick={() => setDupFound(null)}>
+                                {t('cashier.new.dup_cancel', 'خلاص، بلاش')}
+                            </Btn>
+                        </div>
+                    ) : (
+                        <div className="nq-act">
+                            <Btn kind="ghost" onClick={() => { void quickAdd(); }} disabled={!quickName.trim() || !quickPhone.trim()}>{t('cashier.new.submit', 'سجّله وابدأ الفاتورة')}</Btn>
+                        </div>
+                    )}
                     <Note result={quickResult} />
                     <p className="nq-fine">{t('cashier.new.note', 'التسجيل بياخد ١٠ ثواني. الموافقة على رسايل واتساب بتتسجل معاه، وتقدر تلغيها من ملف العميل.')}</p>
                 </Panel>

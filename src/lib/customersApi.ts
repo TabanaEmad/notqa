@@ -43,10 +43,13 @@ function failure(text: string, status: number): CustomerError {
     let message = '';
     try {
         const body = JSON.parse(text) as { message?: string; code?: string };
+        message = body.message || '';
+        // العربية الأول: نفس الكود معناه حاجة مختلفة حسب السياق، وجملة السيرفر
+        // نفسها هي اللي بتقول إيه المشكلة بالظبط.
+        if (message && /[\u0600-\u06FF]/.test(message)) return { ok: false, error: message };
         if (body.code === '42501' || status === 401 || status === 403) {
             return { ok: false, error: say('cust.err.denied', 'الحساب اللي داخل بيه مش مسموح له يقرا عملاء المحل.') };
         }
-        message = body.message || '';
     } catch {
         message = '';
     }
@@ -163,6 +166,31 @@ async function rpc<T>(name: string, args: Record<string, unknown>, session: Serv
 
 // Bring a stopped card back. The numbers come back the way the customer sees them
 // on the card, so the screen can show what was waiting on it.
+// عميل بنفس الرقم على السيرفر، لو موجود: التسجيل التاني بيتوقف عليه بدل ما
+// يتعمل كود تاني بصمت لنفس الموبايل.
+export async function findCustomerByPhone(
+    session: ServerSession,
+    shopId: string,
+    phone: string,
+): Promise<{ ok: true; customer: { id: string; code: string; name: string; phone: string } | null } | CustomerError> {
+    const digits = String(phone || '').replace(/\D/g, '');
+    if (!shopId || !digits) return { ok: true, customer: null };
+    const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, Accept: 'application/json' };
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/customers?select=id,code,name,phone&shop_id=eq.${shopId}&archived_at=is.null&phone=eq.${encodeURIComponent(digits)}&limit=1`,
+            { headers },
+        );
+        const text = await response.text();
+        if (!response.ok) return failure(text, response.status);
+        const rows = (text ? JSON.parse(text) : []) as { id: string; code: string | null; name: string | null; phone: string | null }[];
+        const row = rows[0];
+        return { ok: true, customer: row ? { id: row.id, code: row.code || '', name: row.name || '', phone: row.phone || '' } : null };
+    } catch {
+        return { ok: false, error: say('cust.err.read', 'العملاء ماقروش من السيرفر. اتأكد من النت وجرب تاني.') };
+    }
+}
+
 export async function reviveCard(session: ServerSession, customerId: string): Promise<{ ok: true; card: RevivedCard } | CustomerError> {
     if (!customerId) return { ok: false, error: say('cust.err.missing', 'العميل ده مش موجود.') };
     const answer = await rpc<{
