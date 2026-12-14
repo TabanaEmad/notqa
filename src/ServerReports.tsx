@@ -9,6 +9,8 @@ import { resolveShopId } from './serverShop';
 import { listCashEntries } from './lib/cashApi';
 import type { CashEntryRow } from './lib/cashApi';
 import { listInvoices } from './lib/invoicesApi';
+import { ReportBar } from './ReportBar';
+import type { ReportDoc } from './lib/report';
 import type { InvoiceRow } from './lib/invoicesApi';
 import { dayKey } from './lib/model';
 import type { Store } from './store';
@@ -95,6 +97,47 @@ export function ServerReports({ store }: { store: Store }) {
     const cashIn = entries.filter((row) => (Number(row.amount) || 0) > 0).reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
     const cashOut = entries.filter((row) => (Number(row.amount) || 0) < 0).reduce((sum, row) => sum + Math.abs(Number(row.amount) || 0), 0);
 
+    // الملف والورقة من نفس صفوف الشاشة: مفيش رقم بيتحسب هنا تاني.
+    const periodWord = scope === 'today' ? w('reports.server.today', 'النهاردة') : scope === 'week' ? w('reports.server.week', 'آخر ٧ أيام') : w('reports.server.month', 'آخر ٣٠ يوم');
+    const serverDoc: ReportDoc = {
+        file: `notqa-server-${scope}-${new Date().toISOString().slice(0, 10)}`,
+        title: w('reports.server.title', 'التقارير من السيرفر'),
+        meta: [periodWord, new Date().toLocaleString('ar-EG')],
+        summary: [
+            { label: w('reports.server.count', 'فواتير'), value: liveBills.length },
+            { label: w('reports.server.sales', 'المبيعات'), value: sales },
+            { label: w('reports.server.reversed', 'مرتجعات'), value: reversedTotal },
+            { label: w('reports.server.cash_in', 'داخل الخزينة'), value: cashIn },
+            { label: w('reports.server.cash_out', 'خارج الخزينة'), value: cashOut },
+        ],
+        tables: [
+            {
+                title: w('reports.server.invoices_table', 'الفواتير'),
+                head: ['الرقم', 'التاريخ', 'العميل', 'الإجمالي', 'المدفوع', 'الحالة', 'الدفع'],
+                rows: liveBills.map((row) => [
+                    row.number || '—',
+                    new Date(row.issuedAt).toLocaleDateString('ar-EG'),
+                    row.customerName || '—',
+                    row.total,
+                    row.paid,
+                    row.status,
+                    row.paymentMethod || '—',
+                ]),
+            },
+            {
+                title: w('reports.server.cash_table', 'حركة الخزينة'),
+                head: ['التاريخ', 'النوع', 'البيان', 'المبلغ'],
+                rows: entries.map((row) => [
+                    new Date(row.occurredAt).toLocaleDateString('ar-EG'),
+                    row.kind || '—',
+                    row.note || '—',
+                    row.amount,
+                ]),
+            },
+        ],
+        notes: [w('reports.server.export_source', 'كل الأرقام في الملف من صفوف السيرفر، زي اللي على الشاشة بالحرف.')],
+    };
+
     return (
         <Panel
             title={w('reports.server.title', 'التقارير من السيرفر')}
@@ -116,6 +159,7 @@ export function ServerReports({ store }: { store: Store }) {
                 <li><span>{w('reports.server.cash_in', 'داخل الخزينة')}</span><b>{money(cashIn)}</b></li>
                 <li><span>{w('reports.server.cash_out', 'خارج الخزينة')}</span><b>{money(cashOut)}</b></li>
             </ul>
+            <ReportBar doc={serverDoc} note={w('reports.server.export_note', 'الملف والورقة من نفس أرقام الشاشة، ومن السيرفر.')} />
             <p className="nq-fine">{w('reports.server.note', 'القسم ده من السيرفر. الحضور والرواتب والورديات القديمة تحت في قسم منفصل، لأنها مش على السيرفر.')}</p>
 
             <LocalSection store={store} />

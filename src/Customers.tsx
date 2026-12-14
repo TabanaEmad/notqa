@@ -5,6 +5,9 @@ import {ensureLinkedShop, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
 import { listCustomers } from './lib/customersApi';
 import { useServerPoints } from './serverPoints';
+import { ReportBar } from './ReportBar';
+import { customersDoc } from './lib/docs';
+import type { ReportDoc } from './lib/report';
 import { getCustomerDetail } from './lib/customerDetail';
 import type { CustomerDetail } from './lib/customerDetail';
 import type { CustomerRow } from './lib/customersApi';
@@ -214,6 +217,25 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
         });
     }, [serverRows, customers]);
 
+    // ملف/ورقة العملاء: صفوف السيرفر لما القايمة من السيرفر، ودفتر الجهاز لما لأ.
+    // نفس الأرقام اللي على الشاشة، مفيش حساب تاني هنا.
+    const customersReport: ReportDoc =
+        serverRows && serverRows.length > 0
+            ? {
+                  file: `notqa-customers-${new Date().toISOString().slice(0, 10)}`,
+                  title: t('customers.report.title', 'العملاء (من السيرفر)'),
+                  meta: [new Date().toLocaleString('ar-EG')],
+                  tables: [
+                      {
+                          title: t('customers.report.table', 'العملاء'),
+                          head: ['الاسم', 'الكود', 'الموبايل', 'النقاط', 'الأختام'],
+                          rows: serverRows.map((row) => [row.name, row.code, row.phone, row.points, row.stamps]),
+                      },
+                  ],
+                  notes: [t('customers.report.source', 'كل الأرقام من صفوف السيرفر، زي اللي على الشاشة.')],
+              }
+            : customersDoc(store);
+
     const list = useMemo(() => {
         const found = findCustomers(customers, live);
         const filtered = rows.filter((row) => {
@@ -271,6 +293,8 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
 
     return (
         <>
+            <ReportBar doc={customersReport} note={serverRows && serverRows.length > 0 ? t('customers.report.note_server', 'من السيرفر') : t('customers.report.note_device', 'من دفتر الجهاز')} />
+
             <div className="nq-kpis">
                 {/* كروت العملاء من نفس مصدر القايمة. اللي السيرفر مابيرجّعهوش (قيمة
                     الشراء، أعياد الميلاد) بيتكتب من الدفتر ومكتوب جنبه «من الجهاز» —

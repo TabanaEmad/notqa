@@ -2577,6 +2577,12 @@ a.nq-myorders-link.is-go, a.nq-shop-again.is-go {
 }
 a.nq-myorders-link.is-go { background: #251f21; color: #fff; border-color: #251f21; margin-inline-end: 8px; }
 a.nq-shop-again.is-go { background: #251f21; color: #fff; border-color: #251f21; }
+.nq-myorders-steps { list-style: none; display: flex; gap: 6px; margin: 8px 0; padding: 0; }
+.nq-myorders-steps li { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; border-top: 3px solid var(--ds-hairline); font-size: 11px; color: var(--ds-ink-3); text-align: center; }
+.nq-myorders-steps li i { font-style: normal; font-size: 13px; }
+.nq-myorders-steps li.is-done { border-top-color: #2f6f5e; color: #24604f; }
+.nq-myorders-steps li.is-here { border-top-color: #251f21; color: var(--ds-ink); font-weight: 700; }
+.nq-myorders-route.is-off { margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: #fdecec; color: #8a2b2b; font-size: 13px; }
 .nq-track-steps { list-style: none; margin: 8px 0 0; padding: 0; }
 .nq-track-steps li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--ds-hairline); font-size: 13px; }
 .nq-track-steps li:last-child { border-bottom: 0; }

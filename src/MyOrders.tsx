@@ -69,22 +69,53 @@ const arNum = (value: number) => new Intl.NumberFormat('ar-EG').format(value);
 const money = (value: number) => `${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100)} ج.م`;
 
 // The states the server uses, in the customer's words.
+// الحالات اللي `my_orders` بترجّعها فعلًا (١١)، بكلام العميل. أي قيمة تانية
+// بتتعرض زي ما هي — مش بتختفي ومش بتترجم غلط.
 const STATUS: Record<string, string> = {
-    pending: 'جديد',
-    confirmed: 'متأكد',
-    preparing: 'بيتجهز',
-    ready: 'جاهز للاستلام',
-    out: 'مع المندوب',
-    collected: 'اتسلّم',
+    pending: 'محجوز — مستني تأكيد المحل',
+    confirmed: 'المحل أكّده',
+    preparing: 'بيتجهّز',
+    ready: 'جاهز',
+    out: 'في الطريق',
     delivered: 'اتسلّم',
+    collected: 'اتستلم من المحل',
     failed: 'فشل التسليم',
-    returned: 'مرتجع',
+    returned: 'رجع للمحل',
+    rejected: 'المحل رفضه',
     cancelled: 'ملغي',
-    canceled: 'ملغي',
-    rejected: 'مرفوض',
 };
 
 const statusWord = (status: string): string => STATUS[String(status || '').toLowerCase()] || status || '—';
+
+// مسار الطلب: أربع خطوات، والقيم اللي السيرفر بيبعتها هي اللي بتحدد الخطوة.
+// اللي مش في المسار (ملغي/مرتجع/فشل) بيتعرض مسار منفصل، وأي حالة مش معروفة
+// بتتعرض بنصها زي ما هي — مش بتختفي.
+const STEPS: { id: string; label: string; from: string[] }[] = [
+    { id: 'received', label: 'محجوز', from: ['pending'] },
+    { id: 'confirmed', label: 'المحل أكّده', from: ['confirmed'] },
+    { id: 'preparing', label: 'بيتجهّز', from: ['preparing'] },
+    { id: 'ready', label: 'جاهز', from: ['ready'] },
+    { id: 'out', label: 'في الطريق', from: ['out'] },
+    { id: 'done', label: 'اتسلّم', from: ['delivered', 'collected'] },
+];
+const OFF_ROUTE = ['cancelled', 'canceled', 'rejected', 'returned', 'failed'];
+
+function routeOf(status: string): { step: number; off: boolean; label: string } {
+    const key = String(status || '').toLowerCase();
+    const step = STEPS.findIndex((row) => row.from.includes(key));
+    return { step, off: OFF_ROUTE.includes(key) || step === -1, label: statusWord(status) };
+}
+
+// حالة الدفع بكلام عربي؛ أي قيمة مش معروفة بتتعرض زي ما هي.
+// حالات الدفع الخمسة اللي السيرفر بيبعتها.
+const PAY: Record<string, string> = {
+    unpaid: 'متسدّدش',
+    claimed: 'العميل قال حوّل',
+    confirmed: 'المحل أكّد التحويل',
+    rejected: 'التحويل اترفض',
+    refunded: 'اترجّع',
+};
+const payWord = (status: string): string => PAY[String(status || '').toLowerCase()] || status || '—';
 
 const dayOf = (iso: string): string => {
     const at = Date.parse(iso);
@@ -105,8 +136,17 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
     // حجز جديد على نفس الجهاز: بنقرا تاني بدل ما نستنى ريلود.
     useEffect(() => {
         const onNew = () => setRound((value) => value + 1);
+        // رجوع العميل للتاب: بنقرا الطلبات من السيرفر تاني، عشان الحالة تكون
+        // اللي عليها دلوقتي مش اللي كانت وقت ما فتح الصفحة.
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') setRound((value) => value + 1);
+        };
         window.addEventListener('notqa:orders', onNew);
-        return () => window.removeEventListener('notqa:orders', onNew);
+        document.addEventListener('visibilitychange', onVisible);
+        return () => {
+            window.removeEventListener('notqa:orders', onNew);
+            document.removeEventListener('visibilitychange', onVisible);
+        };
     }, []);
     // How many orders were news when this page was opened. It stays for the visit
     // and clears next time, so the dot is not gone before it is read.
@@ -245,21 +285,50 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
                       <article key={order.id} className="nq-myorders-card">
                           <header>
                               <b>{statusWord(order.status)}</b>
-                              <span>{dayOf(new Date(order.createdAt).toISOString())}</span>
+                              <span>
+                                  رقم {order.token} · {dayOf(new Date(order.createdAt).toISOString())}
+                              </span>
                           </header>
+                          {(() => {
+                              const route = routeOf(order.status);
+                              if (route.off) {
+                                  return (
+                                      <p className="nq-myorders-route is-off">
+                                          المسار: <b>{route.label}</b>
+                                      </p>
+                                  );
+                              }
+                              return (
+                                  <ol className="nq-myorders-steps">
+                                      {STEPS.map((step, index) => (
+                                          <li key={step.id} className={index < route.step ? 'is-done' : index === route.step ? 'is-here' : ''}>
+                                              <i aria-hidden="true">{index < route.step ? '✓' : index === route.step ? '●' : '○'}</i>
+                                              <span>{step.label}</span>
+                                          </li>
+                                      ))}
+                                  </ol>
+                              );
+                          })()}
                           <ul className="nq-myorders-lines">
                               {order.lines.map((line, i) => (
                                   <li key={`${order.id}-${i}`}>
                                       <span>
-                                          {line.title} × {arNum(line.qty)}
+                                          {line.title} × {arNum(line.qty)} · {money(line.unit_price)} للواحدة
                                       </span>
                                       <b>{money(line.unit_price * line.qty)}</b>
                                   </li>
                               ))}
+                              {order.deliveryFee > 0 ? (
+                                  <li>
+                                      <span>توصيل</span>
+                                      <b>{money(order.deliveryFee)}</b>
+                                  </li>
+                              ) : null}
                           </ul>
                           <p className="nq-myorders-sum">
                               الإجمالي {money(order.total)}
                               {order.payMethod === 'cod' ? `، تدفع عند الاستلام ${money(order.total)}` : ''}
+                              {order.payStatus ? ` · الدفع: ${payWord(order.payStatus)}` : ''}
                           </p>
                           {order.courierName ? <p className="nq-myorders-line">اللي بيوصّل: {order.courierName}</p> : null}
                           {order.slotDate || order.slotWindow ? (
@@ -268,9 +337,13 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
                               </p>
                           ) : null}
                           <p className="nq-myorders-line">آخر مكان: {statusWord(order.status)}</p>
-                          <a className="nq-myorders-link is-go" href={trackLink(order)} target="_blank" rel="noopener">
-                              تابع الطلب
-                          </a>
+                          {order.token ? (
+                              <a className="nq-myorders-link is-go" href={trackLink(order)} target="_blank" rel="noopener">
+                                  تابع الطلب
+                              </a>
+                          ) : (
+                              <p className="nq-myorders-line">التتبع المباشر مش متاح للطلب ده — الحالة فوق من السجل.</p>
+                          )}
                           <button
                               type="button"
                               className="nq-myorders-link"
