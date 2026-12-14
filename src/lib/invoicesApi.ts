@@ -88,13 +88,14 @@ function dayEnd(value: string): string {
 export async function listInvoices(
     session: ServerSession,
     shopId: string,
-    opts?: { from?: string; to?: string; limit?: number },
+    opts?: { from?: string; to?: string; limit?: number; customerId?: string },
 ): Promise<{ ok: true; invoices: InvoiceRow[] } | InvoiceError> {
     if (!shopId) return { ok: false, error: say('inv.err.no_shop', 'مفيش محل مربوط بالسيرفر.') };
     const limit = Math.min(Math.max(Math.round(opts?.limit ?? 200), 1), 500);
     const filters = [`shop_id=eq.${shopId}`];
     if (opts?.from) filters.push(`issued_at=gte.${encodeURIComponent(dayStart(opts.from))}`);
     if (opts?.to) filters.push(`issued_at=lte.${encodeURIComponent(dayEnd(opts.to))}`);
+    if (opts?.customerId) filters.push(`customer_id=eq.${opts.customerId}`);
     const url = `${SUPABASE_URL}/rest/v1/invoices?select=${SELECT}&${filters.join('&')}&order=issued_at.desc&limit=${limit}`;
 
     try {
