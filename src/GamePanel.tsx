@@ -2,6 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Btn, Panel } from './ui';
 import { useLang } from './lib/lang';
 import { gameBoard, gameSet, hidePlay, isGameError, isNotOpenYet, listPlays, readGameSettings } from './lib/gameServer';
+import { gameLeads, gameLeadsCount } from './gameGuest';
+import type { LeadRow } from './gameGuest';
+import { activeLang } from './lib/i18n';
+import { storeWord } from './i18n/store';
 import type { BoardRow, PlayRow } from './lib/gameServer';
 import { liveSession } from './lib/supabase';
 import { ensureLinkedShop, linkedShop } from './lib/sync';
@@ -27,6 +31,11 @@ export function GamePanel({ shopId }: { shopId?: string }) {
     const [plays, setPlays] = useState<PlayRow[]>([]);
     const [problem, setProblem] = useState('');
     const [busy, setBusy] = useState(false);
+    // اللي سابوا أرقامهم من اللعبة العامة.
+    const [leads, setLeads] = useState<LeadRow[]>([]);
+    const [leadsCount, setLeadsCount] = useState<number | null>(null);
+    const [leadsProblem, setLeadsProblem] = useState('');
+    const [copied, setCopied] = useState(false);
 
     useEffect(() => {
         let alive = true;
@@ -94,6 +103,36 @@ export function GamePanel({ shopId }: { shopId?: string }) {
         };
     }, [ready, shop, session]);
 
+    // الأرقام اللي الضيوف سابوها من لينك الإعلان.
+    useEffect(() => {
+        if (!ready || !shop || !session) return;
+        let alive = true;
+        void (async () => {
+            const rows = await gameLeads(session, shop);
+            const total = await gameLeadsCount(session, shop);
+            if (!alive) return;
+            if (!rows.ok) {
+                setLeadsProblem(rows.error);
+                setLeads([]);
+                setLeadsCount(null);
+                return;
+            }
+            setLeadsProblem('');
+            setLeads(rows.leads);
+            setLeadsCount(total === null ? rows.leads.length : total);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [ready, shop, session]);
+
+    // The link the ad points at: this device's own address, so it is right on the
+    // live site and on a test copy alike.
+    const playLink = (() => {
+        if (typeof window === 'undefined' || !window.location) return '';
+        return `${window.location.origin}${window.location.pathname}#/play?s=${shop}`;
+    })();
+
     async function toggle(next: boolean) {
         if (!session || busy || !shop) return;
         setBusy(true);
@@ -129,7 +168,10 @@ export function GamePanel({ shopId }: { shopId?: string }) {
         );
     }
 
+    const sw = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(activeLang(), key, arabic, values);
+
     return (
+        <>
         <Panel title={t('contest.title', 'منافسة العملاء')} sub={t('contest.sub', 'العملاء بيلعبوا من كارتهم: خمس أفلام، وجولة واحدة في اليوم. إنت اللي بتفتحها، واللوحة بتوريك مين كسب.')}>
             <label className="nq-switch-row">
                 <input type="checkbox" checked={open === true} onChange={(event) => void toggle(event.target.checked)} disabled={busy || open === null} />
@@ -185,5 +227,72 @@ export function GamePanel({ shopId }: { shopId?: string }) {
                 </details>
             ) : null}
         </Panel>
+
+        <Panel
+            title={sw('play.public.title', 'اللعبة العامة (من إعلان)')}
+            sub={sw('play.public.sub', 'اللينك ده بيفتح اللعبة لأي حد من غير كارت ومن غير تسجيل دخول. حطه في البوستات والإعلانات.')}
+        >
+            <p className="nq-play-link" dir="ltr">{playLink}</p>
+            <div className="nq-act nq-act-row">
+                <Btn
+                    kind="ghost"
+                    small
+                    onClick={() => {
+                        void (async () => {
+                            try {
+                                await navigator.clipboard.writeText(playLink);
+                                setCopied(true);
+                                window.setTimeout(() => setCopied(false), 1800);
+                            } catch {
+                                // a browser that blocks the clipboard just means they copy it by hand
+                            }
+                        })();
+                    }}
+                >
+                    {copied ? sw('play.public.copied', 'اتنسخ') : sw('play.public.copy', 'انسخ اللينك')}
+                </Btn>
+            </div>
+
+            <p className="nq-play-label">
+                {leadsCount === null
+                    ? sw('play.leads.count_unknown', 'اللي سابوا أرقامهم')
+                    : sw('play.leads.count', 'اللي سابوا أرقامهم ({count})', { count: num(leadsCount) })}
+            </p>
+            {leadsProblem ? <p className="nq-note is-err">{leadsProblem}</p> : null}
+            {!leadsProblem && leads.length === 0 ? (
+                <p className="nq-fine">{sw('play.leads.empty', 'لسه محدش ساب رقمه من اللعبة العامة.')}</p>
+            ) : null}
+            {leads.length > 0 ? (
+                <>
+                    <ul className="nq-leads">
+                        {leads.map((lead, i) => (
+                            <li key={`${lead.phone}-${i}`}>
+                                <b dir="ltr">{lead.phone}</b>
+                                <span>{lead.nickname || sw('play.leads.no_name', 'من غير اسم')}</span>
+                                {lead.score !== null ? <span>{sw('play.leads.score', 'نتيجة {score}', { score: num(lead.score) })}</span> : null}
+                            </li>
+                        ))}
+                    </ul>
+                    <div className="nq-act nq-act-row">
+                        <Btn
+                            kind="ghost"
+                            small
+                            onClick={() => {
+                                void (async () => {
+                                    try {
+                                        await navigator.clipboard.writeText(leads.map((lead) => lead.phone).join('\n'));
+                                    } catch {
+                                        // a browser that blocks the clipboard just means they copy by hand
+                                    }
+                                })();
+                            }}
+                        >
+                            {sw('play.leads.copy_all', 'انسخ الأرقام كلها')}
+                        </Btn>
+                    </div>
+                </>
+            ) : null}
+        </Panel>
+        </>
     );
 }

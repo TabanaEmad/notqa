@@ -4,6 +4,8 @@ import { formatDay, formatTime } from './lib/model';
 import { isShopError, listPublicProducts, placeOrder, productImageUrl } from './lib/storefront';
 import { customerMessage } from './lib/customerError';
 import type { Product } from './lib/storefront';
+import { attachDelivery, attachPaymentProof, listPublicZones, quoteOrder, uploadPaymentProof } from './lib/deliveryApi';
+import type { PublicZone, Quote } from './lib/deliveryApi';
 
 // The shop's shelf on the customer's own card.
 //
@@ -14,25 +16,33 @@ import type { Product } from './lib/storefront';
 //
 // The identity is the card. The code in the link is who they are, exactly like
 // the rest of this page: no login, no account, no password. What the customer
-// types is a name and a phone number so the shop can call them when it is ready.
+// types is a name and a phone number so the shop can call them.
 //
-// A reservation is a hold, not a payment. Nothing is charged, no card details
-// are ever asked for, and the screen says both out loud.
+// A reservation is a hold, not a payment. Nothing is charged on the web, no card
+// details are ever asked for, and the screen says both out loud.
 //
-// Prices come from the server. The list is the shop's own product function, and
-// the total shown after reserving is the sum of the server's prices, because the
-// server recomputes the same thing when it writes the reservation down.
+// No number on this screen is worked out here. Prices come with the products, and
+// the total, the delivery fee and the value of the points all come back from
+// quote_order: one arithmetic, on the server, for the shop and the customer alike.
 
 const LAST_KEY = (code: string) => `notqa.card.order.v1.${code}`;
 
-type Done = { id: string; title: string; qty: number; total: number; at: number };
+type Done = {
+    id: string;
+    title: string;
+    qty: number;
+    total: number | null;
+    at: number;
+    token?: string;
+    how?: 'pickup' | 'delivery';
+};
 
 function readLast(code: string): Done | null {
     try {
         const raw = window.localStorage.getItem(LAST_KEY(code));
         if (!raw) return null;
         const parsed = JSON.parse(raw) as Done;
-        if (!parsed || typeof parsed.total !== 'number' || typeof parsed.title !== 'string') return null;
+        if (!parsed || typeof parsed.title !== 'string') return null;
         return parsed;
     } catch {
         return null;
@@ -53,7 +63,24 @@ function money(value: number): string {
     return `${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100)} ج.م`;
 }
 
-export function CustomerShop({ code, shopId, customerName }: { code: string; shopId: string; customerName: string }) {
+const count = (value: number): string => new Intl.NumberFormat('ar-EG').format(value);
+
+const digits = (text: string): string => text.replace(/[^\d٠-٩]/g, '');
+const latinDigits = (text: string): string => text.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+
+export function CustomerShop({
+    code,
+    shopId,
+    customerName,
+    points,
+}: {
+    code: string;
+    shopId: string;
+    customerName: string;
+    // What the card already holds. Shown as a count only: what those points are
+    // worth is the server's answer in the quote, never a multiplication here.
+    points?: number;
+}) {
     const [products, setProducts] = useState<Product[] | null>(null);
     const [problem, setProblem] = useState('');
     const [chosen, setChosen] = useState<Product | null>(null);
@@ -63,6 +90,33 @@ export function CustomerShop({ code, shopId, customerName }: { code: string; sho
     const [sending, setSending] = useState(false);
     const [error, setError] = useState('');
     const [done, setDone] = useState<Done | null>(() => readLast(code));
+
+    // How they get it, where it goes, and how they pay.
+    const [how, setHow] = useState<'pickup' | 'delivery'>('pickup');
+    const [zones, setZones] = useState<PublicZone[]>([]);
+    const [zonesProblem, setZonesProblem] = useState('');
+    const [zone, setZone] = useState('');
+    const [governorate, setGovernorate] = useState('');
+    const [area, setArea] = useState('');
+    const [street, setStreet] = useState('');
+    const [building, setBuilding] = useState('');
+    const [floor, setFloor] = useState('');
+    const [landmark, setLandmark] = useState('');
+    const [slotDate, setSlotDate] = useState('');
+    const [slotWindow, setSlotWindow] = useState('');
+    const [pay, setPay] = useState<'cod' | 'instapay' | 'wallet'>('cod');
+    const [payRef, setPayRef] = useState('');
+    const [proofFile, setProofFile] = useState<File | null>(null);
+    const [usePoints, setUsePoints] = useState('');
+
+    // The server's answer about what this basket costs.
+    const [quote, setQuote] = useState<Quote | null>(null);
+    const [quoteProblem, setQuoteProblem] = useState('');
+    const [quoting, setQuoting] = useState(false);
+
+    // An order that was written but whose delivery details did not land. The
+    // order is never placed twice: the same one is finished.
+    const [halfDone, setHalfDone] = useState<{ orderId: string; token: string; needProof: boolean } | null>(null);
 
     useEffect(() => {
         let alive = true;
@@ -81,14 +135,145 @@ export function CustomerShop({ code, shopId, customerName }: { code: string; sho
         };
     }, [shopId]);
 
+    // The areas are the shop's own list, and only the ones it delivers to.
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const answer = await listPublicZones(shopId);
+            if (!alive) return;
+            if ('error' in answer) {
+                setZonesProblem(customerMessage(answer.error, 'مناطق التوصيل مش متاحة دلوقتي.'));
+                setZones([]);
+                return;
+            }
+            setZonesProblem('');
+            setZones(answer.zones);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [shopId]);
+
+    // Every change to the basket asks the server again. This is a read: it moves
+    // nothing, and it is the only place a total comes from.
+    const pointsAsked = Math.max(0, Number(latinDigits(usePoints)) || 0);
+    useEffect(() => {
+        if (!chosen) return;
+        let alive = true;
+        setQuoting(true);
+        const timer = window.setTimeout(() => {
+            void (async () => {
+                const answer = await quoteOrder(
+                    shopId,
+                    code,
+                    [{ product_id: chosen.id, qty }],
+                    how === 'delivery' ? zone || null : null,
+                    pointsAsked,
+                );
+                if (!alive) return;
+                setQuoting(false);
+                if ('error' in answer) {
+                    setQuote(null);
+                    setQuoteProblem('مش قادر أحسب الإجمالي، جرّب تاني.');
+                    return;
+                }
+                setQuoteProblem('');
+                setQuote(answer.quote);
+            })();
+        }, 250);
+        return () => {
+            alive = false;
+            window.clearTimeout(timer);
+        };
+    }, [chosen, qty, zone, how, pointsAsked, shopId, code]);
+
+    const pointsCeiling = quote ? Math.max(0, quote.points_balance) : Math.max(0, points || 0);
+
+    function addressLine(): string {
+        const parts = [
+            governorate.trim(),
+            area.trim(),
+            street.trim() ? `شارع ${street.trim()}` : '',
+            building.trim() ? `عمارة ${building.trim()}` : '',
+            floor.trim() ? `دور ${floor.trim()}` : '',
+            landmark.trim() ? `علامة: ${landmark.trim()}` : '',
+        ].filter(Boolean);
+        return parts.join('، ');
+    }
+
+    function checkForm(): string {
+        if (name.trim().length < 2) return 'اكتب اسمك.';
+        if (digits(phone).length < 8) return 'اكتب رقم موبايل صح، عشان المحل يكلمك.';
+        if (how === 'delivery') {
+            if (!zone) return 'اختار المنطقة اللي نوصل فيها.';
+            if (area.trim().length < 2) return 'اكتب المنطقة والعنوان.';
+            if (street.trim().length < 2) return 'اكتب اسم الشارع.';
+        }
+        if (pay !== 'cod' && payRef.trim().length < 3) return 'اكتب رقم العملية اللي في التحويل.';
+        return '';
+    }
+
+    // The photo and the reference go on the order after it exists: the proof needs
+    // the order's own folder, and the tracking token is the key that opens it.
+    async function sendProof(orderId: string, token: string): Promise<boolean> {
+        if (pay === 'cod') return true;
+        let path = '';
+        if (proofFile) {
+            const upload = await uploadPaymentProof(shopId, orderId, proofFile);
+            if ('error' in upload) return false;
+            path = upload.path;
+        }
+        const answer = await attachPaymentProof(orderId, token, path, payRef.trim() || null);
+        return !('error' in answer);
+    }
+
+    async function finish(orderId: string) {
+        const answer = await attachDelivery(orderId, shopId, code, {
+            address: how === 'delivery' ? addressLine() : null,
+            zone: how === 'delivery' ? zone : null,
+            slotDate: slotDate || null,
+            slotWindow: slotWindow.trim() || null,
+            payMethod: pay,
+            points: pointsAsked,
+        });
+        if ('error' in answer) {
+            setHalfDone({ orderId, token: '', needProof: false });
+            setError('الحجز اتسجل، بس بيانات التوصيل ماتسجلتش.');
+            return false;
+        }
+        const proofLanded = await sendProof(orderId, answer.token);
+        if (!proofLanded) {
+            setHalfDone({ orderId, token: answer.token, needProof: true });
+            setError('الحجز اتسجل، بس بيانات التحويل ماتسجلتش.');
+            return false;
+        }
+        const receipt: Done = {
+            id: orderId,
+            title: chosen ? chosen.title : 'حجز',
+            qty,
+            total: quote ? quote.total : null,
+            at: Date.now(),
+            token: answer.token,
+            how,
+        };
+        saveLast(code, receipt);
+        setDone(receipt);
+        setHalfDone(null);
+        setChosen(null);
+        setQty(1);
+        setError('');
+        return true;
+    }
+
     async function reserve() {
         if (!chosen || sending) return;
-        if (name.trim().length < 2) {
-            setError('اكتب اسمك.');
+        const wrong = checkForm();
+        if (wrong) {
+            setError(wrong);
             return;
         }
-        if (phone.replace(/[^\d]/g, '').length < 8) {
-            setError('اكتب رقم موبايل صح، عشان المحل يكلمك.');
+        if (quoteProblem) {
+            setError('مش قادر أحسب الإجمالي، جرّب تاني.');
             return;
         }
         setError('');
@@ -100,17 +285,43 @@ export function CustomerShop({ code, shopId, customerName }: { code: string; sho
             phone: phone.trim(),
             lines: [{ product_id: chosen.id, qty }],
         });
-        setSending(false);
         if (isShopError(answer)) {
+            setSending(false);
             // The server's own Arabic, word for word: it knows why it refused.
             setError(customerMessage(answer.error));
             return;
         }
-        const receipt: Done = { id: answer.id, title: chosen.title, qty, total: chosen.price * qty, at: Date.now() };
-        saveLast(code, receipt);
-        setDone(receipt);
-        setChosen(null);
-        setQty(1);
+        await finish(answer.id);
+        setSending(false);
+    }
+
+    async function finishHalfDone() {
+        if (!halfDone || sending) return;
+        setSending(true);
+        if (!halfDone.token) {
+            // The delivery details never landed: finish them on the same order.
+            await finish(halfDone.orderId);
+        } else {
+            const landed = await sendProof(halfDone.orderId, halfDone.token);
+            if (landed) {
+                const receipt: Done = {
+                    id: halfDone.orderId,
+                    title: chosen ? chosen.title : 'حجز',
+                    qty,
+                    total: quote ? quote.total : null,
+                    at: Date.now(),
+                    token: halfDone.token,
+                    how,
+                };
+                saveLast(code, receipt);
+                setDone(receipt);
+                setHalfDone(null);
+                setError('');
+            } else {
+                setError('الحجز اتسجل، بس بيانات التحويل ماتسجلتش.');
+            }
+        }
+        setSending(false);
     }
 
     // The count comes from the server with the product. A sold-out thing stays on
@@ -124,19 +335,42 @@ export function CustomerShop({ code, shopId, customerName }: { code: string; sho
         <>
             <Panel
                 title="اطلب من المحل"
-                sub="دي حاجات المحل معروضها دلوقتي. تحجز اللي يعجبك بكارتك، وتستلمه من المحل. مفيش دفع على النت ولا بيانات كارت بنك."
+                sub="دي حاجات المحل معروضها دلوقتي. تحجز اللي يعجبك بكارتك، وتستلمه من المحل أو نوصّلهولك. مفيش دفع على النت ولا بيانات كارت بنك."
             >
                 {done ? (
                     <div className="nq-shop-done" role="status">
                         <b>تم الحجز</b>
                         <p>
-                            {done.title} × {done.qty} · {money(done.total)}
+                            {done.title} × {done.qty}
+                            {done.total !== null ? ` · ${money(done.total)}` : ''}
                         </p>
                         <p className="nq-shop-done-when">
                             حجزت يوم {formatDay(done.at)} الساعة {formatTime(done.at)}
                         </p>
+                        {done.token ? (
+                            <>
+                                <p className="nq-shop-code-line">
+                                    حجزك رقم <b className="nq-shop-code">{done.token}</b>، تقدر تتابعه من صفحتك.
+                                </p>
+                                <button
+                                    type="button"
+                                    className="nq-shop-again"
+                                    onClick={() => {
+                                        void (async () => {
+                                            try {
+                                                await navigator.clipboard.writeText(done.token as string);
+                                            } catch {
+                                                // a browser that blocks the clipboard just means they copy it by hand
+                                            }
+                                        })();
+                                    }}
+                                >
+                                    انسخ كود الحجز
+                                </button>
+                            </>
+                        ) : null}
                         <p className="nq-shop-done-fine">
-                            المحل شاف الحجز، وهيكلمك على الرقم اللي كتبته لما يبقى جاهز. مفيش أي مبلغ اتخصم منك.
+                            المحل شاف الحجز، وهيكلمك على الرقم اللي كتبته. مفيش أي مبلغ اتخصم منك على النت.
                         </p>
                         <button type="button" className="nq-shop-again" onClick={() => setDone(null)}>
                             احجز حاجة تانية
@@ -175,6 +409,8 @@ export function CustomerShop({ code, shopId, customerName }: { code: string; sho
                                                 setChosen(product);
                                                 setQty(1);
                                                 setError('');
+                                                setQuote(null);
+                                                setQuoteProblem('');
                                             }}
                                         >
                                             احجز بكارتك
@@ -208,7 +444,6 @@ export function CustomerShop({ code, shopId, customerName }: { code: string; sho
                                     +
                                 </button>
                             </div>
-                            <b className="nq-shop-total">{money(chosen.price * qty)}</b>
                         </div>
                         <label className="nq-field">
                             <span>اسمك</span>
@@ -219,20 +454,193 @@ export function CustomerShop({ code, shopId, customerName }: { code: string; sho
                             <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" />
                             <i className="nq-hint">عشان المحل يكلمك لما الحجز يبقى جاهز.</i>
                         </label>
+
+                        <p className="nq-shop-step">إزاي تستلم</p>
+                        <div className="nq-shop-choice" role="tablist" aria-label="إزاي تستلم">
+                            <button type="button" role="tab" aria-selected={how === 'pickup'} className={how === 'pickup' ? 'is-on' : ''} onClick={() => setHow('pickup')}>
+                                هتستلم من المحل
+                            </button>
+                            <button type="button" role="tab" aria-selected={how === 'delivery'} className={how === 'delivery' ? 'is-on' : ''} onClick={() => setHow('delivery')}>
+                                توصيل
+                            </button>
+                        </div>
+
+                        {how === 'delivery' ? (
+                            <div className="nq-shop-delivery">
+                                {zonesProblem ? <p className="nq-shop-error" role="alert">{zonesProblem}</p> : null}
+                                {zones.length > 0 ? (
+                                    <div className="nq-shop-zones" role="tablist" aria-label="منطقة التوصيل">
+                                        {zones.map((item) => (
+                                            <button
+                                                key={item.id}
+                                                type="button"
+                                                role="tab"
+                                                aria-selected={zone === item.id}
+                                                className={zone === item.id ? 'is-on' : ''}
+                                                onClick={() => setZone(item.id)}
+                                            >
+                                                {item.name}
+                                                <span>{money(item.fee)}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                ) : null}
+                                {quote && quote.fee > 0 ? <p className="nq-shop-fee">رسوم التوصيل {money(quote.fee)}</p> : null}
+                                <label className="nq-field">
+                                    <span>المحافظة</span>
+                                    <input value={governorate} onChange={(event) => setGovernorate(event.target.value)} autoComplete="address-level1" />
+                                </label>
+                                <label className="nq-field">
+                                    <span>المنطقة</span>
+                                    <input value={area} onChange={(event) => setArea(event.target.value)} autoComplete="address-level2" />
+                                </label>
+                                <label className="nq-field">
+                                    <span>الشارع</span>
+                                    <input value={street} onChange={(event) => setStreet(event.target.value)} autoComplete="address-line1" />
+                                </label>
+                                <div className="nq-shop-two">
+                                    <label className="nq-field">
+                                        <span>العمارة</span>
+                                        <input value={building} onChange={(event) => setBuilding(event.target.value)} inputMode="numeric" />
+                                    </label>
+                                    <label className="nq-field">
+                                        <span>الدور</span>
+                                        <input value={floor} onChange={(event) => setFloor(event.target.value)} inputMode="numeric" />
+                                    </label>
+                                </div>
+                                <label className="nq-field">
+                                    <span>علامة مميزة</span>
+                                    <input value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="جنب مسجد، فوق صيدلية…" />
+                                </label>
+                                <label className="nq-field">
+                                    <span>ميعاد تحبه (اختياري)</span>
+                                    <input type="date" value={slotDate} onChange={(event) => setSlotDate(event.target.value)} />
+                                </label>
+                                <label className="nq-field">
+                                    <span>فترة اليوم (اختياري)</span>
+                                    <input value={slotWindow} onChange={(event) => setSlotWindow(event.target.value)} placeholder="مثال: ٤ لـ٧" />
+                                </label>
+                            </div>
+                        ) : null}
+
+                        <p className="nq-shop-step">إزاي تدفع</p>
+                        <div className="nq-shop-choice" role="tablist" aria-label="إزاي تدفع">
+                            <button type="button" role="tab" aria-selected={pay === 'cod'} className={pay === 'cod' ? 'is-on' : ''} onClick={() => setPay('cod')}>
+                                كاش عند الاستلام
+                            </button>
+                            <button type="button" role="tab" aria-selected={pay === 'instapay'} className={pay === 'instapay' ? 'is-on' : ''} onClick={() => setPay('instapay')}>
+                                إنستا باي
+                            </button>
+                            <button type="button" role="tab" aria-selected={pay === 'wallet'} className={pay === 'wallet' ? 'is-on' : ''} onClick={() => setPay('wallet')}>
+                                فودافون كاش
+                            </button>
+                        </div>
+
+                        {pay !== 'cod' ? (
+                            <div className="nq-shop-transfer">
+                                <p className="nq-shop-fee">حوّل المبلغ على {pay === 'instapay' ? 'إنستا باي' : 'فودافون كاش'} المحل، واكتب رقم العملية تحت.</p>
+                                <label className="nq-field">
+                                    <span>رقم العملية</span>
+                                    <input value={payRef} onChange={(event) => setPayRef(event.target.value)} placeholder="الرقم اللي في رسالة التحويل" />
+                                </label>
+                                <label className="nq-field">
+                                    <span>ارفع صورة التحويل</span>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={(event) => setProofFile(event.target.files && event.target.files[0] ? event.target.files[0] : null)}
+                                    />
+                                    <i className="nq-hint">{proofFile ? `الصورة: ${proofFile.name}` : 'صورة من شاشة التحويل بتسرّع التأكيد.'}</i>
+                                </label>
+                            </div>
+                        ) : null}
+
+                        <p className="nq-shop-step">نقطك</p>
+                        <label className="nq-field">
+                            <span>استخدم نقطك</span>
+                            <input
+                                value={usePoints}
+                                onChange={(event) => setUsePoints(event.target.value)}
+                                inputMode="numeric"
+                                placeholder={pointsCeiling > 0 ? `لحد ${count(pointsCeiling)} نقطة` : 'مفيش نقط تستخدمها'}
+                            />
+                            <i className="nq-hint">
+                                {quote && quote.points_balance > 0
+                                    ? `عندك ${count(quote.points_balance)} نقطة.`
+                                    : typeof points === 'number' && points > 0
+                                        ? `عندك ${count(points)} نقطة.`
+                                        : 'لسه مفيش نقط على كارتك.'}
+                            </i>
+                        </label>
+
+                        <div className="nq-shop-sum" role="status">
+                            {quoteProblem ? (
+                                <p className="nq-shop-error">{quoteProblem}</p>
+                            ) : quote ? (
+                                <>
+                                    {quote.products > 0 ? (
+                                        <p className="nq-shop-sum-line">
+                                            <span>الأصناف</span>
+                                            <b>{money(quote.products)}</b>
+                                        </p>
+                                    ) : null}
+                                    {how === 'delivery' && quote.fee > 0 ? (
+                                        <p className="nq-shop-sum-line">
+                                            <span>رسوم التوصيل</span>
+                                            <b>{money(quote.fee)}</b>
+                                        </p>
+                                    ) : null}
+                                    {quote.discount > 0 ? (
+                                        <p className="nq-shop-sum-line">
+                                            <span>خصم النقط</span>
+                                            <b>− {money(quote.discount)}</b>
+                                        </p>
+                                    ) : null}
+                                    <p className="nq-shop-sum-total">
+                                        <span>الإجمالي</span>
+                                        <b>{money(quote.total)}</b>
+                                    </p>
+                                </>
+                            ) : (
+                                <p className="nq-sub">بحسب…</p>
+                            )}
+                        </div>
+
                         {error ? (
                             <p className="nq-shop-error" role="alert">
                                 {error}
                             </p>
                         ) : null}
                         <div className="nq-shop-reserve-act">
-                            <button type="button" className="nq-shop-cta" onClick={() => { void reserve(); }} disabled={sending}>
-                                {sending ? 'بيحجز…' : 'أكّد الحجز بكارتك'}
-                            </button>
-                            <button type="button" className="nq-shop-back" onClick={() => { setChosen(null); setError(''); }}>
+                            {halfDone ? (
+                                <button type="button" className="nq-shop-cta" onClick={() => { void finishHalfDone(); }} disabled={sending}>
+                                    {sending ? 'بيكمّل…' : 'كمّل البيانات'}
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    className="nq-shop-cta"
+                                    onClick={() => { void reserve(); }}
+                                    disabled={sending || quoting || Boolean(quoteProblem)}
+                                >
+                                    {sending ? 'بيحجز…' : 'تأكيد الحجز'}
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                className="nq-shop-back"
+                                onClick={() => {
+                                    setChosen(null);
+                                    setError('');
+                                    setHalfDone(null);
+                                    setQuote(null);
+                                    setQuoteProblem('');
+                                }}
+                            >
                                 رجوع
                             </button>
                         </div>
-                        <p className="nq-shop-fine">الحجز مش دفع. مفيش فلوس بتتحصل دلوقتي، ومفيش بيانات كارت بنك بتتكتب هنا. الحجز باسم كارتك عند المحل.</p>
+                        <p className="nq-shop-fine">الحجز مش دفع. مفيش بيانات كارت بنك بتتكتب هنا، ومفيش مبلغ بيتخصم منك على النت. الحجز باسم كارتك عند المحل.</p>
                     </div>
                 ) : null}
             </Panel>

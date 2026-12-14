@@ -2503,3 +2503,23 @@ ul.nq-shop-grid > li.nq-shop-card { display: flex; flex-direction: column; borde
 .nq-play-board li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--ds-hairline); font-size: 14px; }
 .nq-play-board li:last-child { border-bottom: 0; }
 .nq-play-board b { font-variant-numeric: tabular-nums; }
+
+/* ---------- the public game link and the numbers it collected ---------- */
+.nq-play-link {
+    margin: 0 0 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 10px;
+    background: #fbfcfb;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--ds-ink-2);
+    word-break: break-all;
+    text-align: left;
+}
+.nq-play-label { margin: 14px 0 6px; font-size: 13px; color: var(--ds-ink-2); }
+ul.nq-leads { list-style: none; margin: 0; padding: 0; }
+ul.nq-leads > li { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--ds-hairline); font-size: 13px; }
+ul.nq-leads > li:last-child { border-bottom: 0; }
+ul.nq-leads b { font-variant-numeric: tabular-nums; }
+ul.nq-leads span { color: var(--ds-ink-2); }

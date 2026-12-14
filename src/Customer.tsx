@@ -208,7 +208,7 @@ export function CustomerPage({
                 )}
             </Panel>
 
-            {shopId ? <CustomerShop code={snap.code} shopId={shopId} customerName={snap.name} /> : null}
+            {shopId ? <CustomerShop code={snap.code} shopId={shopId} customerName={snap.name} points={snap.points} /> : null}
 
             {shopId ? <CustomerGame shopId={shopId} code={snap.code} customerName={snap.name} /> : null}
 
