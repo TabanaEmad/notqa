@@ -297,6 +297,28 @@ export async function myOrders(shopId: string, code: string, phoneLast4: string)
 // The shop's own today, on the shop's clock, as the database counts it. The
 // function is granted to a signed-in member only, so the session is required —
 // the customer's page reads its days from the order itself.
+// ---------- correcting a sale ----------
+
+// A wrong sale is corrected by the opposite movement, never by deleting or editing
+// the row. The owner does it; the cashier is refused by the server.
+export async function reverseInvoiceCash(session: ServerSession, invoiceId: string, note: string): Promise<{ ok: true; reversed: number } | DeliveryError> {
+    const reason = note.trim();
+    if (reason.length < 2) return { ok: false, error: say('del.err.reverse_note', 'اكتب سبب الإرجاع.') };
+    const answer = await rpc<number>('reverse_invoice_cash', { p_invoice: invoiceId, p_note: reason }, session);
+    if ('error' in answer) return answer;
+    return { ok: true, reversed: Number(answer.data) || 0 };
+}
+
+export async function reverseCashEntry(session: ServerSession, entryId: string, note: string): Promise<{ ok: true; id: string } | DeliveryError> {
+    const reason = note.trim();
+    if (reason.length < 2) return { ok: false, error: say('del.err.reverse_note', 'اكتب سبب الإرجاع.') };
+    const answer = await rpc<string>('reverse_cash', { p_entry: entryId, p_note: reason }, session);
+    if ('error' in answer) return answer;
+    const id = typeof answer.data === 'string' ? answer.data : '';
+    if (!id) return { ok: false, error: say('del.err.reverse_failed', 'الإرجاع ماتمّش. جرب تاني.') };
+    return { ok: true, id };
+}
+
 // ---------- the card in the customer's hand ----------
 
 // The numbers on the card, read from the server every time instead of from the
