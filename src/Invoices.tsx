@@ -473,7 +473,7 @@ export function Invoices({ store }: { store: Store }) {
                                                 const local = store.ops.front.invoices.find((row) => serverInvoiceId(row.id) === openServer.id);
                                                 let localNote = '';
                                                 if (local && !local.voidedAt) {
-                                                    const done = store.voidInvoice(local.id, serverReverse.trim());
+                                                    const done = store.voidInvoice(local.id, serverReverse.trim(), { force: true });
                                                     if (!done.ok) localNote = ` ${w('invoices.reverse.local_refused', 'الدفتر المحلي مااتغيرش: {reason}', { reason: done.text })}`;
                                                 }
                                                 setServerNote({ ok: true, text: w('invoices.reverse.done', 'الفاتورة اترجعت: الفلوس والنقط والبضاعة رجعوا.') + localNote });

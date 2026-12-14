@@ -63,7 +63,7 @@ export type Store = {
     balance: (customerId: string) => Balance;
     award: (customerId: string, amount: number) => Result;
     sell: (input: { customerId?: string | null; lines: InvoiceLine[]; discount: number; method: PayMethod; note?: string }) => Result;
-    voidInvoice: (invoiceId: string, reason: string) => Result;
+    voidInvoice: (invoiceId: string, reason: string, opts?: { force?: boolean }) => Result;
     redeem: (customerId: string, rewardId: string) => Result;
     undoEntry: (entryId: string) => Result;
     addNote: (input: { text: string; target: NoteTarget; ref?: string; refName?: string; due?: number; visibility: 'owner' | 'cashier' }) => Result;
@@ -381,14 +381,17 @@ export function makeStore(args: StoreArgs): Store {
             return sellRow(input);
         },
 
-        voidInvoice(invoiceId: string, reason: string): Result {
+        // force: بيتخطى شرط الـ١٥ دقيقة. ده لمسار الإرجاع من السيرفر بس، لما
+        // صاحب المحل يرجّع فاتورة السيرفر (واللي بيرجّع غالبًا بعد يوم أو أكتر).
+        // زرار الإلغاء العادي في الكاشير بيفضل على الشرط زي ما هو.
+        voidInvoice(invoiceId: string, reason: string, opts?: { force?: boolean }): Result {
             if (!can(role, 'loyalty.cashier')) return deny('loyalty.cashier', say('act.void_sale', 'إلغاء فاتورة'));
             const invoice = ops.front.invoices.find((row) => row.id === invoiceId);
             if (!invoice) return { ok: false, text: say('store.err.invoice_missing', 'الفاتورة دي مش موجودة.') };
             if (invoice.voidedAt) return { ok: false, text: say('store.err.invoice_voided', 'الفاتورة دي ملغية أصلاً.') };
             const young = Date.now() - invoice.at < 900000;
             const sameDay = dayKey(invoice.at) === dayKey(Date.now());
-            if (!young && !(sameDay && can(role, 'cash.undo'))) {
+            if (!(opts && opts.force) && !young && !(sameDay && can(role, 'cash.undo'))) {
                 return { ok: false, text: say('store.err.void_window', 'فات أكتر من ربع ساعة على الفاتورة، وإلغاء فواتير اليوم كله من صلاحية صاحب المحل بس.') };
             }
             if (!reason.trim()) return { ok: false, text: say('store.err.void_reason', 'اكتب سبب الإلغاء، عشان يفضل مكتوب في الفاتورة.') };
