@@ -3,10 +3,10 @@ import { Btn, Field, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
-import { changeServerPassword, createMemberAccount, liveSession } from './lib/supabase';
+import { changeServerPassword, liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import { ensureLinkedShop, linkedShop } from './lib/sync';
-import { addShopMember, generatePassword, listShopMembers } from './lib/membersApi';
+import { createCashierAccount, generatePassword, listShopMembers } from './lib/membersApi';
 import type { MemberRole, ShopMember } from './lib/membersApi';
 
 // حسابات المحل: مين داخل عليه، وإضافة كاشير بإيميل وباسورد.
@@ -30,6 +30,9 @@ export function MembersPanel() {
     const [result, setResult] = useState<Result | null>(null);
     // الباسورد المولّد: بيتعرض مرة واحدة بعد الإنشاء وخلاص.
     const [fresh, setFresh] = useState<{ email: string; password: string } | null>(null);
+    // المحاولة الحالية: نفس الباسورد بيتستخدم في الإعادة، لأن الحساب اللي اتعمل
+    // على السيرفر مفتاحه هو الباسورد ده — توليد واحد جديد بيحرق الإيميل.
+    const [attempt, setAttempt] = useState<{ email: string; password: string; displayName: string; phone: string; role: MemberRole } | null>(null);
     const [newPassword, setNewPassword] = useState('');
     const [round, setRound] = useState(0);
 
@@ -66,37 +69,35 @@ export function MembersPanel() {
         };
     }, [session, shopId, round]);
 
-    async function addCashier() {
+    async function addCashier(retry?: { email: string; password: string; displayName: string; phone: string; role: MemberRole }) {
         if (!session || !shopId || busy) return;
-        if (name.trim().length < 2) {
+        const plan = retry || { email: email.trim(), password: generatePassword(12), displayName: name.trim(), phone: phone.trim(), role };
+        if (plan.displayName.length < 2) {
             setResult({ ok: false, text: w('member.err.name', 'اكتب اسم الكاشير.') });
             return;
         }
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(plan.email)) {
             setResult({ ok: false, text: w('member.err.email', 'اكتب إيميل صح.') });
             return;
         }
         setBusy(true);
-        const password = generatePassword(12);
-        const account = await createMemberAccount(email.trim(), password);
-        if (!account.ok) {
-            setBusy(false);
-            setResult({ ok: false, text: (account as { ok: false; error: string }).error });
-            return;
-        }
-        const added = await addShopMember(session, shopId, {
-            userId: account.userId,
-            role,
-            displayName: name.trim(),
-            phone: phone.trim() || undefined,
-            email: email.trim(),
+        const answer = await createCashierAccount(session, shopId, {
+            email: plan.email,
+            password: plan.password,
+            displayName: plan.displayName,
+            role: plan.role,
+            phone: plan.phone || undefined,
         });
         setBusy(false);
-        if ('error' in added) {
-            setResult({ ok: false, text: added.error });
+        if (answer.ok === false) {
+            // الحساب ممكن يكون اتعمل فعلًا قبل الرفض: الباسورد بيتعرض عشان
+            // صاحب المحل يكمّل بنفس الحساب بدل ما يعمل واحد تاني ويحرق الإيميل.
+            setAttempt(answer.account ? { ...plan } : null);
+            setResult({ ok: false, text: answer.error });
             return;
         }
-        setFresh({ email: email.trim(), password });
+        setAttempt(null);
+        setFresh({ email: plan.email, password: plan.password });
         setResult({ ok: true, text: w('member.added', 'الحساب اتعمل، والباسورد تحت — اعرضه مرة واحدة وسلّمه للكاشير.') });
         setName('');
         setEmail('');
@@ -180,6 +181,32 @@ export function MembersPanel() {
                 </p>
             </div>
 
+            {attempt ? (
+                <div className="nq-quick">
+                    <p className="nq-label">{w('member.retry.title', 'الإيميل ده بقى متسجل — كمّل الإضافة بنفس الباسورد')}</p>
+                    <ul className="nq-list">
+                        <li><span>{w('member.add.email', 'الإيميل')}</span><b>{attempt.email}</b></li>
+                        <li><span>{w('member.fresh.password', 'الباسورد')}</span><b>{attempt.password}</b></li>
+                    </ul>
+                    <div className="nq-act nq-act-row">
+                        <Btn small onClick={() => void addCashier(attempt)} disabled={busy}>
+                            {busy ? w('member.add.busy', 'بيعمل الحساب…') : w('member.retry.action', 'كمّل الإضافة')}
+                        </Btn>
+                        <Btn
+                            small
+                            kind="ghost"
+                            onClick={() => {
+                                void navigator.clipboard.writeText(`${attempt.email} / ${attempt.password}`).catch(() => undefined);
+                            }}
+                        >
+                            {w('member.fresh.copy', 'انسخ الإيميل والباسورد')}
+                        </Btn>
+                    </div>
+                    <p className="nq-fine">
+                        {w('member.retry.warn', 'لو قفلت الشاشة، الحساب بيفضل موجود بالإيميل ده — لازم تكمّل بنفس الباسورد اللي فوق، مش بواحد جديد.')}
+                    </p>
+                </div>
+            ) : null}
             {fresh ? (
                 <div className="nq-quick">
                     <p className="nq-label">{w('member.fresh.title', 'الباسورد — بيتعرض مرة واحدة بس')}</p>

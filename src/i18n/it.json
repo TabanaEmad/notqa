@@ -1430,8 +1430,8 @@
   "lib.err.no_net": "Non riesco a raggiungere il server. Controlla la connessione e riprova.",
   "lib.err.no_net_plain": "Non riesco a raggiungere il server.",
   "lib.err.no_net_short": "Non riesco a raggiungere il server",
-    "member.err.not_member": "L'account con cui sei dentro non è membro di questo negozio.",
-    "member.err.not_owner": "Aggiungere account al negozio spetta al titolare. L'account con cui sei dentro è un cassiere.",
+  "member.err.not_member": "L'account con cui sei dentro non è membro di questo negozio.",
+  "member.err.not_owner": "Aggiungere account al negozio spetta al titolare. L'account con cui sei dentro è un cassiere.",
   "cust.err.code_shape": "Il codice deve essere di quattro lettere o cifre.",
   "cust.err.missing": "Quel cliente non esiste.",
   "staff.err.denied": "Questo account non può aggiungere personale.",
@@ -3201,5 +3201,8 @@
   "member.added": "L’account è creato; la password è sotto — mostrala una volta e consegnala.",
   "products.not_shown_unlinked": "Non visibile ai clienti — non collegato a un articolo",
   "products.link.suggest": "Forse è lo stesso articolo:",
-  "products.link.suggest_action": "Collegalo a {name}"
+  "products.link.suggest_action": "Collegalo a {name}",
+  "member.retry.title": "Questa email è già registrata — completa l’aggiunta con la stessa password",
+  "member.retry.action": "Completa l’aggiunta",
+  "member.retry.warn": "Se chiudi questa schermata l’account resta con questa email: devi completare con la password qui sopra, non con una nuova."
 }
