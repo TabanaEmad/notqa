@@ -674,3 +674,131 @@ export async function attachPaymentProof(orderId: string, token: string, proofPa
     if ('error' in answer) return answer;
     return { ok: true };
 }
+
+// ---------- the shop's own order board ----------
+
+// The orders tab needs the whole row, not the summary: the pickup/delivery links,
+// the payment badge, the courier's name and number, the slot, the address, and
+// the history that says what happened and when. Every column below was read off
+// the live `orders` table, and the database's policies decide who may see them —
+// this only asks for the shop's own rows.
+export type ShopOrderLine = { productId: string; title: string; qty: number; unitPrice: number };
+export type ShopOrderEvent = { at?: string; by?: string | null; status?: string; note?: string | null };
+
+export type ShopOrder = {
+    id: string;
+    customerName: string;
+    customerPhone: string | null;
+    lines: ShopOrderLine[];
+    total: number;
+    deliveryFee: number;
+    codAmount: number;
+    pointsUsed: number;
+    pointsDiscount: number;
+    status: OrderStatus;
+    fulfillment: 'pickup' | 'delivery';
+    payMethod: string | null;
+    payStatus: string | null;
+    payRef: string | null;
+    payProofPath: string | null;
+    courierStaffId: string | null;
+    courierName: string | null;
+    courierPhone: string | null;
+    slotDate: string | null;
+    slotWindow: string | null;
+    address: DeliveryAddress | null;
+    zoneId: string | null;
+    note: string | null;
+    createdAt: number;
+    updatedAt: number;
+    statusHistory: ShopOrderEvent[];
+};
+
+type OrderRow = {
+    id: string;
+    customer_name: string | null;
+    customer_phone: string | null;
+    lines: { product_id?: string; title?: string; qty?: number | string; unit_price?: number | string }[] | null;
+    total: number | string | null;
+    delivery_fee: number | string | null;
+    cod_amount: number | string | null;
+    points_used: number | string | null;
+    points_discount: number | string | null;
+    status: string;
+    fulfillment: string | null;
+    pay_method: string | null;
+    pay_status: string | null;
+    pay_ref: string | null;
+    pay_proof_path: string | null;
+    courier_staff_id: string | null;
+    courier_name: string | null;
+    courier_phone: string | null;
+    slot_date: string | null;
+    slot_window: string | null;
+    address: DeliveryAddress | null;
+    zone_id: string | null;
+    note: string | null;
+    created_at: string;
+    updated_at: string;
+    status_history: ShopOrderEvent[] | null;
+};
+
+function shopOrderOf(row: OrderRow): ShopOrder {
+    return {
+        id: row.id,
+        customerName: row.customer_name || '',
+        customerPhone: row.customer_phone || null,
+        lines: (row.lines || []).map((line) => ({
+            productId: line.product_id || '',
+            title: line.title || '',
+            qty: Number(line.qty) || 0,
+            unitPrice: Number(line.unit_price) || 0,
+        })),
+        total: Number(row.total) || 0,
+        deliveryFee: Number(row.delivery_fee) || 0,
+        codAmount: Number(row.cod_amount) || 0,
+        pointsUsed: Number(row.points_used) || 0,
+        pointsDiscount: Number(row.points_discount) || 0,
+        status: (row.status || 'pending') as OrderStatus,
+        fulfillment: row.fulfillment === 'delivery' ? 'delivery' : 'pickup',
+        payMethod: row.pay_method || null,
+        payStatus: row.pay_status || null,
+        payRef: row.pay_ref || null,
+        payProofPath: row.pay_proof_path || null,
+        courierStaffId: row.courier_staff_id || null,
+        courierName: row.courier_name || null,
+        courierPhone: row.courier_phone || null,
+        slotDate: row.slot_date || null,
+        slotWindow: row.slot_window || null,
+        address: row.address || null,
+        zoneId: row.zone_id || null,
+        note: row.note || null,
+        createdAt: new Date(row.created_at).getTime(),
+        updatedAt: new Date(row.updated_at).getTime(),
+        statusHistory: Array.isArray(row.status_history) ? row.status_history : [],
+    };
+}
+
+const ORDER_COLUMNS = [
+    'id', 'customer_name', 'customer_phone', 'lines', 'total', 'delivery_fee', 'cod_amount',
+    'points_used', 'points_discount', 'status', 'fulfillment', 'pay_method', 'pay_status',
+    'pay_ref', 'pay_proof_path', 'courier_staff_id', 'courier_name', 'courier_phone',
+    'slot_date', 'slot_window', 'address', 'zone_id', 'note', 'created_at', 'updated_at', 'status_history',
+].join(',');
+
+// The shop's orders, newest first. `scope` narrows to the orders picked up at the
+// counter or the ones a courier carries; 'all' leaves both. Archived orders are
+// not here — they left the board and live in the archive.
+export async function shopOrders(
+    session: ServerSession,
+    shopId: string,
+    scope: 'pickup' | 'delivery' | 'all' = 'all',
+): Promise<{ ok: true; orders: ShopOrder[] } | DeliveryError> {
+    const filter = scope === 'all' ? '' : `&fulfillment=eq.${scope}`;
+    const answer = await table<OrderRow[]>(
+        `orders?select=${ORDER_COLUMNS}&shop_id=eq.${shopId}&archived_at=is.null${filter}&order=created_at.desc&limit=300`,
+        session,
+    );
+    if ('error' in answer) return answer;
+    return { ok: true, orders: answer.data.map(shopOrderOf) };
+}

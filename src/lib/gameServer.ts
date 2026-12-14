@@ -79,6 +79,8 @@ export const FAIL_TEXT: Record<string, string> = {
     slow: 'استنى شوية بين المحاولات.',
     no_round: 'مفيش جولة النهاردة.',
     bad_answers: 'الإجابات مش مفهومة.',
+    bad_device: 'الجهاز مش معرّف. افتح الصفحة تاني وجرب.',
+    bad_phone: 'الرقم لازم يكون موبايل مصري، ١١ رقم ويبدأ بـ٠١.',
 };
 
 export function isGameFail(value: unknown): value is GameFail {
@@ -190,8 +192,10 @@ export type GameLead = { id: string; phone: string; nickname: string | null; sco
 
 // اختياري تمامًا، وبعد الجولة. نفس الرقم في نفس اليوم بيحدّث نفس الصف مش بيعمل
 // صف تاني. الرقم بيتحقق على السيرفر (موبايل مصري)، والغلط بيرجع بالرسالة العربية.
-export async function guestGameLead(shopId: string, phone: string, nickname?: string | null, score?: number): Promise<{ ok: true; id: string } | GameError> {
-    const answer = await post<string>('game_guest_lead', { p_shop: shopId, p_phone: phone, p_nickname: nickname || null, p_score: score || 0 });
+// من غير نتيجة: السيرفر بياخد النتيجة من الجولة اللي هو نفسه صحّحها للجهاز ده،
+// مش من رقم بيجي من المتصفح.
+export async function guestGameLead(shopId: string, device: string, phone: string, nickname?: string | null): Promise<{ ok: true; id: string } | GameError> {
+    const answer = await post<string>('game_guest_lead', { p_shop: shopId, p_device: device, p_phone: phone, p_nickname: nickname || null });
     if (isGameError(answer)) return answer;
     const id = typeof answer === 'string' ? answer : '';
     if (!id) return { error: 'الرقم ماتسجلش. جرب تاني.' };
