@@ -46,6 +46,23 @@ export function Invoices({ store }: { store: Store }) {
     // الفواتير اللي لسه في طابور الرفع: بتظهر في الدفتر المحلي بس لحد ما توصل
     // السيرفر، فبتتعلّم عشان صاحب المحل يعرف إنها مش محسوبة هناك.
     const queued = useMemo(() => new Set(pendingSales().map((sale) => sale.localInvoiceId)), []);
+    // اللي لسه في طابور الرفع: بيتكتب في الورقة مع فواتير السيرفر وعليه مصدره،
+    // وأرقامه من الفاتورة المحلية نفسها مش محسوبة هنا.
+    const pendingDocs = useMemo(
+        () =>
+            pendingSales().map((sale) => {
+                const local = store.ops.front.invoices.find((invoice) => invoice.id === sale.localInvoiceId);
+                return {
+                    id: sale.localInvoiceId,
+                    at: sale.queuedAt,
+                    customerName: local ? local.customerName : undefined,
+                    total: Number(sale.paid) || 0,
+                    method: sale.paymentMethod,
+                    lines: sale.lines.map((line) => ({ description: line.description, qty: line.qty })),
+                };
+            }),
+        [store.ops.front.invoices],
+    );
     // الفواتير من السيرفر هي الأساس لما المحل مربوط بحساب. دفتر الجهاز بيفضل
     // بيوري اللي لسه مارفعش بس، وعليه علامة، عشان ما يبقاش في رقمين لدفترين.
     const [serverRows, setServerRows] = useState<InvoiceRow[] | null>(null);
@@ -296,7 +313,7 @@ export function Invoices({ store }: { store: Store }) {
     return (
         <>
             <ReportBar
-                    doc={invoicesDoc(store, undefined, serverRows && serverRows.length > 0 ? serverRows : undefined)}
+                    doc={invoicesDoc(store, undefined, serverRows && serverRows.length > 0 ? serverRows : undefined, pendingDocs)}
                     note={
                         serverRows && serverRows.length > 0
                             ? w('invoices.list.reportbar_server', 'السجل ده من فواتير السيرفر، واللي لسه مارفعش بيتكتب معاها ومعلّم.')
