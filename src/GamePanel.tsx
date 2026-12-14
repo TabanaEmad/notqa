@@ -8,7 +8,8 @@ import { activeLang } from './lib/i18n';
 import { storeWord } from './i18n/store';
 import type { BoardRow, PlayRow } from './lib/gameServer';
 import { liveSession } from './lib/supabase';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import {ensureLinkedShop, linkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import type { ServerSession } from './lib/supabase';
 
 // منافسة العملاء: المفتاح واللوحة، لصاحب المحل بس.
@@ -41,7 +42,7 @@ export function GamePanel({ shopId }: { shopId?: string }) {
         let alive = true;
         void (async () => {
             const live = await liveSession();
-            const linked = (live ? await ensureLinkedShop(live) : null) || linkedShop() || shopId || '';
+            const linked = (live ? await resolveShopId(live) : null) || linkedShop() || shopId || '';
             if (!alive) return;
             setSession(live);
             setShop(linked);

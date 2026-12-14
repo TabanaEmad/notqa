@@ -3221,5 +3221,8 @@
   "dash.kpi.visits_today_device": "Visits today · from this device",
   "dash.kpi.open_points_device": "Open points · from this device",
   "dash.kpi.open_stamps_device": "Open stamps · from this device",
-  "dash.today.rewards_device": "Reward redeemed · from this device"
+  "dash.today.rewards_device": "Reward redeemed · from this device",
+  "orders.cancelNeedsReason": "Cancelling needs a reason — write it under the button, then press \"Cancel the order\".",
+  "orders.cancelWhy": "For example: the customer changed their mind",
+  "orders.cancelNow": "Cancel the order"
 }

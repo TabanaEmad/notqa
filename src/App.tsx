@@ -5,7 +5,8 @@ import { Login } from './Login';
 
 import { Btn, Panel } from './ui';
 import { PBKDF2_ITERATIONS, hashPassword, randomSaltB64, selfTest as runSelfTest } from './lib/hash';
-import { ensureLinkedShop } from './lib/sync';
+import {ensureLinkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { shopPublic } from './lib/offers';
 import type { SelfTest } from './lib/hash';
 import { DEMO, KEY, emptyShopData, id, seedShopData, tempPassword } from './lib/model';
@@ -99,7 +100,7 @@ function AppHeader({ me, core, loggedIn }: { me: Account | null; core: ShopData 
         let alive = true;
         void (async () => {
             const session = await liveSession();
-            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
             if (!shopId) return;
             const head = await shopPublic(shopId);
             if (alive && !('error' in head) && head.name) setServerShopName(head.name);

@@ -9,7 +9,8 @@ import { storeWord } from './i18n/store';
 import { createProduct, deleteProduct, dropReplacedPhoto, isAuthError, isShopError, listShopProducts, productImageUrl, updateProduct, uploadProductImage } from './lib/storefront';
 import type { Product } from './lib/storefront';
 import { linkProductItem, productsMissingItem, unlinkProductItem } from './lib/deliveryApi';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import {ensureLinkedShop, linkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { liveSession, saveSession, sessionState } from './lib/supabase';
 import { ServerSignIn } from './ServerAuth';
 import type { ServerSession } from './lib/supabase';
@@ -63,7 +64,7 @@ export function Products({ store }: { store: Store }) {
         let alive = true;
         void (async () => {
             const live = await liveSession();
-            const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            const shop = (live ? await resolveShopId(live) : null) || linkedShop() || '';
             if (!live || !shop || !alive) return;
             await readShelf(live, shop);
         })();
@@ -165,7 +166,7 @@ export function Products({ store }: { store: Store }) {
                 setProducts([]);
                 return;
             }
-            const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            const shop = (live ? await resolveShopId(live) : null) || linkedShop() || '';
             if (!alive) return;
             setSession(live);
             setShopId(shop);
@@ -188,7 +189,7 @@ export function Products({ store }: { store: Store }) {
         setProducts(null);
         const live = await liveSession();
         setSession(live);
-        const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+        const shop = (live ? await resolveShopId(live) : null) || linkedShop() || '';
         setShopId(shop);
         await readShelf(live, shop);
         if (shop && live) await load(shop, live);

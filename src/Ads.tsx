@@ -10,7 +10,8 @@ import type { AdCanvasId, AdGoal, AdSourceKind, PlatformId } from './lib/ads';
 import { paintPoster } from './lib/poster';
 import { isOfferError, listOffers } from './lib/offers';
 import type { Offer } from './lib/offers';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import {ensureLinkedShop, linkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { liveSession } from './lib/supabase';
 import { shopInfo } from './lib/model';
 import { ServerSignIn } from './ServerAuth';
@@ -79,7 +80,7 @@ export function Ads({ store }: { store: Store }) {
         let alive = true;
         void (async () => {
             const live = await liveSession();
-            const shopId = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            const shopId = (live ? await resolveShopId(live) : null) || linkedShop() || '';
             if (!alive) return;
             setServerSession(Boolean(live));
             if (!shopId) {

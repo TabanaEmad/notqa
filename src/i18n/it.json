@@ -3221,5 +3221,8 @@
   "dash.kpi.visits_today_device": "Visite oggi · da questo dispositivo",
   "dash.kpi.open_points_device": "Punti aperti · da questo dispositivo",
   "dash.kpi.open_stamps_device": "Timbri aperti · da questo dispositivo",
-  "dash.today.rewards_device": "Premio riscattato · da questo dispositivo"
+  "dash.today.rewards_device": "Premio riscattato · da questo dispositivo",
+  "orders.cancelNeedsReason": "L’annullamento richiede un motivo — scrivilo sotto il pulsante, poi premi «Annulla l’ordine».",
+  "orders.cancelWhy": "Per esempio: il cliente ha cambiato idea",
+  "orders.cancelNow": "Annulla l’ordine"
 }

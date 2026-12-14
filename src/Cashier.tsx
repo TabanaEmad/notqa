@@ -8,7 +8,8 @@ import { PAY_KINDS, PAY_LABEL, egp, invoiceLabel, invoiceText, invoiceTotals } f
 import type { PayMethod } from './lib/ops';
 import type { Store } from './store';
 import { SUPABASE_KEY, SUPABASE_URL, liveSession } from './lib/supabase';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import {ensureLinkedShop, linkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { itemQty, listItems } from './lib/inventoryApi';
 import { CountUp } from './motion';
 import { printReport } from './lib/report';
@@ -99,7 +100,7 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
         let alive = true;
         void (async () => {
             const session = await liveSession();
-            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
             if (!session || !shopId) return;
             try {
                 const answer = await listItems(session, shopId);
@@ -194,7 +195,7 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
         const serverIds = lines.map((line) => line.itemId).filter((id): id is string => Boolean(id) && !store.ops.stock.items.some((row) => row.id === id));
         if (serverIds.length > 0) {
             const live = await liveSession();
-            const shopId = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            const shopId = (live ? await resolveShopId(live) : null) || linkedShop() || '';
             if (!live || !shopId) {
                 setResult({ ok: false, text: t('cashier.need_server', 'الصنف ده على السيرفر، ومحتاج تسجيل دخول عشان الكمية تتحقق.') });
                 return;

@@ -15,7 +15,8 @@ import type { ServerSession } from './lib/supabase';
 import { reverseInvoice } from './lib/deliveryApi';
 import { cleanReason, markReversed, reversedAt, serverInvoiceId } from './serverInvoices';
 import { listCustomers, reissueCode, reviveCard } from './lib/customersApi';
-import { customerMap, ensureLinkedShop, flushQueue, linkedShop, pendingSales } from './lib/sync';
+import {customerMap, ensureLinkedShop, flushQueue, linkedShop, pendingSales} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { listInvoices } from './lib/invoicesApi';
 import type { InvoiceRow } from './lib/invoicesApi';
 
@@ -91,7 +92,7 @@ export function Invoices({ store }: { store: Store }) {
         let alive = true;
         void (async () => {
             const session: ServerSession | null = await liveSession();
-            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
             if (!session || !shopId) {
                 if (alive) setServerRows([]);
                 return;
@@ -336,7 +337,7 @@ export function Invoices({ store }: { store: Store }) {
         if (mapped) return mapped;
         if (!customer || !customer.code) return null;
         const live = await liveSession();
-        const shopId = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+        const shopId = (live ? await resolveShopId(live) : null) || linkedShop() || '';
         if (!live || !shopId) return null;
         const found = await listCustomers(live, shopId, { search: customer.code, includeArchived: true, limit: 50 });
         if ('error' in found) return null;

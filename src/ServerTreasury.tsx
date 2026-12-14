@@ -5,7 +5,8 @@ import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
 import { liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import {ensureLinkedShop, linkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { drawerBalance, flushCash, listCashEntries, queueCashEntry, queuedCash } from './lib/cashApi';
 import type { CashEntryRow, CashKind, DrawerBalance, QueuedCash } from './lib/cashApi';
 
@@ -47,7 +48,7 @@ export function ServerTreasury() {
         let alive = true;
         void (async () => {
             const live = await liveSession();
-            const linked = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            const linked = (live ? await resolveShopId(live) : null) || linkedShop() || '';
             if (!alive) return;
             setSession(live);
             setShopId(linked);

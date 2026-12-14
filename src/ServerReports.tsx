@@ -4,7 +4,8 @@ import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
 import { liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import {ensureLinkedShop, linkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { listCashEntries } from './lib/cashApi';
 import type { CashEntryRow } from './lib/cashApi';
 import { listInvoices } from './lib/invoicesApi';
@@ -40,7 +41,7 @@ export function ServerReports({ store }: { store: Store }) {
         let alive = true;
         void (async () => {
             const live = await liveSession();
-            const linked = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            const linked = (live ? await resolveShopId(live) : null) || linkedShop() || '';
             if (!alive) return;
             setSession(live);
             setShopId(linked);

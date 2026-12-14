@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Btn, Panel } from './ui';
 import { liveSession } from './lib/supabase';
-import { ensureLinkedShop, flushQueue, linkedShop } from './lib/sync';
+import {ensureLinkedShop, flushQueue, linkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { flushCash } from './lib/cashApi';
 import { shopPublic } from './lib/offers';
 import { listCustomers } from './lib/customersApi';
@@ -249,7 +250,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
         let alive = true;
         void (async () => {
             const session = await liveSession();
-            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
             if (!session || !shopId) return;
             const [head, people] = await Promise.all([shopPublic(shopId), listCustomers(session, shopId, { limit: 500 })]);
             if (!alive) return;

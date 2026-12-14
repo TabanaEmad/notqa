@@ -6,7 +6,8 @@ import { formatDay, formatTime } from './lib/model';
 import type { Result } from './ui';
 import { SUPABASE_KEY, SUPABASE_URL, liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import {ensureLinkedShop, linkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { assignCourier, clearCourier, confirmOrderTransfer, courierCustody, deliverAndInvoice, recordCourierHandover, shopOrders, setOrderStatus } from './lib/deliveryApi';
 import { resolveStaffId } from './lib/staffSync';
 import type { CustodyRow, OrderStatus, ShopOrder } from './lib/deliveryApi';
@@ -138,6 +139,11 @@ export function ShopOrders({ store }: { store: Store }) {
     const [proofLink, setProofLink] = useState<string | null>(null);
     const [courierFor, setCourierFor] = useState('');
     const [rejectFor, setRejectFor] = useState('');
+    // إلغاء الطلب: السيرفر بيرفض الإلغاء من غير سبب («لازم سبب.»)، فالسؤال
+    // بيتسأل هنا في الصفحة — مش في مربع متصفح ممكن يتلغى لوحده ويبان كأن
+    // الزرار مش شغال.
+    const [cancelFor, setCancelFor] = useState('');
+    const [cancelWhy, setCancelWhy] = useState('');
     const [rejectWhy, setRejectWhy] = useState('');
     // The handover: which courier, how much, and the id that makes a retry the
     // same handover instead of a second one.
@@ -150,7 +156,7 @@ export function ShopOrders({ store }: { store: Store }) {
         let alive = true;
         void (async () => {
             const live = await liveSession();
-            const linked = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            const linked = (live ? await resolveShopId(live) : null) || linkedShop() || '';
             if (!alive) return;
             setSession(live);
             setShopId(linked);
@@ -194,7 +200,7 @@ export function ShopOrders({ store }: { store: Store }) {
     const staff = store.ops.people.staff.filter((member) => member.active);
     const openOrder = openId ? orders.find((order) => order.id === openId) || null : null;
 
-    async function move(order: ShopOrder, status: OrderStatus) {
+    async function move(order: ShopOrder, status: OrderStatus, why?: string) {
         if (!session || busy) return;
         // أي طريق بيوصل لـ«اتسلّم» لازم يعدّي على الفاتورة، وإلا الطلب بيتقفل
         // والفلوس والبضاعة ما بيتسجلوش.
@@ -202,15 +208,23 @@ export function ShopOrders({ store }: { store: Store }) {
             await deliver(order);
             return;
         }
-        if (status === 'cancelled' && !window.confirm(t('orders.askCancel', 'تلغي الطلب ده؟ العميل هيشوفه ملغي.'))) return;
+        if (status === 'cancelled' && !(why || '').trim()) {
+            setCancelFor(order.id);
+            setCancelWhy('');
+            setNote({ ok: false, text: t('orders.cancelNeedsReason', 'الإلغاء محتاج سبب — اكتبه تحت الزرار وبعدها اضغط «ألغي الطلب».') });
+            return;
+        }
         setBusy(order.id);
-        const answer = await setOrderStatus(session, order.id, status, null, order.courierName || null);
+        const answer = await setOrderStatus(session, order.id, status, why ? why.trim() : null, order.courierName || null);
         setBusy('');
         if ('error' in answer) {
+            // أي رفض من السيرفر بيتقال زي ما هو: السيرفر بيرجّع جملة عربي قصيرة.
             setNote({ ok: false, text: answer.error });
             setRound((value) => value + 1);
             return;
         }
+        setCancelFor('');
+        setCancelWhy('');
         setNote({ ok: true, text: t('orders.moved', 'الطلب بقى {status}.', { status: statusWord(status) }) });
         setRound((value) => value + 1);
     }
@@ -469,8 +483,29 @@ export function ShopOrders({ store }: { store: Store }) {
                     ) : null}
 
                     <div className="nq-act nq-act-row">
+                        {cancelFor === openOrder.id ? (
+                            <div className="nq-act nq-act-row">
+                                <Field label={t('orders.reason', 'السبب')} value={cancelWhy} onChange={setCancelWhy} placeholder={t('orders.cancelWhy', 'مثال: العميل غيّر رأيه')} />
+                                <Btn small kind="ghost" onClick={() => { void move(openOrder, 'cancelled', cancelWhy); }} disabled={busy === openOrder.id || !cancelWhy.trim()}>
+                                    {t('orders.cancelNow', 'ألغي الطلب')}
+                                </Btn>
+                            </div>
+                        ) : null}
                         {movesFor(openOrder).map((step) => (
-                            <Btn key={step.status} small kind="ghost" onClick={() => { void move(openOrder, step.status); }} disabled={busy === openOrder.id}>
+                            <Btn
+                                key={step.status}
+                                small
+                                kind="ghost"
+                                onClick={() => {
+                                    if (step.status === 'cancelled') {
+                                        setCancelFor(cancelFor === openOrder.id ? '' : openOrder.id);
+                                        setCancelWhy('');
+                                        return;
+                                    }
+                                    void move(openOrder, step.status);
+                                }}
+                                disabled={busy === openOrder.id}
+                            >
                                 {step.label}
                             </Btn>
                         ))}
@@ -563,9 +598,30 @@ export function ShopOrders({ store }: { store: Store }) {
                                 </div>
                             ) : null}
 
+                            {cancelFor === order.id ? (
+                                <>
+                                    <Field label={t('orders.reason', 'السبب')} value={cancelWhy} onChange={setCancelWhy} placeholder={t('orders.cancelWhy', 'مثال: العميل غيّر رأيه')} />
+                                    <Btn small kind="ghost" onClick={() => { void move(order, 'cancelled', cancelWhy); }} disabled={busy === order.id || !cancelWhy.trim()}>
+                                        {t('orders.cancelNow', 'ألغي الطلب')}
+                                    </Btn>
+                                </>
+                            ) : null}
                             <div className="nq-act nq-act-row">
                                 {movesFor(order).map((step) => (
-                                    <Btn key={step.status} small kind="ghost" onClick={() => { void move(order, step.status); }} disabled={busy === order.id}>
+                                    <Btn
+                                        key={step.status}
+                                        small
+                                        kind="ghost"
+                                        onClick={() => {
+                                            if (step.status === 'cancelled') {
+                                                setCancelFor(cancelFor === order.id ? '' : order.id);
+                                                setCancelWhy('');
+                                                return;
+                                            }
+                                            void move(order, step.status);
+                                        }}
+                                        disabled={busy === order.id}
+                                    >
                                         {step.label}
                                     </Btn>
                                 ))}

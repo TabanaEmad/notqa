@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveSession } from './lib/supabase';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import {ensureLinkedShop, linkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { createItem, getItemDetail, listItems } from './lib/inventoryApi';
 import type { ItemDetail, ServerItem } from './lib/inventoryApi';
 import { activeLang, num, translate } from './lib/i18n';
@@ -83,7 +84,7 @@ export function Inventory({ store }: { store: Store }) {
         let alive = true;
         void (async () => {
             const session = await liveSession();
-            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
             if (!session || !shopId) return;
             const answer = await listItems(session, shopId);
             if (alive && !('error' in answer)) setServerItems(answer.items);
@@ -103,7 +104,7 @@ export function Inventory({ store }: { store: Store }) {
         setDetailProblem('');
         void (async () => {
             const session = await liveSession();
-            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
             if (!session || !shopId) return;
             const answer = await getItemDetail(session, shopId, openServerItem);
             if (!alive) return;
@@ -465,7 +466,7 @@ export function Inventory({ store }: { store: Store }) {
                                 // الافتتاحية تتكتب هناك معاه (qty = مجموع الحركات).
                                 void (async () => {
                                     const session = await liveSession();
-                                    const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+                                    const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
                                     if (session && shopId) {
                                         const created = await createItem(session, shopId, {
                                             name,

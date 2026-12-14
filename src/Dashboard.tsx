@@ -5,7 +5,8 @@ import type { Result } from './ui';
 import { balanceOf, customersLabel, dayKey, daysSince, entryText, formatDay, formatTime, pointsLabel, stampsLabel, summaryOf, summaryText, todayKey } from './lib/model';
 import { PAY_LABEL, agingOf, dayLabel, dayReport, egp, lowStock, monthKey, monthReport, openShift, totalOwed } from './lib/ops';
 import { SESSION_EVENT, liveSession } from './lib/supabase';
-import { ensureLinkedShop, linkedShop, pendingSales } from './lib/sync';
+import {ensureLinkedShop, linkedShop, pendingSales} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { dayReportCash, shopToday } from './lib/deliveryApi';
 import { listInvoices } from './lib/invoicesApi';
 import { listCustomers } from './lib/customersApi';
@@ -27,7 +28,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         setWaiting(pendingSales().length);
         void (async () => {
             const session = await liveSession();
-            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
             if (!session || !shopId || !alive) return;
             const today = await shopToday(session, shopId);
             const report = await dayReportCash(session, shopId, 'error' in today ? undefined : today.day);
@@ -67,7 +68,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
 
         const read = async () => {
             const live = await liveSession();
-            const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            const shop = (live ? await resolveShopId(live) : null) || linkedShop() || '';
             if (!live || !shop || !alive) return;
             const today = await shopToday(live, shop);
             // يوم المحل من السيرفر؛ لو مجابش، بنستعمل يوم الجهاز زي ما التقارير بتعمل.

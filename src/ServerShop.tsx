@@ -9,6 +9,7 @@ import type { DayReportRow, InvoiceRow, MemberRow, ShopSnapshot } from './lib/re
 import { flushQueue, linkShop, pendingSales } from './lib/sync';
 import { cleanReason } from './serverInvoices';
 import { liveSession } from './lib/supabase';
+import { resolveShopId } from './serverShop';
 import type { ServerSession } from './lib/supabase';
 import type { Store } from './store';
 
@@ -71,7 +72,11 @@ export function ServerShop({ store }: { store: Store }) {
                 return;
             }
             setMembers(rows);
-            setShopId(rows[0]?.shop_id || '');
+            // نفس المحل اللي الشاشات التانية بتقرا منه: من الجلسة، مش أول صف
+            // في القايمة.
+            const mine = (await resolveShopId(live)) || '';
+            const known = rows.some((row) => row.shop_id === mine);
+            setShopId(known ? mine : rows[0]?.shop_id || '');
             // Remember where the counter sends its sales. One shop on the account
             // is the usual case; with more than one the cashier's choice sticks.
             if (rows.length === 1) linkShop(rows[0].shop_id);

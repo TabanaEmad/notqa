@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLang } from './lib/lang';
 import { liveSession } from './lib/supabase';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import {ensureLinkedShop, linkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { listCustomers } from './lib/customersApi';
 import { getCustomerDetail } from './lib/customerDetail';
 import type { CustomerDetail } from './lib/customerDetail';
@@ -56,7 +57,7 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
         setRowProblem('');
         void (async () => {
             const session = await liveSession();
-            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
             if (!session || !shopId) return;
             const answer = await getCustomerDetail(session, shopId, openRow.id);
             if (!alive) return;
@@ -74,7 +75,7 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
         let alive = true;
         void (async () => {
             const session = await liveSession();
-            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
             if (!session || !shopId) {
                 if (alive) setServerRows([]);
                 return;

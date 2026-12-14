@@ -3,7 +3,8 @@ import { activeLang, num, translate } from './lib/i18n';
 import { storeWord } from './i18n/store';
 import { Btn, Field, Note, Panel } from './ui';
 import type { Result } from './ui';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import {ensureLinkedShop, linkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import { addZone, listZones, readDeliverySettings, saveDeliverySettings, setZoneActive, updateZone } from './lib/deliveryApi';
@@ -72,7 +73,7 @@ export function DeliverySettingsPanel() {
                 setStage('no-session');
                 return;
             }
-            const id = (await ensureLinkedShop(live)) || linkedShop() || '';
+            const id = (await resolveShopId(live)) || linkedShop() || '';
             if (!alive) return;
             if (!id) {
                 setStage('no-shop');

@@ -5,7 +5,8 @@ import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
 import { isAuthError, isShopError, listOrders, readCustomerCodes, setOrderArchived, setOrderStatus } from './lib/storefront';
 import type { Order, OrderStatus } from './lib/storefront';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import {ensureLinkedShop, linkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { liveSession, saveSession, sessionState } from './lib/supabase';
 import { ServerSignIn } from './ServerAuth';
 import type { ServerSession } from './lib/supabase';
@@ -112,7 +113,7 @@ export function Reservations({ store }: { store: Store }) {
                 setOrders([]);
                 return;
             }
-            const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            const shop = (live ? await resolveShopId(live) : null) || linkedShop() || '';
             if (!alive) return;
             setSession(live);
             setShopId(shop);
@@ -146,7 +147,7 @@ export function Reservations({ store }: { store: Store }) {
         const live = await liveSession();
         setSession(live);
         sessionRef.current = live;
-        const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+        const shop = (live ? await resolveShopId(live) : null) || linkedShop() || '';
         setShopId(shop);
         shopRef.current = shop;
         if (shop && live) await load(shop, live);

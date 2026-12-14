@@ -111,8 +111,16 @@ export type DayReportRow = {
 
 // ---------- reads ----------
 
+// The shops this account belongs to — and only this account's rows.
+//
+// The table holds one row per member, so a query without the user filter answers
+// with every member of every shop the reader may see: one shop came back four
+// times, once per member, and the branch list looked like four branches.
 export async function readMemberships(session: ServerSession): Promise<MemberRow[] | RemoteError> {
-    return get<MemberRow[]>(session, 'shop_members?select=shop_id,user_id,role,display_name,shops(id,name)');
+    return get<MemberRow[]>(
+        session,
+        `shop_members?select=shop_id,user_id,role,display_name,shops(id,name)&user_id=eq.${session.user.id}&order=shop_id.asc`,
+    );
 }
 
 export type ShopSnapshot = {

@@ -5,7 +5,8 @@ import { formatMoney, formatNumber } from './lib/i18n';
 import { daysSince, formatDay, pointsLabel, renderMessage, shopInfo, stampsLabel } from './lib/model';
 import { encodeQr, qrPath } from './lib/qr';
 import { encodeSnapshot, followLink, snapshotFor } from './lib/snapshot';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import {ensureLinkedShop, linkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { liveSession } from './lib/supabase';
 import type { Snapshot } from './lib/snapshot';
 import type { Customer } from './lib/model';
@@ -87,7 +88,7 @@ function useLinkedShop(): string {
         let alive = true;
         void (async () => {
             const live = await liveSession();
-            const found = live ? await ensureLinkedShop(live) : null;
+            const found = live ? await resolveShopId(live) : null;
             if (alive && found) setShop(found);
         })();
         return () => {

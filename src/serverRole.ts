@@ -3,7 +3,7 @@ import { SESSION_EVENT, liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import { myRoleInShop } from './lib/membersApi';
 import type { MemberRole } from './lib/membersApi';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import { resolveShopId } from './serverShop';
 
 // مين داخل على المحل ده على السيرفر، مش مين مسجّل على الجهاز.
 //
@@ -28,7 +28,7 @@ export function useServerSeat(): ServerSeat {
         let alive = true;
         const read = async () => {
             const live = await liveSession();
-            const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            const shop = (await resolveShopId(live)) || '';
             const mine = live && shop ? await myRoleInShop(live, shop) : null;
             if (!alive) return;
             const answered = Boolean(mine && 'role' in mine);

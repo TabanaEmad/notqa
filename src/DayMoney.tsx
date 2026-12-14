@@ -4,7 +4,8 @@ import { storeWord } from './i18n/store';
 import { Panel } from './ui';
 import { liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import {ensureLinkedShop, linkedShop} from './lib/sync';
+import { resolveShopId } from './serverShop';
 import { courierCustody, dayReportCash, shopToday } from './lib/deliveryApi';
 import { listInstallments } from './lib/installmentsApi';
 import { listCashEntries } from './lib/cashApi';
@@ -55,7 +56,7 @@ export function DayMoney() {
         let alive = true;
         void (async () => {
             const live = await liveSession();
-            const linked = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            const linked = (live ? await resolveShopId(live) : null) || linkedShop() || '';
             if (!alive) return;
             setSession(live);
             setShopId(linked);
