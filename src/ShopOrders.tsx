@@ -60,6 +60,10 @@ const MOVES: Record<string, { status: OrderStatus; label: string }[]> = {
     ],
 };
 
+// «خرج للتوصيل» is a delivery move only: a pickup order that is ready is
+// collected at the counter, it never goes out with a courier.
+const movesFor = (order: ShopOrder) => (MOVES[order.status] || []).filter((step) => step.status !== 'out' || order.fulfillment === 'delivery');
+
 const payBadge = (order: ShopOrder): { text: string; tone: 'ok' | 'wait' | 'plain' } => {
     const status = String(order.payStatus || '');
     if (order.payMethod === 'cod' || !order.payMethod) return { text: 'كاش', tone: 'plain' };
@@ -333,7 +337,7 @@ export function ShopOrders({ store }: { store: Store }) {
                             ) : null}
 
                             <div className="nq-act nq-act-row">
-                                {(MOVES[order.status] || []).map((step) => (
+                                {movesFor(order).map((step) => (
                                     <Btn key={step.status} small kind="ghost" onClick={() => { void move(order, step.status); }} disabled={busy === order.id}>
                                         {step.label}
                                     </Btn>

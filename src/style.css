@@ -2684,3 +2684,10 @@ body:has(.nq-shelfbar) { padding-bottom: 74px; }
 .nq-cgame-phone { margin: 4px 0 12px; }
 .nq-cgame-phone .nq-btn { margin-top: 2px; }
 .nq-cgame-tel { font-size: var(--nq-fs-fine); color: var(--nq-green); text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- an account with more than one shop ---------- */
+.nq-branches ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.nq-branches li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--ds-hairline); }
+.nq-branches li:last-child { border-bottom: 0; }
+.nq-branches b { display: block; font-size: 14px; }
+.nq-branches span { font-size: 12px; color: var(--ds-ink-2); }

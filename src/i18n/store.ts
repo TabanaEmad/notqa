@@ -734,6 +734,10 @@ export const STORE_EN: Record<string, string> = {
     'products.link.qty': 'stock {count}',
     'products.link.done': 'The product is linked to a shelf item, and its stock is deducted now.',
     'products.link.off': 'The product is unlinked, and it will not appear in the shop.',
+    // Picking which shop to enter.
+    'auth.shops.pick': 'Your shops on this account',
+    'auth.shops.enter': 'Enter',
+    'auth.shops.none': 'This account is not on any shop. Make a new one from New shop, or ask the owner to add you.',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -1450,6 +1454,10 @@ export const STORE_IT: Record<string, string> = {
     'products.link.qty': 'stock {count}',
     'products.link.done': 'Il prodotto è collegato a un articolo, e lo stock ora viene scalato.',
     'products.link.off': 'Il prodotto è scollegato, e non comparirà nel negozio.',
+    // Picking which shop to enter.
+    'auth.shops.pick': 'I tuoi negozi su questo account',
+    'auth.shops.enter': 'Entra',
+    'auth.shops.none': 'Questo account non è su nessun negozio. Creane uno nuovo, o chiedi al titolare di aggiungerti.',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows

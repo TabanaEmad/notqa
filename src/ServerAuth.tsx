@@ -4,7 +4,7 @@ import type { Result } from './ui';
 import { CONFIRM_EMAIL } from './lib/flags';
 import { useLang } from './lib/lang';
 import { SESSION_EVENT, createShopOnServer, loadProfile, liveSession, signIn, signOut, signUp, storedSession } from './lib/supabase';
-import { clearSignedOut, signedOutShop } from './lib/sync';
+import { clearSignedOut, linkShop, signedOutShop } from './lib/sync';
 import { storeWord } from './i18n/store';
 import type { ServerSession } from './lib/supabase';
 
@@ -92,6 +92,35 @@ function SignedIn({ session, shops, onLeave, onEnter }: { session: ServerSession
                 </li>
                 <li><span>{t('auth.branch', 'الفرع')}</span><b>{shopsText(shops, t)}</b></li>
             </ul>
+            {/* An account can hold more than one shop: then the person picks, and
+                every shop is its own door. */}
+            {shops.status === 'ok' && shops.shops.length > 0 ? (
+                <div className="nq-branches">
+                    <p className="nq-label">{w('auth.shops.pick', 'محلاتك على الحساب ده')}</p>
+                    <ul>
+                        {Array.from(new Map(shops.shops.map((shop) => [shop.id, shop])).values()).map((shop) => (
+                            <li key={shop.id}>
+                                <div>
+                                    <b>{shop.name || shop.id}</b>
+                                </div>
+                                <Btn
+                                    small
+                                    onClick={() => {
+                                        linkShop(shop.id);
+                                        clearSignedOut();
+                                        window.dispatchEvent(new Event(SESSION_EVENT));
+                                    }}
+                                >
+                                    {w('auth.shops.enter', 'ادخل')}
+                                </Btn>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            ) : null}
+            {shops.status === 'ok' && shops.shops.length === 0 ? (
+                <p className="nq-note is-err">{w('auth.shops.none', 'الحساب ده مش على أي محل. اعمل محل جديد من «محل جديد» أو اطلب من صاحب المحل يضيفك.')}</p>
+            ) : null}
             <p className="nq-fine">{t('auth.session.note', 'الجلسة محفوظة على الجهاز ده، وبترجع لوحدها بعد الريفريش، وبتتجدد قبل ما تنتهي. الخروج بيمسحها من الجهاز ومن السيرفر.')}</p>
             {held ? null : (
                 <div className="nq-act nq-act-row">

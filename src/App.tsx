@@ -471,12 +471,20 @@ export function App() {
             if (!live) return;
             const profile = await loadProfile(live);
             if ('error' in profile) return;
-            const shops = profile.shops.filter((shop) => shop.id);
-            if (shops.length !== 1) return;
+            // The same shop can come back more than once (a second membership row,
+            // a repeated invite). One shop is one door.
+            const seenIds = new Set<string>();
+            const shops = profile.shops.filter((shop) => shop.id && !seenIds.has(shop.id) && seenIds.add(shop.id));
+            if (shops.length === 0) return;
+            // Which shop to open: the one this device remembers if the account has
+            // it, else the only one. With several and none remembered, the page
+            // shows the list and the shopkeeper picks — it must never just stop.
+            const wanted = shops.find((shop) => shop.id === linkedShop()) || (shops.length === 1 ? shops[0] : null);
+            if (!wanted) return;
             // This device already made a book for this shop: open that one, so a
             // sign-out and a new sign-in never leaves a second empty shop behind.
             const opened = autoOpenedShop();
-            if (opened && opened.server === shops[0].id) {
+            if (opened && opened.server === wanted.id) {
                 const mine = accounts.find((item) => item.shopId === opened.local);
                 if (mine) {
                     setSession({ accountId: mine.id, shopId: mine.shopId, at: Date.now() });
@@ -490,18 +498,18 @@ export function App() {
             const cred = await makeCredential(tempPassword());
             if (!alive || openingRef.current) return;
             openingRef.current = true;
-            linkShop(shops[0].id);
+            linkShop(wanted.id);
             const made = handleCreateShop({
-                shopName: shops[0].name || t('app.shop_word', 'المحل'),
-                area: shops[0].area || '',
-                ownerName: shops[0].member || t('app.owner_word', 'صاحب المحل'),
-                phone: shops[0].phone,
+                shopName: wanted.name || t('app.shop_word', 'المحل'),
+                area: wanted.area || '',
+                ownerName: wanted.member || t('app.owner_word', 'صاحب المحل'),
+                phone: wanted.phone,
                 password: '',
                 salt: cred.salt,
                 iter: cred.iter,
                 hash: cred.hash,
             });
-            if (made.shopId) markAutoOpened(shops[0].id, made.shopId);
+            if (made.shopId) markAutoOpened(wanted.id, made.shopId);
         })();
         return () => {
             alive = false;
