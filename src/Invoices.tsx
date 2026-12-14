@@ -14,6 +14,7 @@ import { liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import { reverseInvoice } from './lib/deliveryApi';
 import { cleanReason, markReversed, reversedAt, serverInvoiceId } from './serverInvoices';
+import { reissueCode, reviveCard } from './lib/customersApi';
 import { ensureLinkedShop, flushQueue, linkedShop, pendingSales } from './lib/sync';
 import { listInvoices } from './lib/invoicesApi';
 import type { InvoiceRow } from './lib/invoicesApi';
@@ -74,6 +75,9 @@ export function Invoices({ store }: { store: Store }) {
     const [serverNote, setServerNote] = useState<Result | null>(null);
     const [serverBusy, setServerBusy] = useState(false);
     const [uploading, setUploading] = useState(false);
+    // كود جديد لعميل صادم كود عميل تاني: صاحب المحل بيكتبه بنفسه.
+    const [newCodeFor, setNewCodeFor] = useState('');
+    const [newCode, setNewCode] = useState('');
     useEffect(() => {
         let alive = true;
         void (async () => {
@@ -578,11 +582,92 @@ export function Invoices({ store }: { store: Store }) {
                                         {uploading ? w('invoices.uploading', 'بيرفع…') : w('invoices.upload', 'ارفع للسيرفر')}
                                     </Btn>
                                     {pendingSales().find((sale) => sale.localInvoiceId === row.id)?.lastError ? (
-                                        <p className="nq-fine">
-                                            {w('invoices.upload_refused', 'مرفوضة: {reason}', {
-                                                reason: cleanReason(pendingSales().find((sale) => sale.localInvoiceId === row.id)?.lastError || ''),
-                                            })}
-                                        </p>
+                                        <>
+                                            <p className="nq-fine">
+                                                {w('invoices.upload_refused', 'مرفوضة: {reason}', {
+                                                    reason: cleanReason(pendingSales().find((sale) => sale.localInvoiceId === row.id)?.lastError || ''),
+                                                })}
+                                            </p>
+                                            {/* تعارض كود عميل: يا إما نفس العميل اتوقف كارتّه، يا إما
+                                                شخص تاني صادف نفس الكود. الاتنين ليهم زرار. */}
+                                            {pendingSales().find((sale) => sale.localInvoiceId === row.id)?.customerId ? (
+                                                <div className="nq-act nq-act-row">
+                                                    <Btn
+                                                        small
+                                                        kind="ghost"
+                                                        onClick={() => {
+                                                            void (async () => {
+                                                                const live = await liveSession();
+                                                                const sale = pendingSales().find((item) => item.localInvoiceId === row.id);
+                                                                if (!live || !sale || !sale.customerId) return;
+                                                                setUploading(true);
+                                                                const revived = await reviveCard(live, sale.customerId);
+                                                                if ('error' in revived) {
+                                                                    setUploading(false);
+                                                                    setResult({ ok: false, text: cleanReason(revived.error) });
+                                                                    return;
+                                                                }
+                                                                await flushQueue(live);
+                                                                setUploading(false);
+                                                                setRound((value) => value + 1);
+                                                                setResult({ ok: true, text: w('invoices.revive.done', 'الكارت رجع من الأرشيف، والفاتورة اترفعت.') });
+                                                            })();
+                                                        }}
+                                                        disabled={uploading}
+                                                    >
+                                                        {w('invoices.revive.action', 'رجّع الكارت من الأرشيف')}
+                                                    </Btn>
+                                                    <Btn
+                                                        small
+                                                        kind="ghost"
+                                                        onClick={() => {
+                                                            setNewCodeFor(newCodeFor === row.id ? '' : row.id);
+                                                            setNewCode('');
+                                                        }}
+                                                        disabled={uploading}
+                                                    >
+                                                        {w('invoices.reissue.action', 'اطبع كود جديد')}
+                                                    </Btn>
+                                                </div>
+                                            ) : null}
+                                            {newCodeFor === row.id ? (
+                                                <div className="nq-quick">
+                                                    <Field
+                                                        label={w('invoices.reissue.label', 'الكود الجديد (٤ حروف أو أرقام)')}
+                                                        value={newCode}
+                                                        onChange={(value) => setNewCode(value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 4))}
+                                                        placeholder="NV99"
+                                                    />
+                                                    <div className="nq-act">
+                                                        <Btn
+                                                            onClick={() => {
+                                                                void (async () => {
+                                                                    const live = await liveSession();
+                                                                    const sale = pendingSales().find((item) => item.localInvoiceId === row.id);
+                                                                    if (!live || !sale || !sale.customerId) return;
+                                                                    setUploading(true);
+                                                                    const changed = await reissueCode(live, sale.customerId, newCode);
+                                                                    if ('error' in changed) {
+                                                                        setUploading(false);
+                                                                        setResult({ ok: false, text: cleanReason(changed.error) });
+                                                                        return;
+                                                                    }
+                                                                    await flushQueue(live);
+                                                                    setUploading(false);
+                                                                    setNewCodeFor('');
+                                                                    setNewCode('');
+                                                                    setRound((value) => value + 1);
+                                                                    setResult({ ok: true, text: w('invoices.reissue.done', 'الكود اتغير، والفاتورة اترفعت.') });
+                                                                })();
+                                                            }}
+                                                            disabled={uploading || newCode.length !== 4}
+                                                        >
+                                                            {uploading ? w('invoices.uploading', 'بيرفع…') : w('invoices.reissue.confirm', 'غيّر الكود وارفع')}
+                                                        </Btn>
+                                                    </div>
+                                                </div>
+                                            ) : null}
+                                        </>
                                     ) : null}
                                 </div>
                             ) : null}
