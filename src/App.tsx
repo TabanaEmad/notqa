@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { readPlayRoute, readTrackRoute } from './routes';
 import { Callout, Closing, FileCard, Header, useLocalState } from './kit';
 import { Login } from './Login';
-import { Workspace } from './Workspace';
+
 import { Btn, Panel } from './ui';
 import { PBKDF2_ITERATIONS, hashPassword, randomSaltB64, selfTest as runSelfTest } from './lib/hash';
 import type { SelfTest } from './lib/hash';
@@ -14,9 +15,9 @@ import { OPS_KEY, emptyFront, emptyOps, fitCash, seedOps } from './lib/ops';
 import type { CashBook, Front, Ops, Partners, People, Stock } from './lib/ops';
 import { recordForCode } from './lib/record';
 import { decodeSnapshot } from './lib/snapshot';
-import { CustomerPage } from './Customer';
-import { PublicGame, readPlayRoute } from './PublicGame';
-import { TrackPage, readTrackRoute } from './MyOrders';
+
+
+
 import { LangProvider, useLang } from './lib/lang';
 import { ScreenBoundary } from './ErrorBoundary';
 import { SESSION_EVENT, liveSession, loadProfile } from './lib/supabase';
@@ -24,6 +25,19 @@ import { autoOpenedShop, linkedShop, linkShop, markAutoOpened, markSignedOut, si
 import type { Result } from './ui';
 
 type Saved = { ready?: boolean; message?: string };
+
+// كل شاشة كبيرة بتتحمّل لما تفتح بس. اللي بيدوس لينك اللعبة مش محتاج كود
+// الخزينة والأقساط، واللي بيفتح شاشة المحل مش محتاج كود صفحة العميل.
+const Workspace = lazy(() => import('./Workspace').then((m) => ({ default: m.Workspace })));
+const CustomerPage = lazy(() => import('./Customer').then((m) => ({ default: m.CustomerPage })));
+const PublicGame = lazy(() => import('./PublicGame').then((m) => ({ default: m.PublicGame })));
+const TrackPage = lazy(() => import('./MyOrders').then((m) => ({ default: m.TrackPage })));
+
+const Loading = () => (
+    <div className="nq-loading" role="status">
+        <span>بيحمّل…</span>
+    </div>
+);
 
 // The card link carries the customer's code: ?c=AB12. Old links may still carry
 // a k= payload from when the card trusted numbers in the address bar; it is read
@@ -518,11 +532,19 @@ export function App() {
     // The public game comes first: whatever else is on this device, a link that
     // says #/play is the customer's game, not the shop's screens.
     if (play) {
-        return <PublicGame shopId={play.shopId} />;
+        return (
+            <Suspense fallback={<Loading />}>
+                <PublicGame shopId={play.shopId} />
+            </Suspense>
+        );
     }
 
     if (track) {
-        return <TrackPage shopId={track.shopId} token={track.token} code={track.code} />;
+        return (
+            <Suspense fallback={<Loading />}>
+                <TrackPage shopId={track.shopId} token={track.token} code={track.code} />
+            </Suspense>
+        );
     }
 
     // Opened from a card by someone who is not signed in to a shop: the customer's
@@ -531,6 +553,7 @@ export function App() {
         const code = (card as CardLink).code;
         const payload = (card as CardLink).payload;
         return (
+            <Suspense fallback={<Loading />}>
             <CustomerPage
                 code={code}
                 shopId={(card as CardLink).shop}
@@ -538,6 +561,7 @@ export function App() {
                 link={payload ? decodeSnapshot(payload) : null}
                 onShopLogin={() => setShopLogin(true)}
             />
+            </Suspense>
         );
     }
 
@@ -580,6 +604,7 @@ export function App() {
             ) : !core || !ops ? (
                 <MissingShopPanel onBack={() => setSession(null)} onWipe={handleDeleteShop} />
             ) : (
+                <Suspense fallback={<LoadingPanel />}>
                 <Workspace
                     me={me}
                     data={core}
@@ -605,6 +630,7 @@ export function App() {
                     }}
                     onDeleteShop={handleDeleteShop}
                 />
+                </Suspense>
             )}
 
             <Closing />

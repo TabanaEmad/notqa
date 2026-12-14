@@ -340,20 +340,3 @@ export function TrackPage({ shopId, token, code }: { shopId: string; token: stri
         </div>
     );
 }
-
-// #/track?s=<shop>&t=<token>
-export function readTrackRoute(): { shopId: string; token: string; code: string } | null {
-    if (typeof window === 'undefined' || !window.location) return null;
-    const raw = `${window.location.hash || ''}`;
-    let text = raw;
-    try {
-        text = decodeURIComponent(raw);
-    } catch {
-        text = raw;
-    }
-    if (!/[#/]track(?:[?/&]|$)/.test(text)) return null;
-    const shop = /[?&]s=([A-Za-z0-9-]{6,})/.exec(text);
-    const token = /[?&]t=([A-Za-z0-9._-]{4,})/.exec(text);
-    const code = /[?&]c=([A-Za-z0-9]{4})/.exec(text);
-    return { shopId: shop ? shop[1] : '', token: token ? token[1] : '', code: code ? code[1] : '' };
-}

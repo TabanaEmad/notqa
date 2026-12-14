@@ -276,18 +276,3 @@ export function PublicGame({ shopId }: { shopId: string }) {
         </div>
     );
 }
-
-// The route the ad points at: #/play?s=<shop> (or #/game?s=<shop>).
-export function readPlayRoute(): { shopId: string } | null {
-    if (typeof window === 'undefined' || !window.location) return null;
-    const raw = `${window.location.hash || ''}${window.location.search || ''}`;
-    let text = raw;
-    try {
-        text = decodeURIComponent(raw);
-    } catch {
-        text = raw;
-    }
-    if (!/[#/](play|game)(?:[?/&]|$)/.test(text)) return null;
-    const shop = /[?&]s=([A-Za-z0-9-]{6,})/.exec(text);
-    return { shopId: shop ? shop[1] : '' };
-}
