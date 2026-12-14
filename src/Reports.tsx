@@ -9,6 +9,7 @@ import { ReportBar } from './ReportBar';
 import { storeWord } from './i18n/store';
 import { customersDoc, dayDoc, monthDoc, staffDoc, stockDoc } from './lib/docs';
 import { checkText } from './lib/checks';
+import { useServerPoints } from './serverPoints';
 import { CASH_LABEL, PAY_LABEL, agingOf, cashBalance, categoryTotals, dayLabel, dayReport, itemStats, lowStock, monthKey, monthLabel, monthReport, openShift, retailValue, shiftTotals, stockValue, tieOut, totalOwed } from './lib/ops';
 import type { CashKind } from './lib/ops';
 import { balanceOf, dayKey, daysSince, lifetimeOf, summaryOf, todayKey, tierOf } from './lib/model';
@@ -86,9 +87,12 @@ export function Reports({ store }: { store: Store }) {
             }),
         [store.data],
     );
-    const openPoints = customers.reduce((sum, row) => sum + row.balance.points, 0);
-    const openStamps = customers.reduce((sum, row) => sum + row.balance.stamps, 0);
-    const pointsLiability = Math.round(openPoints * store.data.shop.pointValueEgp * 100) / 100;
+    // النقاط والأختام من السيرفر. لو لسه مجاوبش، «—» بدل رقم دفتر الجهاز — وصفر
+    // ممنوع، لأنه بيقول «مفيش نقط عند العملاء» وهم عندهم.
+    const seatPoints = useServerPoints();
+    const openPoints = seatPoints.totalPoints;
+    const openStamps = seatPoints.totalStamps;
+    const pointsLiability = openPoints === null ? null : Math.round(openPoints * store.data.shop.pointValueEgp * 100) / 100;
     const rewardsTaken = store.data.ledger.filter((entry) => entry.kind === 'redeem').length;
     const monthCategories = useMemo(() => categoryTotals(store.ops.cash, (entry) => dayKey(entry.at).startsWith(month)), [month, store.ops.cash]);
     const aging = useMemo(() => agingOf(store.ops.partners), [store.ops.partners]);
@@ -269,9 +273,9 @@ export function Reports({ store }: { store: Store }) {
                     <Panel title={t('reports.loyalty.title', 'قيمة الولاء')} sub={t('reports.loyalty.sub', 'الالتزام اللي على المحل ناحية العملاء، محسوب من الأرصدة المفتوحة.')}>
                         <ul className="nq-list">
                             <li><span>{t('reports.loyalty.customers', 'عملاء مسجلين')}</span><b>{num(customers.length)}</b></li>
-                            <li><span>{t('reports.loyalty.open_points', 'نقاط مفتوحة')}</span><b>{num(openPoints)}</b></li>
-                            <li><span>{t('reports.loyalty.points_value', 'قيمتها بالجنيه')}</span><b>{money(pointsLiability)}</b></li>
-                            <li><span>{t('reports.loyalty.open_stamps', 'أختام مفتوحة')}</span><b>{num(openStamps)}</b></li>
+                            <li><span>{t('reports.loyalty.open_points', 'نقاط مفتوحة')}</span><b>{openPoints === null ? '—' : num(openPoints)}</b></li>
+                            <li><span>{t('reports.loyalty.points_value', 'قيمتها بالجنيه')}</span><b>{pointsLiability === null ? '—' : money(pointsLiability)}</b></li>
+                            <li><span>{t('reports.loyalty.open_stamps', 'أختام مفتوحة')}</span><b>{openStamps === null ? '—' : num(openStamps)}</b></li>
                             <li><span>{t('reports.loyalty.rewards_taken', 'مكافآت استلموها')}</span><b>{num(rewardsTaken)}</b></li>
                             <li><span>{t('reports.loyalty.lapsed', 'غايبين {days} يوم', { days: num(30) })}</span><b>{num(customers.filter((row) => row.lastDays !== null && row.lastDays >= 30).length)}</b></li>
                         </ul>
@@ -321,7 +325,10 @@ export function Reports({ store }: { store: Store }) {
                                     row.customer.name,
                                     t('reports.top8.days', '{days} يوم', { days: num(row.lastDays) }),
                                     money(row.life.spend),
-                                    t('reports.lapsed.points', '{points} نقطة', { points: num(row.balance.points) }),
+                                    (() => {
+                                        const points = seatPoints.pointsOf({ id: row.customer.id, code: row.customer.code, phone: row.customer.phone });
+                                        return points === null ? '—' : t('reports.lapsed.points', '{points} نقطة', { points: num(points) });
+                                    })(),
                                 ])}
                         />
                         {customers.filter((row) => row.lastDays !== null && row.lastDays >= 30).length === 0 ? (

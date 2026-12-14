@@ -3,6 +3,7 @@ import { useLang } from './lib/lang';
 import { countWord, tierWord } from './i18n/counts';
 import { Btn } from './ui';
 import { StampsRing } from './Charts';
+import { useServerPoints } from './serverPoints';
 import { balanceOf, daysSince, tierOf } from './lib/model';
 import type { Customer } from './lib/model';
 import type { Store } from './store';
@@ -27,6 +28,10 @@ export function CustomerSheet({
     const { t, num, money, day, time } = useLang();
     const [open, setOpen] = useState(false);
     const balance = balanceOf(store.data.carry, store.data.ledger, customer.id);
+    // الرصيد المعروض من السيرفر؛ «—» لحد ما يوصل.
+    const seatPoints = useServerPoints();
+    const livePoints = seatPoints.pointsOf({ id: customer.id, code: customer.code, phone: customer.phone });
+    const liveStamps = seatPoints.stampsOf({ id: customer.id, code: customer.code, phone: customer.phone });
     const life = store.data.ledger.filter((entry) => entry.customerId === customer.id);
     const visits = life.filter((entry) => entry.kind === 'earn').slice(0, 3);
     const spend = visits.reduce((sum, entry) => sum + (entry.amount || 0), 0);
@@ -73,15 +78,15 @@ export function CustomerSheet({
                 </div>
 
                 <div className="nq-sheet-body">
-                    <StampsRing title={t('sheet.stamps', 'أختامه')} caption={lastVisitCaption} value={balance.stamps} target={store.data.shop.stampsForFree} />
+                    <StampsRing title={t('sheet.stamps', 'أختامه')} caption={lastVisitCaption} value={liveStamps === null ? 0 : liveStamps} target={store.data.shop.stampsForFree} />
                     <div className="nq-sheet-figures">
                         <div>
                             <span>{t('sheet.points', 'النقاط')}</span>
-                            <b>{countWord('points', balance.points, t, num)}</b>
+                            <b>{livePoints === null ? '—' : countWord('points', livePoints, t, num)}</b>
                         </div>
                         <div>
                             <span>{t('sheet.stamps_label', 'الأختام')}</span>
-                            <b>{countWord('stamps', balance.stamps, t, num)}</b>
+                            <b>{liveStamps === null ? '—' : countWord('stamps', liveStamps, t, num)}</b>
                         </div>
                         <div>
                             <span>{t('sheet.last3', 'آخر {count} زيارات', { count: num(3) })}</span>
