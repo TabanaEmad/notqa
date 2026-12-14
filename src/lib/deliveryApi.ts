@@ -124,8 +124,22 @@ export async function quoteOrder(shopId: string, code: string, lines: OrderLine[
     };
 }
 
+// The address is a jsonb object on the order, not a line of text: the server keeps
+// it as fields so the courier's screen can show the building and the floor apart.
+export type DeliveryAddress = {
+    area?: string;
+    street?: string;
+    building?: string;
+    floor?: string;
+    landmark?: string;
+};
+
 export type AttachInput = {
-    address?: string | null;
+    // 'delivery' is the whole point: the server defaults to 'pickup', and a pickup
+    // order carries no fee. Sending the address without this is how a delivery
+    // order was saved with free delivery.
+    fulfillment: 'delivery' | 'pickup';
+    address?: DeliveryAddress | null;
     zone?: string | null;
     slotDate?: string | null;
     slotWindow?: string | null;
@@ -138,13 +152,19 @@ export type AttachInput = {
 // The customer turns their basket into a delivery order: an address, a slot, and
 // how they will pay. The card code is the identity, exactly as it is for a
 // reservation. What comes back is the tracking code their phone keeps.
-export async function attachDelivery(orderId: string, shopId: string, code: string, input: AttachInput = {}): Promise<{ ok: true; token: string } | DeliveryError> {
+//
+// The server needs to be told it is a delivery: attach_delivery's own default is
+// 'pickup', and a pickup order is saved with no fee and no zone. The fee, the free
+// threshold, the minimum order and the points cap are all worked out on the server
+// from that flag — none of them is computed here.
+export async function attachDelivery(orderId: string, shopId: string, code: string, input: AttachInput): Promise<{ ok: true; token: string } | DeliveryError> {
     const answer = await rpc<unknown>('attach_delivery', {
         p_order: orderId,
         p_shop: shopId,
         p_code: code,
-        p_address: input.address || null,
-        p_zone: input.zone || null,
+        p_fulfillment: input.fulfillment,
+        p_address: input.fulfillment === 'delivery' ? input.address || null : null,
+        p_zone: input.fulfillment === 'delivery' ? input.zone || null : null,
         p_slot_date: input.slotDate || null,
         p_slot_window: input.slotWindow || null,
         p_pay_method: input.payMethod || null,
