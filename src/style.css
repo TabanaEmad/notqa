@@ -2192,6 +2192,10 @@ ul.nq-shop-grid > li.nq-shop-card { display: flex; flex-direction: column; borde
 .nq-shop-done > b { display: block; font-size: var(--nq-fs-body); font-weight: 700; color: #24604f; }
 .nq-shop-done p { margin: 6px 0 0; font-size: var(--nq-fs-small); line-height: 1.7; color: var(--ds-ink); }
 .nq-shop-done-when { color: var(--ds-ink-2) !important; font-size: var(--nq-fs-fine) !important; }
+/* حجز اتسجل ناقص: بيانات التوصيل والدفع ماتسجلتش. اللون بيفرّقه عن «تم الحجز». */
+.nq-shop-done.is-half { border-color: #e6c9a8; background: #fdf6ec; }
+.nq-shop-done.is-half > b { color: #8a5a1e; }
+.nq-shop-done-why { font-weight: 700; color: #8a5a1e !important; }
 .nq-shop-done-fine { font-size: var(--nq-fs-fine) !important; color: var(--ds-ink-2) !important; }
 .nq-shop-again { margin-top: 10px; min-height: 38px; padding: 0 13px; border-radius: 10px; border: 1px solid #bcd8cb; background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; color: #24604f; cursor: pointer; }
 .nq-shop-card button.is-out { border-color: var(--ds-hairline); background: #f4f6f5; color: var(--ds-ink-3); cursor: default; }
