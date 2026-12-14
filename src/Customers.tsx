@@ -62,6 +62,7 @@ const STATUS_WORDS: Record<string, string> = {
     reversed: 'فاتورة مرتجعة',
     void: 'فاتورة ملغية',
     paid: 'مدفوعة',
+    unpaid: 'متسددش',
 };
 
 function cleanNote(note: string, t: (key: string, arabic: string, values?: Record<string, string | number>) => string): string {

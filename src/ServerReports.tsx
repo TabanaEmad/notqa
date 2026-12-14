@@ -100,12 +100,13 @@ export function ServerReports({ store }: { store: Store }) {
     // الملف والورقة من نفس صفوف الشاشة: مفيش رقم بيتحسب هنا تاني.
     // الكودات اللي جاية من السيرفر بتتكتب عربي قبل ما تدخل الملف أو الورقة.
     const statusAr: Record<string, string> = {
-        paid: 'مدفوعة', unpaid: 'متدفعتش', void: 'ملغية', reversed: 'مرتجعة',
+        paid: 'مدفوعة', unpaid: 'متسددش', void: 'ملغية', reversed: 'مرتجعة',
         pending: 'جديدة', partial: 'مدفوعة جزء',
     };
     const methodAr: Record<string, string> = { cash: 'كاش', wallet: 'محفظة إلكترونية', instapay: 'إنستاباي', card: 'فيزا', cod: 'عند الاستلام' };
     const kindAr: Record<string, string> = {
         sale: 'بيع', adjust: 'تسوية', expense: 'مصروف', purchase: 'شراء مخزون',
+        opening: 'رصيد افتتاحي',
         supplier_payment: 'دفعة مورد', salary: 'راتب', advance: 'سلفة', draw: 'مسحوبات', other_in: 'إيراد تاني',
     };
     const word = (map: Record<string, string>, value: string) => map[String(value || '').toLowerCase()] || value || '—';
@@ -141,7 +142,9 @@ export function ServerReports({ store }: { store: Store }) {
                 rows: entries.map((row) => [
                     new Date(row.occurredAt).toLocaleDateString('ar-EG'),
                     word(kindAr, row.kind),
-                    row.note || '—',
+                    // صف الرصيد الافتتاحي ملاحظته مكتوبة من السيرفر بكلمة تانية؛
+                    // الورقة بتقول نفس كلمة النوع عشان العمودين ما يتناقضوش.
+                    row.kind === 'opening' ? word(kindAr, 'opening') : row.note || '—',
                     row.amount,
                 ]),
             },

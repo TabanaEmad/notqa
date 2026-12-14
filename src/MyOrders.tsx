@@ -109,7 +109,7 @@ function routeOf(status: string): { step: number; off: boolean; label: string } 
 // حالة الدفع بكلام عربي؛ أي قيمة مش معروفة بتتعرض زي ما هي.
 // حالات الدفع الخمسة اللي السيرفر بيبعتها.
 const PAY: Record<string, string> = {
-    unpaid: 'متسدّدش',
+    unpaid: 'متسددش',
     claimed: 'العميل قال حوّل',
     confirmed: 'المحل أكّد التحويل',
     rejected: 'التحويل اترفض',

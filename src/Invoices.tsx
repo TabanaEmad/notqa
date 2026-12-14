@@ -320,7 +320,7 @@ export function Invoices({ store }: { store: Store }) {
         if (key === 'paid') return w('invoices.status.paid', 'مدفوعة');
         if (key === 'void') return w('invoices.status.void', 'ملغية');
         if (key === 'reversed') return w('invoices.status.reversed', 'مرتجعة');
-        if (key === 'unpaid') return w('invoices.status.unpaid', 'مش مدفوعة');
+        if (key === 'unpaid') return w('invoices.status.unpaid', 'متسددش');
         if (!key) return '—';
         return value;
     };
