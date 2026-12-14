@@ -6,7 +6,6 @@ import type { Result } from './ui';
 import { roleLabel, shopInfo } from './lib/model';
 import type { Store } from './store';
 import { DeliverySettingsPanel } from './DeliverySettings';
-import type { DeliverySettings } from './DeliverySettings';
 
 export function ShopPanel({ store }: { store: Store }) {
     const { shop } = store.data;
@@ -29,9 +28,6 @@ export function ShopPanel({ store }: { store: Store }) {
     const [stampsFree, setStampsFree] = useState(String(shop.stampsForFree));
     const [template, setTemplate] = useState(shop.template);
     const [saved, setSaved] = useState<Result | null>(null);
-    // الحفظ على السيرفر. لسه null لحد ما طبقة التوصيل توصل من الـmulti-tenant،
-    // والشاشة بتقولها بصراحة بدل ما توهم صاحب المحل إن الإعدادات اتحفظت.
-    const [deliverySave] = useState<((next: DeliverySettings) => Promise<Result>) | null>(null);
 
     const [rewardName, setRewardName] = useState('');
     const [rewardCost, setRewardCost] = useState('');
@@ -151,9 +147,8 @@ export function ShopPanel({ store }: { store: Store }) {
             </Panel>
 
             {/* التوصيل والدفع والنقط: قواعد بتقراها شاشة الحجز عند العميل،
-                والحساب نفسه بيحصل على السيرفر. الحفظ بيوصّل بطبقة السيرفر
-                (lib/deliveryApi) — قبل كده الشاشة بتقول إن الحفظ مش موصول. */}
-            <DeliverySettingsPanel onSave={deliverySave} />
+                والحساب نفسه بيحصل على السيرفر. */}
+            <DeliverySettingsPanel />
 
             <Panel title="المكافآت" sub="كل مكافأة بتتكلف نقاط أو أختام، مش الاتنين.">
                 <ul className="nq-rewards">

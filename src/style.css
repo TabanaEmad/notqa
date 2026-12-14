@@ -2328,3 +2328,9 @@ ul.nq-shop-grid > li.nq-shop-card { display: flex; flex-direction: column; borde
 .nq-cgame-plays ul { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .nq-cgame-plays li { display: flex; align-items: center; gap: 10px; font-size: var(--nq-fs-small); }
 .nq-cgame-plays li span { flex: 1 1 auto; }
+
+/* ---------- delivery areas ---------- */
+.nq-zones { list-style: none; margin: 0 0 12px; padding: 0; }
+.nq-zone { border: 1px solid var(--ds-hairline); border-radius: 12px; padding: 12px 12px 4px; margin-bottom: 10px; }
+.nq-zone.is-off { opacity: 0.62; }
+.nq-zone .nq-field:last-of-type { margin-bottom: 4px; }
