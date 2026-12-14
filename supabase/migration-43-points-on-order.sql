@@ -1,38 +1,43 @@
--- migration-43 — النقاط بتتخصم فعلًا مع الطلب، وبترجع لو الطلب اتلغى.
+-- migration-43 — رقم واحد للنقاط: الدفتر هو المصدر، والاستبدال بيتسجل فيه.
 --
--- العيب اللي إيماد لقاه على النسخة الحية (واتأكدت منه حيًّا على محل الاختبار):
---   • attach_delivery بتستقبل p_points، وبتحسب الخصم صح، وبتكتب
---     orders.points_used و orders.points_discount و total. المكان الصح موجود.
---   • بس مفيش أي كتابة في loyalty_entries: لا صف redeem وقت الحجز، ولا صف undo
---     وقت الإلغاء. فالخصم بيتسجل على الطلب والرصيد ما بيقلّش، والعميل يستخدم
---     نفس النقاط بلا نهاية.
---   • set_order_status بتكتب points_refunded_at بس، ومفيش نقاط بترجع — لأنها
---     أصلًا ماتخصمتش.
+-- الصورة الحقيقية بعد ما قريت الأجسام على السيرفر:
+--   • private.points_of بتحسب: مجموع loyalty_entries.points ناقص مجموع
+--     orders.points_used للطلبات اللي مااترجعتش. يعني مسار المتجر (quote_order
+--     وattach_delivery) بيخصم صح، والعميل مش قادر يستخدم نفس النقاط مرتين
+--     في المتجر.
+--   • card_public (الكارت اللي العميل شايفه) وmigration-39 بيجمعوا
+--     loyalty_entries.points بس، من غير orders.points_used. يعني رقمين مختلفين
+--     لنفس العميل في نفس اللحظة.
+--   • ومفيش أي صف استبدال في الدفتر، فملف العميل والتقارير («النقاط المصروفة»)
+--     مش شايفين أي خصم.
 --
--- الإثبات الحي (محل الاختبار، العميل PRM1، ١٤ ديسمبر):
---   الرصيد قبل ٢٣ · quote_order بـ١٠ نقاط: discount ٢ و total ٣٨ ·
---   attach_delivery بنفس الـ١٠ نقاط: الطلب اتسجل points_used = ١٠ و
---   points_discount = ٢ · الرصيد بعد: ٢٣ زي ما هو، ومفيش صف redeem.
+-- الإثبات الحي (محل الاختبار 342e5b48، العميل PRM1، ١٤ ديسمبر):
+--   قبل: الكارت ٢٣ · quote_order ٢٣ · الدفتر ٢٣
+--   attach_delivery بـ١٠ نقاط: الطلب total ٣٨ · points_used ١٠ · points_discount ٢
+--   بعد: الكارت **٢٣** · quote_order **١٣** · الدفتر **٢٣**
+--   وquote_order بـ١٠٠٠ نقطة بترجّع ١٣ بس، فالرصيد محترم في المتجر.
+--   يعني الرقم اللي إيماد شافه («النقاط مقلتش») هو رقم الكارت.
 --
 -- اللي بيعمله الملف ده:
 --   ١) loyalty_entries.order_id — مرجع الطلب على حركة الولاء، وفهرس عليه.
 --   ٢) شرط الاستبدال: redeem لازم يكون له مرجع — مكافأة أو طلب.
---   ٣) attach_delivery: قفل صف العميل قبل قراءة الرصيد، وصف redeem مربوط
---      بالطلب، وإعادة النداء مش استبدال جديد.
---   ٤) set_order_status: صف undo بيرجّع النقاط مرة واحدة عند الإلغاء/الرفض،
---      وحركة مخزون عكسية بترجّع الكمية المحجوزة للرف.
---   ٥) trigger على invoices: الفاتورة لما تبقى void، نقاط الطلب ترجع مرة واحدة.
+--   ٣) ترحيل: صف redeem لكل طلب قديم اتصرفت فيه نقاط ولسه مارجعتش.
+--   ٤) private.points_of = مجموع loyalty_entries.points بس — نفس حساب
+--      card_public بالحرف، فمصدر واحد للحقيقة.
+--   ٥) attach_delivery: قفل صف العميل، وصف redeem مربوط بالطلب.
+--   ٦) set_order_status: صف undo عند الإلغاء/الرفض + إرجاع المخزون.
+--   ٧) trigger على invoices: الفاتورة الملغية بترجّع نقاط الطلب.
 --
--- اللي مش بيتغيّر: place_order، quote_order، deliver_and_invoice، reverse_invoice
--- — ولا سطر فيهم.
+-- ليه الترتيب ده مهم: الترحيل (٣) لازم يسبق تغيير points_of (٤) في نفس
+-- المعاملة. لو ٤ اتنفذ لوحده، كل رصيد بيطلع مرتفع بمقدار النقاط المصروفة.
+-- والترحيل مضاف بس (insert)، مفيش صف قديم بيتعدل أو يتمسح.
 --
--- على الأرقام: الرصيد في private.points_of و card_public هو مجموع عمود points
--- لكل صفوف العميل (migration-39 بتقولها بالحرف: «النقط مجموع كل الصفوف»)،
--- وصفوف الـundo الموجودة على السيرفر بالنقاط بالسالب (‎-20، ‎-46، ‎-16) وبـamount
--- موجب. فالاستبدال بيتكتب بـpoints = -used وamount فاضي، وده مسموح
--- (amount IS NULL OR amount >= 0). مفيش أي رقم سالب في amount.
+-- اللي مش بيتغيّر: place_order، quote_order، deliver_and_invoice، reverse_invoice،
+-- card_public — ولا سطر فيهم.
 --
--- مش بيمس أي بيانات موجودة، ومش بيصحّح طلبات قديمة.
+-- على الأرقام: الاستبدال بيتكتب بـpoints = -used وamount فاضي. صفوف الـundo
+-- الموجودة على السيرفر أصلًا بالنقاط بالسالب (-20، -46، -16) وبـamount موجب،
+-- فالسالبة في points عادية، والشرط amount >= 0 على amount مش على points.
 --
 -- متنفذش حاجة. للمراجعة بس.
 
@@ -66,7 +71,57 @@ alter table public.loyalty_entries
          or order_id is not null);
 
 -- ============================================================
--- ٣) attach_delivery — الخصم بقى مدفوع: صف redeem مع الطلب
+-- ٣) الترحيل — صف استبدال لكل طلب قديم اتصرفت فيه نقاط
+-- ============================================================
+-- نفس شرط points_of بالحرف: points_used > 0، مارجعتش، والحالة مش
+-- rejected/cancelled. والصف اللي بيتضاف بيساوي بالظبط اللي points_of كانت
+-- بتشيله، فالرصيد لكل عميل بيفضل زي ما هو بعد الخطوة ٤.
+--
+-- created_by = صاحب المحل لو موجود، وإلا null. (مش customer_id: العمود مفتاح
+-- خارجي على auth.users، وcustomers.id مش user id.)
+-- مضاف بس، ومأمّن بـnot exists فلو الملف اتنفذ تاني مايكررش صف.
+
+insert into public.loyalty_entries
+  (shop_id, customer_id, kind, points, amount, order_id, note, occurred_at, dedupe_key, created_by)
+select
+  o.shop_id,
+  o.customer_id,
+  'redeem',
+  -o.points_used,
+  null,
+  o.id,
+  'ترحيل: نقاط طلب قديم',
+  o.created_at,
+  'order:' || o.id::text,
+  (select m.user_id from public.shop_members m
+    where m.shop_id = o.shop_id and m.role = 'owner' and m.active
+    order by m.created_at limit 1)
+from public.orders o
+where o.points_used > 0
+  and o.points_refunded_at is null
+  and o.status not in ('rejected', 'cancelled')
+  and not exists (select 1 from public.loyalty_entries le where le.order_id = o.id);
+
+-- ============================================================
+-- ٤) points_of — مصدر واحد: الدفتر
+-- ============================================================
+-- نفس التوقيع ونفس النوع. بعد الخطوة ٣ كل استبدال بقى له صف في الدفتر،
+-- فطرح orders.points_used هنا بقى طرح مزدوج ومتشال.
+
+create or replace function private.points_of(p_customer uuid)
+returns integer
+language sql
+stable
+security definer
+set search_path to 'public'
+as $function$
+    select greatest(0,
+        coalesce((select sum(points)::int from public.loyalty_entries where customer_id = p_customer), 0)
+    );
+$function$;
+
+-- ============================================================
+-- ٥) attach_delivery — الخصم بقى مدفوع: صف redeem مع الطلب
 -- ============================================================
 -- الجسم زي اللي على السيرفر بالحرف. الزيادة كلها معلّمة بـ«جديد»، وهي:
 --   • perform ... for update على صف العميل قبل قراءة الرصيد (قفل ذري).
@@ -225,7 +280,7 @@ begin
 end $function$;
 
 -- ============================================================
--- ٤) set_order_status — النقاط والمخزون بيرجعوا مرة واحدة
+-- ٦) set_order_status — النقاط والمخزون بيرجعوا مرة واحدة
 -- ============================================================
 -- الجسم زي اللي على السيرفر بالحرف، والزيادة معلّمة بـ«جديد»:
 --   • حركة مخزون عكسية من بنود الطلب (source = 'return') لما الطلب يتقفل
@@ -368,7 +423,7 @@ begin
 end $function$;
 
 -- ============================================================
--- ٥) الفاتورة لما تترجع: نقاط الطلب ترجع مرة واحدة
+-- ٧) الفاتورة لما تترجع: نقاط الطلب ترجع مرة واحدة
 -- ============================================================
 -- مسار منفصل خالص: trigger على الصف، مش لمسة في reverse_invoice. الفاتورة
 -- بتبقى void وقت الإرجاع (شوفت الحالات على السيرفر: paid/unpaid/void).
