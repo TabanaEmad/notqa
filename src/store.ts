@@ -34,8 +34,9 @@ import {
     supplierOwed,
 } from './lib/ops';
 import { NOTE_CAP } from './lib/ops';
-import { archiveCustomerInBackground, linkedShop, sendSaleInBackground, syncCustomerInBackground } from './lib/sync';
+import { archiveCustomerInBackground, flushQueue, linkedShop, queueSale, syncCustomerInBackground } from './lib/sync';
 import { liveSession } from './lib/supabase';
+import { rememberServerInvoice } from './serverInvoices';
 import type { CashEntry, CashKind, Invoice, InvoiceLine, Item, MessageLog, Move, Note, NoteTarget, Ops, PayMethod, Punch, Shift, Staff, StaffDoc, Supplier, SupplierDoc } from './lib/ops';
 import { dayKey } from './lib/model';
 import type { Result } from './ui';
@@ -273,9 +274,13 @@ export function makeStore(args: StoreArgs): Store {
                 })),
                 paid: invoice.total,
             };
+            // بنحط الفاتورة في الطابور هنا بدل ما نسيب دالة الإرسال تعمله، عشان
+            // نعرف المعرّف اللي بيتبعت للسيرفر ونحفظه مع الفاتورة المحلية.
+            const queued = queueSale(sale);
+            rememberServerInvoice(invoice.id, queued.id);
             void (async () => {
                 const session = await liveSession();
-                if (session) sendSaleInBackground(session, sale);
+                if (session) void flushQueue(session);
             })();
         }
 

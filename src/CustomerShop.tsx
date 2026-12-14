@@ -99,13 +99,20 @@ type PayInfo = { instapay: string; wallet: string; name: string; note: string };
 async function readPayInfo(shopId: string): Promise<PayInfo | null> {
     if (!shopId) return null;
     try {
-        const response = await fetch(
-            `${SUPABASE_URL}/rest/v1/shops?select=instapay_address,wallet_number,wallet_name,pay_note&id=eq.${encodeURIComponent(shopId)}&limit=1`,
-            { headers: { apikey: SUPABASE_KEY, Accept: 'application/json' } },
-        );
+        // الدالة دي هي اللي بتطلّع بيانات المحل للعميل من غير جلسة، ومعاها أرقام
+        // التحويل. القراءة المباشرة من جدول المحلات محجوبة بالسياسة، فبترجع فاضي
+        // وتبقى خانة التحويل مقفولة على العميل وهو عنده رقم يحوّل عليه.
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/shop_public`, {
+            method: 'POST',
+            headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ p_shop: shopId }),
+        });
         if (!response.ok) return null;
-        const rows = (await response.json()) as { instapay_address?: string | null; wallet_number?: string | null; wallet_name?: string | null; pay_note?: string | null }[];
-        const row = Array.isArray(rows) ? rows[0] : null;
+        const answer = (await response.json()) as
+            | { instapay_address?: string | null; wallet_number?: string | null; wallet_name?: string | null; pay_note?: string | null }[]
+            | { instapay_address?: string | null; wallet_number?: string | null; wallet_name?: string | null; pay_note?: string | null }
+            | null;
+        const row = Array.isArray(answer) ? answer[0] : answer;
         if (!row) return null;
         return {
             instapay: (row.instapay_address || '').trim(),
@@ -115,6 +122,75 @@ async function readPayInfo(shopId: string): Promise<PayInfo | null> {
         };
     } catch {
         return null;
+    }
+}
+
+// رصيد الكارت من السيرفر.
+//
+// الرابط اللي مع العميل فيه صورة الرصيد وقت ما الكارت اتطبع، واللي بيقراه دلوقتي
+// هو الحقيقة. الدالة محتاجة آخر ٤ أرقام من موبايله، فبنسأله مرة واحدة، بنحفظهم
+// على جهازه، وبعد كده بنقرا لوحدنا كل ما يفتح صفحته.
+const PHONE4_KEY = 'notqa.card.phone4.v1';
+
+function phone4Map(): Record<string, string> {
+    try {
+        const raw = window.localStorage.getItem(PHONE4_KEY);
+        return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    } catch {
+        return {};
+    }
+}
+
+function savedPhone4(code: string): string {
+    return phone4Map()[code] || '';
+}
+
+function savePhone4(code: string, value: string) {
+    try {
+        const map = phone4Map();
+        map[code] = value;
+        window.localStorage.setItem(PHONE4_KEY, JSON.stringify(map));
+    } catch {
+        // التخزين مقفول: هنسأله تاني المرة الجاية
+    }
+}
+
+type LiveCard = { points: number; stamps: number; stampsForFree: number; pointValue: number };
+
+async function readLiveCard(shopId: string, code: string, phone4: string): Promise<LiveCard | { error: string }> {
+    if (!shopId || !code) return { error: 'مفيش كارت.' };
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/card_public`, {
+            method: 'POST',
+            headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ p_shop: shopId, p_code: code, p_phone4: phone4 }),
+        });
+        const text = await response.text();
+        let body: unknown = null;
+        try {
+            body = JSON.parse(text);
+        } catch {
+            body = null;
+        }
+        if (!response.ok) {
+            // جملة السيرفر العربي بتتعرض زي ما هي (زي «محاولات كتير»)، وأي كود أو
+            // تفاصيل تقنية بتطلع في الكونسول وبس.
+            const message = body && typeof body === 'object' && typeof (body as { message?: unknown }).message === 'string' ? (body as { message: string }).message : '';
+            const clean = message.length > 0 && /[\u0600-\u06FF]/.test(message) && !/PGRST|schema|transaction|error/i.test(message);
+            if (!clean) console.warn('card_public', response.status, text);
+            return { error: clean ? message : 'مش قادر أجيب رصيدك دلوقتي.' };
+        }
+        const row = (Array.isArray(body) ? body[0] : body) as { points?: number; stamps?: number; stamps_for_free?: number; point_value?: number } | null;
+        if (!row) return { error: 'مفيش رصيد على الكارت ده.' };
+        return {
+            points: Number(row.points) || 0,
+            stamps: Number(row.stamps) || 0,
+            stampsForFree: Number(row.stamps_for_free) || 0,
+            pointValue: Number(row.point_value) || 0,
+        };
+    } catch (error) {
+        console.warn('card_public', error);
+        return { error: 'مش قادر أجيب رصيدك دلوقتي.' };
     }
 }
 
@@ -163,6 +239,12 @@ export function CustomerShop({
     const [usePoints, setUsePoints] = useState('');
     // أرقام التحويل بتاعة المحل، ومن غيرها التحويل مقفول.
     const [payInfo, setPayInfo] = useState<PayInfo | null>(null);
+    // الرصيد الحقيقي، وآخر ٤ أرقام اللي الدالة محتاجاها.
+    const [live, setLive] = useState<LiveCard | null>(null);
+    const [askPhone4, setAskPhone4] = useState(false);
+    const [phone4, setPhone4] = useState('');
+    const [phone4Busy, setPhone4Busy] = useState(false);
+    const [phone4Note, setPhone4Note] = useState('');
 
     // The server's answer about what this basket costs.
     const [quote, setQuote] = useState<Quote | null>(null);
@@ -267,7 +349,8 @@ export function CustomerShop({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [basketKey, zone, how, pointsAsked, shopId, code, cart.length]);
 
-    const pointsCeiling = quote ? Math.max(0, quote.points_balance) : Math.max(0, points || 0);
+    const cardPoints = live ? live.points : points;
+    const pointsCeiling = quote ? Math.max(0, quote.points_balance) : Math.max(0, cardPoints || 0);
 
     function add(product: Product) {
         setError('');
@@ -393,6 +476,46 @@ export function CustomerShop({
         return true;
     }
 
+    // كل ما الصفحة تفتح: لو آخر ٤ أرقام محفوظين من مرة قبل كده، الرصيد بيتبعت
+    // لوحده من غير ما نسأله تاني.
+    useEffect(() => {
+        const saved = savedPhone4(code);
+        if (!saved || !shopId) return;
+        let alive = true;
+        void (async () => {
+            const answer = await readLiveCard(shopId, code, saved);
+            if (!alive) return;
+            if ('error' in answer) {
+                setPhone4Note(answer.error);
+                return;
+            }
+            setLive(answer);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [shopId, code]);
+
+    async function refreshBalance() {
+        const digits = latinDigits(phone4).replace(/\D/g, '').slice(0, 4);
+        if (digits.length !== 4) {
+            setPhone4Note('اكتب آخر ٤ أرقام من رقم موبايلك.');
+            return;
+        }
+        setPhone4Busy(true);
+        setPhone4Note('');
+        const answer = await readLiveCard(shopId, code, digits);
+        setPhone4Busy(false);
+        if ('error' in answer) {
+            setPhone4Note(answer.error);
+            return;
+        }
+        savePhone4(code, digits);
+        setLive(answer);
+        setAskPhone4(false);
+        setPhone4('');
+    }
+
     async function reserve() {
         if (cart.length === 0 || sending) return;
         const wrong = checkForm();
@@ -506,6 +629,38 @@ export function CustomerShop({
 
                 {products === null ? <p className="nq-sub">بجيب حاجات المحل…</p> : null}
                 {problem ? <p className="nq-shop-problem">{problem}</p> : null}
+                <div className="nq-shop-balance">
+                    {live ? (
+                        <p>
+                            عندك <b>{count(live.points)}</b> نقطة
+                            {live.stampsForFree > 0 ? ` و${count(live.stamps)} من ${count(live.stampsForFree)} أختام` : ''}.
+                        </p>
+                    ) : askPhone4 ? (
+                        <p>اكتب آخر ٤ أرقام من رقم موبايلك، ونشوف رصيدك.</p>
+                    ) : (
+                        <p>الرصيد اللي في الكارت صورة وقت الطباعة. حدّثه تشوفه دلوقتي.</p>
+                    )}
+                    {askPhone4 ? (
+                        <div className="nq-shop-p4">
+                            <input
+                                value={phone4}
+                                onChange={(event) => setPhone4(event.target.value)}
+                                inputMode="numeric"
+                                maxLength={4}
+                                placeholder="٤ أرقام"
+                                aria-label="آخر ٤ أرقام من الموبايل"
+                            />
+                            <button type="button" onClick={() => void refreshBalance()} disabled={phone4Busy}>
+                                {phone4Busy ? 'بجيب…' : 'اعرض رصيدي'}
+                            </button>
+                        </div>
+                    ) : (
+                        <button type="button" className="nq-shop-again" onClick={() => { setAskPhone4(true); setPhone4Note(''); }}>
+                            حدّث رصيدي
+                        </button>
+                    )}
+                    {phone4Note ? <p className="nq-shop-problem">{phone4Note}</p> : null}
+                </div>
                 {products !== null && list.length === 0 && !problem ? (
                     <p className="nq-sub">المحل لسه مضيفش حاجات للبيع. بص تاني بعدين.</p>
                 ) : null}
@@ -773,8 +928,8 @@ export function CustomerShop({
                             <i className="nq-hint">
                                 {quote && quote.points_balance > 0
                                     ? `عندك ${count(quote.points_balance)} نقطة.`
-                                    : typeof points === 'number' && points > 0
-                                        ? `عندك ${count(points)} نقطة.`
+                                    : typeof cardPoints === 'number' && cardPoints > 0
+                                        ? `عندك ${count(cardPoints)} نقطة.`
                                         : 'لسه مفيش نقط على كارتك.'}
                             </i>
                         </label>

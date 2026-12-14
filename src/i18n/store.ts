@@ -758,6 +758,21 @@ export const STORE_EN: Record<string, string> = {
     'orders.slot': 'Time and courier',
     'orders.note': 'Notes',
     'orders.timeline': 'What happened',
+    'invoices.reverse.open': 'Reverse the invoice',
+    'invoices.reverse.close': 'Close',
+    'invoices.reverse.reason': 'Why it is being reversed',
+    'invoices.reverse.reason_placeholder': 'Customer returned the goods',
+    'invoices.reverse.confirm': 'Yes, reverse it',
+    'invoices.reverse.busy': 'Reversing…',
+    'invoices.reverse.note': 'This puts the money, the points and the goods back. Are you sure?',
+    'invoices.reverse.done': 'Reversed: the money, the points and the goods are back.',
+    'invoices.reverse.err': 'Cannot reverse this invoice right now. Try again.',
+    'invoices.reverse.no_server': 'This invoice never reached the server, so there is nothing to reverse there.',
+    'invoices.reverse.no_session': 'Sign in to the server first.',
+    'invoices.reverse.already': 'This invoice is already reversed.',
+    'invoices.reversed_tag': '· reversed',
+    'invoices.reversed_title': 'This invoice is reversed',
+    'invoices.reversed_body': 'It was reversed: the money, the points and the goods went back. It cannot be reversed twice.',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -1498,6 +1513,22 @@ export const STORE_IT: Record<string, string> = {
     'orders.slot': 'Orario e corriere',
     'orders.note': 'Note',
     'orders.timeline': 'Cosa è successo',
+    'invoices.reverse.open': 'Storna la fattura',
+    'invoices.reverse.close': 'Chiudi',
+    'invoices.reverse.reason': 'Perche la storni',
+    'invoices.reverse.reason_placeholder': 'Il cliente ha reso la merce',
+    'invoices.reverse.confirm': 'Si, storna',
+    'invoices.reverse.busy': 'Storno...',
+    'invoices.reverse.note': 'Rimetti soldi, punti e merce. Sei sicuro?',
+    'invoices.reverse.done': 'Stornata: soldi, punti e merce sono tornati.',
+    'invoices.reverse.err': 'Non riesco a stornare la fattura adesso. Riprova.',
+    'invoices.reverse.no_server': 'Questa fattura non e mai arrivata al server: non c e niente da stornare li.',
+    'invoices.reverse.no_session': 'Prima accedi al server.',
+    'invoices.reverse.already': 'Questa fattura e gia stornata.',
+    'invoices.reversed_tag': '· stornata',
+    'invoices.reversed_title': 'Questa fattura e stornata',
+    'invoices.reversed_body': 'E stata stornata: soldi, punti e merce sono tornati. Non si puo stornare due volte.',
+
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows

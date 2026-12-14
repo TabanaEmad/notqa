@@ -2722,3 +2722,12 @@ body:has(.nq-shelfbar) { padding-bottom: 74px; }
 .nq-order-timeline li { display: flex; flex-direction: column; gap: 2px; padding: 7px 0; border-bottom: 1px solid var(--ds-hairline); font-size: 13px; }
 .nq-order-timeline li:last-child { border-bottom: 0; }
 .nq-order-timeline span { font-size: 12px; color: var(--ds-ink-2); }
+
+/* رصيد الكارت الحقيقي: سطر واحد وزرار صغير، على نفس شكل بقية صفحة العميل */
+.nq-shop-balance { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; padding: 11px 13px; border: 1px solid #d9e6df; border-radius: 12px; background: #f7faf8; }
+.nq-shop-balance p { margin: 0; font-size: var(--nq-fs-fine); line-height: 1.7; color: #24524a; }
+.nq-shop-balance .nq-shop-again { margin-top: 0; }
+.nq-shop-p4 { display: flex; gap: 8px; align-items: center; }
+.nq-shop-p4 input { width: 86px; min-height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--ds-hairline); background: #fff; font: inherit; font-size: var(--nq-fs-fine); text-align: center; color: var(--ds-ink); }
+.nq-shop-p4 button { min-height: 38px; padding: 0 13px; border-radius: 10px; border: 1px solid #bcd8cb; background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; color: #24604f; cursor: pointer; }
+.nq-shop-p4 button:disabled { opacity: .6; cursor: default; }

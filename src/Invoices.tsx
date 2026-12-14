@@ -10,6 +10,8 @@ import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { NoteLines } from './Notes';
 import { invoiceDoc, invoicesDoc } from './lib/docs';
+import { SUPABASE_KEY, SUPABASE_URL, liveSession } from './lib/supabase';
+import { markReversed, reversedAt, serverInvoiceId } from './serverInvoices';
 
 type Scope = 'today' | 'week' | 'all';
 
@@ -32,6 +34,10 @@ export function Invoices({ store }: { store: Store }) {
     const [voidReason, setVoidReason] = useState('');
     const [showVoid, setShowVoid] = useState(false);
     const [result, setResult] = useState<Result | null>(null);
+    const [showReverse, setShowReverse] = useState(false);
+    const [reverseReason, setReverseReason] = useState('');
+    const [reverseBusy, setReverseBusy] = useState(false);
+    const [reversed, setReversed] = useState<Record<string, number>>(() => reversedAt());
 
     const all = store.ops.front.invoices;
     const list = useMemo(() => {
@@ -51,7 +57,7 @@ export function Invoices({ store }: { store: Store }) {
             .sort((a, b) => b.at - a.at);
     }, [all, scope, query]);
 
-    const live = list.filter((invoice) => !invoice.voidedAt);
+    const live = list.filter((invoice) => !invoice.voidedAt && !reversed[invoice.id]);
     const total = Math.round(live.reduce((sum, invoice) => sum + invoice.total, 0) * 100) / 100;
     const average = live.length ? Math.round((total / live.length) * 100) / 100 : 0;
     const pieces = live.reduce((sum, invoice) => sum + invoice.lines.reduce((count, line) => count + line.qty, 0), 0);
@@ -69,13 +75,13 @@ export function Invoices({ store }: { store: Store }) {
                 <div className="nq-bar">
                     <div>
                         <p className="nq-name">
-                            {invoiceLabel(invoice)} {invoice.voidedAt ? t('invoices.voided_tag', '· ملغية') : ''}
+                            {invoiceLabel(invoice)} {invoice.voidedAt ? t('invoices.voided_tag', '· ملغية') : reversed[invoice.id] ? w('invoices.reversed_tag', '· مرتجعة') : ''}
                         </p>
                         <p className="nq-sub">
                             {day(invoice.at)} · {time(invoice.at)} · {invoice.customerName || guest}
                         </p>
                     </div>
-                    <Btn kind="ghost" small onClick={() => { setOpenId(null); setShowSheet(false); setShowVoid(false); setResult(null); }}>{t('invoices.back', 'رجوع للفواتير')}</Btn>
+                    <Btn kind="ghost" small onClick={() => { setOpenId(null); setShowSheet(false); setShowVoid(false); setShowReverse(false); setReverseReason(''); setResult(null); }}>{t('invoices.back', 'رجوع للفواتير')}</Btn>
                 </div>
 
                 <NoteLines store={store} target="invoice" ref={invoice.id} name={invoiceLabel(invoice)} />
@@ -136,6 +142,29 @@ export function Invoices({ store }: { store: Store }) {
                             ) : null}
                         </>
                     ) : null}
+                    {!invoice.voidedAt && !reversed[invoice.id] && store.can('cash.undo') ? (
+                        <>
+                            <div className="nq-act nq-act-row">
+                                <Btn kind="ghost" small onClick={() => setShowReverse(!showReverse)}>{showReverse ? w('invoices.reverse.close', 'اقفل الإرجاع') : w('invoices.reverse.open', 'رجّع الفاتورة')}</Btn>
+                            </div>
+                            {showReverse ? (
+                                <div className="nq-quick">
+                                    <Field label={w('invoices.reverse.reason', 'سبب الإرجاع')} value={reverseReason} onChange={setReverseReason} placeholder={w('invoices.reverse.reason_placeholder', 'العميل رجع البضاعة')} />
+                                    <div className="nq-act">
+                                        <Btn onClick={() => void reverseNow(invoice.id)} disabled={!reverseReason.trim() || reverseBusy}>
+                                            {reverseBusy ? w('invoices.reverse.busy', 'بيرجّع…') : w('invoices.reverse.confirm', 'أيوه، رجّع الفاتورة')}
+                                        </Btn>
+                                    </div>
+                                    <p className="nq-fine">{w('invoices.reverse.note', 'هترجّع الفاتورة والفلوس والنقط. متأكد؟')}</p>
+                                </div>
+                            ) : null}
+                        </>
+                    ) : null}
+                    {reversed[invoice.id] ? (
+                        <Callout title={w('invoices.reversed_title', 'الفاتورة دي مرتجعة')} tone="warning">
+                            {w('invoices.reversed_body', 'اترجعت والفلوس والنقط والبضاعة رجعوا. مش هينفع تترجع تاني.')}
+                        </Callout>
+                    ) : null}
                     <Note result={result} />
                 </Panel>
 
@@ -180,6 +209,57 @@ export function Invoices({ store }: { store: Store }) {
         );
     }
 
+    // رجّع الفاتورة على السيرفر: الفلوس والنقط والبضاعة بترجع في عملية واحدة.
+    // صاحب المحل بس (نفس صلاحية تراجع الخزنة)، وسبب مكتوب إلزامي، والفاتورة
+    // المحلية بتتعلّم إنها مرتجعة عشان مينفعش تترجع تاني من الجهاز ده.
+    async function reverseNow(invoiceId: string) {
+        const serverId = serverInvoiceId(invoiceId);
+        if (!serverId) {
+            setResult({ ok: false, text: w('invoices.reverse.no_server', 'الفاتورة دي ما وصلتش للسيرفر، فمفيش حاجة أرجّعها هناك.') });
+            return;
+        }
+        setReverseBusy(true);
+        try {
+            const session = await liveSession();
+            if (!session) {
+                setResult({ ok: false, text: w('invoices.reverse.no_session', 'محتاج تسجيل دخول للسيرفر الأول.') });
+                return;
+            }
+            const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/reverse_invoice`, {
+                method: 'POST',
+                headers: {
+                    apikey: SUPABASE_KEY,
+                    Authorization: `Bearer ${session.accessToken}`,
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                },
+                body: JSON.stringify({ p_invoice: serverId, p_note: reverseReason.trim() }),
+            });
+            const body = await response.text();
+            if (!response.ok) {
+                // الرد الخام بيطلع في الكونسول بس، واللي بيشوفه صاحب المحل جملة قصيرة.
+                console.warn('reverse_invoice', response.status, body);
+                setResult({
+                    ok: false,
+                    text: body.includes('مرتجع')
+                        ? w('invoices.reverse.already', 'الفاتورة دي مرتجعة أصلاً.')
+                        : w('invoices.reverse.err', 'مش قادر أرجّع الفاتورة دلوقتي. جرّب تاني.'),
+                });
+                return;
+            }
+            markReversed(invoiceId);
+            setReversed(reversedAt());
+            setShowReverse(false);
+            setReverseReason('');
+            setResult({ ok: true, text: w('invoices.reverse.done', 'الفاتورة اترجعت: الفلوس والنقط والبضاعة رجعوا.') });
+        } catch (error) {
+            console.warn('reverse_invoice', error);
+            setResult({ ok: false, text: w('invoices.reverse.err', 'مش قادر أرجّع الفاتورة دلوقتي. جرّب تاني.') });
+        } finally {
+            setReverseBusy(false);
+        }
+    }
+
     return (
         <>
             <ReportBar doc={invoicesDoc(store)} note={t('invoices.list.reportbar', 'سجل الفواتير كله في ملف Excel أو ورقة للطباعة.')} />
@@ -219,10 +299,10 @@ export function Invoices({ store }: { store: Store }) {
                 <ul className="nq-pick">
                     {list.map((row) => (
                         <li key={row.id}>
-                            <button type="button" className="nq-pick-row" onClick={() => { setOpenId(row.id); setShowSheet(false); setShowVoid(false); setVoidReason(''); setResult(null); }}>
+                            <button type="button" className="nq-pick-row" onClick={() => { setOpenId(row.id); setShowSheet(false); setShowVoid(false); setShowReverse(false); setVoidReason(''); setReverseReason(''); setResult(null); }}>
                                 <span>
                                     <b>
-                                        {invoiceLabel(row)} {row.voidedAt ? t('invoices.voided_tag', '· ملغية') : ''}
+                                        {invoiceLabel(row)} {row.voidedAt ? t('invoices.voided_tag', '· ملغية') : reversed[row.id] ? w('invoices.reversed_tag', '· مرتجعة') : ''}
                                     </b>
                                     <i>
                                         {time(row.at)} · {row.customerName || w('invoices.guest_short', 'زائر')} ·{' '}
