@@ -2593,3 +2593,64 @@ ul.nq-daymoney b { font-size: 17px; font-variant-numeric: tabular-nums; }
 .nq-shop-topay-number { margin: 0; font-size: 20px; font-weight: 700; color: #1f4a3d; font-variant-numeric: tabular-nums; letter-spacing: 0.5px; }
 .nq-shop-topay-name { margin: 4px 0 0; font-size: 13px; color: var(--ds-ink-2); }
 .nq-shop-choice button:disabled { opacity: 0.45; cursor: default; }
+
+/* ---------- the track page's two buttons ---------- */
+.nq-track-act { margin-top: 14px; display: grid; gap: 10px; }
+.nq-track-act .nq-play-cta, .nq-track-act .nq-play-closer { margin: 0; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+.nq-myorders-dot { display: inline-block; width: 9px; height: 9px; margin-inline-start: 7px; border-radius: 50%; background: #c0392b; vertical-align: middle; }
+
+/* ---------- the bar at the bottom of the customer's page ---------- */
+.nq-shelfbar {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    background: #ffffff;
+    border-top: 1px solid var(--ds-hairline);
+    box-shadow: 0 -6px 18px rgba(37, 31, 33, 0.06);
+}
+.nq-shelfbar button {
+    flex: 1 1 auto;
+    min-height: 46px;
+    border: 0;
+    border-radius: 13px;
+    background: #251f21;
+    color: #fff;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.nq-shelfbar-count {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 12px;
+    background: #2f6f5e;
+    color: #fff;
+    font-size: 13px;
+    line-height: 24px;
+    font-variant-numeric: tabular-nums;
+}
+.nq-shelfbar-link {
+    flex: 0 0 auto;
+    min-height: 46px;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 13px;
+    color: var(--ds-ink);
+    font-size: 15px;
+    font-weight: 700;
+    text-decoration: none;
+}
+body:has(.nq-shelfbar) { padding-bottom: 74px; }

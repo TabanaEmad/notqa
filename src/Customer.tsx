@@ -211,7 +211,11 @@ export function CustomerPage({
 
             {shopId ? <MyOrders shopId={shopId} code={snap.code} /> : null}
 
-            {shopId ? <CustomerShop code={snap.code} shopId={shopId} customerName={snap.name} points={snap.points} /> : null}
+            {shopId ? (
+                <div id="notqa-shelf">
+                    <CustomerShop code={snap.code} shopId={shopId} customerName={snap.name} points={snap.points} />
+                </div>
+            ) : null}
 
             {shopId ? <CustomerGame shopId={shopId} code={snap.code} customerName={snap.name} /> : null}
 
@@ -301,6 +305,52 @@ export function CustomerPage({
             </div>
 
             <p className="nq-fine">الكارت بيخص عميل واحد بس، وبيتعرض من غير تسجيل دخول عشان يفتح على أي موبايل.</p>
+
+            {shopId ? <ShelfBar code={snap.code} shopId={shopId} /> : null}
         </FileCard>
+    );
+}
+
+// شريط ثابت تحت صفحة العميل: بيوري عدد اللي في السلة وبينط للمنتجات.
+//
+// الكارت هو أول حاجة العميل بيشوفها (ده اللي بيفتح اللينك عشانه)، فمش بنقلب
+// الصفحة. الشريط ده بيخلي الطريق للمنتجات خطوة واحدة من أي مكان.
+function ShelfBar({ code, shopId }: { code: string; shopId: string }) {
+    const [count, setCount] = useState(0);
+
+    useEffect(() => {
+        const read = () => {
+            try {
+                const raw = window.localStorage.getItem(`notqa.card.cart.v1.${code}`);
+                const rows = raw ? (JSON.parse(raw) as { qty?: number }[]) : [];
+                setCount(Array.isArray(rows) ? rows.reduce((sum, row) => sum + Math.max(0, Math.round(Number(row.qty) || 0)), 0) : 0);
+            } catch {
+                setCount(0);
+            }
+        };
+        read();
+        window.addEventListener('notqa:cart', read);
+        window.addEventListener('storage', read);
+        return () => {
+            window.removeEventListener('notqa:cart', read);
+            window.removeEventListener('storage', read);
+        };
+    }, [code]);
+
+    const go = () => {
+        const shelf = document.getElementById('notqa-shelf');
+        if (shelf) shelf.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    return (
+        <div className="nq-shelfbar">
+            <button type="button" onClick={go}>
+                اطلب
+                {count > 0 ? <span className="nq-shelfbar-count">{new Intl.NumberFormat('ar-EG').format(count)}</span> : null}
+            </button>
+            <a href={`#c=${code}&s=${shopId}`} className="nq-shelfbar-link" onClick={(event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+                الكارت
+            </a>
+        </div>
     );
 }

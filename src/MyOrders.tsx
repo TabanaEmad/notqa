@@ -12,6 +12,27 @@ import type { MyOrder, TrackOrder } from './lib/deliveryApi';
 // السيرفر مع الطلب.
 
 const phone4Key = (code: string) => `notqa.card.phone4.v1.${code}`;
+const seenKey = (code: string) => `notqa.card.seen.v1.${code}`;
+
+// What the customer last saw of each order. A status that is not in here, or is
+// different from it, is news worth a dot.
+function readSeen(code: string): Record<string, string> {
+    try {
+        const raw = window.localStorage.getItem(seenKey(code));
+        const parsed = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+        return {};
+    }
+}
+
+function writeSeen(code: string, seen: Record<string, string>) {
+    try {
+        window.localStorage.setItem(seenKey(code), JSON.stringify(seen));
+    } catch {
+        // a browser that blocks storage just means the dot shows again next visit
+    }
+}
 
 function readPhone4(code: string): string {
     try {
@@ -63,6 +84,9 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
     const [message, setMessage] = useState('');
     const [copied, setCopied] = useState('');
     const [round, setRound] = useState(0);
+    // How many orders were news when this page was opened. It stays for the visit
+    // and clears next time, so the dot is not gone before it is read.
+    const [news, setNews] = useState(0);
 
     useEffect(() => {
         if (!shopId || !phone4) {
@@ -102,16 +126,31 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
         setStage('loading');
     }
 
+    // A dot, not a notification: it says there is news since the last visit, and
+    // it is written away the moment the list is on screen.
+    useEffect(() => {
+        if (stage !== 'list' || orders.length === 0) return;
+        const seen = readSeen(code);
+        setNews(orders.filter((order) => seen[order.id] !== order.status).length);
+        const next: Record<string, string> = { ...seen };
+        for (const order of orders) next[order.id] = order.status;
+        writeSeen(code, next);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [stage, orders.length, code]);
+
     const trackLink = (order: MyOrder): string => {
         if (typeof window === 'undefined' || !window.location) return '';
-        return `${window.location.origin}${window.location.pathname}#/track?s=${shopId}&t=${order.token}`;
+        return `${window.location.origin}${window.location.pathname}#/track?s=${shopId}&c=${code}&t=${order.token}`;
     };
 
     return (
         <section className="nq-myorders">
             <div className="nq-myorders-head">
-                <h2>طلباتي</h2>
-                <p>كل طلب وحالته دلوقتي، من غير ما تسجّل دخول.</p>
+                <h2>
+                    طلباتي
+                    {news > 0 ? <span className="nq-myorders-dot" aria-label={`${arNum(news)} طلب اتغيرت حالته`} /> : null}
+                </h2>
+                <p>{news > 0 ? `${arNum(news)} طلب اتغيرت حالته من آخر مرة فتحت.` : 'كل طلب وحالته دلوقتي، من غير ما تسجّل دخول.'}</p>
             </div>
 
             {stage === 'ask' ? (
@@ -202,7 +241,7 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
 }
 
 // The page the copied link opens: one order, by its tracking token only.
-export function TrackPage({ shopId, token }: { shopId: string; token: string }) {
+export function TrackPage({ shopId, token, code }: { shopId: string; token: string; code?: string }) {
     const [stage, setStage] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
     const [order, setOrder] = useState<TrackOrder | null>(null);
 
@@ -230,6 +269,11 @@ export function TrackPage({ shopId, token }: { shopId: string; token: string }) 
             alive = false;
         };
     }, [shopId, token]);
+
+    const pageLink = (() => {
+        if (typeof window === 'undefined' || !window.location) return '';
+        return `${window.location.origin}${window.location.pathname}#/track?s=${shopId}&c=${code || ''}&t=${token}`;
+    })();
 
     return (
         <div className="nq-play">
@@ -276,6 +320,21 @@ export function TrackPage({ shopId, token }: { shopId: string; token: string }) 
                             </ol>
                         </div>
                     ) : null}
+                    <div className="nq-track-act">
+                        <a
+                            className="nq-play-cta"
+                            href={`https://wa.me/?text=${encodeURIComponent(`طلب ${order.order_id.slice(-6)} — ${pageLink}`)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            ابعت اللينك واتساب
+                        </a>
+                        {code ? (
+                            <a className="nq-play-closer" href={`#c=${code}&s=${shopId}`}>
+                                رجوع للكارت
+                            </a>
+                        ) : null}
+                    </div>
                 </>
             ) : null}
         </div>
@@ -283,7 +342,7 @@ export function TrackPage({ shopId, token }: { shopId: string; token: string }) 
 }
 
 // #/track?s=<shop>&t=<token>
-export function readTrackRoute(): { shopId: string; token: string } | null {
+export function readTrackRoute(): { shopId: string; token: string; code: string } | null {
     if (typeof window === 'undefined' || !window.location) return null;
     const raw = `${window.location.hash || ''}`;
     let text = raw;
@@ -295,5 +354,6 @@ export function readTrackRoute(): { shopId: string; token: string } | null {
     if (!/[#/]track(?:[?/&]|$)/.test(text)) return null;
     const shop = /[?&]s=([A-Za-z0-9-]{6,})/.exec(text);
     const token = /[?&]t=([A-Za-z0-9._-]{4,})/.exec(text);
-    return { shopId: shop ? shop[1] : '', token: token ? token[1] : '' };
+    const code = /[?&]c=([A-Za-z0-9]{4})/.exec(text);
+    return { shopId: shop ? shop[1] : '', token: token ? token[1] : '', code: code ? code[1] : '' };
 }

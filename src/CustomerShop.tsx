@@ -22,11 +22,12 @@ import { SUPABASE_KEY, SUPABASE_URL } from './lib/supabase';
 // A reservation is a hold, not a payment. Nothing is charged on the web, no card
 // details are ever asked for, and the screen says both out loud.
 //
-// No number on this screen is worked out here. Prices come with the products, and
+// No number on this screen is worked out here. The basket holds what and how many;
 // the total, the delivery fee and the value of the points all come back from
 // quote_order: one arithmetic, on the server, for the shop and the customer alike.
 
 const LAST_KEY = (code: string) => `notqa.card.order.v1.${code}`;
+const CART_KEY = (code: string) => `notqa.card.cart.v1.${code}`;
 
 type Done = {
     id: string;
@@ -38,24 +39,43 @@ type Done = {
     how?: 'pickup' | 'delivery';
 };
 
-function readLast(code: string): Done | null {
+// A basket line keeps the product's own name and price for the screen; what goes
+// to the server is only the product id and how many, because the price is the
+// shop's and it is worked out there.
+type CartLine = { id: string; title: string; price: number; qty: number; stock: number | null };
+
+function readJson<T>(key: string): T | null {
     try {
-        const raw = window.localStorage.getItem(LAST_KEY(code));
+        const raw = window.localStorage.getItem(key);
         if (!raw) return null;
-        const parsed = JSON.parse(raw) as Done;
-        if (!parsed || typeof parsed.title !== 'string') return null;
-        return parsed;
+        return JSON.parse(raw) as T;
     } catch {
         return null;
     }
 }
 
-function saveLast(code: string, done: Done) {
+function writeJson(key: string, value: unknown) {
     try {
-        window.localStorage.setItem(LAST_KEY(code), JSON.stringify(done));
+        window.localStorage.setItem(key, JSON.stringify(value));
     } catch {
-        // a browser that blocks storage just means the note lasts this visit
+        // a browser that blocks storage just means it lasts this visit
     }
+}
+
+function readLast(code: string): Done | null {
+    const parsed = readJson<Done>(LAST_KEY(code));
+    if (!parsed || typeof parsed.title !== 'string') return null;
+    return parsed;
+}
+
+// The basket outlives a closed tab: a customer who goes to look for their card,
+// or whose phone rings, comes back to what they had.
+function readCart(code: string): CartLine[] {
+    const rows = readJson<CartLine[]>(CART_KEY(code));
+    if (!Array.isArray(rows)) return [];
+    return rows
+        .filter((row) => row && typeof row.id === 'string' && typeof row.title === 'string' && Number(row.qty) > 0)
+        .map((row) => ({ id: row.id, title: row.title, price: Number(row.price) || 0, qty: Math.max(1, Math.round(Number(row.qty) || 1)), stock: row.stock === null || row.stock === undefined ? null : Number(row.stock) }));
 }
 
 // The shelf is on the customer's own page, which is Arabic in every language the
@@ -65,6 +85,9 @@ function money(value: number): string {
 }
 
 const count = (value: number): string => new Intl.NumberFormat('ar-EG').format(value);
+
+const digits = (text: string): string => text.replace(/[^\d٠-٩]/g, '');
+const latinDigits = (text: string): string => text.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 
 // أرقام التحويل اللي العميل بيبعت عليها.
 //
@@ -95,9 +118,6 @@ async function readPayInfo(shopId: string): Promise<PayInfo | null> {
     }
 }
 
-const digits = (text: string): string => text.replace(/[^\d٠-٩]/g, '');
-const latinDigits = (text: string): string => text.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-
 export function CustomerShop({
     code,
     shopId,
@@ -113,8 +133,8 @@ export function CustomerShop({
 }) {
     const [products, setProducts] = useState<Product[] | null>(null);
     const [problem, setProblem] = useState('');
-    const [chosen, setChosen] = useState<Product | null>(null);
-    const [qty, setQty] = useState(1);
+    const [cart, setCart] = useState<CartLine[]>(() => readCart(code));
+    const [checkout, setCheckout] = useState(false);
     const [name, setName] = useState(customerName);
     const [phone, setPhone] = useState('');
     const [sending, setSending] = useState(false);
@@ -201,22 +221,34 @@ export function CustomerShop({
         };
     }, [shopId]);
 
+    // The basket is the customer's, so it is kept on their own device.
+    useEffect(() => {
+        writeJson(CART_KEY(code), cart);
+        // The bar at the bottom of the page counts what is in the basket, and it
+        // lives outside this component.
+        try {
+            window.dispatchEvent(new Event('notqa:cart'));
+        } catch {
+            // no window events is not a reason to lose the basket
+        }
+    }, [cart, code]);
+
     // Every change to the basket asks the server again. This is a read: it moves
     // nothing, and it is the only place a total comes from.
     const pointsAsked = Math.max(0, Number(latinDigits(usePoints)) || 0);
+    const basket = cart.map((line) => ({ product_id: line.id, qty: line.qty }));
+    const basketKey = cart.map((line) => `${line.id}x${line.qty}`).join(',');
     useEffect(() => {
-        if (!chosen) return;
+        if (cart.length === 0) {
+            setQuote(null);
+            setQuoteProblem('');
+            return;
+        }
         let alive = true;
         setQuoting(true);
         const timer = window.setTimeout(() => {
             void (async () => {
-                const answer = await quoteOrder(
-                    shopId,
-                    code,
-                    [{ product_id: chosen.id, qty }],
-                    how === 'delivery' ? zone || null : null,
-                    pointsAsked,
-                );
+                const answer = await quoteOrder(shopId, code, basket, how === 'delivery' ? zone || null : null, pointsAsked);
                 if (!alive) return;
                 setQuoting(false);
                 if ('error' in answer) {
@@ -232,13 +264,43 @@ export function CustomerShop({
             alive = false;
             window.clearTimeout(timer);
         };
-    }, [chosen, qty, zone, how, pointsAsked, shopId, code]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [basketKey, zone, how, pointsAsked, shopId, code, cart.length]);
 
     const pointsCeiling = quote ? Math.max(0, quote.points_balance) : Math.max(0, points || 0);
 
-    // The server keeps the address in pieces, not as one line: the courier reads
-    // the street and the building, and the shop searches by area.
+    function add(product: Product) {
+        setError('');
+        setCart((current) => {
+            const found = current.find((line) => line.id === product.id);
+            if (found) {
+                const ceiling = product.stock === null || product.stock === undefined ? found.qty + 1 : Math.min(found.qty + 1, Math.max(1, product.stock));
+                return current.map((line) => (line.id === product.id ? { ...line, qty: ceiling } : line));
+            }
+            return [
+                ...current,
+                {
+                    id: product.id,
+                    title: product.title,
+                    price: product.price,
+                    qty: 1,
+                    stock: product.stock === null || product.stock === undefined ? null : product.stock,
+                },
+            ];
+        });
+    }
+
+    function setQty(id: string, qty: number) {
+        setCart((current) => current.map((line) => (line.id === id ? { ...line, qty: Math.max(1, Math.min(qty, line.stock === null ? 20 : Math.max(1, line.stock))) } : line)));
+    }
+
+    function drop(id: string) {
+        setCart((current) => current.filter((line) => line.id !== id));
+    }
+
     function addressObject() {
+        // The server keeps the address in pieces, not as one line: the courier reads
+        // the street and the building, and the shop searches by area.
         const where = [governorate.trim(), area.trim()].filter(Boolean).join('، ');
         return {
             area: where,
@@ -250,6 +312,13 @@ export function CustomerShop({
     }
 
     function checkForm(): string {
+        if (cart.length === 0) return 'السلة فاضية. اختار حاجة الأول.';
+        // The customer is told which line, and how many are actually there.
+        for (const line of cart) {
+            if (line.stock !== null && line.qty > line.stock) {
+                return `${line.title}: المتاح ${count(Math.max(0, line.stock))} بس.`;
+            }
+        }
         if (name.trim().length < 2) return 'اكتب اسمك.';
         if (digits(phone).length < 8) return 'اكتب رقم موبايل صح، عشان المحل يكلمك.';
         if (how === 'delivery') {
@@ -280,6 +349,18 @@ export function CustomerShop({
         return !('error' in answer);
     }
 
+    function receiptOf(orderId: string, token: string): Done {
+        return {
+            id: orderId,
+            title: cart.length === 1 ? cart[0].title : `${count(cart.length)} أصناف`,
+            qty: cart.reduce((sum, line) => sum + line.qty, 0),
+            total: quote ? quote.total : null,
+            at: Date.now(),
+            token,
+            how,
+        };
+    }
+
     async function finish(orderId: string) {
         const answer = await attachDelivery(orderId, shopId, code, {
             // Without this the server saves a pickup order with no fee.
@@ -302,26 +383,18 @@ export function CustomerShop({
             setError('الحجز اتسجل، بس بيانات التحويل ماتسجلتش.');
             return false;
         }
-        const receipt: Done = {
-            id: orderId,
-            title: chosen ? chosen.title : 'حجز',
-            qty,
-            total: quote ? quote.total : null,
-            at: Date.now(),
-            token: answer.token,
-            how,
-        };
-        saveLast(code, receipt);
+        const receipt = receiptOf(orderId, answer.token);
+        writeJson(LAST_KEY(code), receipt);
         setDone(receipt);
         setHalfDone(null);
-        setChosen(null);
-        setQty(1);
+        setCart([]);
+        setCheckout(false);
         setError('');
         return true;
     }
 
     async function reserve() {
-        if (!chosen || sending) return;
+        if (cart.length === 0 || sending) return;
         const wrong = checkForm();
         if (wrong) {
             setError(wrong);
@@ -338,11 +411,12 @@ export function CustomerShop({
             code,
             name: name.trim(),
             phone: phone.trim(),
-            lines: [{ product_id: chosen.id, qty }],
+            lines: cart.map((line) => ({ product_id: line.id, qty: line.qty })),
         });
         if (isShopError(answer)) {
             setSending(false);
-            // The server's own Arabic, word for word: it knows why it refused.
+            // The server's own Arabic, word for word: it knows why it refused. It
+            // names the line that is short, and that name is what the customer sees.
             setError(customerMessage(answer.error));
             return;
         }
@@ -354,23 +428,16 @@ export function CustomerShop({
         if (!halfDone || sending) return;
         setSending(true);
         if (!halfDone.token) {
-            // The delivery details never landed: finish them on the same order.
             await finish(halfDone.orderId);
         } else {
             const landed = await sendProof(halfDone.orderId, halfDone.token);
             if (landed) {
-                const receipt: Done = {
-                    id: halfDone.orderId,
-                    title: chosen ? chosen.title : 'حجز',
-                    qty,
-                    total: quote ? quote.total : null,
-                    at: Date.now(),
-                    token: halfDone.token,
-                    how,
-                };
-                saveLast(code, receipt);
+                const receipt = receiptOf(halfDone.orderId, halfDone.token);
+                writeJson(LAST_KEY(code), receipt);
                 setDone(receipt);
                 setHalfDone(null);
+                setCart([]);
+                setCheckout(false);
                 setError('');
             } else {
                 setError('الحجز اتسجل، بس بيانات التحويل ماتسجلتش.');
@@ -382,21 +449,25 @@ export function CustomerShop({
     // The count comes from the server with the product. A sold-out thing stays on
     // the shelf with «خلص» on it rather than vanishing: the customer who came for
     // it deserves to see that it exists and is gone, not to wonder.
-    const list = products || [];
+    // A thing with no stock is not on the shelf: it disappears rather than sitting
+    // there saying «خلص». The shop's own rule: no sale without stock.
+    const list = (products || []).filter((item) => !(item.stock !== undefined && item.stock !== null && item.stock <= 0));
     const soldOut = (item: Product) => item.stock !== undefined && item.stock !== null && item.stock <= 0;
-    const ceiling = chosen && chosen.stock !== null && chosen.stock !== undefined ? Math.max(1, Math.min(5, chosen.stock)) : 5;
+    const inCart = (id: string) => cart.find((line) => line.id === id);
+    const basketCount = cart.reduce((sum, line) => sum + line.qty, 0);
 
     return (
         <>
             <Panel
                 title="اطلب من المحل"
-                sub="دي حاجات المحل معروضها دلوقتي. تحجز اللي يعجبك بكارتك، وتستلمه من المحل أو نوصّلهولك. مفيش دفع على النت ولا بيانات كارت بنك."
+                sub="دي حاجات المحل معروضها دلوقتي. ضيف اللي يعجبك للسلة، وتستلمه من المحل أو نوصّلهولك. مفيش دفع على النت ولا بيانات كارت بنك."
             >
                 {done ? (
                     <div className="nq-shop-done" role="status">
                         <b>تم الحجز</b>
                         <p>
-                            {done.title} × {done.qty}
+                            {done.title}
+                            {done.qty > 0 ? ` · ${count(done.qty)} قطعة` : ''}
                             {done.total !== null ? ` · ${money(done.total)}` : ''}
                         </p>
                         <p className="nq-shop-done-when">
@@ -439,10 +510,11 @@ export function CustomerShop({
                     <p className="nq-sub">المحل لسه مضيفش حاجات للبيع. بص تاني بعدين.</p>
                 ) : null}
 
-                {list.length > 0 && !chosen ? (
+                {list.length > 0 && !checkout ? (
                     <ul className="nq-shop-grid">
                         {list.map((product) => {
                             const src = productImageUrl(product.image_path);
+                            const mine = inCart(product.id);
                             return (
                                 <li key={product.id} className="nq-shop-card">
                                     {src ? (
@@ -458,17 +530,8 @@ export function CustomerShop({
                                             خلص
                                         </button>
                                     ) : (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setChosen(product);
-                                                setQty(1);
-                                                setError('');
-                                                setQuote(null);
-                                                setQuoteProblem('');
-                                            }}
-                                        >
-                                            احجز بكارتك
+                                        <button type="button" onClick={() => add(product)}>
+                                            {mine ? `في السلة (${count(mine.qty)}) · زوّد` : 'ضيف للسلة'}
                                         </button>
                                     )}
                                 </li>
@@ -477,36 +540,80 @@ export function CustomerShop({
                     </ul>
                 ) : null}
 
-                {chosen ? (
+                {cart.length > 0 && !checkout ? (
+                    <div className="nq-shop-cart">
+                        <p className="nq-shop-step">السلة</p>
+                        <ul>
+                            {cart.map((line) => (
+                                <li key={line.id}>
+                                    <div className="nq-shop-cart-name">
+                                        <b>{line.title}</b>
+                                        <span>{money(line.price)} للواحدة</span>
+                                    </div>
+                                    <div className="nq-shop-qty">
+                                        <div>
+                                            <button type="button" onClick={() => setQty(line.id, line.qty - 1)} aria-label="أقل">
+                                                −
+                                            </button>
+                                            <b>{count(line.qty)}</b>
+                                            <button type="button" onClick={() => setQty(line.id, line.qty + 1)} aria-label="أكتر">
+                                                +
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <button type="button" className="nq-shop-cart-drop" onClick={() => drop(line.id)}>
+                                        شيل
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                        <div className="nq-shop-sum" role="status">
+                            {quoteProblem ? (
+                                <p className="nq-shop-error">{quoteProblem}</p>
+                            ) : quote ? (
+                                <p className="nq-shop-sum-total">
+                                    <span>الإجمالي</span>
+                                    <b>{money(quote.total)}</b>
+                                </p>
+                            ) : (
+                                <p className="nq-sub">بحسب…</p>
+                            )}
+                        </div>
+                        <button
+                            type="button"
+                            className="nq-shop-cta"
+                            onClick={() => {
+                                setError('');
+                                setCheckout(true);
+                            }}
+                            disabled={quoting || Boolean(quoteProblem)}
+                        >
+                            كمّل الطلب ({count(basketCount)})
+                        </button>
+                    </div>
+                ) : null}
+
+                {checkout && cart.length > 0 ? (
                     <div className="nq-shop-reserve">
-                        <div className="nq-shop-reserve-head">
-                            {productImageUrl(chosen.image_path) ? (
-                                <img src={productImageUrl(chosen.image_path) as string} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
-                            ) : null}
-                            <div>
-                                <b>{chosen.title}</b>
-                                <p>{money(chosen.price)} للواحدة</p>
-                            </div>
-                        </div>
-                        <div className="nq-shop-qty">
-                            <span>الكمية</span>
-                            <div>
-                                <button type="button" onClick={() => setQty((value) => Math.max(1, value - 1))} aria-label="أقل">
-                                    −
-                                </button>
-                                <b>{qty}</b>
-                                <button type="button" onClick={() => setQty((value) => Math.min(ceiling, value + 1))} aria-label="أكتر">
-                                    +
-                                </button>
-                            </div>
-                        </div>
+                        <p className="nq-shop-step">الطلب</p>
+                        <ul className="nq-shop-cart-lines">
+                            {cart.map((line) => (
+                                <li key={line.id}>
+                                    <span>
+                                        {line.title} × {count(line.qty)}
+                                    </span>
+                                    <b>{money(line.price * line.qty)}</b>
+                                </li>
+                            ))}
+                        </ul>
+
                         <label className="nq-field">
                             <span>اسمك</span>
-                            <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" />
+                            <input value={name} onChange={(event) => { setName(event.target.value); setError(''); }} autoComplete="name" />
                         </label>
                         <label className="nq-field">
                             <span>رقم موبايلك</span>
-                            <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" />
+                            <input value={phone} onChange={(event) => { setPhone(event.target.value); setError(''); }} inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" />
                             <i className="nq-hint">عشان المحل يكلمك لما الحجز يبقى جاهز.</i>
                         </label>
 
@@ -659,7 +766,7 @@ export function CustomerShop({
                             <span>استخدم نقطك</span>
                             <input
                                 value={usePoints}
-                                onChange={(event) => setUsePoints(event.target.value)}
+                                onChange={(event) => { setUsePoints(event.target.value); setError(''); }}
                                 inputMode="numeric"
                                 placeholder={pointsCeiling > 0 ? `لحد ${count(pointsCeiling)} نقطة` : 'مفيش نقط تستخدمها'}
                             />
@@ -729,14 +836,12 @@ export function CustomerShop({
                                 type="button"
                                 className="nq-shop-back"
                                 onClick={() => {
-                                    setChosen(null);
+                                    setCheckout(false);
                                     setError('');
                                     setHalfDone(null);
-                                    setQuote(null);
-                                    setQuoteProblem('');
                                 }}
                             >
-                                رجوع
+                                رجوع للسلة
                             </button>
                         </div>
                         <p className="nq-shop-fine">الحجز مش دفع. مفيش بيانات كارت بنك بتتكتب هنا، ومفيش مبلغ بيتخصم منك على النت. الحجز باسم كارتك عند المحل.</p>

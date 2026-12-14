@@ -158,7 +158,7 @@ export function App() {
     // no shop sign-in and no card, so a stranger who taps an ad can play.
     const [play, setPlay] = useState<{ shopId: string } | null>(readPlayRoute());
     // A customer's own order, opened from the link they copied from «طلباتي».
-    const [track, setTrack] = useState<{ shopId: string; token: string } | null>(readTrackRoute());
+    const [track, setTrack] = useState<{ shopId: string; token: string; code: string } | null>(readTrackRoute());
     // The developer door: open the page with ?dev=1 to see the developer tab on
     // the sign-in screen. Shopkeepers never see it, so the product does not look
     // half-built; the developer can still reach it from any browser.
@@ -522,7 +522,7 @@ export function App() {
     }
 
     if (track) {
-        return <TrackPage shopId={track.shopId} token={track.token} />;
+        return <TrackPage shopId={track.shopId} token={track.token} code={track.code} />;
     }
 
     // Opened from a card by someone who is not signed in to a shop: the customer's
