@@ -7,8 +7,7 @@ import { liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
-import { closeShift, listShifts, openShift } from './lib/shiftsApi';
-import { drawerBalance } from './lib/cashApi';
+import { closeShift, listShifts, openShift, shiftExpected } from './lib/shiftsApi';
 import type { ClosedShift, ShiftRow } from './lib/shiftsApi';
 
 // الورديات من السيرفر.
@@ -93,8 +92,9 @@ export function ServerShifts() {
         // الفرق لازم يبقى له سبب مكتوب قبل ما الوردية تقفل: الدرج اللي فيه ٥٣٥
         // ومعدود ٠ مش رقم بيتقفل في صمت.
         setBusy(true);
-        const live = await drawerBalance(session, shopId);
-        const expected = 'error' in live ? null : Number(live.balance.drawer) || 0;
+        // نفس رقم القفل بالظبط: من `shift_expected`، مش من `drawer_balance`.
+        const answer0 = await shiftExpected(session, shift.id);
+        const expected = answer0.ok ? answer0.expected : null;
         const diff = expected === null ? 0 : Math.round((value - expected) * 100) / 100;
         if (expected !== null && Math.abs(diff) >= 0.01 && !closeNote.trim()) {
             setBusy(false);

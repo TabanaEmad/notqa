@@ -177,6 +177,35 @@ export type ClosedShift = {
 
 // Closing sends the counted amount only. What should have been there, and the gap,
 // are the server's answer — not a sum the screen made up.
+
+// «المتوقع» في الوردية المفتوحة: من السيرفر، بنفس الحساب اللي `close_shift`
+// بيستخدمه (فكة الفتح + حركات الوردية). `drawer_balance` مجموع تاريخ المحل
+// كله، فمش هو الرقم اللي الوردية هتقفل عليه.
+export async function shiftExpected(
+    session: ServerSession,
+    shiftId: string,
+): Promise<{ ok: true; expected: number } | { ok: false; missing?: boolean }> {
+    if (!shiftId) return { ok: false };
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/shift_expected`, {
+            method: 'POST',
+            headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_shift: shiftId }),
+        });
+        const text = await response.text();
+        if (!response.ok) {
+            console.warn('[notqa] shift_expected', response.status, text.slice(0, 160));
+            return { ok: false, missing: response.status === 404 || /PGRST202/i.test(text) };
+        }
+        const body = text ? (JSON.parse(text) as unknown) : 0;
+        const raw = Array.isArray(body) ? body[0] : body;
+        const value = typeof raw === 'object' && raw ? Number((raw as { expected?: unknown }).expected ?? 0) : Number(raw);
+        return { ok: true, expected: Number.isFinite(value) ? Math.round(value * 100) / 100 : 0 };
+    } catch {
+        return { ok: false };
+    }
+}
+
 export async function closeShift(
     session: ServerSession,
     shiftId: string,

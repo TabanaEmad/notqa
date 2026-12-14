@@ -8,10 +8,12 @@ import { PAY_KINDS, PAY_LABEL, egp, invoiceLabel, invoiceText, invoiceTotals } f
 import type { PayMethod } from './lib/ops';
 import type { Store } from './store';
 import { SUPABASE_KEY, SUPABASE_URL, liveSession } from './lib/supabase';
-import {ensureLinkedShop, linkedShop} from './lib/sync';
+import {ensureLinkedShop, linkedShop, resolveCustomer} from './lib/sync';
 import { resolveShopId } from './serverShop';
 import { itemQty, listItems } from './lib/inventoryApi';
 import { findCustomerByPhone, listCustomers } from './lib/customersApi';
+import { listRewards, redeemReward } from './lib/rewardsApi';
+import type { ServerReward } from './lib/rewardsApi';
 import type { CustomerRow } from './lib/customersApi';
 import { CountUp } from './motion';
 import { printReport } from './lib/report';
@@ -98,6 +100,10 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
     // موجود على السيرفر بس. البحث لازم يقرا الاتنين، وإلا مفيش نقاط ولا أختام
     // لأي حد مسجّل من جهاز تاني.
     const [serverPeople, setServerPeople] = useState<CustomerRow[]>([]);
+    // مكافآت المحل من السيرفر: القايمة اللي بتتعرض هي اللي موجودة هناك فعلاً.
+    const [serverRewards, setServerRewards] = useState<ServerReward[] | null>(null);
+    const [rewardNote, setRewardNote] = useState('');
+    const [redeeming, setRedeeming] = useState('');
     const [serverPick, setServerPick] = useState<{ text: string } | null>(null);
     // عميل بنفس الموبايل على السيرفر: بنوقف وننسأل قبل ما نعمل كود تاني.
     const [dupFound, setDupFound] = useState<{ id: string; code: string; name: string; phone: string } | null>(null);
@@ -144,6 +150,15 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
             const session = await liveSession();
             const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
             if (!session || !shopId) return;
+            try {
+                const rewards = await listRewards(session, shopId);
+                if (alive) {
+                    if ('error' in rewards) setRewardNote(rewards.error);
+                    else setServerRewards(rewards.rewards);
+                }
+            } catch (error) {
+                console.warn('rewards', error);
+            }
             try {
                 const people = await listCustomers(session, shopId, { limit: 500 });
                 if (!alive) return;
@@ -829,8 +844,12 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                                 stamps: stampsText(balance ? balance.stamps : 0),
                             })}
                         >
+                            {serverRewards !== null && serverRewards.length === 0 ? (
+                                <p className="nq-sub">{t('cashier.redeem.none', 'مفيش مكافآت متعرّفة على المحل — اعملها الأول من تاب المكافآت.')}</p>
+                            ) : null}
+                            {rewardNote ? <p className="nq-sub">{rewardNote}</p> : null}
                             <ul className="nq-rewards">
-                                {store.data.rewards.map((reward) => {
+                                {(serverRewards && serverRewards.length > 0 ? serverRewards : store.data.rewards).map((reward) => {
                                     const byStamps = reward.costStamps > 0;
                                     const enough = byStamps ? (balance ? balance.stamps : 0) >= reward.costStamps : (balance ? balance.points : 0) >= reward.costPoints;
                                     const need = byStamps
@@ -847,8 +866,43 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                                                 </p>
                                             </div>
                                             {enough ? (
-                                                <Btn small kind="teal" onClick={() => setRedeemResult(store.redeem(customer.id, reward.id))}>
-                                                    {t('cashier.redeem.action', 'استبدل')}
+                                                <Btn
+                                                    small
+                                                    kind="teal"
+                                                    onClick={() => {
+                                                        void (async () => {
+                                                            if (!customer) return;
+                                                            if (redeeming) return;
+                                                            setRedeeming(reward.id);
+                                                            const live = await liveSession();
+                                                            const shop = (live ? await resolveShopId(live) : null) || linkedShop() || '';
+                                                            if (!live || !shop) {
+                                                                setRedeeming('');
+                                                                setRedeemResult({ ok: false, text: t('cashier.redeem.needs_server', 'الاستبدال بيتسجل على السيرفر — العميل ده لسه مالوش صف هناك.') });
+                                                                return;
+                                                            }
+                                                            // العميل بيتحل لكوده على السيرفر قبل أي خصم: الخصم على
+                                                            // صف غلط أسوأ من إننا نقول مش قادرين.
+                                                            const resolved = await resolveCustomer(live, shop, { id: customer.id, name: customer.name, phone: customer.phone, code: customer.code });
+                                                            if ('error' in resolved) {
+                                                                setRedeeming('');
+                                                                setRedeemResult({ ok: false, text: resolved.error });
+                                                                return;
+                                                            }
+                                                            const answer = await redeemReward(live, resolved.id, reward.id);
+                                                            setRedeeming('');
+                                                            if ('error' in answer) {
+                                                                setRedeemResult({ ok: false, text: answer.error });
+                                                                return;
+                                                            }
+                                                            // السيرفر خصم. الدفتر على الجهاز بيتظبط معاه عشان
+                                                            // الكاشير يشوف الرصيد الجديد فورًا.
+                                                            setRedeemResult(store.redeem(customer.id, reward.id));
+                                                        })();
+                                                    }}
+                                                    disabled={Boolean(redeeming)}
+                                                >
+                                                    {redeeming === reward.id ? t('cashier.redeem.busy', 'بيخصم…') : t('cashier.redeem.action', 'استبدل')}
                                                 </Btn>
                                             ) : (
                                                 <span className="nq-need">{t('cashier.redeem.need', `فاضل ${need}`, { need })}</span>
