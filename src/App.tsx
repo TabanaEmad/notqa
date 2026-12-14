@@ -36,6 +36,8 @@ const Workspace = lazy(() => import('./Workspace').then((m) => ({ default: m.Wor
 const CustomerPage = lazy(() => import('./Customer').then((m) => ({ default: m.CustomerPage })));
 const PublicGame = lazy(() => import('./PublicGame').then((m) => ({ default: m.PublicGame })));
 const TrackPage = lazy(() => import('./MyOrders').then((m) => ({ default: m.TrackPage })));
+// كونسول إدارة المنصة: مسار مخفي، مفيش لينك ليه من أي مكان، والفحص في السيرفر.
+const Platform = lazy(() => import('./Platform').then((m) => ({ default: m.Platform })));
 
 const Loading = () => (
     <div className="nq-loading" role="status">
@@ -51,6 +53,11 @@ const Loading = () => (
 // lang is read and kept, and deliberately unused: the card stays Arabic today,
 // and the parameter is the door for a shop that sells to visitors later.
 export type CardLink = { code: string; payload: string | null; lang: string | null; shop: string | null };
+
+function readPlatformRoute(): boolean {
+    if (typeof window === 'undefined' || !window.location) return false;
+    return /(?:^|[#&?/])platform(?:[/?#&]|$)/i.test(`${window.location.hash || ''}${window.location.search || ''}`);
+}
 
 function readCardLink(): CardLink | null {
     if (typeof window === 'undefined' || !window.location) return null;
@@ -203,6 +210,7 @@ export function App() {
     const [play, setPlay] = useState<{ shopId: string } | null>(readPlayRoute());
     // A customer's own order, opened from the link they copied from «طلباتي».
     const [track, setTrack] = useState<{ shopId: string; token: string; code: string } | null>(readTrackRoute());
+    const [platformRoute, setPlatformRoute] = useState<boolean>(readPlatformRoute());
     // The developer door: open the page with ?dev=1 to see the developer tab on
     // the sign-in screen. Shopkeepers never see it, so the product does not look
     // half-built; the developer can still reach it from any browser.
@@ -219,6 +227,7 @@ export function App() {
             setCard(readCardLink());
             setPlay(readPlayRoute());
             setTrack(readTrackRoute());
+            setPlatformRoute(readPlatformRoute());
         };
         window.addEventListener('hashchange', onHash);
         return () => window.removeEventListener('hashchange', onHash);
@@ -579,6 +588,15 @@ export function App() {
         return (
             <Suspense fallback={<Loading />}>
                 <PublicGame shopId={play.shopId} />
+            </Suspense>
+        );
+    }
+
+    // المسار المخفي: بيتفتح قبل أي حاجة تانية، ومن غير أي لينك في الموقع.
+    if (platformRoute) {
+        return (
+            <Suspense fallback={<Loading />}>
+                <Platform />
             </Suspense>
         );
     }
