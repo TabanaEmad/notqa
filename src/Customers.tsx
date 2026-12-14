@@ -4,6 +4,7 @@ import { liveSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
 import { listCustomers } from './lib/customersApi';
+import { useServerPoints } from './serverPoints';
 import { getCustomerDetail } from './lib/customerDetail';
 import type { CustomerDetail } from './lib/customerDetail';
 import type { CustomerRow } from './lib/customersApi';
@@ -42,6 +43,8 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
     // معناه الكاشير بيقول «مش موجود» وهو موجود. دفتر الجهاز بيفضل لللي لسه
     // مارفعش بس، وعليه علامة.
     const [serverRows, setServerRows] = useState<CustomerRow[] | null>(null);
+    // رصيد كل عميل من السيرفر. «—» لحد ما يوصل، مش صفر.
+    const seatPoints = useServerPoints();
     const [serverProblem, setServerProblem] = useState('');
     // ملف العميل اللي جاي من السيرفر: بيتفتح من اللستة دي، وبيقرا من السيرفر
     // بس. أي حاجة مش موجودة في الطبقة بتتقال «مش متاح من السيرفر» بدل ما
@@ -312,7 +315,13 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                                     </i>
                                 </span>
                                 <span className="nq-pick-bal">
-                                    {countWord('points', row.balance.points, t, num)} · {countWord('stamps', row.balance.stamps, t, num)}
+                                    {(() => {
+                                        const keys = { id: row.customer.id, code: row.customer.code, phone: row.customer.phone };
+                                        const points = seatPoints.pointsOf(keys);
+                                        const stamps = seatPoints.stampsOf(keys);
+                                        if (points === null) return '—';
+                                        return `${countWord('points', points, t, num)} · ${stamps === null ? '—' : countWord('stamps', stamps, t, num)}`;
+                                    })()}
                                 </span>
                             </button>
                         </li>
@@ -354,7 +363,10 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                                     <br />
                                     <i>{birthdayDate(birthdayLabel(row.customer), num)} · {birthdayWord(row.birth, t, num)}</i>
                                 </span>
-                                <b>{countWord('points', row.balance.points, t, num)}</b>
+                                <b>{(() => {
+                                    const points = seatPoints.pointsOf({ id: row.customer.id, code: row.customer.code, phone: row.customer.phone });
+                                    return points === null ? '—' : countWord('points', points, t, num);
+                                })()}</b>
                             </li>
                         ))}
                 </ul>
