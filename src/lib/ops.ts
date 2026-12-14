@@ -1,10 +1,11 @@
 // Everything the shop system adds on top of the loyalty book: the cash box,
-import { activeLang, formatNumber } from './i18n';
+import { activeLang, formatNumber, say } from './i18n';
 // suppliers, staff and payroll, attendance, and stock. Every number a screen
 // shows is computed from the rows below, so a report and a statement can only
 // disagree if a row is missing, and the reports tab checks exactly that.
 
 import { dayKey, formatDay, formatTime } from './model';
+import { serverInvoiceNumber } from './invoiceNumbers';
 
 // ---------- money ----------
 
@@ -624,8 +625,11 @@ export function nextInvoiceNumber(invoices: Invoice[]): number {
     return invoices.reduce((max, invoice) => Math.max(max, invoice.number || 0), 0) + 1;
 }
 
+// رقم الفاتورة من السيرفر. اللي لسه مارفعش بيقول «معلّق» — رقم محلي مش رقم.
 export function invoiceLabel(invoice: Invoice): string {
-    return `INV-${String(invoice.number || 0).padStart(4, '0')}`;
+    const number = invoice.number || serverInvoiceNumber(invoice.id);
+    if (!number) return say('invoice.number.pending', 'معلّق');
+    return `INV-${String(number).padStart(4, '0')}`;
 }
 
 // The receipt as text, for the shop's WhatsApp or for writing by hand when the

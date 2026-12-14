@@ -16,6 +16,7 @@ import { SUPABASE_KEY, SUPABASE_URL, liveSession, loadProfile } from './supabase
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
 import { duplicateMessage, isDuplicate } from './dup';
+import { rememberInvoiceNumber } from './invoiceNumbers';
 
 const QUEUE_KEY = 'notqa.supa.queue.v1';
 const LINK_KEY = 'notqa.supa.shop.v1';
@@ -328,6 +329,80 @@ export async function resolveCustomer(
     }
 }
 
+
+// ---------- the invoice number belongs to the server ----------
+//
+// One counter per shop on the server, not one per device: two devices making
+// `INV-0001` in the same shop is how the returns and the books stop matching.
+// The device still writes the sale first (the cashier never waits on the
+// network); the number arrives with the upload and is shown as «معلّق» until it
+// does. `create_invoice_v2` is the one that answers with the number; while it is
+// not on the database yet, the old function is used and the number stays pending.
+function invoiceNumberIn(text: string): number {
+    try {
+        const body = JSON.parse(text) as unknown;
+        const row = Array.isArray(body) ? body[0] : body;
+        if (typeof row === 'number') return Math.round(row);
+        if (row && typeof row === 'object') {
+            const record = row as { number?: unknown; invoice_number?: unknown };
+            const value = Number(record.number ?? record.invoice_number ?? 0);
+            return Number.isFinite(value) ? Math.round(value) : 0;
+        }
+    } catch {
+        // مش JSON — مفيش رقم
+    }
+    return 0;
+}
+
+async function pushInvoice(
+    session: ServerSession,
+    row: QueuedSale,
+    customerId: string | null,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+    const headers = {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${session.accessToken}`,
+        'Content-Type': 'application/json',
+    };
+    const body = JSON.stringify({
+        p_id: row.id,
+        p_shop: row.shopId,
+        p_customer: customerId,
+        p_number: '',
+        p_discount: row.discount,
+        p_payment_method: row.paymentMethod,
+        p_notes: row.notes || null,
+        p_lines: row.lines,
+        p_paid: row.paid,
+    });
+    const call = (fn: string) => fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body });
+    let response = await call('create_invoice_v2');
+    let text = await response.text();
+    // الدالة الجديدة لسه ما نزلتش على القاعدة: بنكمل بالقديمة، والرقم بيفضل
+    // «معلّق» لحد ما تتنشر — أحسن من إن البيع يقف.
+    if (!response.ok && (response.status === 404 || /PGRST202|does not exist/i.test(text))) {
+        response = await call('create_invoice');
+        text = await response.text();
+    }
+    if (!response.ok) {
+        let message = say('lib.err.code', 'كود {code}', { code: num(response.status) });
+        if (isDuplicate(response.status, text)) {
+            message = duplicateMessage(text);
+        } else {
+            try {
+                const parsed = JSON.parse(text) as { message?: string };
+                if (parsed && parsed.message && /[\u0600-\u06FF]/.test(parsed.message)) message = parsed.message;
+            } catch {
+                // keep the status code
+            }
+        }
+        return { ok: false, error: message };
+    }
+    const number = invoiceNumberIn(text);
+    if (number > 0) rememberInvoiceNumber(row.localInvoiceId, number);
+    return { ok: true };
+}
+
 export type FlushResult = { sent: number; failed: number; lastError?: string };
 
 // Try every waiting sale once. A sale leaves the queue only when the server
@@ -364,44 +439,14 @@ export async function flushQueue(session: ServerSession): Promise<FlushResult> {
             customerId = resolved.id;
         }
         try {
-            const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/create_invoice`, {
-                method: 'POST',
-                headers: {
-                    apikey: SUPABASE_KEY,
-                    Authorization: `Bearer ${session.accessToken}`,
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    p_id: row.id,
-                    p_shop: row.shopId,
-                    p_customer: customerId,
-                    p_number: '',
-                    p_discount: row.discount,
-                    p_payment_method: row.paymentMethod,
-                    p_notes: row.notes || null,
-                    p_lines: row.lines,
-                    p_paid: row.paid,
-                }),
-            });
-            const text = await response.text();
-            if (response.ok) {
+            const answer = await pushInvoice(session, row, customerId);
+            if (!('error' in answer)) {
                 sent += 1;
                 continue;
             }
             failed += 1;
-            let message = say('lib.err.code', 'كود {code}', { code: num(response.status) });
-            if (isDuplicate(response.status, text)) {
-                message = duplicateMessage(text);
-            } else {
-                try {
-                    const body = JSON.parse(text) as { message?: string };
-                    if (body && body.message && /[\u0600-\u06FF]/.test(body.message)) message = body.message;
-                } catch {
-                    // keep the status code
-                }
-            }
-            lastError = message;
-            remaining.push({ ...row, lastError: message });
+            lastError = answer.error;
+            remaining.push({ ...row, lastError: answer.error });
         } catch {
             failed += 1;
             lastError = say('lib.err.no_net_short', 'مش قادر أوصل للسيرفر');

@@ -208,7 +208,9 @@ export function makeStore(args: StoreArgs): Store {
         };
         const invoice: Invoice = {
             id: invoiceId,
-            number: nextInvoiceNumber(ops.front.invoices),
+            // محل مربوط بالسيرفر: الرقم بييجي من السيرفر وقت الرفع، والبيع
+            // بيستنى عليه («معلّق» لحد ما يوصل). دفتر جهاز لوحده: هو مصدر الرقم.
+            number: linkedShop() ? 0 : nextInvoiceNumber(ops.front.invoices),
             at: now,
             customerId: customer ? customer.id : undefined,
             customerName: customer ? customer.name : undefined,
