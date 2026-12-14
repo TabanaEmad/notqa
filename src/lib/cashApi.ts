@@ -191,6 +191,9 @@ async function rpcWrite<T>(name: string, args: Record<string, unknown>, session:
             // the same thing again changes nothing.
             const retry = response.status >= 500 || response.status === 401 || response.status === 429;
             if (message && /[\u0600-\u06FF]/.test(message)) return { ok: false, error: message, code: code || undefined, retry };
+            if (code === '22P02') {
+                return { ok: false, error: say('cash.err.bad_input', 'البيانات اللي اتبعتت مش مظبوطة.'), code, retry: false };
+            }
             if (code === '42501' || response.status === 403) {
                 return { ok: false, error: say('cash.err.denied_write', 'الحساب اللي داخل بيه مش مسموح له يسجل حركة خزنة.'), code: code || '42501', retry: false };
             }

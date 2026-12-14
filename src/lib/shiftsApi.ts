@@ -71,6 +71,9 @@ function failure(text: string, status: number): ShiftError {
     if (code === '42501' || status === 403) {
         return { ok: false, error: say('shift.err.denied', 'الحساب اللي داخل بيه مش مسموح له بالوردية دي.'), code: code || '42501', retry: false };
     }
+    if (code === '22P02') {
+        return { ok: false, error: say('shift.err.not_found', 'الوردية دي مش موجودة.'), code, retry: false };
+    }
     if (code === 'PGRST202' || status === 404) {
         return { ok: false, error: say('shift.err.deploy', 'الورديات محتاجة تحديث صغير على السيرفر. كلم الدعم ينفّذه.'), code: code || '404', retry: false };
     }
