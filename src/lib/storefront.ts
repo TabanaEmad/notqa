@@ -49,8 +49,11 @@ export type Product = {
     available: boolean;
     sort_order?: number;
     created_at?: string;
-    // Read only when the table has a stock column. Null means the server does
-    // not keep a count, so no screen shows one.
+    // The shelf item this product sells. A product with no item is not in the
+    // store at all: shop_products joins the shelf, so an unlinked row is invisible
+    // and cannot be ordered.
+    itemId?: string | null;
+    // The count on the shelf, never a second number kept beside it.
     stock?: number | null;
 };
 
@@ -60,6 +63,11 @@ export type ProductInput = {
     price: number;
     imagePath?: string | null;
     available?: boolean;
+    // Which shelf item this product sells. Without it the product exists but the
+    // store never shows it.
+    itemId?: string | null;
+    // Accepted so older screens keep compiling, and deliberately ignored: the
+    // count lives on the shelf, and a number typed here would be a second ledger.
     stock?: number | null;
 };
 
@@ -172,23 +180,42 @@ export async function findStockColumn(session: ServerSession, shopId: string): P
 const PRODUCT_FIELDS = 'id,title,description,price,image_path,available,sort_order,created_at';
 
 export async function listShopProducts(session: ServerSession, shopId: string): Promise<Product[] | ShopError> {
-    const column = await findStockColumn(session, shopId);
-    const select = column ? `${PRODUCT_FIELDS},${column}` : PRODUCT_FIELDS;
     try {
-        const response = await fetch(`${SUPABASE_URL}/rest/v1/published_products?select=${select}&shop_id=eq.${shopId}&order=sort_order.asc,title.asc`, {
-            headers: headers(session),
-        });
-        if (!response.ok) return await readError(response);
-        const rows = (await response.json()) as (Product & Record<string, unknown>)[];
+        // Two reads, both cheap: the products, and the shelf they point at. The
+        // count shown here is the shelf's count — the same number shop_products
+        // gives the customer — so the shopkeeper and the store can never disagree
+        // about how many are left.
+        const [productsRes, itemsRes] = await Promise.all([
+            fetch(`${SUPABASE_URL}/rest/v1/published_products?select=${PRODUCT_FIELDS},item_id&shop_id=eq.${shopId}&order=sort_order.asc,title.asc`, {
+                headers: headers(session),
+            }),
+            fetch(`${SUPABASE_URL}/rest/v1/inventory_items?select=id,qty&shop_id=eq.${shopId}&archived_at=is.null`, {
+                headers: headers(session),
+            }),
+        ]);
+        if (!productsRes.ok) return await readError(productsRes);
+        const rows = (await productsRes.json()) as (Product & { item_id?: string | null })[];
         if (!Array.isArray(rows)) return [];
-        return rows.map((row) => ({ ...row, stock: column ? Number(row[column] ?? 0) : null }));
+        const shelf = new Map<string, number>();
+        if (itemsRes.ok) {
+            const items = (await itemsRes.json()) as { id: string; qty: number | string | null }[];
+            for (const item of Array.isArray(items) ? items : []) shelf.set(item.id, Number(item.qty) || 0);
+        }
+        return rows.map((row) => {
+            const itemId = row.item_id || null;
+            return {
+                ...row,
+                itemId,
+                // No item, no count: the product is not on sale anywhere yet.
+                stock: itemId ? shelf.get(itemId) ?? 0 : null,
+            };
+        });
     } catch {
         return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
     }
 }
 
 export async function createProduct(session: ServerSession, shopId: string, input: ProductInput): Promise<Product | ShopError> {
-    const column = await findStockColumn(session, shopId);
     const body: Record<string, unknown> = {
         shop_id: shopId,
         title: input.title,
@@ -197,7 +224,7 @@ export async function createProduct(session: ServerSession, shopId: string, inpu
         image_path: input.imagePath || null,
         available: input.available === undefined ? true : input.available,
     };
-    if (column && input.stock !== undefined && input.stock !== null) body[column] = input.stock;
+    if (input.itemId !== undefined) body.item_id = input.itemId || null;
     try {
         const response = await fetch(`${SUPABASE_URL}/rest/v1/published_products`, {
             method: 'POST',
@@ -205,9 +232,9 @@ export async function createProduct(session: ServerSession, shopId: string, inpu
             body: JSON.stringify(body),
         });
         if (!response.ok) return await readError(response);
-        const rows = (await response.json()) as (Product & Record<string, unknown>)[];
+        const rows = (await response.json()) as (Product & { item_id?: string | null })[];
         if (!rows[0]) return { error: 'السيرفر مرجّعش المنتج.' };
-        return { ...rows[0], stock: column ? Number(rows[0][column] ?? 0) : null };
+        return { ...rows[0], itemId: rows[0].item_id || null, stock: null };
     } catch {
         return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
     }
@@ -220,7 +247,9 @@ export async function updateProduct(session: ServerSession, productId: string, p
     if (patch.price !== undefined) body.price = patch.price;
     if (patch.imagePath !== undefined) body.image_path = patch.imagePath || null;
     if (patch.available !== undefined) body.available = patch.available;
-    if (patch.stock !== undefined && patch.stock !== null && stockColumn) body[stockColumn] = patch.stock;
+    if (patch.itemId !== undefined) body.item_id = patch.itemId || null;
+    // patch.stock is ignored on purpose: the count is the shelf's, and it changes
+    // with a stock movement, not with a number typed into the product form.
     try {
         const response = await fetch(`${SUPABASE_URL}/rest/v1/published_products?id=eq.${productId}`, {
             method: 'PATCH',
