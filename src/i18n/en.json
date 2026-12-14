@@ -3025,5 +3025,6 @@
   "contest.show": "Show again",
   "contest.hide": "Hide",
   "dash.line.drawer_today": "Drawer today (from the server)",
-  "dash.line.unsynced": "Some movements have not reached the server yet"
+  "dash.line.unsynced": "Some movements have not reached the server yet",
+  "invoices.unsynced_tag": "· not sent to the server yet"
 }

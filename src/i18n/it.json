@@ -3025,5 +3025,6 @@
   "contest.show": "Rimettilo",
   "contest.hide": "Nascondi",
   "dash.line.drawer_today": "Cassetto oggi (dal server)",
-  "dash.line.unsynced": "Ci sono movimenti non ancora arrivati al server"
+  "dash.line.unsynced": "Ci sono movimenti non ancora arrivati al server",
+  "invoices.unsynced_tag": "· non ancora inviata al server"
 }

@@ -13,6 +13,7 @@ import { invoiceDoc, invoicesDoc } from './lib/docs';
 import { liveSession } from './lib/supabase';
 import { reverseInvoice } from './lib/deliveryApi';
 import { markReversed, reversedAt, serverInvoiceId } from './serverInvoices';
+import { pendingSales } from './lib/sync';
 
 type Scope = 'today' | 'week' | 'all';
 
@@ -39,6 +40,9 @@ export function Invoices({ store }: { store: Store }) {
     const [reverseReason, setReverseReason] = useState('');
     const [reverseBusy, setReverseBusy] = useState(false);
     const [reversed, setReversed] = useState<Record<string, number>>(() => reversedAt());
+    // الفواتير اللي لسه في طابور الرفع: بتظهر في الدفتر المحلي بس لحد ما توصل
+    // السيرفر، فبتتعلّم عشان صاحب المحل يعرف إنها مش محسوبة هناك.
+    const queued = useMemo(() => new Set(pendingSales().map((sale) => sale.localInvoiceId)), []);
 
     const all = store.ops.front.invoices;
     const list = useMemo(() => {
@@ -76,7 +80,7 @@ export function Invoices({ store }: { store: Store }) {
                 <div className="nq-bar">
                     <div>
                         <p className="nq-name">
-                            {invoiceLabel(invoice)} {invoice.voidedAt ? t('invoices.voided_tag', '· ملغية') : reversed[invoice.id] ? w('invoices.reversed_tag', '· مرتجعة') : ''}
+                            {invoiceLabel(invoice)} {invoice.voidedAt ? t('invoices.voided_tag', '· ملغية') : reversed[invoice.id] ? w('invoices.reversed_tag', '· مرتجعة') : queued.has(invoice.id) ? w('invoices.unsynced_tag', '· لسه مارفعتش للسيرفر') : ''}
                         </p>
                         <p className="nq-sub">
                             {day(invoice.at)} · {time(invoice.at)} · {invoice.customerName || guest}
@@ -297,7 +301,7 @@ export function Invoices({ store }: { store: Store }) {
                             <button type="button" className="nq-pick-row" onClick={() => { setOpenId(row.id); setShowSheet(false); setShowVoid(false); setShowReverse(false); setVoidReason(''); setReverseReason(''); setResult(null); }}>
                                 <span>
                                     <b>
-                                        {invoiceLabel(row)} {row.voidedAt ? t('invoices.voided_tag', '· ملغية') : reversed[row.id] ? w('invoices.reversed_tag', '· مرتجعة') : ''}
+                                        {invoiceLabel(row)} {row.voidedAt ? t('invoices.voided_tag', '· ملغية') : reversed[row.id] ? w('invoices.reversed_tag', '· مرتجعة') : queued.has(row.id) ? w('invoices.unsynced_tag', '· لسه مارفعتش للسيرفر') : ''}
                                     </b>
                                     <i>
                                         {time(row.at)} · {row.customerName || w('invoices.guest_short', 'زائر')} ·{' '}
