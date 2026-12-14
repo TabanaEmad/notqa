@@ -1,4 +1,7 @@
 import React, { useMemo, useState } from 'react';
+import { liveSession } from './lib/supabase';
+import { ensureLinkedShop, linkedShop } from './lib/sync';
+import { createItem } from './lib/inventoryApi';
 import { activeLang, num, translate } from './lib/i18n';
 import { Callout } from './kit';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
@@ -75,6 +78,19 @@ export function Inventory({ store }: { store: Store }) {
     // المتاح لازم يساوي مجموع حركات الصنف. لو اختلفوا، الفرق بيبان في سطر صغير
     // بدل ما يفضل مستخبي — وأي جرد بعد كده بيطابق.
     const movesQty = item ? stock.moves.filter((row) => row.it === item.id).reduce((sum, row) => sum + (Number(row.q) || 0), 0) : 0;
+    // «اتبيع منه» يستبعد الفواتير الملغية: حركة البيع بتفضل في الدفتر، والملغية
+    // مش بيعة.
+    const voidedInvoices = new Set(store.ops.front.invoices.filter((row) => row.voidedAt).map((row) => row.id));
+    const soldNet = item
+        ? stock.moves
+              .filter((row) => row.it === item.id && row.q < 0 && !(row.invoiceId && voidedInvoices.has(row.invoiceId)))
+              .reduce((sum, row) => sum + -row.q, 0)
+        : 0;
+    const soldValueNet = item
+        ? stock.moves
+              .filter((row) => row.it === item.id && row.q < 0 && !(row.invoiceId && voidedInvoices.has(row.invoiceId)))
+              .reduce((sum, row) => sum + -row.q * (row.price || item.price), 0)
+        : 0;
 
     const list = useMemo(() => {
         const q = query.trim();
@@ -147,7 +163,7 @@ export function Inventory({ store }: { store: Store }) {
                         <li><span>{tr('stock.info.unit', 'الوحدة')}</span><b>{item.unit || tr('stock.info.unit_piece', 'قطعة')}</b></li>
                         <li><span>{tr('stock.info.value_cost', 'قيمة المتاح بتكلفة')}</span><b>{egp(item.qty * item.cost)} {tr('labels.money.unit', 'ج.م')}</b></li>
                         <li><span>{tr('stock.info.value_retail', 'قيمته بسعر البيع')}</span><b>{egp(item.qty * item.price)} {tr('labels.money.unit', 'ج.م')}</b></li>
-                        <li><span>{tr('stock.info.sold', 'اتبيع منه')}</span><b>{tr('stock.info.sold_value', `${num(stats.soldQty)} بقيمة ${egp(stats.soldValue)} ج.م`, { qty: num(stats.soldQty), value: egp(stats.soldValue) })}</b></li>
+                        <li><span>{tr('stock.info.sold', 'اتبيع منه')}</span><b>{tr('stock.info.sold_value', `${num(soldNet)} بقيمة ${egp(Math.round(soldValueNet * 100) / 100)} ج.م`, { qty: num(soldNet), value: egp(Math.round(soldValueNet * 100) / 100) })}</b></li>
                         <li><span>{tr('stock.info.bought', 'اتشرى منه')}</span><b>{num(stats.boughtQty)}</b></li>
                         <li><span>{tr('stock.info.cover', 'يغطي كام أسبوع')}</span><b>{cover === null ? tr('stock.info.cover_none', 'مفيش حركة بيع') : tr('stock.info.cover_weeks', `${num(cover)} أسبوع`, { weeks: num(cover) })}</b></li>
                         <li><span>{tr('stock.info.last_sold', 'آخر بيع')}</span><b>{stats.lastSoldAt ? `${dayText(stats.lastSoldAt)} ${timeText(stats.lastSoldAt)}` : tr('stock.info.never', 'مفيش')}</b></li>
@@ -325,28 +341,47 @@ export function Inventory({ store }: { store: Store }) {
                     <div className="nq-act">
                         <Btn
                             onClick={() => {
-                                const outcome = store.addItem({
-                                    name,
-                                    sku,
-                                    qty: Number(newQty || 0),
-                                    cost: Number(newCost || 0),
-                                    price: Number(newPrice),
-                                    minQty: Number(minQty || 0),
-                                    supplierId: supplierId || undefined,
-                                    barcode,
-                                    shelf,
-                                });
-                                setAddResult(outcome);
-                                if (outcome.ok) {
-                                    setName('');
-                                    setSku('');
-                                    setBarcode('');
-                                    setShelf('');
-                                    setNewQty('');
-                                    setNewCost('');
-                                    setNewPrice('');
-                                    setMinQty('');
-                                }
+                                // محل على سيرفر: الصنف بيتعمل بـcreateItem عشان الحركة
+                                // الافتتاحية تتكتب هناك معاه (qty = مجموع الحركات).
+                                void (async () => {
+                                    const session = await liveSession();
+                                    const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+                                    if (session && shopId) {
+                                        const created = await createItem(session, shopId, {
+                                            name,
+                                            price: Number(newPrice),
+                                            qty: Number(newQty || 0),
+                                            sku,
+                                            minQty: Number(minQty || 0),
+                                        });
+                                        if ('error' in created) {
+                                            setAddResult({ ok: false, text: created.error });
+                                            return;
+                                        }
+                                    }
+                                    const outcome = store.addItem({
+                                        name,
+                                        sku,
+                                        qty: Number(newQty || 0),
+                                        cost: Number(newCost || 0),
+                                        price: Number(newPrice),
+                                        minQty: Number(minQty || 0),
+                                        supplierId: supplierId || undefined,
+                                        barcode,
+                                        shelf,
+                                    });
+                                    setAddResult(outcome);
+                                    if (outcome.ok) {
+                                        setName('');
+                                        setSku('');
+                                        setBarcode('');
+                                        setShelf('');
+                                        setNewQty('');
+                                        setNewCost('');
+                                        setNewPrice('');
+                                        setMinQty('');
+                                    }
+                                })();
                             }}
                             disabled={!name.trim() || !newPrice}
                         >

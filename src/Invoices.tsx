@@ -14,7 +14,7 @@ import { liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import { reverseInvoice } from './lib/deliveryApi';
 import { markReversed, reversedAt, serverInvoiceId } from './serverInvoices';
-import { ensureLinkedShop, linkedShop, pendingSales } from './lib/sync';
+import { ensureLinkedShop, flushQueue, linkedShop, pendingSales } from './lib/sync';
 import { listInvoices } from './lib/invoicesApi';
 import type { InvoiceRow } from './lib/invoicesApi';
 
@@ -73,6 +73,7 @@ export function Invoices({ store }: { store: Store }) {
     const [serverReverse, setServerReverse] = useState('');
     const [serverNote, setServerNote] = useState<Result | null>(null);
     const [serverBusy, setServerBusy] = useState(false);
+    const [uploading, setUploading] = useState(false);
     useEffect(() => {
         let alive = true;
         void (async () => {
@@ -118,7 +119,8 @@ export function Invoices({ store }: { store: Store }) {
             .sort((a, b) => b.at - a.at);
     }, [localList, scope, query]);
 
-    const serverTotal = Math.round((serverRows || []).filter((row) => String(row.status || '') !== 'reversed').reduce((sum, row) => sum + (Number(row.total) || 0), 0) * 100) / 100;
+    const isReversedStatus = (status: string) => ['reversed', 'void'].includes(String(status || '').toLowerCase());
+    const serverTotal = Math.round((serverRows || []).filter((row) => !isReversedStatus(row.status)).reduce((sum, row) => sum + (Number(row.total) || 0), 0) * 100) / 100;
     const live = list.filter((invoice) => !invoice.voidedAt && !reversed[invoice.id]);
     const total = Math.round(live.reduce((sum, invoice) => sum + invoice.total, 0) * 100) / 100;
     const average = live.length ? Math.round((total / live.length) * 100) / 100 : 0;
@@ -126,7 +128,7 @@ export function Invoices({ store }: { store: Store }) {
     // الكروت فوق: نفس مصدر اللستة بالظبط.
     const kpi = (() => {
         if (serverRows && serverRows.length > 0) {
-            const rows = serverRows.filter((row) => String(row.status || '') !== 'reversed');
+            const rows = serverRows.filter((row) => !isReversedStatus(row.status));
             const sum = Math.round(rows.reduce((acc, row) => acc + (Number(row.total) || 0), 0) * 100) / 100;
             const count = rows.length;
             const pcs = rows.reduce((acc, row) => acc + row.lines.reduce((n, line) => n + (Number(line.qty) || 0), 0), 0);
@@ -397,6 +399,31 @@ export function Invoices({ store }: { store: Store }) {
 
             <Panel title={t('invoices.list.title', 'الفواتير')} sub={serverRows && serverRows.length > 0 ? w('invoices.list.sub_server', 'فواتير السيرفر فوق، وتحتها اللي لسه مارفعش من الجهاز. اضغط على أي فاتورة محلية تشوفها.') : t('invoices.list.sub', 'كل فاتورة بتتكتب مرة واحدة بتفاصيل أصنافها وطريقة دفعها. اضغط عليها تشوفها وتطبعها أو تلغيها.')}>
                 {serverProblem ? <p className="nq-note is-err">{serverProblem}</p> : null}
+                {queued.size > 0 ? (
+                    <div className="nq-act nq-act-row">
+                        <Btn
+                            small
+                            onClick={() => {
+                                void (async () => {
+                                    const live = await liveSession();
+                                    if (!live) {
+                                        setResult({ ok: false, text: w('invoices.reverse.no_session', 'محتاج تسجيل دخول للسيرفر الأول.') });
+                                        return;
+                                    }
+                                    setUploading(true);
+                                    await flushQueue(live);
+                                    setUploading(false);
+                                    setRound((value) => value + 1);
+                                    setResult({ ok: true, text: queued.size > 0 ? w('invoices.uploaded', 'اترفعت.') : w('invoices.upload_none', 'مفيش حاجة مستنية تترفع.') });
+                                })();
+                            }}
+                            disabled={uploading}
+                        >
+                            {uploading ? w('invoices.uploading', 'بيرفع…') : w('invoices.upload', 'ارفع للسيرفر')}
+                        </Btn>
+                        <p className="nq-fine">{w('invoices.upload_pending', 'في {count} فاتورة لسه مارفعتش للسيرفر.', { count: num(queued.size) })}</p>
+                    </div>
+                ) : null}
                 {serverRows && serverRows.length > 0 ? (
                     <div className="nq-order-block">
                         <p className="nq-label">
@@ -408,7 +435,7 @@ export function Invoices({ store }: { store: Store }) {
                                     <button type="button" className="nq-pick-row" onClick={() => { setOpenServer(row); setServerNote(null); setServerReverse(''); }}>
                                         <span>
                                             {row.number} · {row.customerName || w('invoices.server.guest', 'زائر')} · {day(row.issuedAt)}
-                                            {String(row.status || '') === 'reversed' ? ` · ${w('invoices.reversed_tag', '· مرتجعة')}` : ''}
+                                            {isReversedStatus(row.status) ? ` · ${w('invoices.reversed_tag', '· مرتجعة')}` : ''}
                                         </span>
                                         <b>{money(row.total)}</b>
                                     </button>
@@ -434,12 +461,12 @@ export function Invoices({ store }: { store: Store }) {
                             <li><span>{t('invoices.kpi.method', 'طريقة الدفع')}</span><b>{payWordOf(openServer.paymentMethod)}</b></li>
                             <li><span>{w('invoices.server.status', 'الحالة')}</span><b>{statusWordOf(openServer.status)}</b></li>
                         </ul>
-                        {String(openServer.status || '') === 'reversed' ? (
+                        {isReversedStatus(openServer.status) ? (
                             <Callout title={w('invoices.reversed_title', 'الفاتورة دي مرتجعة')} tone="warning">
                                 {w('invoices.reversed_body', 'اترجعت والفلوس والنقط والبضاعة رجعوا. مش هينفع تترجع تاني.')}
                             </Callout>
                         ) : null}
-                        {store.can('cash.undo') && String(openServer.status || '') !== 'reversed' ? (
+                        {store.can('cash.undo') && !isReversedStatus(openServer.status) ? (
                             <div className="nq-quick">
                                 <Field
                                     label={w('invoices.reverse.reason', 'سبب الإرجاع')}
@@ -533,7 +560,7 @@ export function Invoices({ store }: { store: Store }) {
                     <li><span>{t('invoices.period.count', 'عدد الفواتير')}</span><b>{num(kpi.count)}</b></li>
                     <li><span>{t('invoices.period.sales', 'إجمالي المبيعات')}</span><b>{money(kpi.total)}</b></li>
                     <li><span>{t('invoices.kpi.average', 'متوسط الفاتورة')}</span><b>{money(kpi.average)}</b></li>
-                    <li><span>{t('invoices.period.voided', 'فواتير ملغية')}</span><b>{num(serverRows && serverRows.length > 0 ? serverRows.filter((row) => String(row.status || '') === 'reversed').length : list.length - live.length)}</b></li>
+                    <li><span>{t('invoices.period.voided', 'فواتير ملغية')}</span><b>{num(serverRows && serverRows.length > 0 ? serverRows.filter((row) => isReversedStatus(row.status)).length : list.length - live.length)}</b></li>
                     <li><span>{t('invoices.period.open_shift', 'الوردية المفتوحة')}</span><b>{openShift(store.ops.front) ? t('invoices.period.has_shift', 'فيه وردية مفتوحة') : t('invoices.period.no_shift', 'مفيش وردية مفتوحة')}</b></li>
                 </ul>
                 <p className="nq-fine">

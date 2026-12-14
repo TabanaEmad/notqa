@@ -9,6 +9,7 @@ import type { PayMethod } from './lib/ops';
 import type { Store } from './store';
 import { SUPABASE_KEY, SUPABASE_URL, liveSession } from './lib/supabase';
 import { ensureLinkedShop, linkedShop } from './lib/sync';
+import { itemQty, listItems } from './lib/inventoryApi';
 import { CountUp } from './motion';
 import { printReport } from './lib/report';
 import { invoiceDoc } from './lib/docs';
@@ -101,15 +102,9 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
             const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
             if (!session || !shopId) return;
             try {
-                const response = await fetch(
-                    `${SUPABASE_URL}/rest/v1/inventory_items?select=id,name,price,qty&shop_id=eq.${encodeURIComponent(shopId)}&archived_at=is.null&order=name.asc&limit=500`,
-                    { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, Accept: 'application/json' } },
-                );
-                if (!response.ok) return;
-                const rows = (await response.json()) as { id: string; name: string; price: number | string; qty: number | string }[];
-                if (alive && Array.isArray(rows)) {
-                    setServerItems(rows.map((row) => ({ id: row.id, name: row.name, price: Number(row.price) || 0, qty: Number(row.qty) || 0, shelf: '' })));
-                }
+                const answer = await listItems(session, shopId);
+                if (!alive || 'error' in answer) return;
+                setServerItems(answer.items.map((row) => ({ id: row.id, name: row.name, price: Number(row.price) || 0, qty: Number(row.qty) || 0, sku: row.sku, shelf: '' })));
             } catch (error) {
                 console.warn('inventory_items', error);
             }
@@ -188,11 +183,35 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
         setLastInvoice(null);
     }
 
-    function submit() {
+    async function submit() {
         // بند مكتوب بالإيد = بند مش من المخزن: بيتباع ومش بيخصم من الرف. لازم
         // الراجل يقول إنه عارف ده قبل ما الفاتورة تتكتب.
         if (lines.some((line) => !line.itemId)) {
             if (!window.confirm(t('cashier.free_confirm', 'الفاتورة فيها بند مش مربوط بالمخزن، مش هيخصم منه. متأكد؟'))) return;
+        }
+        // صنف السيرفر: الكمية بتتسأل السيرفر نفسه، مش مخزون الجهاز. القايمة اللي
+        // الكاشير اختار منها والتحقق لازم يكونوا من نفس المصدر.
+        const serverIds = lines.map((line) => line.itemId).filter((id): id is string => Boolean(id) && !store.ops.stock.items.some((row) => row.id === id));
+        if (serverIds.length > 0) {
+            const live = await liveSession();
+            const shopId = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            if (!live || !shopId) {
+                setResult({ ok: false, text: t('cashier.need_server', 'الصنف ده على السيرفر، ومحتاج تسجيل دخول عشان الكمية تتحقق.') });
+                return;
+            }
+            for (const itemId of Array.from(new Set(serverIds))) {
+                const need = lines.filter((line) => line.itemId === itemId).reduce((sum, line) => sum + line.qty, 0);
+                const answer = await itemQty(live, shopId, itemId);
+                if ('error' in answer) {
+                    setResult({ ok: false, text: answer.error });
+                    return;
+                }
+                if (need > answer.qty) {
+                    const name = lines.find((line) => line.itemId === itemId)?.name || '';
+                    setResult({ ok: false, text: t('cashier.stock_short', 'المتاح من {item} {qty} بس.', { item: name, qty: num(answer.qty) }) });
+                    return;
+                }
+            }
         }
         const outcome = store.sell({
             customerId: guest ? null : selected,
@@ -201,7 +220,12 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
             method,
             note,
         });
-        setResult(outcome);
+        // وانت أوفلاين: الفاتورة على الجهاز بس، والكاشير لازم يعرف ده مش يفكرها
+        // وصلت السيرفر.
+        const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        setResult(outcome.ok && offline
+            ? { ...outcome, text: `${outcome.text} ${t('cashier.offline_note', 'الفاتورة اتسجلت على الجهاز، وهتترفع للسيرفر أول ما النت يرجع.')}` }
+            : outcome);
         if (outcome.ok && outcome.ref) {
             setLastInvoice(outcome.ref);
             if (method === 'cash') setChange({ invoiceId: outcome.ref, received: '' });
@@ -622,7 +646,7 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                         </ul>
 
                         <div className="nq-act">
-                            <Btn onClick={submit} disabled={lines.length === 0 || totals.total <= 0}>
+                            <Btn onClick={() => void submit()} disabled={lines.length === 0 || totals.total <= 0}>
                                 {t('cashier.submit', `سجّل الفاتورة (${money(totals.total)})`, { total: num(totals.total) })}
                             </Btn>
                         </div>

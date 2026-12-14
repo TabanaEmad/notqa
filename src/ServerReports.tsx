@@ -84,8 +84,9 @@ export function ServerReports({ store }: { store: Store }) {
     }
 
     const bills = invoices || [];
-    const liveBills = bills.filter((row) => String(row.status || '') !== 'reversed');
-    const reversed = bills.filter((row) => String(row.status || '') === 'reversed');
+    const isReversed = (status: string) => ['reversed', 'void'].includes(String(status || '').toLowerCase());
+    const liveBills = bills.filter((row) => !isReversed(row.status));
+    const reversed = bills.filter((row) => isReversed(row.status));
     const sales = liveBills.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
     const reversedTotal = reversed.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
     const pieces = liveBills.reduce((sum, row) => sum + row.lines.reduce((n, line) => n + (Number(line.qty) || 0), 0), 0);

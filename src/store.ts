@@ -158,8 +158,13 @@ export function makeStore(args: StoreArgs): Store {
             .map((line) => ({ ...line, name: line.name.trim(), qty: Math.max(0, Math.round(line.qty)), price: money(line.price) }))
             .filter((line) => line.name.length > 0 && line.qty > 0);
         if (lines.length === 0) return { ok: false, text: say('store.err.no_lines', 'ضيف صنف واحد على الأقل للفاتورة.') };
+        // صنف الكاشير اختاره من قايمة السيرفر: التحقق والخصم هناك، ومخزون الجهاز
+        // مايتلمسش. التحقق هنا كان بيرفض كل صنف سيرفر لأن الدفتر مش شايفه.
+        const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const fromServer = (itemId: string) => Boolean(linkedShop()) && uuidShape.test(itemId) && !ops.stock.items.some((row) => row.id === itemId);
         for (const line of lines) {
             if (!line.itemId) continue;
+            if (fromServer(line.itemId)) continue;
             const item = ops.stock.items.find((row) => row.id === line.itemId);
             if (!item) return { ok: false, text: say('store.err.line_missing', 'فيه صنف في الفاتورة مش موجود في المخزون.') };
             const need = lines.filter((row) => row.itemId === line.itemId).reduce((sum, row) => sum + row.qty, 0);

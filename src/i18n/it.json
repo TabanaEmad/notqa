@@ -3109,5 +3109,11 @@
   "cashier.line.free": "Riga libera — non da magazzino",
   "cashier.free_confirm": "Questa fattura ha una riga non collegata al magazzino, quindi non scalerà nulla. Sei sicuro?",
   "stock.kpi.moves": "Movimenti di magazzino",
-  "stock.moves.gap": "Disponibili {qty} e movimenti {moves}: c’è una differenza da prima che i movimenti fossero registrati."
+  "stock.moves.gap": "Disponibili {qty} e movimenti {moves}: c’è una differenza da prima che i movimenti fossero registrati.",
+  "cashier.offline_note": "La fattura è salvata sul dispositivo e sarà inviata al server appena torna internet.",
+  "invoices.upload": "Invia al server",
+  "invoices.uploading": "Invio…",
+  "invoices.uploaded": "Inviata.",
+  "invoices.upload_none": "Niente in attesa di invio.",
+  "invoices.upload_pending": "{count} fatture non sono ancora arrivate al server."
 }

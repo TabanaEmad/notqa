@@ -3109,5 +3109,11 @@
   "cashier.line.free": "Free line — not from stock",
   "cashier.free_confirm": "This invoice has a line that is not tied to stock, so nothing will be deducted. Are you sure?",
   "stock.kpi.moves": "Stock movements",
-  "stock.moves.gap": "Available {qty} and stock movements {moves}: there is a difference from before the movements were recorded."
+  "stock.moves.gap": "Available {qty} and stock movements {moves}: there is a difference from before the movements were recorded.",
+  "cashier.offline_note": "The invoice is saved on the device and will be uploaded to the server as soon as the internet is back.",
+  "invoices.upload": "Upload to the server",
+  "invoices.uploading": "Uploading…",
+  "invoices.uploaded": "Uploaded.",
+  "invoices.upload_none": "Nothing is waiting to be uploaded.",
+  "invoices.upload_pending": "{count} invoices have not reached the server yet."
 }

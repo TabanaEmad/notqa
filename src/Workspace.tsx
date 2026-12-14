@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Btn, Panel } from './ui';
 import { liveSession } from './lib/supabase';
-import { ensureLinkedShop, linkedShop } from './lib/sync';
+import { ensureLinkedShop, flushQueue, linkedShop } from './lib/sync';
+import { flushCash } from './lib/cashApi';
 import { shopPublic } from './lib/offers';
 import { listCustomers } from './lib/customersApi';
 import { GroupNav } from './Nav';
@@ -207,6 +208,29 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
 
     const active = groups.find((item) => item.id === group) || groups[0];
     const activeSub = active.subs.length ? sub[active.id] || active.subs[0].id : '';
+
+    // الرفع التلقائي: أول ما التطبيق يفتح، أول ما النت يرجع، وكل دقيقة. الفاتورة
+    // اللي اتسجلت وانت أوفلاين لازم تلحق ترفع لوحدها من غير ما حد يفتكر.
+    useEffect(() => {
+        let alive = true;
+        const push = async () => {
+            const session = await liveSession();
+            if (!session || !alive) return;
+            try {
+                await flushQueue(session);
+                await flushCash(session);
+            } catch (error) {
+                console.warn('flush', error);
+            }
+        };
+        void push();
+        const timer = window.setInterval(() => { void push(); }, 60000);
+        window.addEventListener('online', () => { void push(); });
+        return () => {
+            alive = false;
+            window.clearInterval(timer);
+        };
+    }, []);
 
     // سطر المحل فوق: الاسم وعدد العملاء من السيرفر لما يكون فيه حساب مربوط،
     // عشان اسم اتغيّر هناك ما يفضلش قديم هنا، والعدد يطابق كارت «عميل مسجل».
