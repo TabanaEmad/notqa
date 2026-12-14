@@ -185,8 +185,9 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
     const isOwner = effectiveRole === 'owner' || effectiveRole === 'developer';
     const asDeveloper = effectiveRole === 'developer';
     // الاسم من الجلسة الحالية: لو فيه جلسة سيرفر، الاسم هو اسم صاحبها — و«…» لحد
-    // ما يوصل، مش اسم الحساب اللي قبله.
-    const personName = seat.session ? (seat.name || (seat.ready ? me.name : '…')) : me.name;
+    // ما يوصل، مش اسم الحساب اللي قبله. ولما العضوية تبقى من غير اسم، بيبان بريد
+    // الحساب الداخل. اللي مش مسموح: اسم حساب الجهاز يبان مكان شخص تاني داخل.
+    const personName = seat.session ? seat.name || seat.email.split('@')[0] || '…' : me.name;
     const groups = isOwner ? OWNER_GROUPS : CASHIER_GROUPS;
     const { t, num, lang, money } = useLang();
     const roleText = asDeveloper ? t('app.role.developer', 'مبرمج المشروع') : isOwner ? t('app.role.owner', 'صاحب المحل') : t('app.role.cashier', 'كاشير');
