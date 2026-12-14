@@ -1,0 +1,299 @@
+import React, { useEffect, useState } from 'react';
+import { formatDay, formatTime } from './lib/model';
+import { myOrders, orderTrack } from './lib/deliveryApi';
+import type { MyOrder, TrackOrder } from './lib/deliveryApi';
+
+// «طلباتي»: كل طلب العميل وحالته، من غير تسجيل دخول.
+//
+// الكارت هو الهوية، وآخر أربع أرقام من موبايله هي التاني: حاجتين بيعرفهم، ومش
+// كلمة سر. الأرقام الأربعة بتتحفظ على الجهاز عشان المرة الجاية تفتح على طول.
+//
+// مفيش رقم بيتحسب هنا: الإجمالي والرسوم والمطلوب عند الاستلام كلهم جايين من
+// السيرفر مع الطلب.
+
+const phone4Key = (code: string) => `notqa.card.phone4.v1.${code}`;
+
+function readPhone4(code: string): string {
+    try {
+        return window.localStorage.getItem(phone4Key(code)) || '';
+    } catch {
+        return '';
+    }
+}
+
+function savePhone4(code: string, value: string) {
+    try {
+        window.localStorage.setItem(phone4Key(code), value);
+    } catch {
+        // a browser that blocks storage just means they type it again next visit
+    }
+}
+
+const arNum = (value: number) => new Intl.NumberFormat('ar-EG').format(value);
+const money = (value: number) => `${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100)} ج.م`;
+
+// The states the server uses, in the customer's words.
+const STATUS: Record<string, string> = {
+    pending: 'جديد',
+    confirmed: 'متأكد',
+    preparing: 'بيتجهز',
+    ready: 'جاهز للاستلام',
+    out: 'مع المندوب',
+    collected: 'اتسلّم',
+    delivered: 'اتسلّم',
+    failed: 'فشل التسليم',
+    returned: 'مرتجع',
+    cancelled: 'ملغي',
+    canceled: 'ملغي',
+    rejected: 'مرفوض',
+};
+
+const statusWord = (status: string): string => STATUS[String(status || '').toLowerCase()] || status || '—';
+
+const dayOf = (iso: string): string => {
+    const at = Date.parse(iso);
+    return Number.isFinite(at) ? formatDay(at) : '';
+};
+
+export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
+    const [phone4, setPhone4] = useState(() => readPhone4(code));
+    const [typed, setTyped] = useState('');
+    const [stage, setStage] = useState<'ask' | 'loading' | 'list' | 'empty' | 'error'>(() => (readPhone4(code) ? 'loading' : 'ask'));
+    const [orders, setOrders] = useState<MyOrder[]>([]);
+    const [message, setMessage] = useState('');
+    const [copied, setCopied] = useState('');
+    const [round, setRound] = useState(0);
+
+    useEffect(() => {
+        if (!shopId || !phone4) {
+            setStage('ask');
+            return;
+        }
+        let alive = true;
+        setStage('loading');
+        void (async () => {
+            const answer = await myOrders(shopId, code, phone4);
+            if (!alive) return;
+            if ('error' in answer) {
+                const wrong = String(answer.code || '') === '42501' || /42501/.test(answer.error);
+                setMessage(wrong ? 'الكود أو آخر أربع أرقام مش مظبوطين.' : 'مش قادر أجيب حالة الطلب.');
+                setStage('error');
+                return;
+            }
+            setOrders(answer.orders);
+            setStage(answer.orders.length === 0 ? 'empty' : 'list');
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [shopId, code, phone4, round]);
+
+    function usePhone4() {
+        const clean = typed.replace(/[^\d٠-٩]/g, '');
+        const latin = clean.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+        if (latin.length !== 4) {
+            setMessage('اكتب آخر ٤ أرقام من موبايلك.');
+            setStage('ask');
+            return;
+        }
+        setMessage('');
+        savePhone4(code, latin);
+        setPhone4(latin);
+        setStage('loading');
+    }
+
+    const trackLink = (order: MyOrder): string => {
+        if (typeof window === 'undefined' || !window.location) return '';
+        return `${window.location.origin}${window.location.pathname}#/track?s=${shopId}&t=${order.token}`;
+    };
+
+    return (
+        <section className="nq-myorders">
+            <div className="nq-myorders-head">
+                <h2>طلباتي</h2>
+                <p>كل طلب وحالته دلوقتي، من غير ما تسجّل دخول.</p>
+            </div>
+
+            {stage === 'ask' ? (
+                <div className="nq-myorders-ask">
+                    <label className="nq-field">
+                        <span>آخر ٤ أرقام من موبايلك</span>
+                        <input value={typed} onChange={(event) => setTyped(event.target.value)} inputMode="numeric" maxLength={4} placeholder="٤ أرقام" />
+                        <i className="nq-hint">عشان نعرف نطلع طلباتك إنت بس. بتتحفظ على الموبايل ده.</i>
+                    </label>
+                    <button type="button" className="nq-myorders-cta" onClick={usePhone4}>
+                        ورّيني طلباتي
+                    </button>
+                    {message ? <p className="nq-myorders-err">{message}</p> : null}
+                </div>
+            ) : null}
+
+            {stage === 'loading' ? <p className="nq-myorders-note">بجيب طلباتك…</p> : null}
+
+            {stage === 'empty' ? <p className="nq-myorders-note">مفيش طلبات لسه.</p> : null}
+
+            {stage === 'error' ? (
+                <div className="nq-myorders-ask">
+                    <p className="nq-myorders-err">{message || 'مش قادر أجيب حالة الطلب.'}</p>
+                    <button
+                        type="button"
+                        className="nq-myorders-cta"
+                        onClick={() => {
+                            setPhone4('');
+                            setTyped('');
+                            setStage('ask');
+                        }}
+                    >
+                        اكتب الأرقام تاني
+                    </button>
+                </div>
+            ) : null}
+
+            {stage === 'list'
+                ? orders.map((order) => (
+                      <article key={order.id} className="nq-myorders-card">
+                          <header>
+                              <b>{statusWord(order.status)}</b>
+                              <span>{dayOf(new Date(order.createdAt).toISOString())}</span>
+                          </header>
+                          <ul className="nq-myorders-lines">
+                              {order.lines.map((line, i) => (
+                                  <li key={`${order.id}-${i}`}>
+                                      <span>
+                                          {line.title} × {arNum(line.qty)}
+                                      </span>
+                                      <b>{money(line.unit_price * line.qty)}</b>
+                                  </li>
+                              ))}
+                          </ul>
+                          <p className="nq-myorders-sum">
+                              الإجمالي {money(order.total)}
+                              {order.payMethod === 'cod' ? `، تدفع عند الاستلام ${money(order.total)}` : ''}
+                          </p>
+                          {order.courierName ? <p className="nq-myorders-line">اللي بيوصّل: {order.courierName}</p> : null}
+                          {order.slotDate || order.slotWindow ? (
+                              <p className="nq-myorders-line">
+                                  المتوقع: {order.slotDate ? dayOf(`${order.slotDate}T00:00:00Z`) : ''} {order.slotWindow || ''}
+                              </p>
+                          ) : null}
+                          <p className="nq-myorders-line">آخر مكان: {statusWord(order.status)}</p>
+                          <button
+                              type="button"
+                              className="nq-myorders-link"
+                              onClick={() => {
+                                  void (async () => {
+                                      try {
+                                          await navigator.clipboard.writeText(trackLink(order));
+                                          setCopied(order.id);
+                                          window.setTimeout(() => setCopied(''), 1800);
+                                      } catch {
+                                          // a browser that blocks the clipboard just means they copy by hand
+                                      }
+                                  })();
+                              }}
+                          >
+                              {copied === order.id ? 'اتنسخ' : 'انسخ لينك الطلب'}
+                          </button>
+                      </article>
+                  ))
+                : null}
+        </section>
+    );
+}
+
+// The page the copied link opens: one order, by its tracking token only.
+export function TrackPage({ shopId, token }: { shopId: string; token: string }) {
+    const [stage, setStage] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
+    const [order, setOrder] = useState<TrackOrder | null>(null);
+
+    useEffect(() => {
+        if (!shopId || !token) {
+            setStage('missing');
+            return;
+        }
+        let alive = true;
+        void (async () => {
+            const answer = await orderTrack(shopId, token);
+            if (!alive) return;
+            if ('error' in answer) {
+                setStage('error');
+                return;
+            }
+            if (!answer.order) {
+                setStage('missing');
+                return;
+            }
+            setOrder(answer.order);
+            setStage('ready');
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [shopId, token]);
+
+    return (
+        <div className="nq-play">
+            <header className="nq-play-head">
+                <p className="nq-play-shop">{order ? order.shop_name : ''}</p>
+                <h1>طلبك</h1>
+            </header>
+
+            {stage === 'loading' ? <p className="nq-play-note">بجيب حالة الطلب…</p> : null}
+            {stage === 'missing' ? <div className="nq-play-note"><b>الطلب مش موجود.</b><p>اللينك ده مش بتاع طلب موجود عند المحل.</p></div> : null}
+            {stage === 'error' ? <div className="nq-play-note is-err"><b>مش قادر أجيب حالة الطلب.</b><p>جرّب تاني بعد شوية.</p></div> : null}
+
+            {stage === 'ready' && order ? (
+                <>
+                    <div className="nq-play-card">
+                        <p className="nq-play-score">
+                            الحالة: <b>{statusWord(order.status)}</b>
+                        </p>
+                        <p className="nq-play-note-line">الإجمالي {money(order.total)}</p>
+                        {order.delivery_fee > 0 ? <p className="nq-play-note-line">منها توصيل {money(order.delivery_fee)}</p> : null}
+                        {order.cod_amount > 0 ? <p className="nq-play-note-line">تدفع عند الاستلام {money(order.cod_amount)}</p> : null}
+                        {order.courier_name ? <p className="nq-play-note-line">اللي بيوصّل: {order.courier_name}</p> : null}
+                        {order.slot_date || order.slot_window ? (
+                            <p className="nq-play-note-line">
+                                المتوقع: {order.slot_date ? dayOf(`${order.slot_date}T00:00:00Z`) : ''} {order.slot_window || ''}
+                            </p>
+                        ) : null}
+                    </div>
+                    {order.events.length > 0 ? (
+                        <div className="nq-play-card">
+                            <p className="nq-play-label">اللي حصل</p>
+                            <ol className="nq-track-steps">
+                                {order.events.map((step, i) => (
+                                    <li key={i}>
+                                        <b>{statusWord(step.status || '')}</b>
+                                        {step.note ? <span>{step.note}</span> : null}
+                                        {step.at ? (
+                                            <span>
+                                                {formatDay(Date.parse(step.at))} · {formatTime(Date.parse(step.at))}
+                                            </span>
+                                        ) : null}
+                                    </li>
+                                ))}
+                            </ol>
+                        </div>
+                    ) : null}
+                </>
+            ) : null}
+        </div>
+    );
+}
+
+// #/track?s=<shop>&t=<token>
+export function readTrackRoute(): { shopId: string; token: string } | null {
+    if (typeof window === 'undefined' || !window.location) return null;
+    const raw = `${window.location.hash || ''}`;
+    let text = raw;
+    try {
+        text = decodeURIComponent(raw);
+    } catch {
+        text = raw;
+    }
+    if (!/[#/]track(?:[?/&]|$)/.test(text)) return null;
+    const shop = /[?&]s=([A-Za-z0-9-]{6,})/.exec(text);
+    const token = /[?&]t=([A-Za-z0-9._-]{4,})/.exec(text);
+    return { shopId: shop ? shop[1] : '', token: token ? token[1] : '' };
+}

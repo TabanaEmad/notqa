@@ -2523,3 +2523,49 @@ ul.nq-leads > li { display: flex; flex-wrap: wrap; gap: 10px; align-items: basel
 ul.nq-leads > li:last-child { border-bottom: 0; }
 ul.nq-leads b { font-variant-numeric: tabular-nums; }
 ul.nq-leads span { color: var(--ds-ink-2); }
+
+/* ---------- the customer's own orders ---------- */
+.nq-myorders { margin: 14px 0; }
+.nq-myorders-head h2 { margin: 0 0 4px; font-size: 19px; font-weight: 600; }
+.nq-myorders-head p { margin: 0 0 12px; font-size: 13px; line-height: 1.7; color: var(--ds-ink-2); }
+.nq-myorders-ask { border: 1px solid var(--ds-hairline); border-radius: 14px; padding: 12px; background: #fbfcfb; }
+.nq-myorders-cta {
+    display: block;
+    width: 100%;
+    min-height: 46px;
+    border: 0;
+    border-radius: 12px;
+    background: #251f21;
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.nq-myorders-note { margin: 0 0 12px; font-size: 14px; color: var(--ds-ink-2); }
+.nq-myorders-err { margin: 10px 0 0; font-size: 13px; line-height: 1.7; color: #a3242c; }
+.nq-myorders-card { border: 1px solid var(--ds-hairline); border-radius: 14px; padding: 12px; margin-bottom: 10px; background: #fff; }
+.nq-myorders-card header { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; margin-bottom: 8px; }
+.nq-myorders-card header b { font-size: 15px; }
+.nq-myorders-card header span { font-size: 12px; color: var(--ds-ink-2); }
+.nq-myorders-lines { list-style: none; margin: 0 0 8px; padding: 0; }
+.nq-myorders-lines li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 13px; }
+.nq-myorders-lines b { font-variant-numeric: tabular-nums; }
+.nq-myorders-sum { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
+.nq-myorders-line { margin: 0 0 4px; font-size: 13px; color: var(--ds-ink-2); }
+.nq-myorders-link {
+    margin-top: 8px;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 10px;
+    background: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.nq-track-steps { list-style: none; margin: 8px 0 0; padding: 0; }
+.nq-track-steps li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--ds-hairline); font-size: 13px; }
+.nq-track-steps li:last-child { border-bottom: 0; }
+.nq-track-steps span { color: var(--ds-ink-2); font-size: 12px; }

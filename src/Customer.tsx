@@ -8,6 +8,7 @@ import { listOffers, offerImageUrl, shopPublic } from './lib/offers';
 import type { Offer, PublicShop } from './lib/offers';
 import { ChipRow, PHONE_LABEL, StepList, cardStepsFor, useDevice } from './lib/install';
 import { CustomerShop } from './CustomerShop';
+import { MyOrders } from './MyOrders';
 import { CustomerGame } from './CustomerGame';
 import type { PhoneKind } from './lib/install';
 import { CustomerInstalments } from './Installments';
@@ -207,6 +208,8 @@ export function CustomerPage({
                     </p>
                 )}
             </Panel>
+
+            {shopId ? <MyOrders shopId={shopId} code={snap.code} /> : null}
 
             {shopId ? <CustomerShop code={snap.code} shopId={shopId} customerName={snap.name} points={snap.points} /> : null}
 

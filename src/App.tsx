@@ -16,6 +16,7 @@ import { recordForCode } from './lib/record';
 import { decodeSnapshot } from './lib/snapshot';
 import { CustomerPage } from './Customer';
 import { PublicGame, readPlayRoute } from './PublicGame';
+import { TrackPage, readTrackRoute } from './MyOrders';
 import { LangProvider, useLang } from './lib/lang';
 import { ScreenBoundary } from './ErrorBoundary';
 import { SESSION_EVENT, liveSession, loadProfile } from './lib/supabase';
@@ -156,6 +157,8 @@ export function App() {
     // The ad's landing page: #/play?s=<shop>. It opens on the game itself, with
     // no shop sign-in and no card, so a stranger who taps an ad can play.
     const [play, setPlay] = useState<{ shopId: string } | null>(readPlayRoute());
+    // A customer's own order, opened from the link they copied from «طلباتي».
+    const [track, setTrack] = useState<{ shopId: string; token: string } | null>(readTrackRoute());
     // The developer door: open the page with ?dev=1 to see the developer tab on
     // the sign-in screen. Shopkeepers never see it, so the product does not look
     // half-built; the developer can still reach it from any browser.
@@ -171,6 +174,7 @@ export function App() {
         const onHash = () => {
             setCard(readCardLink());
             setPlay(readPlayRoute());
+            setTrack(readTrackRoute());
         };
         window.addEventListener('hashchange', onHash);
         return () => window.removeEventListener('hashchange', onHash);
@@ -515,6 +519,10 @@ export function App() {
     // says #/play is the customer's game, not the shop's screens.
     if (play) {
         return <PublicGame shopId={play.shopId} />;
+    }
+
+    if (track) {
+        return <TrackPage shopId={track.shopId} token={track.token} />;
     }
 
     // Opened from a card by someone who is not signed in to a shop: the customer's
