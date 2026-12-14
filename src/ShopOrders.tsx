@@ -3,7 +3,7 @@ import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
 import { Btn, Field, Note, Panel } from './ui';
 import type { Result } from './ui';
-import { liveSession } from './lib/supabase';
+import { SUPABASE_KEY, SUPABASE_URL, liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import { ensureLinkedShop, linkedShop } from './lib/sync';
 import { assignCourier, clearCourier, confirmOrderTransfer, courierCustody, deliverAndInvoice, recordCourierHandover, shopOrders, setOrderStatus } from './lib/deliveryApi';
@@ -71,6 +71,27 @@ const payBadge = (order: ShopOrder): { text: string; tone: 'ok' | 'wait' | 'plai
     return { text: 'تحويل مستني تأكيد', tone: 'wait' };
 };
 
+// The proof lives in a private bucket, so the board asks for a short-lived link
+// before it shows it. Nothing is public, and the link dies by itself.
+async function signedProof(session: ServerSession, path: string): Promise<string | null> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/payment-proofs/${path}`, {
+            method: 'POST',
+            headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ expiresIn: 600 }),
+        });
+        if (!response.ok) return null;
+        const body = (await response.json()) as { signedURL?: string; signedUrl?: string };
+        const link = body.signedURL || body.signedUrl || '';
+        return link ? `${SUPABASE_URL}/storage/v1${link.startsWith('/') ? '' : '/'}${link}` : null;
+    } catch {
+        return null;
+    }
+}
+
+const mapsLink = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+const waLink = (phone: string) => `https://wa.me/${phone.replace(/[^\d]/g, '').replace(/^0+/, '20')}`;
+
 export function ShopOrders({ store }: { store: Store }) {
     const { lang } = useLang();
     const t = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
@@ -85,6 +106,8 @@ export function ShopOrders({ store }: { store: Store }) {
     const [note, setNote] = useState<Result | null>(null);
     const [busy, setBusy] = useState('');
     const [round, setRound] = useState(0);
+    const [openId, setOpenId] = useState<string | null>(null);
+    const [proofLink, setProofLink] = useState<string | null>(null);
     const [courierFor, setCourierFor] = useState('');
     const [rejectFor, setRejectFor] = useState('');
     const [rejectWhy, setRejectWhy] = useState('');
