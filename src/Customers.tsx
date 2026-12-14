@@ -217,10 +217,15 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
     return (
         <>
             <div className="nq-kpis">
+                {/* كروت العملاء من نفس مصدر القايمة. اللي الطبقة مابترجّعهوش (قيمة
+                    الشراء، أعياد الميلاد) بيتكتب «—» بدل رقم من دفتر الجهاز. */}
                 <Kpi value={num(serverRows && serverRows.length > 0 ? serverRows.length : customers.length)} label={t('customers.kpi.customers', 'عميل مسجل')} />
-                <Kpi value={num(spendTotal)} label={t('customers.kpi.spend', 'قيمة الشراء المسجلة (ج.م)')} />
-                <Kpi value={num(openPoints)} label={t('customers.kpi.points', 'نقاط مفتوحة')} />
-                <Kpi value={num(rows.filter((row) => row.birth !== null && row.birth <= 30).length)} label={t('customers.kpi.birthday', 'عيد ميلاد قريب')} />
+                <Kpi value={serverRows && serverRows.length > 0 ? '—' : num(spendTotal)} label={t('customers.kpi.spend', 'قيمة الشراء المسجلة (ج.م)')} />
+                <Kpi
+                    value={num(serverRows && serverRows.length > 0 ? serverRows.reduce((sum, row) => sum + (Number(row.points) || 0), 0) : openPoints)}
+                    label={t('customers.kpi.points', 'نقاط مفتوحة')}
+                />
+                <Kpi value={serverRows && serverRows.length > 0 ? '—' : num(rows.filter((row) => row.birth !== null && row.birth <= 30).length)} label={t('customers.kpi.birthday', 'عيد ميلاد قريب')} />
             </div>
 
             <Panel

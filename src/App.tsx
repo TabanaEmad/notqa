@@ -5,6 +5,8 @@ import { Login } from './Login';
 
 import { Btn, Panel } from './ui';
 import { PBKDF2_ITERATIONS, hashPassword, randomSaltB64, selfTest as runSelfTest } from './lib/hash';
+import { ensureLinkedShop } from './lib/sync';
+import { shopPublic } from './lib/offers';
 import type { SelfTest } from './lib/hash';
 import { DEMO, KEY, emptyShopData, id, seedShopData, tempPassword } from './lib/model';
 import type { Account, Branch, Session, ShopData } from './lib/model';
@@ -86,6 +88,22 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 function AppHeader({ me, core, loggedIn }: { me: Account | null; core: ShopData | null; loggedIn: boolean }) {
     const { t, brand } = useLang();
+    // اسم المحل من السيرفر لما يكون فيه حساب: صاحب المحل بيغيّر اسمه هناك،
+    // والجهاز بيفضل شايل الاسم القديم للأبد لو سيبنا الدفتر هو اللي يكسب.
+    const [serverShopName, setServerShopName] = useState('');
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const session = await liveSession();
+            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            if (!shopId) return;
+            const head = await shopPublic(shopId);
+            if (alive && !('error' in head) && head.name) setServerShopName(head.name);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
     const roleText = me
         ? me.role === 'owner'
             ? t('app.role.owner', 'صاحب المحل')
@@ -99,7 +117,7 @@ function AppHeader({ me, core, loggedIn }: { me: Account | null; core: ShopData 
             compact={Boolean(me)}
             fact={
                 loggedIn && me && core
-                    ? t('app.identity_line', `${core.shop.name} · ${roleText}`, { shop: core.shop.name, role: roleText })
+                    ? t('app.identity_line', `${serverShopName || core.shop.name} · ${roleText}`, { shop: serverShopName || core.shop.name, role: roleText })
                     : me && me.role === 'developer'
                       ? t('app.fact.developer_branches', 'فروع نقطة · مبرمج المشروع')
                       : t('app.fact.full_system', 'سيستم محل كامل')
