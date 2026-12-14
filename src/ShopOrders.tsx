@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
 import { Btn, Field, Note, Panel } from './ui';
+import { formatDay, formatTime } from './lib/model';
 import type { Result } from './ui';
 import { SUPABASE_KEY, SUPABASE_URL, liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
@@ -162,6 +163,7 @@ export function ShopOrders({ store }: { store: Store }) {
     }
 
     const staff = store.ops.people.staff.filter((member) => member.active);
+    const openOrder = openId ? orders.find((order) => order.id === openId) || null : null;
 
     async function move(order: ShopOrder, status: OrderStatus) {
         if (!session || busy) return;
@@ -296,12 +298,159 @@ export function ShopOrders({ store }: { store: Store }) {
 
             {orders.length === 0 && !problem ? <p className="nq-fine">{t('orders.empty', 'مفيش طلبات في الفترة دي.')}</p> : null}
 
+            {openOrder ? (
+                <div className="nq-order-detail">
+                    <button type="button" className="nq-order-back" onClick={() => { setOpenId(null); setProofLink(null); setCourierFor(''); setRejectFor(''); }}>
+                        {t('orders.back', 'رجوع للقايمة')}
+                    </button>
+                    <header>
+                        <b>{openOrder.customerName || t('orders.noName', 'من غير اسم')}</b>
+                        <span className={`nq-order-badge is-${payBadge(openOrder).tone}`}>{payBadge(openOrder).text}</span>
+                    </header>
+                    <p className="nq-order-line">
+                        {openOrder.fulfillment === 'delivery' ? t('orders.deliveryTag', 'توصيل') : t('orders.pickupTag', 'استلام من المحل')} · {statusWord(openOrder.status)}
+                    </p>
+
+                    {openOrder.address ? (
+                        <div className="nq-order-block">
+                            <p className="nq-label">{t('orders.address', 'العنوان')}</p>
+                            <p className="nq-order-addr">
+                                {[openOrder.address.area, openOrder.address.street].filter(Boolean).join('، ')}
+                                <br />
+                                {[openOrder.address.building ? `عمارة ${openOrder.address.building}` : '', openOrder.address.floor ? `دور ${openOrder.address.floor}` : '', openOrder.address.landmark ? `علامة: ${openOrder.address.landmark}` : ''].filter(Boolean).join(' · ')}
+                            </p>
+                            <a className="nq-order-linkbtn" href={mapsLink([openOrder.address.area, openOrder.address.street, openOrder.address.building].filter(Boolean).join(' '))} target="_blank" rel="noreferrer">
+                                {t('orders.maps', 'افتح في الخرايط')}
+                            </a>
+                        </div>
+                    ) : null}
+
+                    {openOrder.customerPhone ? (
+                        <div className="nq-order-block">
+                            <p className="nq-label">{t('orders.phone', 'رقم العميل')}</p>
+                            <p className="nq-order-phone" dir="ltr">{openOrder.customerPhone}</p>
+                            <div className="nq-act nq-act-row">
+                                <a className="nq-order-linkbtn" href={`tel:${openOrder.customerPhone}`}>{t('orders.call', 'اتصل')}</a>
+                                <a className="nq-order-linkbtn" href={waLink(openOrder.customerPhone)} target="_blank" rel="noreferrer">{t('orders.whatsapp', 'واتساب')}</a>
+                            </div>
+                        </div>
+                    ) : null}
+
+                    <div className="nq-order-block">
+                        <p className="nq-label">{t('orders.items', 'الأصناف')}</p>
+                        <ul className="nq-order-lines">
+                            {openOrder.lines.map((line, i) => (
+                                <li key={`d-${i}`}>
+                                    <span>
+                                        {line.title} × {arNum(line.qty)}
+                                    </span>
+                                    <b>{money(line.unitPrice * line.qty)}</b>
+                                </li>
+                            ))}
+                        </ul>
+                        <p className="nq-order-line">{t('orders.total', 'الإجمالي')} {money(openOrder.total)}</p>
+                        {openOrder.deliveryFee > 0 ? <p className="nq-order-line">{t('orders.deliveryFee', 'رسوم التوصيل')} {money(openOrder.deliveryFee)}</p> : null}
+                        {openOrder.pointsDiscount > 0 ? <p className="nq-order-line">{t('orders.pointsOff', 'خصم النقط')} − {money(openOrder.pointsDiscount)}</p> : null}
+                        {openOrder.codAmount > 0 ? <p className="nq-order-line">{t('orders.cod', 'عند الاستلام')} {money(openOrder.codAmount)}</p> : null}
+                    </div>
+
+                    <div className="nq-order-block">
+                        <p className="nq-label">{t('orders.payment', 'الدفع')}</p>
+                        <p className="nq-order-line">
+                            {openOrder.payMethod === 'cod' ? t('orders.payCod', 'كاش عند الاستلام') : openOrder.payMethod === 'instapay' ? t('orders.payInsta', 'إنستا باي') : openOrder.payMethod === 'wallet' ? t('orders.payWallet', 'فودافون كاش') : '—'}
+                            {' · '}
+                            {payBadge(openOrder).text}
+                        </p>
+                        {openOrder.payRef ? <p className="nq-order-line">{t('orders.ref', 'رقم العملية')} <span dir="ltr">{openOrder.payRef}</span></p> : null}
+                        {openOrder.payProofPath ? (
+                            proofLink ? (
+                                <a href={proofLink} target="_blank" rel="noreferrer" className="nq-order-proof">
+                                    <img src={proofLink} alt={t('orders.proof', 'صورة التحويل')} />
+                                </a>
+                            ) : (
+                                <p className="nq-order-line">{t('orders.proofWait', 'بجهّز صورة التحويل…')}</p>
+                            )
+                        ) : null}
+                    </div>
+
+                    {openOrder.slotDate || openOrder.slotWindow || openOrder.courierName ? (
+                        <div className="nq-order-block">
+                            <p className="nq-label">{t('orders.slot', 'الميعاد والمندوب')}</p>
+                            {openOrder.slotDate || openOrder.slotWindow ? <p className="nq-order-line">{[openOrder.slotDate, openOrder.slotWindow].filter(Boolean).join(' · ')}</p> : null}
+                            {openOrder.courierName ? (
+                                <p className="nq-order-line">
+                                    {openOrder.courierName}
+                                    {openOrder.courierPhone ? (
+                                        <>
+                                            {' · '}
+                                            <a href={`tel:${openOrder.courierPhone}`} dir="ltr">{openOrder.courierPhone}</a>
+                                        </>
+                                    ) : null}
+                                </p>
+                            ) : null}
+                        </div>
+                    ) : null}
+
+                    {openOrder.note ? (
+                        <div className="nq-order-block">
+                            <p className="nq-label">{t('orders.note', 'ملاحظات')}</p>
+                            <p className="nq-order-line">{openOrder.note}</p>
+                        </div>
+                    ) : null}
+
+                    {openOrder.statusHistory.length > 0 ? (
+                        <div className="nq-order-block">
+                            <p className="nq-label">{t('orders.timeline', 'اللي حصل')}</p>
+                            <ol className="nq-order-timeline">
+                                {openOrder.statusHistory.map((step, i) => (
+                                    <li key={`h-${i}`}>
+                                        <b>{statusWord(step.status || '')}</b>
+                                        {step.note ? <span>{step.note}</span> : null}
+                                        {step.at ? <span>{formatDay(Date.parse(step.at))} · {formatTime(Date.parse(step.at))}</span> : null}
+                                    </li>
+                                ))}
+                            </ol>
+                        </div>
+                    ) : null}
+
+                    <div className="nq-act nq-act-row">
+                        {movesFor(openOrder).map((step) => (
+                            <Btn key={step.status} small kind="ghost" onClick={() => { void move(openOrder, step.status); }} disabled={busy === openOrder.id}>
+                                {step.label}
+                            </Btn>
+                        ))}
+                        {isOwner && openOrder.status !== 'collected' && openOrder.status !== 'cancelled' ? (
+                            <Btn small kind="ghost" onClick={() => setCourierFor(courierFor === openOrder.id ? '' : openOrder.id)} disabled={busy === openOrder.id}>
+                                {t('orders.assign', 'اسند مندوب')}
+                            </Btn>
+                        ) : null}
+                        {openOrder.status === 'out' ? (
+                            <Btn small onClick={() => { void deliver(openOrder); }} disabled={busy === openOrder.id}>
+                                {t('orders.deliver', 'اتسلّم واعمل فاتورة')}
+                            </Btn>
+                        ) : null}
+                    </div>
+                    {courierFor === openOrder.id ? (
+                        <ul className="nq-order-couriers">
+                            {staff.map((member) => (
+                                <li key={member.id}>
+                                    <button type="button" onClick={() => { void giveCourier(openOrder, member.id); }} disabled={busy === openOrder.id}>
+                                        {member.name}
+                                        <span>{member.phone}</span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : null}
+                </div>
+            ) : (
             <ul className="nq-orders">
                 {orders.map((order) => {
                     const badge = payBadge(order);
                     const waiting = order.payMethod && order.payMethod !== 'cod' && badge.tone === 'wait';
                     return (
                         <li key={order.id} className="nq-order">
+                            <button type="button" className="nq-order-open" onClick={() => { setOpenId(order.id); setProofLink(null); void (async () => { if (order.payProofPath && session) setProofLink(await signedProof(session, order.payProofPath)); })(); }} aria-label={t('orders.open', 'افتح تفاصيل الطلب')} />
                             <header>
                                 <b>{order.customerName || t('orders.noName', 'من غير اسم')}</b>
                                 <span className={`nq-order-badge is-${badge.tone}`}>{badge.text}</span>
@@ -399,6 +548,7 @@ export function ShopOrders({ store }: { store: Store }) {
                     );
                 })}
             </ul>
+            )}
 
             {isOwner && custody.length > 0 ? (
                 <div className="nq-order-custody">

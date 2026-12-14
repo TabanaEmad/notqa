@@ -2693,3 +2693,32 @@ body:has(.nq-shelfbar) { padding-bottom: 74px; }
 .nq-branches span { font-size: 12px; color: var(--ds-ink-2); }
 
 
+
+/* ---------- one order, opened ---------- */
+.nq-order { position: relative; }
+.nq-order > *:not(.nq-order-open) { position: relative; z-index: 1; }
+.nq-order-open {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    border-radius: 14px;
+}
+.nq-order-open:focus-visible { outline: 2px solid #2f6f5e; outline-offset: 2px; }
+.nq-order-detail { border: 1px solid var(--ds-hairline); border-radius: 14px; padding: 12px; background: #fff; }
+.nq-order-detail header { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; margin-bottom: 6px; }
+.nq-order-back { margin-bottom: 10px; min-height: 36px; padding: 0 12px; border: 1px solid var(--ds-hairline); border-radius: 10px; background: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.nq-order-block { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--ds-hairline); }
+.nq-order-addr { margin: 0 0 8px; font-size: 14px; line-height: 1.9; }
+.nq-order-phone { margin: 0 0 8px; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.nq-order-linkbtn { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--ds-hairline); border-radius: 11px; color: var(--ds-ink); font-size: 14px; font-weight: 700; text-decoration: none; background: #fff; }
+.nq-order-proof { display: block; margin-top: 8px; }
+.nq-order-proof img { width: 100%; max-height: 320px; object-fit: contain; border: 1px solid var(--ds-hairline); border-radius: 12px; background: #f7f7f7; }
+.nq-order-timeline { list-style: none; margin: 6px 0 0; padding: 0; }
+.nq-order-timeline li { display: flex; flex-direction: column; gap: 2px; padding: 7px 0; border-bottom: 1px solid var(--ds-hairline); font-size: 13px; }
+.nq-order-timeline li:last-child { border-bottom: 0; }
+.nq-order-timeline span { font-size: 12px; color: var(--ds-ink-2); }

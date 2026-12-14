@@ -738,6 +738,26 @@ export const STORE_EN: Record<string, string> = {
     'auth.shops.pick': 'Your shops on this account',
     'auth.shops.enter': 'Enter',
     'auth.shops.none': 'This account is not on any shop. Make a new one from New shop, or ask the owner to add you.',
+    // One order, opened.
+    'orders.open': 'Open the order',
+    'orders.back': 'Back to the list',
+    'orders.address': 'Address',
+    'orders.maps': 'Open in maps',
+    'orders.phone': 'Customer\'s number',
+    'orders.call': 'Call',
+    'orders.whatsapp': 'WhatsApp',
+    'orders.items': 'Items',
+    'orders.deliveryFee': 'Delivery fee',
+    'orders.pointsOff': 'Points discount',
+    'orders.payment': 'Payment',
+    'orders.payCod': 'Cash on delivery',
+    'orders.payInsta': 'InstaPay',
+    'orders.payWallet': 'Vodafone Cash',
+    'orders.proof': 'Picture of the transfer',
+    'orders.proofWait': 'Getting the picture of the transfer…',
+    'orders.slot': 'Time and courier',
+    'orders.note': 'Notes',
+    'orders.timeline': 'What happened',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -1458,6 +1478,26 @@ export const STORE_IT: Record<string, string> = {
     'auth.shops.pick': 'I tuoi negozi su questo account',
     'auth.shops.enter': 'Entra',
     'auth.shops.none': 'Questo account non è su nessun negozio. Creane uno nuovo, o chiedi al titolare di aggiungerti.',
+    // One order, opened.
+    'orders.open': 'Apri l\'ordine',
+    'orders.back': 'Torna alla lista',
+    'orders.address': 'Indirizzo',
+    'orders.maps': 'Apri nelle mappe',
+    'orders.phone': 'Numero del cliente',
+    'orders.call': 'Chiama',
+    'orders.whatsapp': 'WhatsApp',
+    'orders.items': 'Articoli',
+    'orders.deliveryFee': 'Costo di consegna',
+    'orders.pointsOff': 'Sconto punti',
+    'orders.payment': 'Pagamento',
+    'orders.payCod': 'Contanti alla consegna',
+    'orders.payInsta': 'InstaPay',
+    'orders.payWallet': 'Vodafone Cash',
+    'orders.proof': 'Foto del bonifico',
+    'orders.proofWait': 'Preparo la foto del bonifico…',
+    'orders.slot': 'Orario e corriere',
+    'orders.note': 'Note',
+    'orders.timeline': 'Cosa è successo',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows
