@@ -15,6 +15,7 @@
 import { SUPABASE_KEY, SUPABASE_URL, liveSession, loadProfile } from './supabase';
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
+import { duplicateMessage, isDuplicate } from './dup';
 
 const QUEUE_KEY = 'notqa.supa.queue.v1';
 const LINK_KEY = 'notqa.supa.shop.v1';
@@ -197,7 +198,7 @@ async function moveCode(
         let message = say('lib.err.code', 'كود {code}', { code: num(response.status) });
         try {
             const body = JSON.parse(text) as { message?: string; code?: string };
-            if (body.code === '23505') return { ok: false, error: say('lib.err.code_taken', 'الكود ده متسجل لعميل تاني في المحل. اعمل كارت جديد بكود تاني.') };
+            if (body.code === '23505') return { ok: false, error: duplicateMessage(text) };
             if (body.message) message = body.message;
         } catch {
             // keep the code
@@ -206,6 +207,18 @@ async function moveCode(
     } catch {
         return { ok: false, error: say('lib.err.no_net_short', 'مش قادر أوصل للسيرفر') };
     }
+}
+
+// Two rows are the same person when the phone matches. A name alone is weaker, so
+// it only decides when one of the two has no phone to compare.
+function samePerson(server: { name: string | null; phone: string | null }, local: { name: string; phone: string }): boolean {
+    const digits = (value: string | null) => (value || '').replace(/\D/g, '');
+    const serverPhone = digits(server.phone);
+    const localPhone = digits(local.phone);
+    if (serverPhone && localPhone) return serverPhone === localPhone;
+    const a = (server.name || '').trim().replace(/\s+/g, ' ');
+    const b = (local.name || '').trim().replace(/\s+/g, ' ');
+    return a.length > 0 && a === b;
 }
 
 // Find the customer on the server, or create them there, and remember the id.
@@ -229,13 +242,46 @@ export async function resolveCustomer(
         //
         // Only a live customer counts either way. A row the shop deleted keeps its
         // history, not its place in line.
-        const codeUrl = `${SUPABASE_URL}/rest/v1/customers?select=id,code&shop_id=eq.${shopId}&archived_at=is.null&code=eq.${encodeURIComponent(local.code.trim().toUpperCase())}&limit=1`;
+        const wanted = local.code.trim().toUpperCase();
+        const codeUrl = `${SUPABASE_URL}/rest/v1/customers?select=id,code,name,phone&shop_id=eq.${shopId}&archived_at=is.null&code=eq.${encodeURIComponent(wanted)}&limit=1`;
         const byCodeRes = await fetch(codeUrl, { headers });
         if (byCodeRes.ok) {
-            const byCode = (await byCodeRes.json()) as { id: string }[];
+            const byCode = (await byCodeRes.json()) as { id: string; name: string | null; phone: string | null }[];
             if (byCode[0]) {
+                // A live card with this code belongs to somebody. Linking blindly
+                // would put this person's sales on the other person's card, so the
+                // phone decides: same phone is the same person, anything else stops.
+                if (!samePerson(byCode[0], local)) {
+                    return {
+                        ok: false,
+                        error: say('lib.err.code_other', 'الكود {code} مستخدم لعميل تاني في المحل ({name}). اطبع كارت بكود تاني.', {
+                            code: wanted,
+                            name: (byCode[0].name || '').trim() || say('lib.err.someone', 'عميل تاني'),
+                        }),
+                    };
+                }
                 mapCustomer(local.id, byCode[0].id);
                 return { ok: true, id: byCode[0].id };
+            }
+        }
+
+        // The code can also be sitting on a card the shop stopped. The unique index
+        // on the code does not care that the row is archived, so the insert would
+        // fail with an English constraint name — and choosing between "bring the
+        // old card back" and "print a new code" is the shopkeeper's call, not this
+        // function's. It stops and says which of the two it is looking at.
+        const stoppedUrl = `${SUPABASE_URL}/rest/v1/customers?select=id,name&shop_id=eq.${shopId}&archived_at=not.is.null&code=eq.${encodeURIComponent(wanted)}&limit=1`;
+        const stoppedRes = await fetch(stoppedUrl, { headers });
+        if (stoppedRes.ok) {
+            const stopped = (await stoppedRes.json()) as { id: string; name: string | null }[];
+            if (stopped[0]) {
+                return {
+                    ok: false,
+                    error: say('lib.err.code_stopped', 'الكود {code} على كارت متوقف ({name}). رجّع الكارت من الأرشيف، أو اطبع كارت بكود جديد.', {
+                        code: wanted,
+                        name: (stopped[0].name || '').trim() || say('lib.err.someone', 'عميل تاني'),
+                    }),
+                };
             }
         }
         const phoneUrl = `${SUPABASE_URL}/rest/v1/customers?select=id&shop_id=eq.${shopId}&archived_at=is.null&phone=eq.${encodeURIComponent(local.phone)}&limit=1`;
@@ -261,10 +307,13 @@ export async function resolveCustomer(
         });
         if (!created.ok) {
             const text = await created.text();
+            if (isDuplicate(created.status, text)) return { ok: false, error: duplicateMessage(text) };
             let message = say('lib.err.code', 'كود {code}', { code: num(created.status) });
             try {
                 const body = JSON.parse(text) as { message?: string };
-                if (body.message) message = body.message;
+                // The database's own sentences are Arabic and already say what to do;
+                // an English one is a name for us, not for the shopkeeper.
+                if (body.message && /[\u0600-\u06FF]/.test(body.message)) message = body.message;
             } catch {
                 // keep the code
             }
@@ -341,11 +390,15 @@ export async function flushQueue(session: ServerSession): Promise<FlushResult> {
             }
             failed += 1;
             let message = say('lib.err.code', 'كود {code}', { code: num(response.status) });
-            try {
-                const body = JSON.parse(text) as { message?: string };
-                if (body && body.message) message = body.message;
-            } catch {
-                // keep the status code
+            if (isDuplicate(response.status, text)) {
+                message = duplicateMessage(text);
+            } else {
+                try {
+                    const body = JSON.parse(text) as { message?: string };
+                    if (body && body.message && /[\u0600-\u06FF]/.test(body.message)) message = body.message;
+                } catch {
+                    // keep the status code
+                }
             }
             lastError = message;
             remaining.push({ ...row, lastError: message });
