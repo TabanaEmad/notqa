@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Callout } from './kit';
-import { Btn, Empty, Field, Panel } from './ui';
+import { Btn, Empty, Field, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
 import { createProduct, deleteProduct, dropReplacedPhoto, findStockColumn, isAuthError, isShopError, listShopProducts, productImageUrl, updateProduct, uploadProductImage } from './lib/storefront';
 import type { Product } from './lib/storefront';
+import { linkProductItem, productsMissingItem, unlinkProductItem } from './lib/deliveryApi';
 import { ensureLinkedShop, linkedShop } from './lib/sync';
 import { liveSession, saveSession, sessionState } from './lib/supabase';
 import { ServerSignIn } from './ServerAuth';
@@ -44,8 +45,45 @@ export function Products({ store }: { store: Store }) {
     const [qty, setQty] = useState('');
     const [visible, setVisible] = useState(true);
     const [file, setFile] = useState<File | null>(null);
+    // المنتجات اللي مش مربوطة بصنف في الرف: مش بتنزل المتجر، ومخزونها مش بيتخصم.
+    const [missing, setMissing] = useState<string[]>([]);
+    const [linkFor, setLinkFor] = useState('');
+    const [linkQuery, setLinkQuery] = useState('');
+    const [linkNote, setLinkNote] = useState<Result | null>(null);
 
     const owner = store.role === 'owner';
+
+    async function readMissing(shop: string, live: ServerSession | null) {
+        if (!live) return;
+        const answer = await productsMissingItem(live, shop);
+        setMissing('error' in answer ? [] : answer.products.map((row) => row.id));
+    }
+
+    async function link(productId: string, itemId: string) {
+        if (!session || !shopId) return;
+        const answer = await linkProductItem(session, productId, itemId);
+        if ('error' in answer) {
+            setLinkNote({ ok: false, text: answer.error });
+            return;
+        }
+        setLinkNote({ ok: true, text: t('products.link.done', 'المنتج اتربط بصنف الرف، ومخزونه بقى بيتخصم.') });
+        setLinkFor('');
+        setLinkQuery('');
+        await readMissing(shopId, session);
+        await load(shopId, session);
+    }
+
+    async function unlink(productId: string) {
+        if (!session || !shopId) return;
+        const answer = await unlinkProductItem(session, productId);
+        if ('error' in answer) {
+            setLinkNote({ ok: false, text: answer.error });
+            return;
+        }
+        setLinkNote({ ok: true, text: t('products.link.off', 'المنتج اتفك ربطه، ومش هينزل في المتجر.') });
+        await readMissing(shopId, session);
+        await load(shopId, session);
+    }
 
     async function load(shop: string, live: ServerSession | null) {
         if (!live) return;
@@ -72,6 +110,7 @@ export function Products({ store }: { store: Store }) {
         }
         setProblem('');
         setProducts(rows);
+        await readMissing(shop, live);
     }
 
     useEffect(() => {
@@ -315,6 +354,11 @@ export function Products({ store }: { store: Store }) {
                         ? t('products.loading', 'بيقرا المنتجات…')
                         : `${num(list.length)} ${plural(list.length, { ar: ['منتج', 'منتجين', 'منتجات'], en: ['product', 'products'], it: ['prodotto', 'prodotti'] })}`
                 }>
+                {missing.length > 0 ? (
+                    <p className="nq-note is-err" role="status">
+                        {t('products.missingBanner', '{count} منتجات مش مربوطة بصنف، مخزونها مش بيتخصم ومش بتنزل في المتجر.', { count: num(missing.length) })}
+                    </p>
+                ) : null}
                 {products === null ? (
                     <p className="nq-sub">{t('products.loading', 'بيقرا المنتجات…')}</p>
                 ) : list.length === 0 ? (
@@ -339,11 +383,39 @@ export function Products({ store }: { store: Store }) {
                                             {product.available ? t('products.visible', 'ظاهر للعميل') : t('products.hidden', 'متخبّي')}
                                             {product.stock === null || product.stock === undefined ? '' : ` · ${t('products.stockLeft', 'فاضل {count}', { count: num(product.stock) })}`}
                                         </i>
+                                        {missing.includes(product.id) ? (
+                                            <i className="nq-shop-unlinked">{t('products.unlinked', 'المنتج مش مربوط بصنف، مش هينزل في المتجر.')}</i>
+                                        ) : null}
                                         {owner && session ? (
                                             <div className="nq-shop-act">
+                                                <button type="button" onClick={() => { setLinkFor(linkFor === product.id ? '' : product.id); setLinkQuery(''); setLinkNote(null); }}>
+                                                    {missing.includes(product.id) ? t('products.link.open', 'اربطه بصنف من الرف') : t('products.link.change', 'غيّر صنف الرف')}
+                                                </button>
+                                                {!missing.includes(product.id) ? (
+                                                    <button type="button" className="is-quiet" onClick={() => { void unlink(product.id); }}>{t('products.link.remove', 'فك الربط')}</button>
+                                                ) : null}
                                                 <button type="button" onClick={() => startEdit(product)}>{t('products.edit', 'تعديل')}</button>
                                                 <button type="button" onClick={() => { void toggle(product); }}>{product.available ? t('products.hide', 'اخفيه') : t('products.show', 'بيّنه')}</button>
                                                 <button type="button" className="is-quiet" onClick={() => { void remove(product); }}>{t('products.remove', 'امسح')}</button>
+                                            </div>
+                                        ) : null}
+                                        {owner && session && linkFor === product.id ? (
+                                            <div className="nq-shop-linkpick">
+                                                <Field label={t('products.link.search', 'دوّر على صنف في الرف بالاسم أو الكود')} value={linkQuery} onChange={setLinkQuery} />
+                                                <ul>
+                                                    {store.ops.stock.items
+                                                        .filter((item) => !linkQuery.trim() || `${item.name} ${item.sku}`.toLowerCase().includes(linkQuery.trim().toLowerCase()))
+                                                        .slice(0, 6)
+                                                        .map((item) => (
+                                                            <li key={item.id}>
+                                                                <button type="button" onClick={() => { void link(product.id, item.id); }}>
+                                                                    {item.name}
+                                                                    <span>{item.sku} · {t('products.link.qty', 'المخزون {count}', { count: num(item.qty) })}</span>
+                                                                </button>
+                                                            </li>
+                                                        ))}
+                                                </ul>
+                                                {linkNote ? <Note result={linkNote} /> : null}
                                             </div>
                                         ) : null}
                                     </div>

@@ -2657,3 +2657,25 @@ body:has(.nq-shelfbar) { padding-bottom: 74px; }
 
 /* ---------- a screen that is still on its way ---------- */
 .nq-loading { display: grid; place-items: center; min-height: 60vh; padding: 24px; font-size: 14px; color: var(--ds-ink-2); }
+
+/* ---------- a product that is not linked to a shelf item ---------- */
+.nq-shop-unlinked { display: block; margin-top: 6px; font-style: normal; font-size: 12px; line-height: 1.7; color: #a3242c; }
+.nq-shop-linkpick { margin-top: 8px; padding: 10px; border: 1px solid var(--ds-hairline); border-radius: 10px; background: #fbfcfb; }
+.nq-shop-linkpick ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.nq-shop-linkpick li button {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 10px;
+    margin-bottom: 6px;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 9px;
+    background: #fff;
+    font: inherit;
+    font-size: 13px;
+    text-align: start;
+    cursor: pointer;
+}
+.nq-shop-linkpick li button span { color: var(--ds-ink-2); font-size: 12px; }

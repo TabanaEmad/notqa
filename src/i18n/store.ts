@@ -724,6 +724,16 @@ export const STORE_EN: Record<string, string> = {
     'day.held': 'Custody with couriers',
     'day.each': 'With each courier',
     'day.moved': 'Movement between places (neither in nor out) is not counted in the three lines.',
+    // Linking a published product to a shelf item.
+    'products.missingBanner': '{count} products are not linked to a shelf item: their stock is not deducted and they do not appear in the shop.',
+    'products.unlinked': 'This product is not linked to a shelf item, so it will not appear in the shop.',
+    'products.link.open': 'Link it to a shelf item',
+    'products.link.change': 'Change the shelf item',
+    'products.link.remove': 'Unlink',
+    'products.link.search': 'Search a shelf item by name or code',
+    'products.link.qty': 'stock {count}',
+    'products.link.done': 'The product is linked to a shelf item, and its stock is deducted now.',
+    'products.link.off': 'The product is unlinked, and it will not appear in the shop.',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -1430,6 +1440,16 @@ export const STORE_IT: Record<string, string> = {
     'day.held': 'Cassa con i corrieri',
     'day.each': 'Con ogni corriere',
     'day.moved': 'Il movimento tra luoghi (né entrata né uscita) non è contato nelle tre righe.',
+    // Linking a published product to a shelf item.
+    'products.missingBanner': '{count} prodotti non sono collegati a un articolo di magazzino: lo stock non viene scalato e non compaiono nel negozio.',
+    'products.unlinked': 'Questo prodotto non è collegato a un articolo di magazzino, quindi non comparirà nel negozio.',
+    'products.link.open': 'Collegalo a un articolo',
+    'products.link.change': 'Cambia l\'articolo',
+    'products.link.remove': 'Scollega',
+    'products.link.search': 'Cerca un articolo per nome o codice',
+    'products.link.qty': 'stock {count}',
+    'products.link.done': 'Il prodotto è collegato a un articolo, e lo stock ora viene scalato.',
+    'products.link.off': 'Il prodotto è scollegato, e non comparirà nel negozio.',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows
