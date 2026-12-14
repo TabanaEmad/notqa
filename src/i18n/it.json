@@ -3226,5 +3226,8 @@
   "orders.cancelWhy": "Per esempio: il cliente ha cambiato idea",
   "orders.cancelNow": "Annulla l’ordine",
   "servershop.kpi.net_sales": "Vendite nette (fatture attive) · dal server",
-  "servershop.compare.net_row": "Dal server — vendite nette (fatture attive)"
+  "servershop.compare.net_row": "Dal server — vendite nette (fatture attive)",
+  "customers.from_device": "da questo dispositivo",
+  "customers.kpi.spend_device": "Spesa registrata (EGP) · da questo dispositivo",
+  "customers.kpi.birthday_device": "Compleanno vicino · da questo dispositivo"
 }

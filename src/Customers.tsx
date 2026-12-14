@@ -221,15 +221,19 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
     return (
         <>
             <div className="nq-kpis">
-                {/* كروت العملاء من نفس مصدر القايمة. اللي الطبقة مابترجّعهوش (قيمة
-                    الشراء، أعياد الميلاد) بيتكتب «—» بدل رقم من دفتر الجهاز. */}
+                {/* كروت العملاء من نفس مصدر القايمة. اللي السيرفر مابيرجّعهوش (قيمة
+                    الشراء، أعياد الميلاد) بيتكتب من الدفتر ومكتوب جنبه «من الجهاز» —
+                    «—» للحظة التحميل بس، مش حالة دايمة. */}
                 <Kpi value={num(serverRows && serverRows.length > 0 ? serverRows.length : customers.length)} label={t('customers.kpi.customers', 'عميل مسجل')} />
-                <Kpi value={serverRows && serverRows.length > 0 ? '—' : num(spendTotal)} label={t('customers.kpi.spend', 'قيمة الشراء المسجلة (ج.م)')} />
+                <Kpi value={num(spendTotal)} label={serverRows && serverRows.length > 0 ? t('customers.kpi.spend_device', 'قيمة الشراء المسجلة (ج.م) · من الجهاز') : t('customers.kpi.spend', 'قيمة الشراء المسجلة (ج.م)')} />
                 <Kpi
                     value={num(serverRows && serverRows.length > 0 ? serverRows.reduce((sum, row) => sum + (Number(row.points) || 0), 0) : openPoints)}
                     label={t('customers.kpi.points', 'نقاط مفتوحة')}
                 />
-                <Kpi value={serverRows && serverRows.length > 0 ? '—' : num(rows.filter((row) => row.birth !== null && row.birth <= 30).length)} label={t('customers.kpi.birthday', 'عيد ميلاد قريب')} />
+                <Kpi
+                    value={num(rows.filter((row) => row.birth !== null && row.birth <= 30).length)}
+                    label={serverRows && serverRows.length > 0 ? t('customers.kpi.birthday_device', 'عيد ميلاد قريب · من الجهاز') : t('customers.kpi.birthday', 'عيد ميلاد قريب')}
+                />
             </div>
 
             <Panel
@@ -319,7 +323,11 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                                         const keys = { id: row.customer.id, code: row.customer.code, phone: row.customer.phone };
                                         const points = seatPoints.pointsOf(keys);
                                         const stamps = seatPoints.stampsOf(keys);
-                                        if (points === null) return '—';
+                                        // عميل على الجهاز ومالوش صف على السيرفر: رقمه من
+                                        // الدفتر ومكتوب جنبه مصدره — مش «—» ومش رقم مجهول.
+                                        if (points === null) {
+                                            return `${countWord('points', row.balance.points, t, num)} · ${countWord('stamps', row.balance.stamps, t, num)} · ${t('customers.from_device', 'من الجهاز')}`;
+                                        }
                                         return `${countWord('points', points, t, num)} · ${stamps === null ? '—' : countWord('stamps', stamps, t, num)}`;
                                     })()}
                                 </span>
@@ -365,7 +373,8 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                                 </span>
                                 <b>{(() => {
                                     const points = seatPoints.pointsOf({ id: row.customer.id, code: row.customer.code, phone: row.customer.phone });
-                                    return points === null ? '—' : countWord('points', points, t, num);
+                                    if (points === null) return `${countWord('points', row.balance.points, t, num)} · ${t('customers.from_device', 'من الجهاز')}`;
+                                    return countWord('points', points, t, num);
                                 })()}</b>
                             </li>
                         ))}

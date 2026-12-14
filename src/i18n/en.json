@@ -3226,5 +3226,8 @@
   "orders.cancelWhy": "For example: the customer changed their mind",
   "orders.cancelNow": "Cancel the order",
   "servershop.kpi.net_sales": "Net sales (live invoices) · from the server",
-  "servershop.compare.net_row": "From the server — net sales (live invoices)"
+  "servershop.compare.net_row": "From the server — net sales (live invoices)",
+  "customers.from_device": "from this device",
+  "customers.kpi.spend_device": "Recorded spend (EGP) · from this device",
+  "customers.kpi.birthday_device": "Birthday soon · from this device"
 }

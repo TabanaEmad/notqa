@@ -236,11 +236,11 @@ export function CustomerPage({
             <p className="nq-cust-stamp">
                 {card
                     ? 'الرصيد ده متقرا من سجل المحل على السيرفر دلوقتي.'
-                    : live
-                    ? 'الرصيد مش متقرا من السيرفر دلوقتي — الأرقام اللي تحت هي صورة اللينك وقت ما اتعمل.'
-                    : snap.at
-                      ? `الأرقام دي حالة الكارت يوم ${formatDay(dayStart(snap.day))} الساعة ${formatTime(snap.at)}، وقت ما اللينك ده اتعمل.`
-                      : `الأرقام دي حالة الكارت يوم ${formatDay(dayStart(snap.day))}، وقت ما اللينك ده اتعمل.`}
+                    : savedPhone4(code)
+                      ? 'الرصيد مش متقرا من السجل دلوقتي — اضغط «حدّث رصيدي» تحت.'
+                      : snap.at
+                        ? `عشان تشوف رصيدك دلوقتي، اكتب آخر ٤ أرقام من موبايلك تحت. الأرقام اللي فوق حالة الكارت يوم ${formatDay(dayStart(snap.day))} الساعة ${formatTime(snap.at)}.`
+                        : `عشان تشوف رصيدك دلوقتي، اكتب آخر ٤ أرقام من موبايلك تحت. الأرقام اللي فوق حالة الكارت يوم ${formatDay(dayStart(snap.day))}.`}
             </p>
 
             <div className="nq-cust-hero">
