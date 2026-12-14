@@ -3077,5 +3077,14 @@
   "customers.server.local_only": "{count} customers on this device have not been uploaded to the server yet — they are in the local list below.",
   "invoices.reverse.unsynced": "This invoice has not been uploaded to the server yet, so it cannot be reversed now.",
   "invoices.server.open_title": "Invoice {number}",
-  "invoices.server.status": "Status"
+  "invoices.server.status": "Status",
+  "day.drawer.reversed": "of it, reversed",
+  "invoices.pay.cash": "Cash",
+  "invoices.pay.instapay": "InstaPay",
+  "invoices.pay.wallet": "Mobile wallet",
+  "invoices.pay.cod": "Cash on delivery",
+  "invoices.status.paid": "Paid",
+  "invoices.status.void": "Voided",
+  "invoices.status.reversed": "Reversed",
+  "invoices.status.unpaid": "Unpaid"
 }

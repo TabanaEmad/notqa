@@ -7,6 +7,7 @@ import type { ServerSession } from './lib/supabase';
 import { ensureLinkedShop, linkedShop } from './lib/sync';
 import { courierCustody, dayReportCash, shopToday } from './lib/deliveryApi';
 import { listInstallments } from './lib/installmentsApi';
+import { listCashEntries } from './lib/cashApi';
 import type { CashPlaceRow, CustodyRow } from './lib/deliveryApi';
 
 // فلوس النهاردة فين: تلات سطور بدل رقم واحد.
@@ -46,6 +47,9 @@ export function DayMoney() {
     // الأقساط اللي اتقبضت النهاردة. الدرج بيرجع رقم واحد مخلوط (مبيعات + أقساط)،
     // والتفصيل بيتحسب من هنا عشان الرقم الكبير يفضل هو الدرج ومش يتعرض مرتين.
     const [installmentsToday, setInstallmentsToday] = useState<number | null>(null);
+    // المرتجع النهاردة: حركة عكسية على حركة تانية (reversesId). الدرج بيشيلها من
+    // رصيده، فلازم تطلع من «مبيعات كاش» كمان، وتتعرض في سطر لوحدها.
+    const [reversedToday, setReversedToday] = useState<number | null>(null);
 
     useEffect(() => {
         let alive = true;
@@ -87,6 +91,20 @@ export function DayMoney() {
             const accountRow = find(ACCOUNT);
             const custodyRow = find(CUSTODY);
             const others = report.rows.filter((row) => ![DRAWER, ACCOUNT, CUSTODY].includes(String(row.place || '').trim()));
+            const cash = await listCashEntries(session, shopId, { limit: 500 });
+            if (alive) {
+                if ('error' in cash) {
+                    setReversedToday(null);
+                } else {
+                    const sameDay = (at: number) => {
+                        const a = new Date(at);
+                        const b = new Date();
+                        return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+                    };
+                    const back = cash.entries.filter((row) => row.reversesId && sameDay(Number(row.occurredAt) || 0));
+                    setReversedToday(Math.round(back.reduce((sum, row) => sum + Math.abs(Number(row.amount) || 0), 0) * 100) / 100);
+                }
+            }
             const plans = await listInstallments(session, shopId);
             if (alive) {
                 if ('error' in plans) {
@@ -143,8 +161,14 @@ export function DayMoney() {
                     <>
                         <li className="is-sub">
                             <span>{t('day.drawer.sales', 'منها مبيعات كاش')}</span>
-                            <b>{money(Math.round((drawer - installmentsToday) * 100) / 100)}</b>
+                            <b>{money(Math.round((drawer - installmentsToday - (reversedToday || 0)) * 100) / 100)}</b>
                         </li>
+                        {reversedToday && reversedToday > 0 ? (
+                            <li className="is-sub">
+                                <span>{t('day.drawer.reversed', 'منها مرتجع')}</span>
+                                <b>{money(reversedToday)}</b>
+                            </li>
+                        ) : null}
                         <li className="is-sub">
                             <span>{t('day.drawer.installments', 'منها أقساط')}</span>
                             <b>{money(installmentsToday)}</b>

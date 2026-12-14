@@ -224,11 +224,15 @@ export function Invoices({ store }: { store: Store }) {
                                 <div className="nq-quick">
                                     <Field label={w('invoices.reverse.reason', 'سبب الإرجاع')} value={reverseReason} onChange={setReverseReason} placeholder={w('invoices.reverse.reason_placeholder', 'العميل رجع البضاعة')} />
                                     <div className="nq-act">
-                                        <Btn onClick={() => void reverseNow(invoice.id)} disabled={!reverseReason.trim() || reverseBusy}>
+                                        <Btn onClick={() => void reverseNow(invoice.id)} disabled={!reverseReason.trim() || reverseBusy || queued.has(invoice.id) || !serverInvoiceId(invoice.id)}>
                                             {reverseBusy ? w('invoices.reverse.busy', 'بيرجّع…') : w('invoices.reverse.confirm', 'أيوه، رجّع الفاتورة')}
                                         </Btn>
                                     </div>
-                                    <p className="nq-fine">{w('invoices.reverse.note', 'هترجّع الفاتورة والفلوس والنقط. متأكد؟')}</p>
+                                    <p className="nq-fine">
+                                        {queued.has(invoice.id) || !serverInvoiceId(invoice.id)
+                                            ? w('invoices.reverse.unsynced', 'الفاتورة دي لسه مارفعتش للسيرفر، مش هينفع ترجعها دلوقتي.')
+                                            : w('invoices.reverse.note', 'هترجّع الفاتورة والفلوس والنقط. متأكد؟')}
+                                    </p>
                                 </div>
                             ) : null}
                         </>
@@ -281,6 +285,28 @@ export function Invoices({ store }: { store: Store }) {
             </>
         );
     }
+
+
+    // كلمات الحالة وطريقة الدفع بالعربي: القيم دي جاية من السيرفر بالإنجليزي،
+    // والشاشة عربية.
+    const payWordOf = (value: string): string => {
+        const key = String(value || '').trim().toLowerCase();
+        if (key === 'cash') return w('invoices.pay.cash', 'كاش');
+        if (key === 'instapay') return w('invoices.pay.instapay', 'إنستا باي');
+        if (key === 'wallet') return w('invoices.pay.wallet', 'محفظة موبايل');
+        if (key === 'cod') return w('invoices.pay.cod', 'كاش عند الاستلام');
+        if (!key) return '—';
+        return value;
+    };
+    const statusWordOf = (value: string): string => {
+        const key = String(value || '').trim().toLowerCase();
+        if (key === 'paid') return w('invoices.status.paid', 'مدفوعة');
+        if (key === 'void') return w('invoices.status.void', 'ملغية');
+        if (key === 'reversed') return w('invoices.status.reversed', 'مرتجعة');
+        if (key === 'unpaid') return w('invoices.status.unpaid', 'مش مدفوعة');
+        if (!key) return '—';
+        return value;
+    };
 
     // رجّع الفاتورة على السيرفر: الفلوس والنقط والبضاعة بترجع في عملية واحدة.
     // صاحب المحل بس (نفس صلاحية تراجع الخزنة)، وسبب مكتوب إلزامي، والفاتورة
@@ -405,8 +431,8 @@ export function Invoices({ store }: { store: Store }) {
                                 </li>
                             ))}
                             <li><span>{t('cashier.sum.total', 'الإجمالي')}</span><b>{money(openServer.total)}</b></li>
-                            <li><span>{t('invoices.kpi.method', 'طريقة الدفع')}</span><b>{openServer.paymentMethod || '—'}</b></li>
-                            <li><span>{w('invoices.server.status', 'الحالة')}</span><b>{openServer.status || '—'}</b></li>
+                            <li><span>{t('invoices.kpi.method', 'طريقة الدفع')}</span><b>{payWordOf(openServer.paymentMethod)}</b></li>
+                            <li><span>{w('invoices.server.status', 'الحالة')}</span><b>{statusWordOf(openServer.status)}</b></li>
                         </ul>
                         {String(openServer.status || '') === 'reversed' ? (
                             <Callout title={w('invoices.reversed_title', 'الفاتورة دي مرتجعة')} tone="warning">
