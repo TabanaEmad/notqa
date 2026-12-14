@@ -267,12 +267,17 @@ export function Products({ store }: { store: Store }) {
         // A new photo replaces the old one, and the old file does not stay behind.
         if (imagePath && previousImage && previousImage !== imagePath) await dropReplacedPhoto(session, previousImage);
         const savedId = editing || (done as Product).id || '';
+        // الصنف اللي كان منشور: النشر التاني حدّث بياناته، والشاشة تقول كده.
+        const wasUpdated = Boolean((done as { updated?: boolean }).updated);
         const wanted = formItem || '';
         const linkText = wanted ? t('products.link.done', 'المنتج اتربط بصنف الرف، ومخزونه بقى بيتخصم.') : '';
         resetForm();
         await load(shopId, session);
         if (wanted) {
-            setResult({ ok: true, text: `${editing ? t('products.saved', 'المنتج اتعدّل، والعميل هيشوف التغيير على طول.') : t('products.published', 'المنتج اتنشر، وبقى ظاهر على كارت العميل.')} ${linkText}`.trim() });
+            setResult({
+                ok: true,
+                text: `${editing || wasUpdated ? t('products.updated', 'الصنف ده كان منشور بالفعل، فبياناته اتحدّثت — مفيش منتج مكرر.') : t('products.published', 'المنتج اتنشر، وبقى ظاهر على كارت العميل.')} ${linkText}`.trim(),
+            });
             return;
         }
         // بلا صنف من الرف المنتج مش بينزل المتجر — الكلام ده بيتقال هنا، وقت
