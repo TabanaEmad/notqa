@@ -189,16 +189,17 @@ export function CustomerShop({
 
     const pointsCeiling = quote ? Math.max(0, quote.points_balance) : Math.max(0, points || 0);
 
-    function addressLine(): string {
-        const parts = [
-            governorate.trim(),
-            area.trim(),
-            street.trim() ? `شارع ${street.trim()}` : '',
-            building.trim() ? `عمارة ${building.trim()}` : '',
-            floor.trim() ? `دور ${floor.trim()}` : '',
-            landmark.trim() ? `علامة: ${landmark.trim()}` : '',
-        ].filter(Boolean);
-        return parts.join('، ');
+    // The server keeps the address in pieces, not as one line: the courier reads
+    // the street and the building, and the shop searches by area.
+    function addressObject() {
+        const where = [governorate.trim(), area.trim()].filter(Boolean).join('، ');
+        return {
+            area: where,
+            street: street.trim(),
+            building: building.trim(),
+            floor: floor.trim(),
+            landmark: landmark.trim(),
+        };
     }
 
     function checkForm(): string {
@@ -229,7 +230,9 @@ export function CustomerShop({
 
     async function finish(orderId: string) {
         const answer = await attachDelivery(orderId, shopId, code, {
-            address: how === 'delivery' ? addressLine() : null,
+            // Without this the server saves a pickup order with no fee.
+            fulfillment: how,
+            address: how === 'delivery' ? addressObject() : null,
             zone: how === 'delivery' ? zone : null,
             slotDate: slotDate || null,
             slotWindow: slotWindow.trim() || null,

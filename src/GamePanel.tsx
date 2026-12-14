@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Btn, Panel } from './ui';
 import { useLang } from './lib/lang';
 import { gameBoard, gameSet, hidePlay, isGameError, isNotOpenYet, listPlays, readGameSettings } from './lib/gameServer';
-import { gameLeads, gameLeadsCount } from './gameGuest';
-import type { LeadRow } from './gameGuest';
+import { gameLeads, gameLeadsCount } from './lib/gameApi';
+import type { GameLead } from './lib/gameApi';
 import { activeLang } from './lib/i18n';
 import { storeWord } from './i18n/store';
 import type { BoardRow, PlayRow } from './lib/gameServer';
@@ -32,7 +32,7 @@ export function GamePanel({ shopId }: { shopId?: string }) {
     const [problem, setProblem] = useState('');
     const [busy, setBusy] = useState(false);
     // اللي سابوا أرقامهم من اللعبة العامة.
-    const [leads, setLeads] = useState<LeadRow[]>([]);
+    const [leads, setLeads] = useState<GameLead[]>([]);
     const [leadsCount, setLeadsCount] = useState<number | null>(null);
     const [leadsProblem, setLeadsProblem] = useState('');
     const [copied, setCopied] = useState(false);
@@ -111,7 +111,7 @@ export function GamePanel({ shopId }: { shopId?: string }) {
             const rows = await gameLeads(session, shop);
             const total = await gameLeadsCount(session, shop);
             if (!alive) return;
-            if (!rows.ok) {
+            if ('error' in rows) {
                 setLeadsProblem(rows.error);
                 setLeads([]);
                 setLeadsCount(null);
@@ -119,7 +119,7 @@ export function GamePanel({ shopId }: { shopId?: string }) {
             }
             setLeadsProblem('');
             setLeads(rows.leads);
-            setLeadsCount(total === null ? rows.leads.length : total);
+            setLeadsCount('error' in total ? rows.leads.length : total.count);
         })();
         return () => {
             alive = false;
@@ -269,7 +269,7 @@ export function GamePanel({ shopId }: { shopId?: string }) {
                             <li key={`${lead.phone}-${i}`}>
                                 <b dir="ltr">{lead.phone}</b>
                                 <span>{lead.nickname || sw('play.leads.no_name', 'من غير اسم')}</span>
-                                {lead.score !== null ? <span>{sw('play.leads.score', 'نتيجة {score}', { score: num(lead.score) })}</span> : null}
+                                {lead.score > 0 ? <span>{sw('play.leads.score', 'نتيجة {score}', { score: num(lead.score) })}</span> : null}
                             </li>
                         ))}
                     </ul>
