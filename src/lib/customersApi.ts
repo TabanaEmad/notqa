@@ -141,3 +141,76 @@ export async function listCustomers(
         return { ok: false, error: say('lib.err.no_net', 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.') };
     }
 }
+
+// ---------- a stopped card: the shopkeeper decides, the app does it ----------
+
+export type RevivedCard = { customerId: string; name: string; code: string; points: number; stamps: number; revived: boolean };
+
+async function rpc<T>(name: string, args: Record<string, unknown>, session: ServerSession): Promise<{ ok: true; data: T } | CustomerError> {
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+            method: 'POST',
+            headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(args),
+        });
+        const text = await response.text();
+        if (!response.ok) return failure(text, response.status);
+        return { ok: true, data: (text ? JSON.parse(text) : null) as T };
+    } catch {
+        return { ok: false, error: say('lib.err.no_net', 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.') };
+    }
+}
+
+// Bring a stopped card back. The numbers come back the way the customer sees them
+// on the card, so the screen can show what was waiting on it.
+export async function reviveCard(session: ServerSession, customerId: string): Promise<{ ok: true; card: RevivedCard } | CustomerError> {
+    if (!customerId) return { ok: false, error: say('cust.err.missing', 'العميل ده مش موجود.') };
+    const answer = await rpc<{
+        customer_id?: string;
+        name?: string | null;
+        code?: string | null;
+        points?: number | string | null;
+        stamps?: number | string | null;
+        revived?: boolean;
+    }>('revive_card', { p_customer: customerId }, session);
+    if ('error' in answer) return answer;
+    const body = answer.data || {};
+    return {
+        ok: true,
+        card: {
+            customerId: body.customer_id || customerId,
+            name: body.name || '',
+            code: (body.code || '').trim(),
+            points: Number(body.points) || 0,
+            stamps: Number(body.stamps) || 0,
+            revived: body.revived === true,
+        },
+    };
+}
+
+// Put a new code on a card. The server owns the four-character rule and the
+// "already used in this shop" check, and the change is recorded in the audit log
+// by the customers trigger — nothing here writes that twice.
+export async function reissueCode(
+    session: ServerSession,
+    customerId: string,
+    newCode: string,
+): Promise<{ ok: true; oldCode: string; newCode: string; changed: boolean } | CustomerError> {
+    const code = (newCode || '').trim().toUpperCase();
+    if (!customerId) return { ok: false, error: say('cust.err.missing', 'العميل ده مش موجود.') };
+    if (!/^[A-Z0-9]{4}$/.test(code)) return { ok: false, error: say('cust.err.code_shape', 'الكود لازم ٤ حروف أو أرقام إنجليزي.') };
+
+    const answer = await rpc<{ old_code?: string | null; new_code?: string | null; changed?: boolean }>(
+        'reissue_code',
+        { p_customer: customerId, p_new_code: code },
+        session,
+    );
+    if ('error' in answer) return answer;
+    const body = answer.data || {};
+    return {
+        ok: true,
+        oldCode: (body.old_code || '').trim(),
+        newCode: (body.new_code || code).trim(),
+        changed: body.changed === true,
+    };
+}

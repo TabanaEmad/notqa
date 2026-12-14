@@ -1430,6 +1430,8 @@
   "lib.err.no_net": "I can't reach the server. Check the connection and try again.",
   "lib.err.no_net_plain": "I can't reach the server.",
   "lib.err.no_net_short": "I can't reach the server",
+    "cust.err.code_shape": "The code must be four letters or digits.",
+    "cust.err.missing": "That customer does not exist.",
     "staff.err.denied": "This account is not allowed to add staff.",
     "staff.err.name": "The staff name is missing.",
     "staff.err.new": "The server did not return the new staff member.",

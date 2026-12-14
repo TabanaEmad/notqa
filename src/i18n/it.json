@@ -1430,6 +1430,8 @@
   "lib.err.no_net": "Non riesco a raggiungere il server. Controlla la connessione e riprova.",
   "lib.err.no_net_plain": "Non riesco a raggiungere il server.",
   "lib.err.no_net_short": "Non riesco a raggiungere il server",
+    "cust.err.code_shape": "Il codice deve essere di quattro lettere o cifre.",
+    "cust.err.missing": "Quel cliente non esiste.",
     "staff.err.denied": "Questo account non può aggiungere personale.",
     "staff.err.name": "Manca il nome del dipendente.",
     "staff.err.new": "Il server non ha restituito il nuovo dipendente.",
