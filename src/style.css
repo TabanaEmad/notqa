@@ -2657,3 +2657,8 @@ body:has(.nq-shelfbar) { padding-bottom: 74px; }
 
 /* ---------- a screen that is still on its way ---------- */
 .nq-loading { display: grid; place-items: center; min-height: 60vh; padding: 24px; font-size: 14px; color: var(--ds-ink-2); }
+
+/* ---------- الرقم على كارت العميل ولوحة صاحب المحل ---------- */
+.nq-cgame-phone { margin: 4px 0 12px; }
+.nq-cgame-phone .nq-btn { margin-top: 2px; }
+.nq-cgame-tel { font-size: var(--nq-fs-fine); color: var(--nq-green); text-decoration: underline; text-underline-offset: 2px; }
