@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Btn, Panel } from './ui';
 import { useLang } from './lib/lang';
 import { gameBoard, gameSet, hidePlay, isGameError, isNotOpenYet, listPlays, readGameSettings } from './lib/gameServer';
-import { gameLeads, gameLeadsCount } from './lib/gameApi';
-import type { GameLead } from './lib/gameApi';
+import { gameLeads, gameLeadsCount } from './lib/gameServer';
+import type { GameLead } from './lib/gameServer';
 import { activeLang } from './lib/i18n';
 import { storeWord } from './i18n/store';
 import type { BoardRow, PlayRow } from './lib/gameServer';
@@ -111,15 +111,15 @@ export function GamePanel({ shopId }: { shopId?: string }) {
             const rows = await gameLeads(session, shop);
             const total = await gameLeadsCount(session, shop);
             if (!alive) return;
-            if ('error' in rows) {
+            if (isGameError(rows)) {
                 setLeadsProblem(rows.error);
                 setLeads([]);
                 setLeadsCount(null);
                 return;
             }
             setLeadsProblem('');
-            setLeads(rows.leads);
-            setLeadsCount('error' in total ? rows.leads.length : total.count);
+            setLeads(rows);
+            setLeadsCount(isGameError(total) ? rows.length : total.count);
         })();
         return () => {
             alive = false;
