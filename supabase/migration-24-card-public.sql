@@ -10,6 +10,12 @@
 -- somebody else's balance, so both halves are required — the same rule my_orders
 -- already uses.
 --
+-- The code is printed on the card, so a wrong guess is worth counting: twenty
+-- wrong tries an hour on one shop and one code, and the answer becomes "too many".
+-- The counter is the same one the guest game uses (the game_limits table, through
+-- game_guest_hit from migration 20) — no second bookkeeping system. A right key
+-- never counts, so a customer refreshing their page is never locked out.
+--
 -- Additive: one function, no table, no policy. Safe to run twice.
 
 create or replace function public.card_public(
@@ -48,6 +54,10 @@ begin
       and right(regexp_replace(coalesce(c.phone, ''), '\D', '', 'g'), 4) = v_last4;
 
     if v_customer.id is null then
+        -- A wrong key is what an attacker produces, so that is what is counted.
+        if not public.game_guest_hit('card:' || p_shop || ':' || v_code, interval '1 hour', 20) then
+            return jsonb_build_object('ok', false, 'error', 'محاولات كتير، جرّب بعد شوية');
+        end if;
         return jsonb_build_object('ok', false, 'error', 'الكود أو آخر أربع أرقام مش مظبوطين');
     end if;
     if v_customer.archived_at is not null then
