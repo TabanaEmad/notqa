@@ -3092,5 +3092,6 @@
   "reports.local.empty": "No local data on this device.",
   "reports.local.attendance": "Attendance today",
   "reports.local.salaries": "Salaries recorded on the device",
-  "reports.local.shifts": "Old shifts on the device"
+  "reports.local.shifts": "Old shifts on the device",
+  "invoices.reverse.local_refused": "The device book was not changed: {reason}"
 }

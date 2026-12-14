@@ -466,7 +466,17 @@ export function Invoices({ store }: { store: Store }) {
                                                     setServerNote({ ok: false, text: clean ? message : w('invoices.reverse.err', 'مش قادر أرجّع الفاتورة دلوقتي. جرّب تاني.') });
                                                     return;
                                                 }
-                                                setServerNote({ ok: true, text: w('invoices.reverse.done', 'الفاتورة اترجعت: الفلوس والنقط والبضاعة رجعوا.') });
+                                                // السيرفر اترجّع، ودفتر الجهاز لازم يتحدّث معاه: نفس
+                                                // الفاتورة المحلية بتتعلّم ملغية، فالنقاط والختم والزيارة
+                                                // وعدّاد «اتبيع منه» بيرجعوا معاها. لو الجهاز رفض (شرط
+                                                // الـ١٥ دقيقة مثلًا)، بنقولها صريحة بدل ما نسيب رقمين.
+                                                const local = store.ops.front.invoices.find((row) => serverInvoiceId(row.id) === openServer.id);
+                                                let localNote = '';
+                                                if (local && !local.voidedAt) {
+                                                    const done = store.voidInvoice(local.id, serverReverse.trim());
+                                                    if (!done.ok) localNote = ` ${w('invoices.reverse.local_refused', 'الدفتر المحلي مااتغيرش: {reason}', { reason: done.text })}`;
+                                                }
+                                                setServerNote({ ok: true, text: w('invoices.reverse.done', 'الفاتورة اترجعت: الفلوس والنقط والبضاعة رجعوا.') + localNote });
                                                 setServerReverse('');
                                                 setOpenServer(null);
                                                 setRound((value) => value + 1);

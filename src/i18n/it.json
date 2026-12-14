@@ -3092,5 +3092,6 @@
   "reports.local.empty": "Nessun dato locale su questo dispositivo.",
   "reports.local.attendance": "Presenze oggi",
   "reports.local.salaries": "Stipendi registrati sul dispositivo",
-  "reports.local.shifts": "Turni vecchi sul dispositivo"
+  "reports.local.shifts": "Turni vecchi sul dispositivo",
+  "invoices.reverse.local_refused": "Il libro del dispositivo non è stato modificato: {reason}"
 }
