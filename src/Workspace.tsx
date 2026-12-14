@@ -178,7 +178,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
     // صاحب المحل والسيرفر داخل بكاشير، والواجهة لازم تتبع السيرفر — اللي
     // بيفتح الشاشات وبعدها كل طلب يترفض أسوأ من إن الشاشة تفضل مقفولة.
     const seat = useServerSeat();
-    const serverRole: Role | null = seat.ready && seat.session ? (seat.role === 'owner' ? 'owner' : 'cashier') : null;
+    const serverRole: Role | null = seat.ready && seat.session && seat.answered ? (seat.role === 'owner' ? 'owner' : 'cashier') : null;
     const effectiveRole: Role = me.role === 'developer' ? 'developer' : serverRole || me.role;
     const asMe = effectiveRole === me.role ? me : { ...me, role: effectiveRole };
     const isOwner = effectiveRole === 'owner' || effectiveRole === 'developer';

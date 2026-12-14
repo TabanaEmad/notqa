@@ -111,7 +111,7 @@ function AppHeader({ me, core, loggedIn }: { me: Account | null; core: ShopData 
     const shownRole: Role | null = me
         ? me.role === 'developer'
             ? 'developer'
-            : seat.ready && seat.session
+            : seat.ready && seat.session && seat.answered
               ? (seat.role === 'owner' ? 'owner' : 'cashier')
               : me.role
         : null;
