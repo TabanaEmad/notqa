@@ -354,13 +354,13 @@ export function touchMemberInBackground(session: ServerSession | null): void {
     void touchMember(session).catch(() => 0);
 }
 
-export type ServerProfile = { userId: string; shops: { id: string; name: string; area: string; role: string; member: string; phone: string }[] };
+export type ServerProfile = { userId: string; shops: { id: string; name: string; area: string; role: string; member: string; phone: string; userId: string }[] };
 
 // The account's own memberships, which the policies already limit to this user.
 export async function loadProfile(session: ServerSession): Promise<ServerProfile | { error: string }> {
     // Opening the app is the moment the shop learns somebody came back.
     touchMemberInBackground(session);
-    const { status, body } = await call('/rest/v1/shop_members?select=shop_id,role,display_name,phone,shops(id,name,area)', {
+    const { status, body } = await call('/rest/v1/shop_members?select=shop_id,role,display_name,phone,user_id,shops(id,name,area)', {
         method: 'GET',
         headers: { Authorization: `Bearer ${session.accessToken}` },
     });
@@ -369,7 +369,7 @@ export async function loadProfile(session: ServerSession): Promise<ServerProfile
     return {
         userId: session.user.id,
         shops: rows.map((row) => {
-            const item = row as { role?: string; display_name?: string | null; phone?: string | null; shops?: { id?: string; name?: string; area?: string } | null };
+            const item = row as { role?: string; display_name?: string | null; phone?: string | null; user_id?: string | null; shops?: { id?: string; name?: string; area?: string } | null };
             // The membership carries the person's own name and phone, which is
             // what the shop bar shows once this device is inside the shop.
             return {
@@ -379,6 +379,7 @@ export async function loadProfile(session: ServerSession): Promise<ServerProfile
                 role: item.role || '',
                 member: (item.display_name || '').trim(),
                 phone: (item.phone || '').trim(),
+                userId: item.user_id || '',
             };
         }),
     };

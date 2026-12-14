@@ -8,6 +8,7 @@ import type { ServerSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
 import { closeShift, listShifts, openShift } from './lib/shiftsApi';
+import { drawerBalance } from './lib/cashApi';
 import type { ClosedShift, ShiftRow } from './lib/shiftsApi';
 
 // الورديات من السيرفر.
@@ -89,7 +90,24 @@ export function ServerShifts() {
             setResult({ ok: false, text: w('shift.needCounted', 'اكتب المبلغ اللي عدّيته.') });
             return;
         }
+        // الفرق لازم يبقى له سبب مكتوب قبل ما الوردية تقفل: الدرج اللي فيه ٥٣٥
+        // ومعدود ٠ مش رقم بيتقفل في صمت.
         setBusy(true);
+        const live = await drawerBalance(session, shopId);
+        const expected = 'error' in live ? null : Number(live.balance.drawer) || 0;
+        const diff = expected === null ? 0 : Math.round((value - expected) * 100) / 100;
+        if (expected !== null && Math.abs(diff) >= 0.01 && !closeNote.trim()) {
+            setBusy(false);
+            setResult({
+                ok: false,
+                text: w('shift.needReason', 'المعدود {counted} والمتوقع {expected} — فرق {diff}. اكتب سبب الفرق في الملاحظة قبل ما تقفل الوردية.', {
+                    counted: money(value),
+                    expected: money(expected),
+                    diff: money(diff),
+                }),
+            });
+            return;
+        }
         const answer = await closeShift(session, shift.id, value, closeNote.trim() || undefined);
         setBusy(false);
         if ('error' in answer) {

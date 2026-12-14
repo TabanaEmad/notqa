@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { activeLang, num, translate } from './lib/i18n';
 import { Callout, CopyButton } from './kit';
 import { Kpi, Panel, Table } from './ui';
@@ -13,11 +13,42 @@ const sw = (key: string, arabic: string, values?: Record<string, string | number
 const LOCALE: Record<string, string> = { ar: 'ar-EG', en: 'en-GB', it: 'it-IT' };
 const dayText = (at: number) => new Intl.DateTimeFormat(LOCALE[activeLang()] || 'ar-EG', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date(at));
 import type { Store } from './store';
+import { liveSession } from './lib/supabase';
+import { resolveShopId } from './serverShop';
+import { linkedShop } from './lib/sync';
+import { listCustomers } from './lib/customersApi';
+import { listInvoices } from './lib/invoicesApi';
+import { listCashEntries } from './lib/cashApi';
+import { listItems } from './lib/inventoryApi';
 
 // The export is the shop's own data as one block of JSON: what a migration to a
 // server reads first. Accounts and password hashes are not in it.
 export function Backup({ store }: { store: Store }) {
     const [showJson, setShowJson] = useState(false);
+    // اللي على السيرفر فعلاً. جهاز جديد دفتره فاضي، والنسخة اللي بتعدّ صفر على
+    // محل فيه ٢٠ عميل مش نسخة ناقصة — دي كذبة.
+    const [server, setServer] = useState<{ customers: number; invoices: number; cash: number; stock: number } | null>(null);
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const session = await liveSession();
+            const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
+            if (!session || !shopId) return;
+            const [people, bills, cash, items] = await Promise.all([
+                listCustomers(session, shopId, { limit: 1000 }),
+                listInvoices(session, shopId, { limit: 1000 }),
+                listCashEntries(session, shopId, { limit: 1000 }),
+                listItems(session, shopId),
+            ]);
+            if (!alive) return;
+            if ('error' in people || 'error' in bills || 'error' in cash || 'error' in items) return;
+            const stock = items.items.reduce((sum, row) => sum + (Number(row.price) || 0) * (Number(row.qty) || 0), 0);
+            setServer({ customers: people.customers.length, invoices: bills.invoices.length, cash: cash.entries.length, stock });
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
     const payload = useMemo(
         () =>
             JSON.stringify(
@@ -67,14 +98,19 @@ export function Backup({ store }: { store: Store }) {
     return (
         <>
             <div className="nq-kpis">
-                <Kpi value={store.data.customers.length} label={tr('backup.kpi.customers', 'عميل')} />
-                <Kpi value={store.ops.front.invoices.length} label={tr('backup.kpi.invoices', 'فاتورة')} />
-                <Kpi value={store.ops.cash.entries.length} label={tr('backup.kpi.cash', 'حركة خزينة')} />
-                <Kpi value={`${egp(stockValue(store.ops.stock))}`} label={tr('backup.kpi.stock_value', 'قيمة المخزون')} />
+                <Kpi value={num(server ? server.customers : store.data.customers.length)} label={server ? tr('backup.kpi.customers_server', 'عميل · من السيرفر') : tr('backup.kpi.customers', 'عميل')} />
+                <Kpi value={num(server ? server.invoices : store.ops.front.invoices.length)} label={server ? tr('backup.kpi.invoices_server', 'فاتورة · من السيرفر') : tr('backup.kpi.invoices', 'فاتورة')} />
+                <Kpi value={num(server ? server.cash : store.ops.cash.entries.length)} label={server ? tr('backup.kpi.cash_server', 'حركة خزينة · من السيرفر') : tr('backup.kpi.cash', 'حركة خزينة')} />
+                <Kpi value={`${egp(server ? server.stock : stockValue(store.ops.stock))}`} label={server ? tr('backup.kpi.stock_server', 'قيمة المخزون · من السيرفر') : tr('backup.kpi.stock_value', 'قيمة المخزون')} />
             </div>
 
-            <Callout title={tr('backup.callout_title', 'النسخة دي بتشتغل من غير سيرفر، فمفيش نسخة احتياطية تلقائية')} tone="warning">
-                {tr('backup.callout_body', 'البيانات محفوظة في متصفح الجهاز ده بس. لو اتمسحت بيانات المتصفح أو فتحت من موبايل تاني، مش هتلاقي حاجة. التصدير تحت بيطلع نسخة كاملة من بيانات المحل كنص، تقدر تحفظها في ملف على جهازك أو تبعتها لنفسك على واتساب.')}
+            <Callout title={tr('backup.callout_title', server ? 'المحل على السيرفر، والجهاز ده نسخة شغل' : 'النسخة دي بتشتغل من غير سيرفر، فمفيش نسخة احتياطية تلقائية')} tone="warning">
+                {server
+                    ? tr(
+                          'backup.callout_body_server',
+                          'أرقام الكروت فوق من السيرفر. التصدير تحت بيطلع اللي على الجهاز ده بس — مش كل اللي على السيرفر.',
+                      )
+                    : tr('backup.callout_body', 'البيانات محفوظة في متصفح الجهاز ده بس. لو اتمسحت بيانات المتصفح أو فتحت من موبايل تاني، مش هتلاقي حاجة. التصدير تحت بيطلع نسخة كاملة من بيانات المحل كنص، تقدر تحفظها في ملف على جهازك أو تبعتها لنفسك على واتساب.')}
             </Callout>
 
             <Panel title={tr('backup.contents.title', 'اللي في الجهاز دلوقتي')} sub={tr('backup.contents.sub', `محل ${store.data.shop.name} · ${store.data.shop.area}. كل رقم هنا عدد سطور محفوظة فعلًا.`, { shop: store.data.shop.name, area: store.data.shop.area })}>

@@ -203,7 +203,7 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
     // عميل السيرفر بينزل نسخة على الجهاز بنفس الكود، وبعدها البيع بياخد مساره
     // العادي (نقاط وأختام وخزينة ومخزون).
     function pickServer(row: CustomerRow) {
-        const made = store.importCustomer({ serverId: row.id, name: row.name, phone: row.phone, code: row.code });
+        const made = store.importCustomer({ serverId: row.id, name: row.name, phone: row.phone, code: row.code, points: row.points, stamps: row.stamps });
         if (!made.ok || !made.ref) {
             setServerPick({ text: made.text || t('cashier.server.import_failed', 'العميل ده ماقدرش ينزل على الجهاز. جرّب تاني.') });
             return;

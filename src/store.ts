@@ -74,7 +74,7 @@ export type Store = {
     addCustomer: (name: string, phone: string, consent: boolean, extra?: { birthday?: string; notes?: string; tags?: string[] }) => Result;
     // عميل موجود على السيرفر بينزل على الجهاز نسخة مطابقة بكوده، عشان الكاشير
     // يبيع له من أي جهاز. مفيش دفع للسيرفر هنا: الصف موجود هناك أصلاً.
-    importCustomer: (input: { serverId: string; name: string; phone: string; code: string }) => Result;
+    importCustomer: (input: { serverId: string; name: string; phone: string; code: string; points?: number; stamps?: number }) => Result;
     setCustomerInfo: (customerId: string, patch: Partial<Customer>) => Result;
     setConsent: (customerId: string, consent: boolean) => void;
     removeCustomer: (customerId: string) => Result;
@@ -537,7 +537,7 @@ export function makeStore(args: StoreArgs): Store {
             return { ok: true, ref: customer.id, text: say('store.customer.added', 'تم. {name} اتضاف بكود {code}.', { name: customer.name, code: customer.code }) };
         },
 
-        importCustomer(input: { serverId: string; name: string; phone: string; code: string }): Result {
+        importCustomer(input: { serverId: string; name: string; phone: string; code: string; points?: number; stamps?: number }): Result {
             if (!can(role, 'loyalty.customers')) return deny('loyalty.customers', say('act.add_customer', 'إضافة عميل'));
             const wanted = (input.code || '').trim().toUpperCase().slice(0, 4);
             const phone = normalizePhone(input.phone || '');
@@ -558,7 +558,28 @@ export function makeStore(args: StoreArgs): Store {
                 createdAt: Date.now(),
             };
             mapCustomer(customerId, input.serverId);
-            saveData({ ...data, customers: [customer, ...data.customers] });
+            // رصيد العميل على السيرفر بينزل معاه: حركة واحدة بكوده، ومفتاحها ثابت
+            // عشان الاستيراد التاني ما يضاعفهاش.
+            const points = Math.round(Number(input.points) || 0);
+            const stamps = Math.round(Number(input.stamps) || 0);
+            const seedKey = `srv-${input.serverId}`;
+            const ledger =
+                points !== 0 || stamps !== 0
+                    ? [
+                          {
+                              id: id('e'),
+                              customerId,
+                              kind: 'earn' as const,
+                              points,
+                              stamps,
+                              at: Date.now(),
+                              by: me.name,
+                              key: seedKey,
+                          },
+                          ...data.ledger.filter((row) => row.key !== seedKey),
+                      ]
+                    : data.ledger;
+            saveData({ ...data, customers: [customer, ...data.customers], ledger });
             return { ok: true, ref: customerId, text: say('store.customer.imported', '{name} جه من السيرفر بكوده {code}.', { name: customer.name, code: customer.code }) };
         },
 
