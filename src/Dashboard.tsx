@@ -81,7 +81,10 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
             if (!alive) return;
             // قراءة فشلت مش صفر: بنسيب اللي على الشاشة زي ما هو بدل ما نكتب رقم غلط.
             if (!('ok' in bills) || !bills.ok) return;
-            const rows = bills.invoices.filter((row) => row.status !== 'void' && row.status !== 'reversed');
+            // نفس تعريف شاشة «التقارير من السيرفر» بالحرف: فاتورة ملغية أو مرتجعة
+            // مش مبيعات، والفلوس مجموع `total` للباقي.
+            const reversed = (status: string) => ['reversed', 'void'].includes(String(status || '').toLowerCase());
+            const rows = bills.invoices.filter((row) => !reversed(row.status));
             const todayRows = rows.filter((row) => cairoDay(row.issuedAt) === day);
             const methods = new Map<string, { total: number; count: number }>();
             for (const row of todayRows) {
