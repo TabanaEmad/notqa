@@ -753,7 +753,7 @@ body { background: var(--ds-page); }
 .nq-print-note { margin: 0 0 10px; font-size: 9pt; color: #444; }
 .nq-print-notes { margin: 12px 0 0; padding-inline-start: 18px; font-size: 9pt; color: #333; }
 .nq-print-notes li { margin-bottom: 3px; }
-.nq-print-foot { margin: 10px 0 0; padding-top: 6px; border-top: 1px dashed #bbb; font-size: 8.5pt; color: #555; }
+.nq-print-foot { margin: 10px 0 0; padding-top: 6px; border-top: 1px dashed #bbb; font-size: 8.5pt; color: #555; break-before: avoid; page-break-before: avoid; }
 
 /* ---------- motion: one curve, short, no loops ---------- */
 :root {
