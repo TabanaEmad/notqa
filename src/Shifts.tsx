@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { activeLang, num, translate } from './lib/i18n';
 import { Callout } from './kit';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
 import { storeWord } from './i18n/store';
 import { PAY_KINDS, PAY_LABEL, egp, openShift, shiftTotals, signedAmount } from './lib/ops';
+import { ServerShifts } from './ServerShifts';
+import { liveSession } from './lib/supabase';
+import { linkedShop } from './lib/sync';
 import type { Shift } from './lib/ops';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
@@ -29,6 +32,19 @@ function diffOf(shift: Shift): number | null {
 }
 
 export function Shifts({ store }: { store: Store }) {
+    // المحل اللي على سيرفر بيشوف الورديات من السيرفر بس.
+    const [serverMode, setServerMode] = useState(false);
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const session = await liveSession();
+            if (alive) setServerMode(Boolean(session && linkedShop()));
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+
     const front = store.ops.front;
     const current = openShift(front);
     const [float, setFloat] = useState('500');
@@ -161,6 +177,10 @@ export function Shifts({ store }: { store: Store }) {
                 </Sheet>
             </>
         );
+    }
+
+    if (serverMode) {
+        return <ServerShifts />;
     }
 
     return (
