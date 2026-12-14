@@ -284,6 +284,12 @@ begin
                                       where m.shop_id = p_shop and m.role = 'owner' and m.active
                                       order by m.created_at limit 1))
           into v_actor;
+        -- جديد: العميل بيدخل من غير تسجيل دخول، فلو المحل ملهوش صاحب حيّ مفيش
+        -- مين يتكتب في created_by (العمود NOT NULL ومفتاحه auth.users).
+        -- الرسالة عربية بدل خطأ SQL خام.
+        if v_actor is null then
+            raise exception 'المحل ده مش ليه صاحب مسجل، مينفعش تتسجل نقاط.' using errcode = '42501';
+        end if;
         insert into public.loyalty_entries
             (shop_id, customer_id, kind, points, stamps, note, occurred_at, created_by, dedupe_key, order_id)
         values
@@ -379,6 +385,10 @@ begin
                                       where m2.shop_id = v_order.shop_id and m2.role = 'owner' and m2.active
                                       order by m2.created_at limit 1))
           into v_actor;
+        -- جديد: نفس السبب — created_by في inventory_moves كمان NOT NULL.
+        if v_actor is null then
+            raise exception 'المحل ده مش ليه صاحب مسجل، مينفعش تترجع الكمية.' using errcode = '42501';
+        end if;
         for v_line in select * from jsonb_array_elements(coalesce(v_order.lines, '[]'::jsonb))
         loop
             v_qty := greatest(coalesce((v_line->>'qty')::int, 0), 0);
