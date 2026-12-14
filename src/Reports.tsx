@@ -1,5 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState , useEffect} from 'react';
 import { useLang } from './lib/lang';
+import { ServerReports } from './ServerReports';
+import { liveSession } from './lib/supabase';
+import { linkedShop } from './lib/sync';
 import { Callout } from './kit';
 import { Kpi, Panel, Table } from './ui';
 import { ReportBar } from './ReportBar';
@@ -37,6 +40,19 @@ const EXPENSE_KEYS: Record<string, string> = {
 };
 
 export function Reports({ store }: { store: Store }) {
+    // المحل اللي على سيرفر بيشوف التقارير من السيرفر: رقم واحد لكل حاجة.
+    const [serverMode, setServerMode] = useState(false);
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const session = await liveSession();
+            if (alive) setServerMode(Boolean(session && linkedShop()));
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+
     const { t, lang, num, money, day } = useLang();
     const today = todayKey();
     const yesterday = dayKey(Date.now() - 86400000);
@@ -100,6 +116,8 @@ export function Reports({ store }: { store: Store }) {
     // A check's detail is a sentence the book writes in Arabic with the numbers
     // already inside it, so only the digits change with the language here.
     const localize = (text: string) => text.replace(/\d+(?:\.\d+)?/g, (match) => num(Number(match)));
+
+    if (serverMode) return <ServerReports />;
 
     return (
         <>
