@@ -3,7 +3,9 @@ import { Btn, Field, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { useLang } from './lib/lang';
 import { liveSession } from './lib/supabase';
+import { createMemberAccount } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
+import { generatePassword } from './lib/membersApi';
 import { ServerSignIn } from './ServerAuth';
 import { isPlatformAdmin, platformAddMember, platformCreateShop, platformShops } from './lib/platformApi';
 import type { PlatformShop } from './lib/platformApi';
@@ -31,8 +33,11 @@ export function Platform() {
     const [area, setArea] = useState('');
     const [ownerName, setOwnerName] = useState('');
     const [memberEmail, setMemberEmail] = useState('');
+    const [memberName, setMemberName] = useState('');
     const [memberShop, setMemberShop] = useState('');
     const [memberRole, setMemberRole] = useState<'owner' | 'cashier'>('cashier');
+    // الباسورد المولّد بيتعرض مرة واحدة بس، زي دعوة الكاشير.
+    const [fresh, setFresh] = useState<{ email: string; password: string; what: 'shop' | 'member' } | null>(null);
 
     const home = () => {
         // رجوع من غير ما نقول إن الصفحة كانت موجودة.
@@ -57,6 +62,65 @@ export function Platform() {
         setProblem('');
         setShops(rows.shops);
         if (rows.shops[0] && !memberShop) setMemberShop(rows.shops[0].id);
+    }
+
+    // الحساب بيتعمل بـsignup بمفتاح anon (التأكيد مقفول على السيرفر)، والجلسة
+    // اللي بترجع بتترمى زي دعوة الكاشير: جلسة عماد مش بتتغيّر.
+    async function makeShop() {
+        if (!session || busy) return;
+        const clean = email.trim().toLowerCase();
+        setBusy(true);
+        const password = generatePassword(12);
+        const made = await createMemberAccount(clean, password);
+        if ('error' in made) {
+            setBusy(false);
+            setResult({ ok: false, text: made.error });
+            return;
+        }
+        const shop = await platformCreateShop(session, { userId: made.userId, shopName, area, ownerName });
+        setBusy(false);
+        if ('error' in shop) {
+            setResult({ ok: false, text: shop.error });
+            if (shop.denied) home();
+            return;
+        }
+        setFresh({ email: clean, password, what: 'shop' });
+        setResult({ ok: true, text: t('platform.new.done', 'المحل اتعمل.') });
+        setEmail('');
+        setShopName('');
+        setArea('');
+        setOwnerName('');
+        await load(session);
+    }
+
+    async function addMember() {
+        if (!session || busy || !memberShop) return;
+        const clean = memberEmail.trim().toLowerCase();
+        setBusy(true);
+        const password = generatePassword(12);
+        const made = await createMemberAccount(clean, password);
+        if ('error' in made) {
+            setBusy(false);
+            setResult({ ok: false, text: made.error });
+            return;
+        }
+        const linked = await platformAddMember(session, {
+            shopId: memberShop,
+            userId: made.userId,
+            role: memberRole,
+            displayName: memberName || clean.split('@')[0],
+        });
+        setBusy(false);
+        if ('error' in linked) {
+            setResult({ ok: false, text: linked.error });
+            if (linked.denied) home();
+            return;
+        }
+        setFresh({ email: clean, password, what: 'member' });
+        setResult({ ok: true, text: t('platform.member.done', 'العضو اتضاف.') });
+        setMemberEmail('');
+        setMemberName('');
+        await load(session);
     }
 
     useEffect(() => {
@@ -171,41 +235,21 @@ export function Platform() {
                 ) : null}
             </Panel>
 
-            <Panel title={t('platform.new.title', 'محل جديد')} sub={t('platform.new.sub', 'صاحب المحل لازم يكون عمل حسابه على الموقع الأول، وبعدها تحطه هنا بإيميله.')}>
+            <Panel title={t('platform.new.title', 'محل جديد')} sub={t('platform.new.sub', 'إيميل وباسورد جداد لصاحب المحل: الحساب والمحل بيتعملوا هنا مرة واحدة.')}>
                 <Field label={t('platform.new.email', 'إيميل صاحب المحل')} value={email} onChange={setEmail} placeholder="owner@example.com" />
                 <Field label={t('platform.new.shop', 'اسم المحل')} value={shopName} onChange={setShopName} />
                 <Field label={t('platform.new.area', 'المنطقة')} value={area} onChange={setArea} />
                 <Field label={t('platform.new.owner', 'اسم صاحب المحل')} value={ownerName} onChange={setOwnerName} />
                 <div className="nq-act">
-                    <Btn
-                        onClick={() => {
-                            if (busy || !session) return;
-                            setBusy(true);
-                            void (async () => {
-                                const made = await platformCreateShop(session, { email, shopName, area, ownerName });
-                                setBusy(false);
-                                if ('error' in made) {
-                                    setResult({ ok: false, text: made.error });
-                                    if (made.denied) home();
-                                    return;
-                                }
-                                setResult({ ok: true, text: t('platform.new.done', 'المحل اتعمل.') });
-                                setEmail('');
-                                setShopName('');
-                                setArea('');
-                                setOwnerName('');
-                                await load(session);
-                            })();
-                        }}
-                        disabled={busy || !email.trim() || !shopName.trim()}
-                    >
+                    <Btn onClick={() => void makeShop()} disabled={busy || !email.trim() || !shopName.trim()}>
                         {busy ? t('platform.busy', 'بيتعمل…') : t('platform.new.create', 'اعمل المحل')}
                     </Btn>
                 </div>
+                <p className="nq-fine">{t('platform.new.note', 'الباسورد بيتولّد هنا وبيتعرض مرة واحدة. الحساب بيتعمل بـsignup عادي، والتأكيد مقفول على السيرفر، فصاحب المحل يقدر يدخل على طول.')}</p>
                 <Note result={result} />
             </Panel>
 
-            <Panel title={t('platform.member.title', 'ضيف عضو لمحل')} sub={t('platform.member.sub', 'كاشير أو صاحب محل تاني، بإيميل حسابه.')}>
+            <Panel title={t('platform.member.title', 'ضيف عضو لمحل')} sub={t('platform.member.sub', 'كاشير أو صاحب محل تاني: حساب جديد بإيميله وباسورد مولّد.')}>
                 <label className="nq-field">
                     <span>{t('platform.member.shop', 'المحل')}</span>
                     <select value={memberShop} onChange={(event) => setMemberShop(event.target.value)}>
@@ -215,34 +259,39 @@ export function Platform() {
                     </select>
                 </label>
                 <Field label={t('platform.member.email', 'إيميل العضو')} value={memberEmail} onChange={setMemberEmail} placeholder="cashier@example.com" />
+                <Field label={t('platform.member.name', 'اسمه في المحل')} value={memberName} onChange={setMemberName} />
                 <div className="nq-chips">
                     <button type="button" className={memberRole === 'cashier' ? 'is-on' : ''} onClick={() => setMemberRole('cashier')}>{t('platform.member.cashier', 'كاشير')}</button>
                     <button type="button" className={memberRole === 'owner' ? 'is-on' : ''} onClick={() => setMemberRole('owner')}>{t('platform.member.owner', 'صاحب المحل')}</button>
                 </div>
                 <div className="nq-act">
-                    <Btn
-                        onClick={() => {
-                            if (busy || !session || !memberShop) return;
-                            setBusy(true);
-                            void (async () => {
-                                const made = await platformAddMember(session, { shopId: memberShop, email: memberEmail, role: memberRole });
-                                setBusy(false);
-                                if ('error' in made) {
-                                    setResult({ ok: false, text: made.error });
-                                    if (made.denied) home();
-                                    return;
-                                }
-                                setResult({ ok: true, text: t('platform.member.done', 'العضو اتضاف.') });
-                                setMemberEmail('');
-                                await load(session);
-                            })();
-                        }}
-                        disabled={busy || !memberEmail.trim() || !memberShop}
-                    >
+                    <Btn onClick={() => void addMember()} disabled={busy || !memberEmail.trim() || !memberShop}>
                         {busy ? t('platform.busy', 'بيتعمل…') : t('platform.member.add', 'ضيف العضو')}
                     </Btn>
                 </div>
             </Panel>
+
+            {fresh ? (
+                <Panel title={t('platform.fresh.title', 'الباسورد — بيتعرض مرة واحدة بس')}>
+                    <ul className="nq-list">
+                        <li><span>{t('platform.fresh.email', 'الإيميل')}</span><b>{fresh.email}</b></li>
+                        <li><span>{t('platform.fresh.password', 'الباسورد')}</span><b>{fresh.password}</b></li>
+                    </ul>
+                    <div className="nq-act nq-act-row">
+                        <Btn
+                            small
+                            kind="ghost"
+                            onClick={() => {
+                                void navigator.clipboard.writeText(`${fresh.email} / ${fresh.password}`).catch(() => undefined);
+                            }}
+                        >
+                            {t('platform.fresh.copy', 'انسخ الإيميل والباسورد')}
+                        </Btn>
+                        <Btn small kind="ghost" onClick={() => setFresh(null)}>{t('platform.fresh.hide', 'شيله من الشاشة')}</Btn>
+                    </div>
+                    <p className="nq-fine">{t('platform.fresh.warn', 'انسخه دلوقتي — مش هيظهر تاني.')}</p>
+                </Panel>
+            ) : null}
         </>
     );
 }

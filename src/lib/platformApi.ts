@@ -94,12 +94,14 @@ export async function platformShops(session: ServerSession): Promise<{ ok: true;
     };
 }
 
+// الحساب بيتعمل في الشاشة الأول بـsignup (زي دعوة الكاشير)، والدوال دي بتاخد
+// الـuuid بتاعه: مفيش بحث بالإيميل، ومفيش قراءة لـauth.users من الشاشة.
 export async function platformCreateShop(
     session: ServerSession,
-    input: { email: string; shopName: string; area: string; ownerName: string },
+    input: { userId: string; shopName: string; area: string; ownerName: string },
 ): Promise<{ ok: true; shopId: string } | { error: string; denied: boolean }> {
     const answer = await rpc<string>(session, 'platform_create_shop', {
-        p_email: input.email.trim(),
+        p_user: input.userId,
         p_shop_name: input.shopName.trim(),
         p_area: input.area.trim(),
         p_owner_name: input.ownerName.trim(),
@@ -110,12 +112,13 @@ export async function platformCreateShop(
 
 export async function platformAddMember(
     session: ServerSession,
-    input: { shopId: string; email: string; role: 'owner' | 'cashier' },
+    input: { shopId: string; userId: string; role: 'owner' | 'cashier'; displayName: string },
 ): Promise<{ ok: true } | { error: string; denied: boolean }> {
     const answer = await rpc<string>(session, 'platform_add_member', {
         p_shop: input.shopId,
-        p_email: input.email.trim(),
+        p_user: input.userId,
         p_role: input.role,
+        p_display_name: input.displayName.trim(),
     });
     if ('error' in answer) return answer;
     return { ok: true };
