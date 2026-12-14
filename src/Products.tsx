@@ -52,14 +52,20 @@ export function Products({ store }: { store: Store }) {
     // أصناف الرف من السيرفر: المنتج على السيرفر لازم يتـربط بـid صنف سيرفر، ولو
     // ربطنا صنف الجهاز (`it-...`) الربط ما بيتحفظش والمنتج يفضل «مش مربوط».
     const [shelfItems, setShelfItems] = useState<ServerItem[]>([]);
+    // الرف بيتقرا من السيرفر بس: صنف الجهاز (`it-...`) مش هيتحفظ كـitem_id،
+    // والمنتج يفضل «مش مربوط» من غير ما حد يفهم ليه.
+    async function readShelf(live: ServerSession | null, shop: string) {
+        if (!live || !shop) return;
+        const answer = await listItems(live, shop);
+        if (!('error' in answer)) setShelfItems(answer.items);
+    }
     useEffect(() => {
         let alive = true;
         void (async () => {
             const live = await liveSession();
             const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
-            if (!live || !shop) return;
-            const answer = await listItems(live, shop);
-            if (alive && !('error' in answer)) setShelfItems(answer.items);
+            if (!live || !shop || !alive) return;
+            await readShelf(live, shop);
         })();
         return () => {
             alive = false;
@@ -72,7 +78,7 @@ export function Products({ store }: { store: Store }) {
     const [formItemQuery, setFormItemQuery] = useState('');
 
     // الرف اللي الشاشة بتقترح منه: أصناف السيرفر لما تكون موجودة، وإلا صنف الجهاز.
-    const shelf = shelfItems.length > 0 ? shelfItems.map((row) => ({ id: row.id, name: row.name, sku: row.sku, qty: row.qty })) : store.ops.stock.items.map((row) => ({ id: row.id, name: row.name, sku: row.sku, qty: row.qty }));
+    const shelf = shelfItems.map((row) => ({ id: row.id, name: row.name, sku: row.sku, qty: row.qty }));
     const itemName = (id: string): string => (shelf.find((row) => row.id === id) || { name: '' }).name;
     // اقتراح بالاسم أو الكود — بيتعرض كزرار، والربط مايحصلش لوحده أبدًا.
     const guessFor = (text: string) => {
@@ -184,6 +190,7 @@ export function Products({ store }: { store: Store }) {
         setSession(live);
         const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
         setShopId(shop);
+        await readShelf(live, shop);
         if (shop && live) await load(shop, live);
     }
 
@@ -518,9 +525,7 @@ export function Products({ store }: { store: Store }) {
                                                 {(() => {
                                                     // اقتراح من الاسم: لو اسم المنتج فيه اسم/كود صنف على الرف،
                                                     // بنعرضه كزرار — الربط مايحصلش لوحده أبدًا.
-                                                    const pool = shelfItems.length > 0 ? shelfItems : store.ops.stock.items.map((row) => ({ id: row.id, name: row.name, sku: row.sku, qty: row.qty }));
-                                                    const title = product.title.toLowerCase();
-                                                    const guess = pool.find((item) => item.sku && title.includes(String(item.sku).toLowerCase())) || pool.find((item) => item.name && title.includes(item.name.toLowerCase()));
+                                                    const guess = guessFor(product.title);
                                                     if (!guess) return null;
                                                     return (
                                                         <p className="nq-fine">
@@ -533,10 +538,7 @@ export function Products({ store }: { store: Store }) {
                                                 })()}
                                                 <Field label={t('products.link.search', 'دوّر على صنف في الرف بالاسم أو الكود')} value={linkQuery} onChange={setLinkQuery} />
                                                 <ul>
-                                                    {(shelfItems.length > 0
-                                                        ? shelfItems.map((row) => ({ id: row.id, name: row.name, sku: row.sku, qty: row.qty }))
-                                                        : store.ops.stock.items.map((row) => ({ id: row.id, name: row.name, sku: row.sku, qty: row.qty }))
-                                                    )
+                                                    {shelf
                                                         .filter((item) => !linkQuery.trim() || `${item.name} ${item.sku}`.toLowerCase().includes(linkQuery.trim().toLowerCase()))
                                                         .slice(0, 6)
                                                         .map((item) => (
