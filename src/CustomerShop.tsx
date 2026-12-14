@@ -483,7 +483,12 @@ export function CustomerShop({
     // it deserves to see that it exists and is gone, not to wonder.
     // A thing with no stock is not on the shelf: it disappears rather than sitting
     // there saying «خلص». The shop's own rule: no sale without stock.
-    const list = (products || []).filter((item) => !(item.stock !== undefined && item.stock !== null && item.stock <= 0));
+    // كل اللي راجع من `shop_products` بيتعرض زي ما هو.
+    //
+    // الفلتر (مربوط بصنف + متاح + كمية أكبر من صفر) موجود في الدالة على السيرفر،
+    // وأي فلتر تاني هنا بيشيل صف راجع من غير ما حد يعرف ليه — ده اللي شال منتج
+    // من المتجر والزائر شاف ٣ بدل ٤.
+    const list = products || [];
     const soldOut = (item: Product) => item.stock !== undefined && item.stock !== null && item.stock <= 0;
     const inCart = (id: string) => cart.find((line) => line.id === id);
     const basketCount = cart.reduce((sum, line) => sum + line.qty, 0);
