@@ -65,11 +65,29 @@ const STATUS_WORDS: Record<string, string> = {
 };
 
 function cleanNote(note: string, t: (key: string, arabic: string, values?: Record<string, string | number>) => string): string {
-    return String(note || '').replace(/\b([a-z_]+)\b/gi, (word) => {
+    return String(note || '')
+        // «طلب طلب ملغي» بتيجي لما النص الأصلي فيه كلمة طلب والكود بيتترجم بعده
+        .replace(/طلب\s+طلب/g, 'طلب')
+        .replace(/\b([a-z_]+)\b/gi, (word) => {
         const arabic = STATUS_WORDS[word.toLowerCase()];
         if (!arabic) return word;
         return t(`customers.status.${word.toLowerCase()}`, arabic);
     });
+}
+
+// سطر واحد بس: لو نص الحركة الجاي من السيرفر بيبدأ بنفس كلام العنوان، بنعرض
+// النص لوحده — مش عنوان فوق عنوان.
+function loyaltyLine(
+    kind: string,
+    note: string,
+    t: (key: string, arabic: string, values?: Record<string, string | number>) => string,
+): string {
+    const word = loyaltyWord(kind, t);
+    const clean = cleanNote(note, t).replace(/\s+/g, ' ').trim();
+    if (!clean) return word;
+    const head = clean.split(/[·:]/)[0].trim();
+    if (head.includes(word) || word.includes(head)) return clean.replace(/\s+/g, ' ');
+    return `${word} · ${clean}`;
 }
 
 function loyaltyPoints(
@@ -529,7 +547,7 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                             <ul className="nq-list">
                                 {detail.loyalty.slice(0, 8).map((row) => (
                                     <li key={row.id}>
-                                        <span>{loyaltyWord(row.kind, t)}{row.note ? ` · ${cleanNote(row.note, t)}` : ''}</span>
+                                        <span>{loyaltyLine(row.kind, row.note, t)}</span>
                                         <b>{loyaltyPoints(row.kind, row.points, t, num)}</b>
                                     </li>
                                 ))}

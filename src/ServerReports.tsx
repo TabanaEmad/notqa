@@ -98,6 +98,17 @@ export function ServerReports({ store }: { store: Store }) {
     const cashOut = entries.filter((row) => (Number(row.amount) || 0) < 0).reduce((sum, row) => sum + Math.abs(Number(row.amount) || 0), 0);
 
     // الملف والورقة من نفس صفوف الشاشة: مفيش رقم بيتحسب هنا تاني.
+    // الكودات اللي جاية من السيرفر بتتكتب عربي قبل ما تدخل الملف أو الورقة.
+    const statusAr: Record<string, string> = {
+        paid: 'مدفوعة', unpaid: 'متدفعتش', void: 'ملغية', reversed: 'مرتجعة',
+        pending: 'جديدة', partial: 'مدفوعة جزء',
+    };
+    const methodAr: Record<string, string> = { cash: 'كاش', wallet: 'محفظة إلكترونية', instapay: 'إنستاباي', card: 'فيزا', cod: 'عند الاستلام' };
+    const kindAr: Record<string, string> = {
+        sale: 'بيع', adjust: 'تسوية', expense: 'مصروف', purchase: 'شراء مخزون',
+        supplier_payment: 'دفعة مورد', salary: 'راتب', advance: 'سلفة', draw: 'مسحوبات', other_in: 'إيراد تاني',
+    };
+    const word = (map: Record<string, string>, value: string) => map[String(value || '').toLowerCase()] || value || '—';
     const periodWord = scope === 'today' ? w('reports.server.today', 'النهاردة') : scope === 'week' ? w('reports.server.week', 'آخر ٧ أيام') : w('reports.server.month', 'آخر ٣٠ يوم');
     const serverDoc: ReportDoc = {
         file: `notqa-server-${scope}-${new Date().toISOString().slice(0, 10)}`,
@@ -120,8 +131,8 @@ export function ServerReports({ store }: { store: Store }) {
                     row.customerName || '—',
                     row.total,
                     row.paid,
-                    row.status,
-                    row.paymentMethod || '—',
+                    word(statusAr, row.status),
+                    word(methodAr, row.paymentMethod),
                 ]),
             },
             {
@@ -129,7 +140,7 @@ export function ServerReports({ store }: { store: Store }) {
                 head: ['التاريخ', 'النوع', 'البيان', 'المبلغ'],
                 rows: entries.map((row) => [
                     new Date(row.occurredAt).toLocaleDateString('ar-EG'),
-                    row.kind || '—',
+                    word(kindAr, row.kind),
                     row.note || '—',
                     row.amount,
                 ]),

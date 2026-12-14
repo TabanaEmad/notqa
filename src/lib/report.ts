@@ -48,6 +48,8 @@ const isMoney = (cell: Cell): cell is Money => typeof cell === 'object' && cell 
 function cellText(cell: Cell): string {
     if (cell === null || cell === undefined) return '';
     if (isMoney(cell)) return cell.text;
+    // الأرقام على الورق بأرقام الواجهة: عربي في العربية، لاتيني في غيرها.
+    if (typeof cell === 'number') return paperNumber(cell);
     return String(cell);
 }
 
@@ -172,6 +174,14 @@ function esc(text: string): string {
     return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+// الأرقام على الورق بالأرقام اللي الشاشة بتعرضها: عربي في الواجهة العربية،
+// لاتيني في الإنجليزية والإيطالية. الخلايا الرقمية في Excel بتفضل أرقام.
+function paperNumber(value: string | number): string {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return String(value);
+    const lang = activeLang();
+    return new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : undefined, { maximumFractionDigits: 2 }).format(value);
+}
+
 export function docToHtml(doc: ReportDoc): string {
     const parts: string[] = [];
     parts.push('<div class="nq-print-doc">');
@@ -184,7 +194,7 @@ export function docToHtml(doc: ReportDoc): string {
     if (doc.summary && doc.summary.length) {
         parts.push('<div class="nq-print-summary">');
         for (const item of doc.summary) {
-            parts.push(`<div><span>${esc(item.label)}</span><b>${esc(isMoney(item.value) ? item.value.text : String(item.value))}</b></div>`);
+            parts.push(`<div><span>${esc(item.label)}</span><b>${esc(isMoney(item.value) ? item.value.text : paperNumber(item.value))}</b></div>`);
         }
         parts.push('</div>');
     }

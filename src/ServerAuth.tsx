@@ -74,7 +74,12 @@ function shopsText(shops: Shops, t: (key: string, arabic: string, values?: Recor
     if (shops.status === 'loading') return t('auth.shops.loading', 'بيتقرا…');
     if (shops.status === 'error') return t('auth.shops.error', `مش قادر أجيب الفروع: ${shops.text}`, { error: shops.text });
     if (shops.shops.length === 0) return t('auth.shops.none', 'مفيش فرع على السيرفر');
-    return shops.shops.map((shop) => shop.name || shop.id).join(' · ');
+    const seen = new Map<string, string>();
+    for (const shop of shops.shops) {
+        const name = (shop.name || shop.id || '').trim();
+        if (name && !seen.has(name)) seen.set(name, name);
+    }
+    return Array.from(seen.values()).join(' · ');
 }
 
 function SignedIn({ session, shops, onLeave, onEnter }: { session: ServerSession; shops: Shops; onLeave: () => void; onEnter?: () => void }) {

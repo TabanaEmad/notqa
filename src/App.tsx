@@ -599,7 +599,10 @@ export function App() {
     // (the workspace, with the code looked up there).
     const cardShopId = card ? (card as CardLink).shop : null;
     const myShopId = session && session.shopId ? session.shopId : '';
-    const otherShopCard = Boolean(card) && Boolean(me) && Boolean(cardShopId) && cardShopId !== myShopId;
+    // الشريط بيتحدد من اللينك نفسه: المحل اللي في `s=` مش محل الجهاز ده، يبقى
+    // العميل بيشوف كارت محل تاني — من غير ما نستنى جلسة السيرفر.
+    const deviceShopId = linkedShop() || '';
+    const otherShopCard = Boolean(card) && Boolean(cardShopId) && (me ? cardShopId !== myShopId : Boolean(deviceShopId) && cardShopId !== deviceShopId);
 
     if ((customerView || otherShopCard) && sessionReady && accountsReady) {
         const code = (card as CardLink).code;

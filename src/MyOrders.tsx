@@ -286,7 +286,8 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
                           <header>
                               <b>{statusWord(order.status)}</b>
                               <span>
-                                  رقم {order.token} · {dayOf(new Date(order.createdAt).toISOString())}
+                                  {order.token ? `رقم ${order.token} · ` : ''}
+                                  {dayOf(new Date(order.createdAt).toISOString())}
                               </span>
                           </header>
                           {(() => {
@@ -344,7 +345,7 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
                           ) : (
                               <p className="nq-myorders-line">التتبع المباشر مش متاح للطلب ده — الحالة فوق من السجل.</p>
                           )}
-                          <button
+                          {order.token ? <button
                               type="button"
                               className="nq-myorders-link"
                               onClick={() => {
@@ -360,7 +361,7 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
                               }}
                           >
                               {copied === order.id ? 'اتنسخ' : 'انسخ لينك الطلب'}
-                          </button>
+                          </button> : null}
                       </article>
                   ))
                 : null}
