@@ -162,3 +162,63 @@ export async function hidePlay(session: ServerSession, playId: string, hidden: b
         return { error: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.' };
     }
 }
+
+// ---------- الزائر من غير كارت ----------
+//
+// الزائر مالوش كود، فالهوية بتبقى الجهاز: معرّف بيتولد على الجهاز ويتخزن عنده،
+// والسيرفر بيستخدمه مكان الكود. الجولة والتصحيح واللوحة كلهم نفس حاجة العملاء —
+// مفيش نسخة تانية من المنطق، ولا لوحة تانية، عشان الترتيب مايتقسمش.
+
+export type GuestRound = GameRound;
+export type GuestResult = GameResult;
+
+export function guestGameQuestions(shopId: string, device: string): Promise<GuestRound | GameFail | GameError> {
+    return post<GuestRound | GameFail>('game_guest_questions', { p_shop: shopId, p_device: device });
+}
+
+export function guestGameSubmit(shopId: string, device: string, nickname: string, answers: GameAnswer[]): Promise<GuestResult | GameFail | GameError> {
+    return post<GuestResult | GameFail>('game_guest_submit', { p_shop: shopId, p_device: device, p_nickname: nickname, p_answers: answers });
+}
+
+export function guestGameBoard(shopId: string, period: 'today' | 'week' = 'today'): Promise<BoardRow[] | GameError> {
+    return post<BoardRow[]>('game_guest_board', { p_shop: shopId, p_period: period });
+}
+
+// ---------- الرقم اللي الزائر بيسيبه ----------
+
+export type GameLead = { id: string; phone: string; nickname: string | null; score: number; roundDate: string; createdAt: number };
+
+// اختياري تمامًا، وبعد الجولة. نفس الرقم في نفس اليوم بيحدّث نفس الصف مش بيعمل
+// صف تاني. الرقم بيتحقق على السيرفر (موبايل مصري)، والغلط بيرجع بالرسالة العربية.
+export async function guestGameLead(shopId: string, phone: string, nickname?: string | null, score?: number): Promise<{ ok: true; id: string } | GameError> {
+    const answer = await post<string>('game_guest_lead', { p_shop: shopId, p_phone: phone, p_nickname: nickname || null, p_score: score || 0 });
+    if (isGameError(answer)) return answer;
+    const id = typeof answer === 'string' ? answer : '';
+    if (!id) return { error: 'الرقم ماتسجلش. جرب تاني.' };
+    return { ok: true, id };
+}
+
+// قائمة الأرقام لصاحب المحل بس — السيرفر بيرفض غير صاحب المحل.
+export async function gameLeads(session: ServerSession, shopId: string): Promise<GameLead[] | GameError> {
+    const rows = await post<{ id: string; phone: string; nickname: string | null; score: number; round_date: string; created_at: string }[]>(
+        'game_leads_list',
+        { p_shop: shopId, p_limit: 200 },
+        session,
+    );
+    if (isGameError(rows)) return rows;
+    if (!Array.isArray(rows)) return [];
+    return rows.map((row) => ({
+        id: row.id,
+        phone: row.phone,
+        nickname: row.nickname || null,
+        score: Number(row.score) || 0,
+        roundDate: row.round_date,
+        createdAt: new Date(row.created_at).getTime(),
+    }));
+}
+
+export async function gameLeadsCount(session: ServerSession, shopId: string): Promise<{ ok: true; count: number } | GameError> {
+    const answer = await post<number>('game_leads_count', { p_shop: shopId }, session);
+    if (isGameError(answer)) return answer;
+    return { ok: true, count: Number(answer) || 0 };
+}
