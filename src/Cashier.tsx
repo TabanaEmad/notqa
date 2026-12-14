@@ -12,7 +12,7 @@ import {ensureLinkedShop, linkedShop, resolveCustomer} from './lib/sync';
 import { resolveShopId } from './serverShop';
 import { itemQty, listItems } from './lib/inventoryApi';
 import { findCustomerByPhone, listCustomers } from './lib/customersApi';
-import { listRewards, redeemReward } from './lib/rewardsApi';
+import { listRewards } from './lib/rewardsApi';
 import type { ServerReward } from './lib/rewardsApi';
 import type { CustomerRow } from './lib/customersApi';
 import { CountUp } from './motion';
@@ -103,7 +103,9 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
     // مكافآت المحل من السيرفر: القايمة اللي بتتعرض هي اللي موجودة هناك فعلاً.
     const [serverRewards, setServerRewards] = useState<ServerReward[] | null>(null);
     const [rewardNote, setRewardNote] = useState('');
-    const [redeeming, setRedeeming] = useState('');
+    // المكافأة اللي الكاشير اختارها. مفيش خصم دلوقتي: الخصم بيحصل مع حفظ
+    // الفاتورة على السيرفر، عشان لو الفاتورة اتلغت أو اترجعت النقاط ترجع.
+    const [pickedReward, setPickedReward] = useState<ServerReward | null>(null);
     const [serverPick, setServerPick] = useState<{ text: string } | null>(null);
     // عميل بنفس الموبايل على السيرفر: بنوقف وننسأل قبل ما نعمل كود تاني.
     const [dupFound, setDupFound] = useState<{ id: string; code: string; name: string; phone: string } | null>(null);
@@ -307,12 +309,20 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
         const paid = paidNow.trim() === '' ? undefined : Math.max(0, Math.round((Number.isFinite(typedPaid) ? typedPaid : 0) * 100) / 100);
         const outcome = store.sell({
             customerId: guest ? null : selected,
+            rewardId: pickedReward ? pickedReward.id : undefined,
             lines: lines.map((line) => ({ itemId: line.itemId, name: line.name, qty: line.qty, price: line.price })),
             discount: Number(discount.replace(/,/g, '')) || 0,
             method,
             note,
             paid,
         });
+        // المكافأة بتتخصم على السيرفر مع الفاتورة. الدفتر على الجهاز بيتظبط معاه
+        // بعد ما البيع يتسجل، عشان الكاشير يشوف الرصيد الجديد على طول.
+        if (outcome.ok && pickedReward && customer) {
+            const spent = store.redeem(customer.id, pickedReward.id);
+            setRedeemResult(spent);
+            setPickedReward(null);
+        }
         // وانت أوفلاين: الفاتورة على الجهاز بس، والكاشير لازم يعرف ده مش يفكرها
         // وصلت السيرفر.
         const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -868,41 +878,10 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                                             {enough ? (
                                                 <Btn
                                                     small
-                                                    kind="teal"
-                                                    onClick={() => {
-                                                        void (async () => {
-                                                            if (!customer) return;
-                                                            if (redeeming) return;
-                                                            setRedeeming(reward.id);
-                                                            const live = await liveSession();
-                                                            const shop = (live ? await resolveShopId(live) : null) || linkedShop() || '';
-                                                            if (!live || !shop) {
-                                                                setRedeeming('');
-                                                                setRedeemResult({ ok: false, text: t('cashier.redeem.needs_server', 'الاستبدال بيتسجل على السيرفر — العميل ده لسه مالوش صف هناك.') });
-                                                                return;
-                                                            }
-                                                            // العميل بيتحل لكوده على السيرفر قبل أي خصم: الخصم على
-                                                            // صف غلط أسوأ من إننا نقول مش قادرين.
-                                                            const resolved = await resolveCustomer(live, shop, { id: customer.id, name: customer.name, phone: customer.phone, code: customer.code });
-                                                            if ('error' in resolved) {
-                                                                setRedeeming('');
-                                                                setRedeemResult({ ok: false, text: resolved.error });
-                                                                return;
-                                                            }
-                                                            const answer = await redeemReward(live, resolved.id, reward.id);
-                                                            setRedeeming('');
-                                                            if ('error' in answer) {
-                                                                setRedeemResult({ ok: false, text: answer.error });
-                                                                return;
-                                                            }
-                                                            // السيرفر خصم. الدفتر على الجهاز بيتظبط معاه عشان
-                                                            // الكاشير يشوف الرصيد الجديد فورًا.
-                                                            setRedeemResult(store.redeem(customer.id, reward.id));
-                                                        })();
-                                                    }}
-                                                    disabled={Boolean(redeeming)}
+                                                    kind={pickedReward && pickedReward.id === reward.id ? 'teal' : 'ghost'}
+                                                    onClick={() => setPickedReward(pickedReward && pickedReward.id === reward.id ? null : { id: reward.id, name: reward.name, costPoints: reward.costPoints, costStamps: reward.costStamps })}
                                                 >
-                                                    {redeeming === reward.id ? t('cashier.redeem.busy', 'بيخصم…') : t('cashier.redeem.action', 'استبدل')}
+                                                    {pickedReward && pickedReward.id === reward.id ? t('cashier.redeem.picked', 'مختارة — هتتخصم عند الحفظ') : t('cashier.redeem.pick', 'استبدل')}
                                                 </Btn>
                                             ) : (
                                                 <span className="nq-need">{t('cashier.redeem.need', `فاضل ${need}`, { need })}</span>

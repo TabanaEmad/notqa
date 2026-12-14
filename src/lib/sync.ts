@@ -40,6 +40,8 @@ export type QueuedSale = {
     notes?: string;
     lines: { item_id: string | null; description: string; qty: number; unit_price: number; unit_cost?: number | null; position: number }[];
     paid: number;
+    // مكافأة العميل اللي بتتخصم مع الفاتورة على السيرفر (`create_invoice_redeem`).
+    reward?: string;
     queuedAt: number;
     lastError?: string;
 };
@@ -377,12 +379,24 @@ async function pushInvoice(
         p_lines: row.lines,
         p_paid: row.paid,
     });
-    const call = (fn: string) => fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body });
-    let response = await call('create_invoice_v2');
+    const call = (fn: string, extra?: Record<string, unknown>) =>
+        fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+            method: 'POST',
+            headers,
+            body: extra ? JSON.stringify({ ...JSON.parse(body), ...extra }) : body,
+        });
+    // مكافأة؟ الخصم بيتكتب مع الفاتورة في نفس المعاملة على السيرفر. غير كده
+    // الفاتورة العادية.
+    let response = await call(row.reward ? 'create_invoice_redeem' : 'create_invoice_v2', row.reward ? { p_reward: row.reward } : undefined);
     let text = await response.text();
     // الدالة الجديدة لسه ما نزلتش على القاعدة: بنكمل بالقديمة، والرقم بيفضل
     // «معلّق» لحد ما تتنشر — أحسن من إن البيع يقف.
     if (!response.ok && (response.status === 404 || /PGRST202|does not exist/i.test(text))) {
+        if (row.reward) {
+            // فاتورة بمكافأة من غير دالة الخصم: مابنحفظهاش من غير الخصم. الصف
+            // بيفضل في الطابور وبيترفع لوحده أول ما الدالة تنزل.
+            return { ok: false, error: say('lib.err.redeem_missing', 'الاستبدال محتاج تحديث صغير على السيرفر. الفاتورة محفوظة على الجهاز وهتترفع لوحدها أول ما ينزل.') };
+        }
         response = await call('create_invoice');
         text = await response.text();
     }

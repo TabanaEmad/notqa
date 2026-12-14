@@ -539,6 +539,9 @@ export type Invoice = {
     total: number;
     // اللي اتدفع من الإجمالي. الأقل منه آجل على العميل.
     paid?: number;
+    // مكافأة اختارها الكاشير: بتتخصم على السيرفر مع الفاتورة نفسها في معاملة
+    // واحدة، فالخصم بيرجع لو الفاتورة اترجعت.
+    rewardId?: string;
     method: PayMethod;
     by: string;
     entryId?: string;
