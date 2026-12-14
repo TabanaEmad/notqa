@@ -2679,3 +2679,8 @@ body:has(.nq-shelfbar) { padding-bottom: 74px; }
     cursor: pointer;
 }
 .nq-shop-linkpick li button span { color: var(--ds-ink-2); font-size: 12px; }
+
+/* ---------- الرقم على كارت العميل ولوحة صاحب المحل ---------- */
+.nq-cgame-phone { margin: 4px 0 12px; }
+.nq-cgame-phone .nq-btn { margin-top: 2px; }
+.nq-cgame-tel { font-size: var(--nq-fs-fine); color: var(--nq-green); text-decoration: underline; text-underline-offset: 2px; }

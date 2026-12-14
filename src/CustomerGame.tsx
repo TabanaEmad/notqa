@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Btn, Panel } from './ui';
-import { FAIL_TEXT, gameBoard, gameQuestions, gameSubmit, isGameError, isGameFail, isNotOpenYet } from './lib/gameServer';
+import { FAIL_TEXT, gameBoard, gameQuestions, gameSetPhone, gameSubmit, isGameError, isGameFail, isNotOpenYet } from './lib/gameServer';
 import { customerMessage } from './lib/customerError';
 import type { BoardRow, GameAnswer, GameRound, GameResult } from './lib/gameServer';
 
@@ -27,6 +27,10 @@ export function CustomerGame({ shopId, code, customerName }: { shopId: string; c
     const [answers, setAnswers] = useState<GameAnswer[]>([]);
     const [picked, setPicked] = useState<string | null>(null);
     const [nickname, setNickname] = useState(() => customerName.split(' ')[0] || '');
+    // الرقم مش شرط للعب، بس هو اللي بيخلي المحل يقدر يوصل للكاسب.
+    const [phone, setPhone] = useState('');
+    const [phoneNote, setPhoneNote] = useState('');
+    const [savingPhone, setSavingPhone] = useState(false);
     const [sending, setSending] = useState(false);
     const [result, setResult] = useState<GameResult | null>(null);
 
@@ -89,7 +93,7 @@ export function CustomerGame({ shopId, code, customerName }: { shopId: string; c
     async function send() {
         if (sending) return;
         setSending(true);
-        const answer = await gameSubmit(shopId, code, nickname.trim() || customerName, answers);
+        const answer = await gameSubmit(shopId, code, nickname.trim() || customerName, answers, phone);
         setSending(false);
         if (isGameError(answer)) {
             setMessage(customerMessage(answer.error));
@@ -108,6 +112,23 @@ export function CustomerGame({ shopId, code, customerName }: { shopId: string; c
         setResult(answer);
         const rows = await gameBoard(shopId, 'today');
         if (!isGameError(rows)) setBoard(rows);
+    }
+
+    async function savePhone() {
+        if (savingPhone || !phone.trim()) return;
+        setSavingPhone(true);
+        const answer = await gameSetPhone(shopId, code, phone.trim());
+        setSavingPhone(false);
+        if (isGameError(answer)) {
+            setPhoneNote(customerMessage(answer.error));
+            return;
+        }
+        if (isGameFail(answer)) {
+            setPhoneNote(answer.reason === 'bad_phone' ? 'الرقم مش مظبوط. اكتبه زي 01xxxxxxxxx.' : 'مش قادر أحفظ الرقم دلوقتي.');
+            return;
+        }
+        setPhoneNote('');
+        setResult((current) => (current ? { ...current, phone: answer.phone } : current));
     }
 
     if (stage === 'closed') return null;
@@ -177,8 +198,20 @@ export function CustomerGame({ shopId, code, customerName }: { shopId: string; c
             {stage === 'done' ? (
                 <div className="nq-cgame">
                     <label className="nq-field">
+                        <span>سيب رقمك ونكلمك لو كسبت</span>
+                        <input
+                            type="tel"
+                            inputMode="tel"
+                            value={phone}
+                            placeholder="01xxxxxxxxx"
+                            onChange={(event) => setPhone(event.target.value)}
+                        />
+                        <i className="nq-hint">مش شرط للعب. بس لو كسبت ومفيش رقم، مش هنعرف نوصلك.</i>
+                    </label>
+                    <label className="nq-field">
                         <span>الاسم اللي هيبان في اللوحة</span>
                         <input value={nickname} onChange={(event) => setNickname(event.target.value)} maxLength={20} />
+                        <i className="nq-hint">أي اسم فيه شتيمة أو رقم أو لينك بيتحول لـ«لاعب».</i>
                     </label>
                     <Btn kind="teal" onClick={() => void send()} disabled={sending}>
                         {sending ? 'بيبعت…' : 'ابعت نتيجتك'}
@@ -187,6 +220,28 @@ export function CustomerGame({ shopId, code, customerName }: { shopId: string; c
             ) : null}
 
             {stage === 'played' ? <p className="nq-note is-ok">لعبت جولة النهاردة خلاص. تعال بكرة.</p> : null}
+
+            {result && !result.phone ? (
+                <div className="nq-cgame-phone">
+                    <label className="nq-field">
+                        <span>سيب رقمك ونكلمك لو كسبت</span>
+                        <input
+                            type="tel"
+                            inputMode="tel"
+                            value={phone}
+                            placeholder="01xxxxxxxxx"
+                            onChange={(event) => {
+                                setPhone(event.target.value);
+                                setPhoneNote('');
+                            }}
+                        />
+                        {phoneNote ? <i className="nq-field-err">{phoneNote}</i> : null}
+                    </label>
+                    <Btn kind="teal" small onClick={() => void savePhone()} disabled={savingPhone || !phone.trim()}>
+                        {savingPhone ? 'بيحفظ…' : 'احفظ الرقم'}
+                    </Btn>
+                </div>
+            ) : null}
 
             {result ? (
                 <div className="nq-cgame-result">
