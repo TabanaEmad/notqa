@@ -267,10 +267,99 @@ export async function sessionState(session: ServerSession): Promise<'ok' | 'refu
     }
 }
 
+// ---------- a cashier's server account ----------
+
+// A server account for somebody else is made the only way the anon key allows:
+// sign up, take the user's id, and throw the session away. The session that comes
+// back belongs to the new person — saving it would sign the shopkeeper out of
+// their own shop.
+//
+// Email confirmation is off on this project (GET /auth/v1/settings answers
+// mailer_autoconfirm: true), so the sign-up answers with a session and no email is
+// sent. If the address already has an account the sign-up is refused, and the
+// same password is tried on the sign-in endpoint instead: if it works it is the
+// same person and the same password, and that account is the one to link.
+export type MemberAccountResult = { ok: true; userId: string; email: string; via: 'signup' | 'signin' } | { ok: false; error: string };
+
+function bodyMessage(body: unknown): string {
+    return String((body as { msg?: string; message?: string; error_description?: string } | null)?.msg
+        || (body as { message?: string } | null)?.message
+        || (body as { error_description?: string } | null)?.error_description
+        || '');
+}
+
+export async function createMemberAccount(email: string, password: string): Promise<MemberAccountResult> {
+    const clean = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return { ok: false, error: say('member.err.email', 'اكتب إيميل صح.') };
+    if (password.length < 8) return { ok: false, error: say('member.err.password', 'الباسورد ٨ حروف على الأقل.') };
+
+    const created = await call('/auth/v1/signup', {
+        method: 'POST',
+        body: JSON.stringify({ email: clean, password, data: {}, email_redirect_to: AUTH_REDIRECT }),
+    });
+    const madeUser = (created.body as { user?: { id?: string }; id?: string } | null);
+    const madeId = madeUser?.user?.id || madeUser?.id;
+    if (created.status < 400 && madeId) return { ok: true, userId: madeId, email: clean, via: 'signup' };
+
+    // The address may already belong to somebody. Same password means same person.
+    const signed = await call('/auth/v1/token?grant_type=password', {
+        method: 'POST',
+        body: JSON.stringify({ email: clean, password }),
+    });
+    const signedUser = (signed.body as { user?: { id?: string } } | null);
+    if (signed.status < 400 && signedUser?.user?.id) {
+        return { ok: true, userId: signedUser.user.id, email: clean, via: 'signin' };
+    }
+
+    const message = bodyMessage(created.body);
+    if (/already registered|already exists|user already/i.test(message)) {
+        return { ok: false, error: say('member.err.email_taken', 'الإيميل ده مستخدم في حساب تاني — استخدم إيميل تاني.') };
+    }
+    return { ok: false, error: explain(created.status, created.body) };
+}
+
+// A person changing their own password, with their own session. Changing somebody
+// else's needs the admin API, which this app never has.
+export async function changeServerPassword(session: ServerSession, newPassword: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    if (newPassword.length < 8) return { ok: false, error: say('member.err.password', 'الباسورد ٨ حروف على الأقل.') };
+    const { status, body } = await call('/auth/v1/user', {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${session.accessToken}` },
+        body: JSON.stringify({ password: newPassword }),
+    });
+    if (status >= 400) {
+        const message = bodyMessage(body);
+        if (/same password|different from the old/i.test(message)) {
+            return { ok: false, error: say('member.err.same_password', 'الباسورد الجديد لازم يختلف عن القديم.') };
+        }
+        return { ok: false, error: explain(status, body) };
+    }
+    return { ok: true };
+}
+
+// "Last seen": one quiet call when the app opens, which the server throttles to
+// once every ten minutes per membership.
+export async function touchMember(session: ServerSession): Promise<number> {
+    const { status, body } = await call('/rest/v1/rpc/touch_member', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.accessToken}` },
+        body: '{}',
+    });
+    if (status >= 400) return 0;
+    return typeof body === 'number' ? body : 0;
+}
+
+export function touchMemberInBackground(session: ServerSession | null): void {
+    if (!session) return;
+    void touchMember(session).catch(() => 0);
+}
+
 export type ServerProfile = { userId: string; shops: { id: string; name: string; area: string; role: string; member: string; phone: string }[] };
 
 // The account's own memberships, which the policies already limit to this user.
 export async function loadProfile(session: ServerSession): Promise<ServerProfile | { error: string }> {
+    // Opening the app is the moment the shop learns somebody came back.
+    touchMemberInBackground(session);
     const { status, body } = await call('/rest/v1/shop_members?select=shop_id,role,display_name,phone,shops(id,name,area)', {
         method: 'GET',
         headers: { Authorization: `Bearer ${session.accessToken}` },
