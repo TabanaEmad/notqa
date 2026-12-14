@@ -6,7 +6,7 @@ import { useLang } from './lib/lang';
 import { listItems } from './lib/inventoryApi';
 import type { ServerItem } from './lib/inventoryApi';
 import { storeWord } from './i18n/store';
-import { createProduct, deleteProduct, dropReplacedPhoto, findStockColumn, isAuthError, isShopError, listShopProducts, productImageUrl, updateProduct, uploadProductImage } from './lib/storefront';
+import { createProduct, deleteProduct, dropReplacedPhoto, isAuthError, isShopError, listShopProducts, productImageUrl, updateProduct, uploadProductImage } from './lib/storefront';
 import type { Product } from './lib/storefront';
 import { linkProductItem, productsMissingItem, unlinkProductItem } from './lib/deliveryApi';
 import { ensureLinkedShop, linkedShop } from './lib/sync';
@@ -33,8 +33,7 @@ export function Products({ store }: { store: Store }) {
     const [problem, setProblem] = useState('');
     const [result, setResult] = useState<Result | null>(null);
     const [busy, setBusy] = useState(false);
-    const [stockKnown, setStockKnown] = useState(false);
-    // Signing in happens inside the tab, the same way the offers and ads tabs do
+        // Signing in happens inside the tab, the same way the offers and ads tabs do
     // it: the sentence, a button, the form opening right here, and one button to
     // read the products again. A shopkeeper opening this tab for the first time
     // to add a product must not be thrown out to the sign-in screen.
@@ -44,7 +43,6 @@ export function Products({ store }: { store: Store }) {
     const [title, setTitle] = useState('');
     const [price, setPrice] = useState('');
     const [description, setDescription] = useState('');
-    const [qty, setQty] = useState('');
     const [visible, setVisible] = useState(true);
     const [file, setFile] = useState<File | null>(null);
     // المنتجات اللي مش مربوطة بصنف في الرف: مش بتنزل المتجر، ومخزونها مش بيتخصم.
@@ -68,6 +66,20 @@ export function Products({ store }: { store: Store }) {
         };
     }, []);
     const [linkNote, setLinkNote] = useState<Result | null>(null);
+    // صنف الرف المختار في الفورم نفسه: المنتج الجديد بيتولد مربوط على طول،
+    // بدل ما صاحب المحل ينشر ويطلع يدوّر على المنتج تاني عشان يربطه.
+    const [formItem, setFormItem] = useState('');
+    const [formItemQuery, setFormItemQuery] = useState('');
+
+    // الرف اللي الشاشة بتقترح منه: أصناف السيرفر لما تكون موجودة، وإلا صنف الجهاز.
+    const shelf = shelfItems.length > 0 ? shelfItems.map((row) => ({ id: row.id, name: row.name, sku: row.sku, qty: row.qty })) : store.ops.stock.items.map((row) => ({ id: row.id, name: row.name, sku: row.sku, qty: row.qty }));
+    const itemName = (id: string): string => (shelf.find((row) => row.id === id) || { name: '' }).name;
+    // اقتراح بالاسم أو الكود — بيتعرض كزرار، والربط مايحصلش لوحده أبدًا.
+    const guessFor = (text: string) => {
+        const low = (text || '').toLowerCase().trim();
+        if (low.length < 3) return null;
+        return shelf.find((row) => row.sku && low.includes(String(row.sku).toLowerCase())) || shelf.find((row) => row.name && low.includes(row.name.toLowerCase())) || null;
+    };
 
     const owner = store.role === 'owner';
 
@@ -148,11 +160,9 @@ export function Products({ store }: { store: Store }) {
                 return;
             }
             const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
-            const column = live && shop ? await findStockColumn(live, shop) : null;
             if (!alive) return;
             setSession(live);
             setShopId(shop);
-            setStockKnown(Boolean(column));
             if (!shop || !live) {
                 setProducts([]);
                 return;
@@ -182,8 +192,9 @@ export function Products({ store }: { store: Store }) {
         setTitle('');
         setPrice('');
         setDescription('');
-        setQty('');
         setVisible(true);
+        setFormItem('');
+        setFormItemQuery('');
         setFile(null);
     }
 
@@ -192,8 +203,9 @@ export function Products({ store }: { store: Store }) {
         setTitle(product.title);
         setPrice(String(product.price));
         setDescription(product.description || '');
-        setQty(product.stock === null || product.stock === undefined ? '' : String(product.stock));
         setVisible(product.available);
+        setFormItem(product.itemId || '');
+        setFormItemQuery('');
         setFile(null);
         setResult(null);
     }
@@ -210,7 +222,6 @@ export function Products({ store }: { store: Store }) {
             setResult({ ok: false, text: t('products.needPrice', 'اكتب سعر أكبر من صفر.') });
             return;
         }
-        const count = stockKnown && qty.trim() !== '' ? Math.max(0, Math.floor(Number(qty.replace(/[^\d]/g, '')))) : null;
         setBusy(true);
         let imagePath: string | null | undefined;
         const previousImage = editing ? (products || []).find((item) => item.id === editing)?.image_path || null : null;
@@ -229,7 +240,7 @@ export function Products({ store }: { store: Store }) {
                   description: description.trim(),
                   price: amount,
                   available: visible,
-                  stock: count,
+                  itemId: formItem || null,
                   ...(imagePath === undefined ? {} : { imagePath }),
               })
             : await createProduct(session, shopId, {
@@ -238,7 +249,7 @@ export function Products({ store }: { store: Store }) {
                   price: amount,
                   imagePath: imagePath === undefined ? null : imagePath,
                   available: visible,
-                  stock: count,
+                  itemId: formItem || null,
               });
         setBusy(false);
         if (isShopError(done)) {
@@ -247,13 +258,31 @@ export function Products({ store }: { store: Store }) {
         }
         // A new photo replaces the old one, and the old file does not stay behind.
         if (imagePath && previousImage && previousImage !== imagePath) await dropReplacedPhoto(session, previousImage);
-        setResult({ ok: true, text: editing ? t('products.saved', 'المنتج اتعدّل، والعميل هيشوف التغيير على طول.') : t('products.published', 'المنتج اتنشر، وبقى ظاهر على كارت العميل.') });
+        const savedId = editing || (done as Product).id || '';
+        const wanted = formItem || '';
+        const linkText = wanted ? t('products.link.done', 'المنتج اتربط بصنف الرف، ومخزونه بقى بيتخصم.') : '';
         resetForm();
         await load(shopId, session);
+        if (wanted) {
+            setResult({ ok: true, text: `${editing ? t('products.saved', 'المنتج اتعدّل، والعميل هيشوف التغيير على طول.') : t('products.published', 'المنتج اتنشر، وبقى ظاهر على كارت العميل.')} ${linkText}`.trim() });
+            return;
+        }
+        // بلا صنف من الرف المنتج مش بينزل المتجر — الكلام ده بيتقال هنا، وقت
+        // الإضافة، مش بعدين لما صاحب المحل يلاقي المتجر فاضي.
+        setLinkFor(savedId);
+        setLinkQuery('');
+        setResult({
+            ok: false,
+            text: t('products.unlinkedWarn', 'المنتج اتحفظ، بس لسه مش مربوط بصنف من الرف — مش هينزل في المتجر ومخزونه مش هيتخصم. اختار الصنف من اللي تحت.'),
+        });
     }
 
     async function toggle(product: Product) {
         if (!session) return;
+        if (missing.includes(product.id)) {
+            setResult({ ok: false, text: t('products.toggle.unlinked', 'المنتج مش مربوط بصنف من الرف، فمش هينزل في المتجر — اربطه بصنف الأول.') });
+            return;
+        }
         const done = await updateProduct(session, product.id, { available: !product.available });
         if (isShopError(done)) setResult({ ok: false, text: done.error });
         else {
@@ -322,9 +351,56 @@ export function Products({ store }: { store: Store }) {
                     <Field label={t('products.name', 'اسم المنتج')} value={title} onChange={setTitle} placeholder={t('products.namePlaceholder', 'مثال: شاحن ٢٠ وات سريع')} />
                     <div className="nq-shop-two">
                         <Field label={t('products.price', 'السعر (ج.م)')} value={price} onChange={setPrice} inputMode="decimal" placeholder="150" />
-                        {stockKnown ? (
-                            <Field label={t('products.qty', 'الكمية المتاحة')} value={qty} onChange={setQty} inputMode="numeric" placeholder="5" hint={t('products.qtyHint', 'عدد القطع اللي تقدر تسلّمها. العميل بيشوفها متاحة لحد ما تخلص.')} />
+                        {formItem ? (
+                            <p className="nq-fine">
+                                {t('products.qtyFromShelf', 'الكمية اللي العميل بيشوفها هي كمية الصنف في الرف: {count}', { count: num((shelf.find((row) => row.id === formItem) || { qty: 0 }).qty) })}
+                            </p>
                         ) : null}
+                    </div>
+                    <div className="nq-quick">
+                        <p className="nq-label">{t('products.item.title', 'صنف الرف اللي المنتج بياخد منه')}</p>
+                        {formItem ? (
+                            <p className="nq-fine">
+                                <b>{itemName(formItem) || t('products.linked', 'مربوط بصنف الرف')}</b>{' '}
+                                <button type="button" className="nq-chip" onClick={() => setFormItem('')}>
+                                    {t('products.item.clear', 'شيل الربط')}
+                                </button>
+                            </p>
+                        ) : (
+                            <>
+                                <p className="nq-fine">{t('products.item.why', 'من غير صنف من الرف المنتج مش بينزل في المتجر، ومخزونه مش بيتخصم.')}</p>
+                                {(() => {
+                                    const guess = guessFor(title);
+                                    if (!guess) return null;
+                                    return (
+                                        <p className="nq-fine">
+                                            {t('products.link.suggest', 'يمكن ده نفس الصنف:')}{' '}
+                                            <button type="button" className="nq-chip" onClick={() => { setFormItem(guess.id); setFormItemQuery(''); }}>
+                                                {t('products.link.suggest_action', 'اربطه بـ{name}', { name: guess.name })}
+                                            </button>
+                                        </p>
+                                    );
+                                })()}
+                                <Field label={t('products.item.search', 'دوّر على صنف في الرف بالاسم أو الكود')} value={formItemQuery} onChange={setFormItemQuery} />
+                                {shelf.length === 0 ? (
+                                    <p className="nq-fine">{t('products.item.none', 'الرف فاضي — ضيف الصنف من تاب «المخزون» الأول.')}</p>
+                                ) : (
+                                    <ul>
+                                        {shelf
+                                            .filter((item) => !formItemQuery.trim() || `${item.name} ${item.sku}`.toLowerCase().includes(formItemQuery.trim().toLowerCase()))
+                                            .slice(0, 6)
+                                            .map((item) => (
+                                                <li key={item.id}>
+                                                    <button type="button" onClick={() => { setFormItem(item.id); setFormItemQuery(''); }}>
+                                                        {item.name}
+                                                        <span>{item.sku} · {t('products.link.qty', 'المخزون {count}', { count: num(item.qty) })}</span>
+                                                    </button>
+                                                </li>
+                                            ))}
+                                    </ul>
+                                )}
+                            </>
+                        )}
                     </div>
                     <Field label={t('products.description', 'وصف قصير (اختياري)')} value={description} onChange={setDescription} placeholder={t('products.descPlaceholder', 'سطر واحد: المقاس أو اللون أو الميزة.')} />
                     <label className="nq-field">
@@ -344,10 +420,16 @@ export function Products({ store }: { store: Store }) {
                         />
                         <i className="nq-hint">{t('products.photoHint', 'صورة واحدة، لحد ٥ ميجا (jpeg أو png أو webp أو gif).')}</i>
                     </label>
-                    <label className="nq-shop-switch">
-                        <input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} />
-                        <span>{t('products.visible', 'ظاهر للعميل')}</span>
-                    </label>
+                    {formItem ? (
+                        <label className="nq-shop-switch">
+                            <input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} />
+                            <span>{t('products.visible', 'ظاهر للعميل')}</span>
+                        </label>
+                    ) : (
+                        <p className="nq-note">
+                            {t('products.notVisibleYet', 'مش هيبان للعميل غير لما يتربط بصنف من الرف، وتكون كميته في الرف أكبر من صفر.')}
+                        </p>
+                    )}
                     <div className="nq-act nq-act-row">
                         <Btn onClick={() => { void save(); }} disabled={busy}>
                             {busy ? t('products.saving', 'بينشر…') : editing ? t('products.update', 'احفظ التعديل') : t('products.save', 'انشر المنتج')}
@@ -400,14 +482,22 @@ export function Products({ store }: { store: Store }) {
                                             {' · '}
                                             {missing.includes(product.id)
                                                 ? t('products.not_shown_unlinked', 'مش ظاهر للعميل — مش مربوط بصنف')
-                                                : product.available
-                                                  ? t('products.visible', 'ظاهر للعميل')
-                                                  : t('products.hidden', 'متخبّي')}
+                                                : !product.available
+                                                  ? t('products.hidden', 'متخبّي')
+                                                  : (product.stock || 0) > 0
+                                                    ? t('products.visible', 'ظاهر للعميل')
+                                                    : t('products.outOfStock', 'خلص من الرف — مش ظاهر للعميل')}
                                             {product.stock === null || product.stock === undefined ? '' : ` · ${t('products.stockLeft', 'فاضل {count}', { count: num(product.stock) })}`}
                                         </i>
                                         {missing.includes(product.id) ? (
                                             <i className="nq-shop-unlinked">{t('products.unlinked', 'المنتج مش مربوط بصنف، مش هينزل في المتجر.')}</i>
-                                        ) : null}
+                                        ) : (
+                                            <i className="nq-shop-linked">
+                                                {itemName(product.itemId || '')
+                                                    ? t('products.linkedTo', 'مربوط بصنف الرف: {name}', { name: itemName(product.itemId || '') })
+                                                    : t('products.linked', 'مربوط بصنف الرف')}
+                                            </i>
+                                        )}
                                         {owner && session ? (
                                             <div className="nq-shop-act">
                                                 <button type="button" onClick={() => { setLinkFor(linkFor === product.id ? '' : product.id); setLinkQuery(''); setLinkNote(null); }}>
@@ -417,7 +507,9 @@ export function Products({ store }: { store: Store }) {
                                                     <button type="button" className="is-quiet" onClick={() => { void unlink(product.id); }}>{t('products.link.remove', 'فك الربط')}</button>
                                                 ) : null}
                                                 <button type="button" onClick={() => startEdit(product)}>{t('products.edit', 'تعديل')}</button>
-                                                <button type="button" onClick={() => { void toggle(product); }}>{product.available ? t('products.hide', 'اخفيه') : t('products.show', 'بيّنه')}</button>
+                                                {!missing.includes(product.id) ? (
+                                                    <button type="button" onClick={() => { void toggle(product); }}>{product.available ? t('products.hide', 'اخفيه') : t('products.show', 'بيّنه')}</button>
+                                                ) : null}
                                                 <button type="button" className="is-quiet" onClick={() => { void remove(product); }}>{t('products.remove', 'امسح')}</button>
                                             </div>
                                         ) : null}

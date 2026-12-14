@@ -3204,5 +3204,17 @@
   "products.link.suggest_action": "Collegalo a {name}",
   "member.retry.title": "Questa email è già registrata — completa l’aggiunta con la stessa password",
   "member.retry.action": "Completa l’aggiunta",
-  "member.retry.warn": "Se chiudi questa schermata l’account resta con questa email: devi completare con la password qui sopra, non con una nuova."
+  "member.retry.warn": "Se chiudi questa schermata l’account resta con questa email: devi completare con la password qui sopra, non con una nuova.",
+  "products.item.title": "L’articolo di magazzino da cui il prodotto prende",
+  "products.item.clear": "Togli il collegamento",
+  "products.item.why": "Senza un articolo di magazzino il prodotto non arriva al negozio e la giacenza non viene scaricata.",
+  "products.item.search": "Cerca un articolo per nome o codice",
+  "products.item.none": "Il magazzino è vuoto — aggiungi l’articolo dalla scheda Inventario.",
+  "products.linked": "Collegato a un articolo di magazzino",
+  "products.linkedTo": "Collegato all’articolo: {name}",
+  "products.unlinkedWarn": "Il prodotto è salvato, ma non è ancora collegato a un articolo — non arriverà al negozio e la giacenza non verrà scaricata. Scegli l’articolo qui sotto.",
+  "products.toggle.unlinked": "Questo prodotto non è collegato a un articolo, quindi non arriverà al negozio: collegalo prima.",
+  "products.qtyFromShelf": "Il cliente vede la giacenza di questo articolo: {count}",
+  "products.notVisibleYet": "Non sarà visibile al cliente finché non è collegato a un articolo con giacenza maggiore di zero.",
+  "products.outOfStock": "Esaurito — non mostrato al cliente"
 }

@@ -3204,5 +3204,17 @@
   "products.link.suggest_action": "Link it to {name}",
   "member.retry.title": "This email is already registered — finish adding it with the same password",
   "member.retry.action": "Finish adding",
-  "member.retry.warn": "If you close this screen the account still exists with this email — you must finish with the password above, not a new one."
+  "member.retry.warn": "If you close this screen the account still exists with this email — you must finish with the password above, not a new one.",
+  "products.item.title": "The shelf item this product draws from",
+  "products.item.clear": "Remove the link",
+  "products.item.why": "Without a shelf item the product does not reach the store, and its stock is not deducted.",
+  "products.item.search": "Find a shelf item by name or code",
+  "products.item.none": "The shelf is empty — add the item from the Inventory tab first.",
+  "products.linked": "Linked to a shelf item",
+  "products.linkedTo": "Linked to shelf item: {name}",
+  "products.unlinkedWarn": "The product is saved, but it is not linked to a shelf item yet — it will not reach the store and its stock will not be deducted. Pick the item below.",
+  "products.toggle.unlinked": "This product is not linked to a shelf item, so it will not reach the store — link it first.",
+  "products.qtyFromShelf": "The customer sees the shelf count of this item: {count}",
+  "products.notVisibleYet": "It will not show to the customer until it is linked to a shelf item and that item has more than zero on the shelf.",
+  "products.outOfStock": "Out of stock — not shown to the customer"
 }
