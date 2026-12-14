@@ -144,7 +144,7 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
     };
 
     return (
-        <section className="nq-myorders">
+        <section className="nq-myorders" id="notqa-orders">
             <div className="nq-myorders-head">
                 <h2>
                     طلباتي
@@ -216,6 +216,9 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
                               </p>
                           ) : null}
                           <p className="nq-myorders-line">آخر مكان: {statusWord(order.status)}</p>
+                          <a className="nq-myorders-link is-go" href={trackLink(order)} target="_blank" rel="noopener">
+                              تابع الطلب
+                          </a>
                           <button
                               type="button"
                               className="nq-myorders-link"

@@ -429,11 +429,21 @@ function ShelfBar({ code, shopId }: { code: string; shopId: string }) {
         if (shelf) shelf.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
+    // «طلباتي» مكانه تحت المتجر، والزرار ده بينط ليه من أي حتة في الصفحة: العميل
+    // بيرجع لحجز قديم من غير ما يستنى حد يبعتله لينك.
+    const goOrders = () => {
+        const orders = document.getElementById('notqa-orders');
+        if (orders) orders.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
     return (
         <div className="nq-shelfbar">
             <button type="button" onClick={go}>
                 اطلب
                 {count > 0 ? <span className="nq-shelfbar-count">{new Intl.NumberFormat('ar-EG').format(count)}</span> : null}
+            </button>
+            <button type="button" className="nq-shelfbar-second" onClick={goOrders}>
+                طلباتي
             </button>
             <a href={`#c=${code}&s=${shopId}`} className="nq-shelfbar-link" onClick={(event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
                 الكارت

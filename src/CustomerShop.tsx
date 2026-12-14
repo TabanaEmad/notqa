@@ -125,6 +125,13 @@ async function readPayInfo(shopId: string): Promise<PayInfo | null> {
     }
 }
 
+// The tracking page is its own address: the shop, the card's code, and the
+// booking's token. Opened in a new tab so the card stays where it was.
+function trackHref(token: string, shopId: string, code: string): string {
+    if (typeof window === 'undefined' || !window.location) return '#';
+    return `${window.location.origin}${window.location.pathname}#/track?s=${shopId}&c=${code}&t=${token}`;
+}
+
 export function CustomerShop({
     code,
     shopId,
@@ -486,8 +493,16 @@ export function CustomerShop({
                         {done.token ? (
                             <>
                                 <p className="nq-shop-code-line">
-                                    حجزك رقم <b className="nq-shop-code">{done.token}</b>، تقدر تتابعه من صفحتك.
+                                    حجزك رقم <b className="nq-shop-code">{done.token}</b>. تابع حالته من الزرار ده في أي وقت، أو من «طلباتي» في صفحة الكارت.
                                 </p>
+                                <a
+                                    className="nq-shop-again is-go"
+                                    href={trackHref(done.token, shopId, code)}
+                                    target="_blank"
+                                    rel="noopener"
+                                >
+                                    تابع حجزك
+                                </a>
                                 <button
                                     type="button"
                                     className="nq-shop-again"

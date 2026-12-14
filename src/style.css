@@ -2565,6 +2565,14 @@ ul.nq-leads span { color: var(--ds-ink-2); }
     font-weight: 700;
     cursor: pointer;
 }
+a.nq-myorders-link.is-go, a.nq-shop-again.is-go {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+a.nq-myorders-link.is-go { background: #251f21; color: #fff; border-color: #251f21; margin-inline-end: 8px; }
+a.nq-shop-again.is-go { background: #251f21; color: #fff; border-color: #251f21; }
 .nq-track-steps { list-style: none; margin: 8px 0 0; padding: 0; }
 .nq-track-steps li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--ds-hairline); font-size: 13px; }
 .nq-track-steps li:last-child { border-bottom: 0; }
@@ -2628,6 +2636,19 @@ ul.nq-daymoney b { font-size: 17px; font-variant-numeric: tabular-nums; }
     align-items: center;
     justify-content: center;
     gap: 8px;
+}
+.nq-shelfbar-second {
+    flex: 0 0 auto;
+    min-height: 46px;
+    padding: 0 14px;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 13px;
+    background: #fff;
+    color: var(--ds-ink);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
 }
 .nq-shelfbar-count {
     min-width: 24px;
