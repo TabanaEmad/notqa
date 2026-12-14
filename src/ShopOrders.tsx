@@ -8,6 +8,7 @@ import { SUPABASE_KEY, SUPABASE_URL, liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import { ensureLinkedShop, linkedShop } from './lib/sync';
 import { assignCourier, clearCourier, confirmOrderTransfer, courierCustody, deliverAndInvoice, recordCourierHandover, shopOrders, setOrderStatus } from './lib/deliveryApi';
+import { resolveStaffId } from './lib/staffSync';
 import type { CustodyRow, OrderStatus, ShopOrder } from './lib/deliveryApi';
 import type { Store } from './store';
 
@@ -120,7 +121,6 @@ export function ShopOrders({ store }: { store: Store }) {
 
     const [session, setSession] = useState<ServerSession | null>(null);
     const [shopId, setShopId] = useState('');
-    const [serverStaff, setServerStaff] = useState<{ id: string; name: string; phone: string | null }[]>([]);
     const [scope, setScope] = useState<'all' | 'pickup' | 'delivery'>('all');
     const [orders, setOrders] = useState<ShopOrder[]>([]);
     const [custody, setCustody] = useState<CustodyRow[]>([]);
@@ -175,27 +175,6 @@ export function ShopOrders({ store }: { store: Store }) {
         };
     }, [session, shopId, scope, round]);
 
-    useEffect(() => {
-        if (!session || !shopId) return;
-        let alive = true;
-        void (async () => {
-            try {
-                const response = await fetch(
-                    `${SUPABASE_URL}/rest/v1/staff?select=id,name,phone&shop_id=eq.${encodeURIComponent(shopId)}&active=is.true&order=name.asc&limit=200`,
-                    { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, Accept: 'application/json' } },
-                );
-                if (!response.ok) return;
-                const rows = (await response.json()) as { id: string; name: string; phone: string | null }[];
-                if (alive && Array.isArray(rows)) setServerStaff(rows);
-            } catch (error) {
-                console.warn('staff', error);
-            }
-        })();
-        return () => {
-            alive = false;
-        };
-    }, [session, shopId]);
-
     if (!session || !shopId) {
         return (
             <Panel title={t('orders.title', 'الطلبات')} sub={t('orders.needsServer', 'الطلبات بتشتغل من حساب السيرفر. سجّل دخول من تاب السيرفر الأول.')}>
@@ -204,9 +183,9 @@ export function ShopOrders({ store }: { store: Store }) {
         );
     }
 
-    // المندوب لازم يكون على السيرفر: set_order_status بياخد id الموظف هناك وهو
-    // uuid. أسماء الموظفين على الجهاز ليها ids شكلها st-... والنداء بيرفضها.
-    const staff = serverStaff;
+    // القايمة من دفتر الجهاز زي الأول؛ الطبقة هي اللي بترفع الموظف للسيرفر
+    // وترجّع الـuuid بتاعه قبل الإسناد، فالـst-... ما يوصلش للسيرفر أبداً.
+    const staff = store.ops.people.staff.filter((member) => member.active);
     const openOrder = openId ? orders.find((order) => order.id === openId) || null : null;
 
     async function move(order: ShopOrder, status: OrderStatus) {
@@ -235,7 +214,15 @@ export function ShopOrders({ store }: { store: Store }) {
         const member = staff.find((item) => item.id === staffId);
         if (!member) return;
         setBusy(order.id);
-        const answer = await assignCourier(session, order.id, staffId, 'out');
+        // الموظف لازم يوصل السيرفر أول: النداء بياخد uuid، والطبقة بترفع الموظف
+        // مرة واحدة وترجّع الـid، أو ترجّع جملة عربية تتقال زي ما هي.
+        const resolved = await resolveStaffId(session, shopId, member);
+        if (!resolved.ok) {
+            setBusy('');
+            setNote({ ok: false, text: (resolved as { ok: false; error: string }).error });
+            return;
+        }
+        const answer = await assignCourier(session, order.id, resolved.id, 'out');
         setBusy('');
         setCourierFor('');
         if ('error' in answer) {

@@ -259,8 +259,12 @@ export function CustomerShop({
                 if (!alive) return;
                 setQuoting(false);
                 if ('error' in answer) {
+                    // الرد الخام في الكونسول بس. العميل بيشوف جملة قصيرة، ومش
+                    // بنقفل الطلب في وشه: السيرفر بيحسب الإجمالي الحقيقي وقت
+                    // التأكيد، فالسلة تقدر تكمل من غير المعاينة دي.
+                    console.warn('quote_order', answer.error);
                     setQuote(null);
-                    setQuoteProblem('مش قادر أحسب الإجمالي، جرّب تاني.');
+                    setQuoteProblem('مش قادر أعرض الإجمالي دلوقتي. كمّل عادي، والإجمالي هيتحسب عند التأكيد.');
                     return;
                 }
                 setQuoteProblem('');
@@ -405,10 +409,6 @@ export function CustomerShop({
         const wrong = checkForm();
         if (wrong) {
             setError(wrong);
-            return;
-        }
-        if (quoteProblem) {
-            setError('مش قادر أحسب الإجمالي، جرّب تاني.');
             return;
         }
         setError('');
@@ -576,16 +576,17 @@ export function CustomerShop({
                             ))}
                         </ul>
                         <div className="nq-shop-sum" role="status">
-                            {quoteProblem ? (
-                                <p className="nq-shop-error">{quoteProblem}</p>
-                            ) : quote ? (
+                            {quote ? (
                                 <p className="nq-shop-sum-total">
                                     <span>الإجمالي</span>
                                     <b>{money(quote.total)}</b>
                                 </p>
-                            ) : (
+                            ) : quoting ? (
                                 <p className="nq-sub">بحسب…</p>
+                            ) : (
+                                <p className="nq-sub">الإجمالي هيتحسب على السيرفر وقت التأكيد.</p>
                             )}
+                            {quoteProblem ? <p className="nq-shop-error">{quoteProblem}</p> : null}
                         </div>
                         <button
                             type="button"
@@ -594,7 +595,7 @@ export function CustomerShop({
                                 setError('');
                                 setCheckout(true);
                             }}
-                            disabled={quoting || Boolean(quoteProblem)}
+                            disabled={quoting}
                         >
                             كمّل الطلب ({count(basketCount)})
                         </button>
@@ -835,7 +836,7 @@ export function CustomerShop({
                                     type="button"
                                     className="nq-shop-cta"
                                     onClick={() => { void reserve(); }}
-                                    disabled={sending || quoting || Boolean(quoteProblem)}
+                                    disabled={sending || quoting}
                                 >
                                     {sending ? 'بيحجز…' : 'تأكيد الحجز'}
                                 </button>

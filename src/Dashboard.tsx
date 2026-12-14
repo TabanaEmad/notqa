@@ -1,9 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CopyButton } from './kit';
 import { Btn, Kpi, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { balanceOf, customersLabel, dayKey, daysSince, entryText, formatDay, formatTime, pointsLabel, stampsLabel, summaryOf, summaryText, todayKey } from './lib/model';
-import { PAY_LABEL, agingOf, cashBalance, dayLabel, dayReport, drawerBalance, egp, lowStock, monthKey, monthReport, openShift, totalOwed } from './lib/ops';
+import { PAY_LABEL, agingOf, dayLabel, dayReport, egp, lowStock, monthKey, monthReport, openShift, totalOwed } from './lib/ops';
+import { liveSession } from './lib/supabase';
+import { ensureLinkedShop, linkedShop, pendingSales } from './lib/sync';
+import { dayReportCash, shopToday } from './lib/deliveryApi';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { dayDoc } from './lib/docs';
@@ -13,6 +16,28 @@ import { useLang } from './lib/lang';
 const UNDO_WINDOW = 15 * 60 * 1000;
 
 export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: string, sub: string) => void }) {
+    // رقم واحد للفلوس، ومن السيرفر: نفس اللي في «فلوس النهاردة». دفتر الجهاز مش
+    // بيتعرض هنا خالص عشان ما يبقاش في رقمين بيتناقضوا على نفس الشاشة.
+    const [drawerToday, setDrawerToday] = useState<number | null>(null);
+    const [waiting, setWaiting] = useState(0);
+    useEffect(() => {
+        let alive = true;
+        setWaiting(pendingSales().length);
+        void (async () => {
+            const session = await liveSession();
+            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            if (!session || !shopId || !alive) return;
+            const today = await shopToday(session, shopId);
+            const report = await dayReportCash(session, shopId, 'error' in today ? undefined : today.day);
+            if (!alive || 'error' in report) return;
+            const row = report.rows.find((place) => String(place.place || '').trim() === 'drawer');
+            setDrawerToday(row ? Number(row.net) || 0 : null);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+
     const [undoNote, setUndoNote] = useState<Result | null>(null);
     // The screen's words go through the dictionary; the numbers, dates and money
     // follow the same language, so a row never mixes «٢٠٢٦» with «EGP».
@@ -191,10 +216,10 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 )}
             </Panel>
 
-            <Panel title={t('dash.line.title', 'المحل في سطر')} sub={t('dash.line.sub', 'أرقام الخزينة والموردين والمخزون والحضور، من دفتر الجهاز ده. حركة النهاردة على السيرفر في «فلوس النهاردة»، وممكن يختلفوا لو الجهاز والسيرفر مش متزامنين.')}>
+            <Panel title={t('dash.line.title', 'المحل في سطر')} sub={t('dash.line.sub', 'أرقام الموردين والمخزون والحضور من دفتر الجهاز، والدرج من السيرفر زي «فلوس النهاردة».')}>
                 <ul className="nq-list">
-                    <li><span>{t('dash.line.cash_balance', 'رصيد الخزينة على الجهاز')}</span><b>{money(cashBalance(store.ops.cash))}</b></li>
-                    <li><span>{t('dash.line.drawer', 'كاش متوقع في الدرج (الجهاز)')}</span><b>{money(drawerBalance(store.ops.cash))}</b></li>
+                    <li><span>{t('dash.line.drawer_today', 'الدرج النهاردة (من السيرفر)')}</span><b>{drawerToday === null ? '—' : money(drawerToday)}</b></li>
+                    {waiting > 0 ? <li><span>{t('dash.line.unsynced', 'في حركات لسه مارفعتش للسيرفر')}</span><b>—</b></li> : null}
                     <li><span>{t('dash.line.owed_suppliers', 'مستحق للموردين')}</span><b>{money(totalOwed(store.ops.partners))}</b></li>
                     <li><span>{t('dash.line.low_items', 'أصناف تحت الحد الأدنى')}</span><b>{num(lowStock(store.ops.stock).length)} / {num(store.ops.stock.items.length)}</b></li>
                     <li><span>{t('dash.line.present_today', 'حضروا النهاردة')}</span><b>{num(hereToday)} / {num(store.ops.people.staff.length)}</b></li>
