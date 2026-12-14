@@ -93,15 +93,35 @@ const q = (value: string) => encodeURIComponent(value);
 export type OrderLine = { product_id: string; qty: number };
 
 // What the order costs before it is placed: the lines at the shop's own prices,
-// the zone's fee, the free-delivery threshold, the minimum order, and the points
-// the customer wants to spend. The server does the arithmetic; this only asks.
-export type Quote = Record<string, unknown>;
+// the zone's fee, the points discount, and the customer's points balance. The
+// server does the arithmetic; this only asks. The fields are the ones the function
+// actually returns, read off a live call on the test shop.
+export type Quote = {
+    products: number;
+    fee: number;
+    discount: number;
+    total: number;
+    points_used: number;
+    points_balance: number;
+};
+
+type QuoteRow = { products?: number | string; fee?: number | string; discount?: number | string; total?: number | string; points_used?: number; points_balance?: number };
 
 export async function quoteOrder(shopId: string, code: string, lines: OrderLine[], zone?: string | null, points?: number): Promise<{ ok: true; quote: Quote } | DeliveryError> {
-    const answer = await rpc<Quote | Quote[]>('quote_order', { p_shop: shopId, p_code: code, p_lines: lines, p_zone: zone || null, p_points: points || 0 }, null);
+    const answer = await rpc<QuoteRow[]>('quote_order', { p_shop: shopId, p_code: code, p_lines: lines, p_zone: zone || null, p_points: points || 0 }, null);
     if ('error' in answer) return answer;
-    const quote = Array.isArray(answer.data) ? answer.data[0] : answer.data;
-    return { ok: true, quote: (quote || {}) as Quote };
+    const row = (Array.isArray(answer.data) ? answer.data[0] : null) || {};
+    return {
+        ok: true,
+        quote: {
+            products: Number(row.products) || 0,
+            fee: Number(row.fee) || 0,
+            discount: Number(row.discount) || 0,
+            total: Number(row.total) || 0,
+            points_used: Number(row.points_used) || 0,
+            points_balance: Number(row.points_balance) || 0,
+        },
+    };
 }
 
 export type AttachInput = {
@@ -109,7 +129,9 @@ export type AttachInput = {
     zone?: string | null;
     slotDate?: string | null;
     slotWindow?: string | null;
-    payMethod?: 'cash' | 'instapay' | 'wallet' | null;
+    // The server's own words: 'cod' is cash on delivery. It refuses 'cash' with
+    // «طريقة الدفع مش معروفة», which is how the three were confirmed.
+    payMethod?: 'cod' | 'instapay' | 'wallet' | null;
     points?: number;
 };
 
@@ -135,35 +157,121 @@ export async function attachDelivery(orderId: string, shopId: string, code: stri
     return { ok: true, token };
 }
 
-export type TrackStep = { status?: string; note?: string | null; at?: string };
-export type TrackRow = {
-    id?: string;
+export type TrackEvent = { at?: string; note?: string | null; status?: string };
+
+// What the customer sees when they open their tracking link. The shape is the
+// function's own: the order's headline, and the steps it went through.
+export type TrackOrder = {
+    order_id: string;
+    shop_name: string;
+    customer_first: string;
+    status: string;
+    total: number;
+    delivery_fee: number;
+    cod_amount: number;
+    slot_date: string | null;
+    slot_window: string | null;
+    courier_name: string | null;
+    created_at: string;
+    events: TrackEvent[];
+};
+
+type TrackRow = {
+    order_id?: string;
+    shop_name?: string;
+    customer_first?: string;
     status?: string;
-    total?: number;
-    customer_name?: string;
-    lines?: unknown;
-    steps?: TrackStep[];
-    events?: TrackStep[];
-    [key: string]: unknown;
+    total?: number | string;
+    delivery_fee?: number | string;
+    cod_amount?: number | string;
+    slot_date?: string | null;
+    slot_window?: string | null;
+    courier_name?: string | null;
+    created_at?: string;
+    events?: TrackEvent[];
 };
 
 // The customer's own view of one order. The token is the only key: no code, no
 // phone, and nothing about the shop's other orders.
-export async function orderTrack(shopId: string, token: string): Promise<{ ok: true; order: TrackRow | null } | DeliveryError> {
+export async function orderTrack(shopId: string, token: string): Promise<{ ok: true; order: TrackOrder | null } | DeliveryError> {
     const answer = await rpc<TrackRow[]>('order_track', { p_shop: shopId, p_token: token }, null);
     if ('error' in answer) return answer;
-    const rows = Array.isArray(answer.data) ? answer.data : answer.data ? [answer.data as TrackRow] : [];
-    return { ok: true, order: rows[0] || null };
+    const row = Array.isArray(answer.data) ? answer.data[0] : null;
+    if (!row) return { ok: true, order: null };
+    return {
+        ok: true,
+        order: {
+            order_id: row.order_id || '',
+            shop_name: row.shop_name || '',
+            customer_first: row.customer_first || '',
+            status: row.status || '',
+            total: Number(row.total) || 0,
+            delivery_fee: Number(row.delivery_fee) || 0,
+            cod_amount: Number(row.cod_amount) || 0,
+            slot_date: row.slot_date || null,
+            slot_window: row.slot_window || null,
+            courier_name: row.courier_name || null,
+            created_at: row.created_at || '',
+            events: Array.isArray(row.events) ? row.events : [],
+        },
+    };
 }
+
+// A customer's own order, as their list shows it.
+export type MyOrder = {
+    id: string;
+    status: string;
+    total: number;
+    createdAt: number;
+    lines: { qty: number; title: string; product_id: string; unit_price: number }[];
+    deliveryFee: number;
+    payStatus: string;
+    payMethod: string;
+    courierName: string | null;
+    slotDate: string | null;
+    slotWindow: string | null;
+    token: string;
+};
+
+type MyOrderRow = {
+    id: string;
+    status: string;
+    total: number | string;
+    created_at: string;
+    lines?: MyOrder['lines'];
+    delivery_fee: number | string | null;
+    pay_status: string | null;
+    pay_method: string | null;
+    courier_name: string | null;
+    slot_date: string | null;
+    slot_window: string | null;
+    public_token: string | null;
+};
 
 // The customer's orders by card code and the last four digits of their phone:
 // two things they know, and neither of them is a password.
 // The database function behind it is in migration-17; until that runs, the answer
 // says so in words rather than failing with a code.
-export async function myOrders(shopId: string, code: string, phoneLast4: string): Promise<{ ok: true; orders: TrackRow[] } | DeliveryError> {
-    const answer = await rpc<TrackRow[]>('my_orders', { p_shop: shopId, p_code: code, p_phone4: phoneLast4 }, null);
+export async function myOrders(shopId: string, code: string, phoneLast4: string): Promise<{ ok: true; orders: MyOrder[] } | DeliveryError> {
+    const answer = await rpc<MyOrderRow[]>('my_orders', { p_shop: shopId, p_code: code, p_phone4: phoneLast4 }, null);
     if ('error' in answer) return answer;
-    return { ok: true, orders: Array.isArray(answer.data) ? answer.data : [] };
+    return {
+        ok: true,
+        orders: (Array.isArray(answer.data) ? answer.data : []).map((row) => ({
+            id: row.id,
+            status: row.status,
+            total: Number(row.total) || 0,
+            createdAt: new Date(row.created_at).getTime(),
+            lines: Array.isArray(row.lines) ? row.lines : [],
+            deliveryFee: Number(row.delivery_fee) || 0,
+            payStatus: row.pay_status || '',
+            payMethod: row.pay_method || '',
+            courierName: row.courier_name || null,
+            slotDate: row.slot_date || null,
+            slotWindow: row.slot_window || null,
+            token: row.public_token || '',
+        })),
+    };
 }
 
 // The shop's own today, on the shop's clock, as the database counts it. The
@@ -179,39 +287,33 @@ export async function shopToday(session: ServerSession, shopId: string): Promise
 
 export type OrderStatus = 'pending' | 'confirmed' | 'preparing' | 'ready' | 'out' | 'collected' | 'cancelled';
 
+// p_courier is the staff row's id, not a name: the server copies the courier's
+// name and phone onto the order from the staff table.
 export async function setOrderStatus(
     session: ServerSession,
     orderId: string,
     status: OrderStatus,
     note?: string | null,
-    courier?: string | null,
+    courierId?: string | null,
 ): Promise<{ ok: true } | DeliveryError> {
-    const answer = await rpc<unknown>('set_order_status', { p_order: orderId, p_status: status, p_note: note || null, p_courier: courier || null }, session);
+    const answer = await rpc<unknown>('set_order_status', { p_order: orderId, p_status: status, p_note: note || null, p_courier: courierId || null }, session);
     if ('error' in answer) return answer;
     return { ok: true };
 }
 
-export type Courier = { staffId?: string | null; name?: string | null; phone?: string | null; company?: string | null };
-
-// Who is carrying this order. There is no assign function on the server, so this
-// writes the order's own courier columns, and the database's policy decides
-// whether this account may.
-export async function assignCourier(session: ServerSession, orderId: string, courier: Courier): Promise<{ ok: true } | DeliveryError> {
-    const answer = await table<unknown>(`orders?id=eq.${orderId}`, session, {
-        method: 'PATCH',
-        body: {
-            courier_staff_id: courier.staffId || null,
-            courier_name: courier.name || null,
-            courier_phone: courier.phone || null,
-            courier_company: courier.company || null,
-        },
-    });
-    if ('error' in answer) return answer;
-    return { ok: true };
+// Who is carrying this order. A plain PATCH on the order is refused by the
+// database (the order's columns are the function's to write, not the client's), so
+// the courier goes through set_order_status, which takes the staff id and copies
+// the name and phone from the staff row.
+// The status is required, not defaulted: the server only takes the courier as part
+// of a real move (confirmed → ready → out), and refuses a step that is not a step
+// with «مينفعش الطلب يروح من … لـ …». The screen knows where the order is going.
+export async function assignCourier(session: ServerSession, orderId: string, staffId: string, status: OrderStatus): Promise<{ ok: true } | DeliveryError> {
+    return setOrderStatus(session, orderId, status, null, staffId);
 }
 
-export async function clearCourier(session: ServerSession, orderId: string): Promise<{ ok: true } | DeliveryError> {
-    return assignCourier(session, orderId, {});
+export async function clearCourier(session: ServerSession, orderId: string, status: OrderStatus): Promise<{ ok: true } | DeliveryError> {
+    return setOrderStatus(session, orderId, status, null, null);
 }
 
 // Delivered, and the money became a sale: the order points at the invoice, and
@@ -244,13 +346,26 @@ export async function recordCourierHandover(
     return { ok: true };
 }
 
-export type CustodyRow = { staff_id?: string; name?: string; staff_name?: string; amount?: number; [key: string]: unknown };
+// What each courier is holding of the shop's money right now: what he collected
+// from customers, what he handed back, and the difference. A negative «held» means
+// the shop owes him, and the server refuses a handover that would make it worse.
+export type CustodyRow = { staff_id: string; staff_name: string; collected: number; handed_over: number; held: number };
 
-// What each courier is holding of the shop's money right now.
+type CustodyRaw = { staff_id?: string; staff_name?: string; collected?: number | string; handed_over?: number | string; held?: number | string };
+
 export async function courierCustody(session: ServerSession, shopId: string): Promise<{ ok: true; rows: CustodyRow[] } | DeliveryError> {
-    const answer = await rpc<CustodyRow[]>('courier_custody', { p_shop: shopId }, session);
+    const answer = await rpc<CustodyRaw[]>('courier_custody', { p_shop: shopId }, session);
     if ('error' in answer) return answer;
-    return { ok: true, rows: Array.isArray(answer.data) ? answer.data : [] };
+    return {
+        ok: true,
+        rows: (Array.isArray(answer.data) ? answer.data : []).map((row) => ({
+            staff_id: row.staff_id || '',
+            staff_name: row.staff_name || '',
+            collected: Number(row.collected) || 0,
+            handed_over: Number(row.handed_over) || 0,
+            held: Number(row.held) || 0,
+        })),
+    };
 }
 
 // ---------- the day, in money ----------
@@ -488,4 +603,51 @@ export async function updateZone(session: ServerSession, zoneId: string, patch: 
 
 export async function setZoneActive(session: ServerSession, zoneId: string, active: boolean): Promise<{ ok: true; zone: Zone } | DeliveryError> {
     return updateZone(session, zoneId, { active });
+}
+
+// ---------- the customer's payment proof ----------
+
+export type PublicZone = { id: string; name: string; fee: number };
+
+// The delivery areas a customer may pick from, with no session: the name and the
+// fee, and nothing else about the shop's zones.
+export async function listPublicZones(shopId: string): Promise<{ ok: true; zones: PublicZone[] } | DeliveryError> {
+    const answer = await rpc<{ id: string; name: string; fee: number | string }[]>('list_public_zones', { p_shop: shopId }, null);
+    if ('error' in answer) return answer;
+    return {
+        ok: true,
+        zones: (Array.isArray(answer.data) ? answer.data : []).map((row) => ({ id: row.id, name: row.name || '', fee: Number(row.fee) || 0 })),
+    };
+}
+
+// The picture of the transfer goes into the shop's own folder in a private bucket:
+// {shop}/{order}/{time}-{name}. The bucket's policy reads that path, so a file can
+// only land on an order that is still waiting for its money.
+export async function uploadPaymentProof(shopId: string, orderId: string, file: File): Promise<{ ok: true; path: string } | DeliveryError> {
+    const safe = (file.name || 'proof').replace(/[^A-Za-z0-9._-]/g, '_').slice(-60);
+    const path = `${shopId}/${orderId}/${Date.now()}-${safe}`;
+    try {
+        const response = await fetch(`${SUPABASE_URL}/storage/v1/object/payment-proofs/${path}`, {
+            method: 'POST',
+            headers: {
+                apikey: SUPABASE_KEY,
+                Authorization: `Bearer ${SUPABASE_KEY}`,
+                'Content-Type': file.type || 'image/jpeg',
+                'x-upsert': 'false',
+            },
+            body: file,
+        });
+        if (!response.ok) return failure(await response.text(), response.status);
+        return { ok: true, path };
+    } catch {
+        return { ok: false, error: NO_NET() };
+    }
+}
+
+// The customer says «حوّلت»: the path of the picture and the reference they typed.
+// The tracking token is the key, and no amount is written from here.
+export async function attachPaymentProof(orderId: string, token: string, proofPath: string, ref?: string | null): Promise<{ ok: true } | DeliveryError> {
+    const answer = await rpc<unknown>('attach_payment_proof', { p_order: orderId, p_token: token, p_proof: proofPath, p_ref: ref || null }, null);
+    if ('error' in answer) return answer;
+    return { ok: true };
 }
