@@ -164,6 +164,26 @@ export async function listItems(session: ServerSession, shopId: string): Promise
     }
 }
 
+// The count of one item, for the counter's check before a sale. Cheap on purpose:
+// a screen that only needs one number should not pull the whole shelf.
+export async function itemQty(session: ServerSession, shopId: string, itemId: string): Promise<{ ok: true; qty: number } | InventoryError> {
+    if (!shopId) return { ok: false, error: say('inv.err.no_shop', 'مفيش محل مربوط بالسيرفر.') };
+    if (!itemId) return { ok: false, error: say('inv.err.not_found', 'الصنف ده مش موجود.') };
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/inventory_items?select=qty&id=eq.${itemId}&shop_id=eq.${shopId}&limit=1`,
+            { headers: headers(session) },
+        );
+        const text = await response.text();
+        if (!response.ok) return failure(text, response.status);
+        const rows = (text ? JSON.parse(text) : []) as { qty: number | string | null }[];
+        if (!rows[0]) return { ok: false, error: say('inv.err.not_found', 'الصنف ده مش موجود.') };
+        return { ok: true, qty: Number(rows[0].qty) || 0 };
+    } catch {
+        return { ok: false, error: NO_NET() };
+    }
+}
+
 // ---------- writing ----------
 
 // The item and its opening move land together: the row is created at zero and the

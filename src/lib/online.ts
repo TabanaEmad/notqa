@@ -49,7 +49,50 @@ export function useOnline(): boolean {
     return value;
 }
 
+// ---------- what happens when the connection comes back ----------
+
+// The counter writes a sale on the device first, so a sale taken with no signal
+// waits in the queue. Until now nothing ever asked the server again: the online
+// event only flipped a flag, and the only flush was a button on one screen — so a
+// sale taken offline stayed offline even after the connection returned. This is
+// the one place that listens: the browser saying it is back, and the first moment
+// the app is open and connected.
+//
+// Both queues are drained here (sales and till movements), and both are safe to
+// repeat: a sale carries the id it will have, and a cash movement carries its
+// own key, so a second attempt returns the row that is already there.
+let draining = false;
+
+export async function drainQueues(): Promise<void> {
+    if (draining || !online) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    draining = true;
+    try {
+        const [{ liveSession }, sync, cash] = await Promise.all([
+            import('./supabase'),
+            import('./sync'),
+            import('./cashApi'),
+        ]);
+        const session = await liveSession();
+        if (!session) return;
+        await sync.flushQueue(session);
+        await cash.flushCash(session);
+    } catch {
+        // a queue that cannot drain now stays where it is; the next signal tries again
+    } finally {
+        draining = false;
+    }
+}
+
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener('online', () => setOnline(true));
+    window.addEventListener('online', () => {
+        setOnline(true);
+        void drainQueues();
+    });
     window.addEventListener('offline', () => setOnline(false));
+    // The app may be opened long after the connection came back, so the first
+    // moment it is open counts as a signal too.
+    window.setTimeout(() => {
+        void drainQueues();
+    }, 1200);
 }
