@@ -7,6 +7,7 @@ import { egp } from './lib/ops';
 import { isError, readDayReport, readMemberships, readShopSnapshot } from './lib/remote';
 import type { DayReportRow, InvoiceRow, MemberRow, ShopSnapshot } from './lib/remote';
 import { flushQueue, linkShop, pendingSales } from './lib/sync';
+import { cleanReason } from './serverInvoices';
 import { liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import type { Store } from './store';
@@ -194,7 +195,7 @@ export function ServerShop({ store }: { store: Store }) {
                     >
                         <ul className="nq-list">
                             <li><span>{sw('servershop.queue.waiting', 'مستنية الإرسال')}</span><b>{num(queue.length)}</b></li>
-                            <li><span>{sw('servershop.queue.last_try', 'آخر محاولة')}</span><b>{queue.length && queue[queue.length - 1].lastError ? queue[queue.length - 1].lastError : sw('servershop.queue.none', 'مفيش')}</b></li>
+                            <li><span>{sw('servershop.queue.last_try', 'آخر محاولة')}</span><b>{queue.length && queue[queue.length - 1].lastError ? cleanReason(queue[queue.length - 1].lastError) : sw('servershop.queue.none', 'مفيش')}</b></li>
                         </ul>
                         {queue.length === 0 ? <p className="nq-fine">{sw('servershop.queue.empty', 'مفيش حاجة مستنية: كل الفواتير اللي على الجهاز وصلت السيرفر.')}</p> : null}
                         <div className="nq-act nq-act-row">
@@ -211,7 +212,7 @@ export function ServerShop({ store }: { store: Store }) {
                                     setFlushNote(
                                         result.failed === 0
                                             ? sw('servershop.queue.sent', `اتبعتت ${num(result.sent)} فاتورة.`, { sent: num(result.sent) })
-                                            : sw('servershop.queue.sent_some', `اتبعتت ${num(result.sent)}، وفاضل ${num(result.failed)}${result.lastError ? `: ${result.lastError}` : ''}`, { sent: num(result.sent), failed: num(result.failed), error: result.lastError || '' }),
+                                            : sw('servershop.queue.sent_some', `اتبعتت ${num(result.sent)}، وفاضل ${num(result.failed)}${result.lastError ? `: ${cleanReason(result.lastError)}` : ''}`, { sent: num(result.sent), failed: num(result.failed), error: result.lastError || '' }),
                                     );
                                 }}
                             >

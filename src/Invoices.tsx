@@ -13,7 +13,7 @@ import { invoiceDoc, invoicesDoc } from './lib/docs';
 import { liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import { reverseInvoice } from './lib/deliveryApi';
-import { markReversed, reversedAt, serverInvoiceId } from './serverInvoices';
+import { cleanReason, markReversed, reversedAt, serverInvoiceId } from './serverInvoices';
 import { ensureLinkedShop, flushQueue, linkedShop, pendingSales } from './lib/sync';
 import { listInvoices } from './lib/invoicesApi';
 import type { InvoiceRow } from './lib/invoicesApi';
@@ -568,7 +568,7 @@ export function Invoices({ store }: { store: Store }) {
                                                 const left = pendingSales().find((sale) => sale.localInvoiceId === row.id);
                                                 setResult(
                                                     left
-                                                        ? { ok: false, text: left.lastError ? w('invoices.upload_refused', 'مرفوضة: {reason}', { reason: left.lastError }) : w('invoices.upload_still', 'لسه مارفعتش. جرّب تاني.') }
+                                                        ? { ok: false, text: left.lastError ? w('invoices.upload_refused', 'مرفوضة: {reason}', { reason: cleanReason(left.lastError) }) : w('invoices.upload_still', 'لسه مارفعتش. جرّب تاني.') }
                                                         : { ok: true, text: w('invoices.uploaded', 'اترفعت.') },
                                                 );
                                             })();
@@ -580,7 +580,7 @@ export function Invoices({ store }: { store: Store }) {
                                     {pendingSales().find((sale) => sale.localInvoiceId === row.id)?.lastError ? (
                                         <p className="nq-fine">
                                             {w('invoices.upload_refused', 'مرفوضة: {reason}', {
-                                                reason: pendingSales().find((sale) => sale.localInvoiceId === row.id)?.lastError || '',
+                                                reason: cleanReason(pendingSales().find((sale) => sale.localInvoiceId === row.id)?.lastError || ''),
                                             })}
                                         </p>
                                     ) : null}

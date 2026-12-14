@@ -46,3 +46,15 @@ export function markReversed(localId: string) {
 export function reversedAt(): Record<string, number> {
     return read<Record<string, number>>(REVERSED_KEY, {});
 }
+
+// رسالة الرفض اللي جاية من السيرفر ممكن تكون SQL إنجليزي خام. اللي بيشوفها
+// صاحب المحل لازم تكون جملة عربية قصيرة، والتفاصيل في الكونسول بس.
+export function cleanReason(text: string): string {
+    const raw = String(text || '').trim();
+    if (!raw) return '';
+    const technical = /duplicate key|unique constraint|violates|PGRST|syntax error|uuid|column|relation|permission denied|_idx/i.test(raw);
+    const arabic = /[\u0600-\u06FF]/.test(raw);
+    if (!technical && arabic) return raw;
+    if (/duplicate key|unique constraint/i.test(raw)) return 'بيانات مكررة على السيرفر — كلّم الدعم.';
+    return 'الرفع اترفض. التفاصيل في سجل الأخطاء.';
+}
