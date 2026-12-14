@@ -86,6 +86,9 @@ export function Platform() {
         }
         setFresh({ email: clean, password, what: 'shop' });
         setResult({ ok: true, text: t('platform.new.done', 'المحل اتعمل.') });
+        // المحل الجديد هو اللي بيتفتح في تاب العضو: الإضافة على محل غلط
+        // أسوأ من إنك تختار بنفسك.
+        if (shop.shopId) setMemberShop(shop.shopId);
         setEmail('');
         setShopName('');
         setArea('');
