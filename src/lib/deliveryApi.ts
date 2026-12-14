@@ -297,6 +297,90 @@ export async function myOrders(shopId: string, code: string, phoneLast4: string)
 // The shop's own today, on the shop's clock, as the database counts it. The
 // function is granted to a signed-in member only, so the session is required —
 // the customer's page reads its days from the order itself.
+// ---------- correcting a sale ----------
+
+// A wrong sale is corrected by the opposite movement, never by deleting or editing
+// the row: the money, the invoice, the points and stamps it handed out, and the
+// stock it took — one call, one transaction. The owner does it; the cashier is
+// refused by the server itself.
+export type ReversalResult = { cash: number; loyalty: number; stock: number; status: string };
+
+export async function reverseInvoice(session: ServerSession, invoiceId: string, note: string): Promise<{ ok: true; reversal: ReversalResult } | DeliveryError> {
+    const reason = note.trim();
+    if (reason.length < 2) return { ok: false, error: say('del.err.reverse_note', 'اكتب سبب الإرجاع.') };
+    const answer = await rpc<{ ok: boolean; cash?: number; loyalty?: number; stock?: number; status?: string }>(
+        'reverse_invoice',
+        { p_invoice: invoiceId, p_note: reason },
+        session,
+    );
+    if ('error' in answer) return answer;
+    const body = answer.data;
+    return {
+        ok: true,
+        reversal: {
+            cash: Number(body?.cash) || 0,
+            loyalty: Number(body?.loyalty) || 0,
+            stock: Number(body?.stock) || 0,
+            status: body?.status || '',
+        },
+    };
+}
+
+export async function reverseCashEntry(session: ServerSession, entryId: string, note: string): Promise<{ ok: true; id: string } | DeliveryError> {
+    const reason = note.trim();
+    if (reason.length < 2) return { ok: false, error: say('del.err.reverse_note', 'اكتب سبب الإرجاع.') };
+    const answer = await rpc<string>('reverse_cash', { p_entry: entryId, p_note: reason }, session);
+    if ('error' in answer) return answer;
+    const id = typeof answer.data === 'string' ? answer.data : '';
+    if (!id) return { ok: false, error: say('del.err.reverse_failed', 'الإرجاع ماتمّش. جرب تاني.') };
+    return { ok: true, id };
+}
+
+// ---------- the card in the customer's hand ----------
+
+// The numbers on the card, read from the server every time instead of from the
+// link the shop made. The key is the code plus the last four digits of the phone
+// the shop registered — the code alone is printed on the card and a photo of it
+// would show somebody else's balance.
+export type PublicCard = {
+    name: string;
+    points: number;
+    stamps: number;
+    stampsForFree: number;
+    pointValue: number;
+    day: string;
+};
+
+export async function cardPublic(shopId: string, code: string, phone4: string): Promise<{ ok: true; card: PublicCard } | DeliveryError> {
+    const answer = await rpc<{
+        ok: boolean;
+        error?: string;
+        name?: string;
+        points?: number | string;
+        stamps?: number | string;
+        stamps_for_free?: number | string;
+        point_value?: number | string;
+        day?: string;
+    }>('card_public', { p_shop: shopId, p_code: code, p_phone4: phone4 }, null);
+    if ('error' in answer) return answer;
+    const body = answer.data;
+    if (!body || body.ok !== true) {
+        const message = body && body.error ? body.error : say('card.err.key', 'الكود أو آخر أربع أرقام مش مظبوطين');
+        return { ok: false, error: message };
+    }
+    return {
+        ok: true,
+        card: {
+            name: body.name || '',
+            points: Number(body.points) || 0,
+            stamps: Number(body.stamps) || 0,
+            stampsForFree: Number(body.stamps_for_free) || 0,
+            pointValue: Number(body.point_value) || 0,
+            day: body.day || '',
+        },
+    };
+}
+
 export async function shopToday(session: ServerSession, shopId: string): Promise<{ ok: true; day: string } | DeliveryError> {
     const answer = await rpc<string>('shop_today', { p_shop: shopId }, session);
     if ('error' in answer) return answer;
