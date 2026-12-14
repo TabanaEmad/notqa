@@ -300,13 +300,30 @@ export async function myOrders(shopId: string, code: string, phoneLast4: string)
 // ---------- correcting a sale ----------
 
 // A wrong sale is corrected by the opposite movement, never by deleting or editing
-// the row. The owner does it; the cashier is refused by the server.
-export async function reverseInvoiceCash(session: ServerSession, invoiceId: string, note: string): Promise<{ ok: true; reversed: number } | DeliveryError> {
+// the row: the money, the invoice, the points and stamps it handed out, and the
+// stock it took — one call, one transaction. The owner does it; the cashier is
+// refused by the server itself.
+export type ReversalResult = { cash: number; loyalty: number; stock: number; status: string };
+
+export async function reverseInvoice(session: ServerSession, invoiceId: string, note: string): Promise<{ ok: true; reversal: ReversalResult } | DeliveryError> {
     const reason = note.trim();
     if (reason.length < 2) return { ok: false, error: say('del.err.reverse_note', 'اكتب سبب الإرجاع.') };
-    const answer = await rpc<number>('reverse_invoice_cash', { p_invoice: invoiceId, p_note: reason }, session);
+    const answer = await rpc<{ ok: boolean; cash?: number; loyalty?: number; stock?: number; status?: string }>(
+        'reverse_invoice',
+        { p_invoice: invoiceId, p_note: reason },
+        session,
+    );
     if ('error' in answer) return answer;
-    return { ok: true, reversed: Number(answer.data) || 0 };
+    const body = answer.data;
+    return {
+        ok: true,
+        reversal: {
+            cash: Number(body?.cash) || 0,
+            loyalty: Number(body?.loyalty) || 0,
+            stock: Number(body?.stock) || 0,
+            status: body?.status || '',
+        },
+    };
 }
 
 export async function reverseCashEntry(session: ServerSession, entryId: string, note: string): Promise<{ ok: true; id: string } | DeliveryError> {
