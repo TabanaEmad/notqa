@@ -488,7 +488,7 @@ export function Products({ store }: { store: Store }) {
                                             <span className="nq-shop-price">{money(product.price)}</span>
                                             {' · '}
                                             {missing.includes(product.id)
-                                                ? t('products.not_shown_unlinked', 'مش ظاهر للعميل — مش مربوط بصنف')
+                                                ? t('products.not_shown_unlinked', 'مش ظاهر للعميل — مش مربوط بصنف، ومخزونه مش بيتخصم')
                                                 : !product.available
                                                   ? t('products.hidden', 'متخبّي')
                                                   : (product.stock || 0) > 0
@@ -496,9 +496,7 @@ export function Products({ store }: { store: Store }) {
                                                     : t('products.outOfStock', 'خلص من الرف — مش ظاهر للعميل')}
                                             {product.stock === null || product.stock === undefined ? '' : ` · ${t('products.stockLeft', 'فاضل {count}', { count: num(product.stock) })}`}
                                         </i>
-                                        {missing.includes(product.id) ? (
-                                            <i className="nq-shop-unlinked">{t('products.unlinked', 'المنتج مش مربوط بصنف، مش هينزل في المتجر.')}</i>
-                                        ) : (
+                                        {missing.includes(product.id) ? null : (
                                             <i className="nq-shop-linked">
                                                 {itemName(product.itemId || '')
                                                     ? t('products.linkedTo', 'مربوط بصنف الرف: {name}', { name: itemName(product.itemId || '') })
