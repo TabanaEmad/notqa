@@ -2637,7 +2637,7 @@ ul.nq-daymoney b { font-size: 17px; font-variant-numeric: tabular-nums; }
     justify-content: center;
     gap: 8px;
 }
-.nq-shelfbar-second {
+.nq-shelfbar .nq-shelfbar-second {
     flex: 0 0 auto;
     min-height: 46px;
     padding: 0 14px;
