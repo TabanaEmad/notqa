@@ -191,10 +191,10 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 )}
             </Panel>
 
-            <Panel title={t('dash.line.title', 'المحل في سطر')} sub={t('dash.line.sub', 'أرقام الخزينة والموردين والمخزون والحضور، من نفس الحركات. تفاصيل كل واحدة في تبويبها.')}>
+            <Panel title={t('dash.line.title', 'المحل في سطر')} sub={t('dash.line.sub', 'أرقام الخزينة والموردين والمخزون والحضور، من دفتر الجهاز ده. حركة النهاردة على السيرفر في «فلوس النهاردة»، وممكن يختلفوا لو الجهاز والسيرفر مش متزامنين.')}>
                 <ul className="nq-list">
-                    <li><span>{t('dash.line.cash_balance', 'رصيد الخزينة')}</span><b>{money(cashBalance(store.ops.cash))}</b></li>
-                    <li><span>{t('dash.line.drawer', 'كاش متوقع في الدرج')}</span><b>{money(drawerBalance(store.ops.cash))}</b></li>
+                    <li><span>{t('dash.line.cash_balance', 'رصيد الخزينة على الجهاز')}</span><b>{money(cashBalance(store.ops.cash))}</b></li>
+                    <li><span>{t('dash.line.drawer', 'كاش متوقع في الدرج (الجهاز)')}</span><b>{money(drawerBalance(store.ops.cash))}</b></li>
                     <li><span>{t('dash.line.owed_suppliers', 'مستحق للموردين')}</span><b>{money(totalOwed(store.ops.partners))}</b></li>
                     <li><span>{t('dash.line.low_items', 'أصناف تحت الحد الأدنى')}</span><b>{num(lowStock(store.ops.stock).length)} / {num(store.ops.stock.items.length)}</b></li>
                     <li><span>{t('dash.line.present_today', 'حضروا النهاردة')}</span><b>{num(hereToday)} / {num(store.ops.people.staff.length)}</b></li>

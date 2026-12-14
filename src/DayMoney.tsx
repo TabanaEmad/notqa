@@ -19,6 +19,9 @@ import type { CashPlaceRow, CustodyRow } from './lib/deliveryApi';
 
 const money = (value: number) => `${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100)} ج.م`;
 const arNum = (value: number) => new Intl.NumberFormat('ar-EG').format(value);
+// يوم المحل جاي من السيرفر نص زي 2026-12-14، وده بيتعرض بأرقام عربية زي باقي
+// الشاشة بدل ما يفضل لاتيني.
+const arDay = (text: string) => text.replace(/[0-9]/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
 
 // The server has exactly three places: drawer, account, custody. Anything else is
 // shown under its own name: a line with a strange name is better than money in
@@ -109,18 +112,18 @@ export function DayMoney() {
     return (
         <Panel
             title={t('day.title', 'فلوس النهاردة')}
-            sub={day ? t('day.sub', 'يوم {day} على ساعة المحل، من حركة الخزينة. مش من ساعة الموبايل.', { day }) : t('day.subNoDay', 'من حركة الخزينة على ساعة المحل.')}
+            sub={day ? t('day.sub', 'يوم {day} على ساعة المحل، من حركة الخزينة. مش من ساعة الموبايل.', { day: arDay(day) }) : t('day.subNoDay', 'من حركة الخزينة على ساعة المحل.')}
         >
             {problem ? <p className="nq-note is-err">{problem}</p> : null}
             {nothing ? <p className="nq-fine">{t('day.empty', 'مفيش حركة النهاردة.')}</p> : null}
 
             <ul className="nq-daymoney">
                 <li>
-                    <span>{t('day.drawer', 'الدرج')}</span>
+                    <span>{t('day.drawer', 'الدرج (حركة النهاردة)')}</span>
                     <b>{drawer === null ? '—' : money(drawer)}</b>
                 </li>
                 <li>
-                    <span>{t('day.account', 'حساب / تحويل')}</span>
+                    <span>{t('day.account', 'حساب / تحويل (النهاردة)')}</span>
                     <b>{account === null ? '—' : money(account)}</b>
                 </li>
                 <li>

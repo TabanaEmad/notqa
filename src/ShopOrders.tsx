@@ -52,18 +52,38 @@ const MOVES: Record<string, { status: OrderStatus; label: string }[]> = {
     ],
     ready: [
         { status: 'out', label: 'خرج للتوصيل' },
-        { status: 'collected', label: 'اتسلّم' },
         { status: 'cancelled', label: 'إلغاء' },
     ],
-    out: [
-        { status: 'collected', label: 'اتسلّم' },
-        { status: 'cancelled', label: 'إلغاء' },
-    ],
+    out: [{ status: 'cancelled', label: 'إلغاء' }],
 };
 
 // «خرج للتوصيل» is a delivery move only: a pickup order that is ready is
 // collected at the counter, it never goes out with a courier.
+//
+// و«اتسلّم» مش انتقال حالة عادي: لازم تعدّي على deliver_and_invoice عشان الفاتورة
+// تتكتب. عشان كده هي شايلة زرار لوحدها، ومش موجودة في اللستة دي.
 const movesFor = (order: ShopOrder) => (MOVES[order.status] || []).filter((step) => step.status !== 'out' || order.fulfillment === 'delivery');
+const canCollect = (order: ShopOrder) => order.status === 'ready' || order.status === 'out';
+
+// رقم الفاتورة لازم يكون uuid (العمود uuid على السيرفر)، وبيتولد مرة واحدة
+// وبيتحفظ مع الطلب: إعادة المحاولة بتروح بنفس الرقم، والسيرفر بيرجّع نفس
+// الفاتورة بدل ما يكتب بيع تاني.
+const INVOICE_ID_KEY = 'notqa.order.invoice.v1';
+
+function invoiceIdFor(orderId: string): string {
+    try {
+        const raw = window.localStorage.getItem(INVOICE_ID_KEY);
+        const map = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+        if (map[orderId]) return map[orderId];
+        const id = crypto.randomUUID();
+        map[orderId] = id;
+        window.localStorage.setItem(INVOICE_ID_KEY, JSON.stringify(map));
+        return id;
+    } catch (error) {
+        console.warn('invoice id', error);
+        return crypto.randomUUID();
+    }
+}
 
 const payBadge = (order: ShopOrder): { text: string; tone: 'ok' | 'wait' | 'plain' } => {
     const status = String(order.payStatus || '');
@@ -100,6 +120,7 @@ export function ShopOrders({ store }: { store: Store }) {
 
     const [session, setSession] = useState<ServerSession | null>(null);
     const [shopId, setShopId] = useState('');
+    const [serverStaff, setServerStaff] = useState<{ id: string; name: string; phone: string | null }[]>([]);
     const [scope, setScope] = useState<'all' | 'pickup' | 'delivery'>('all');
     const [orders, setOrders] = useState<ShopOrder[]>([]);
     const [custody, setCustody] = useState<CustodyRow[]>([]);
@@ -154,6 +175,27 @@ export function ShopOrders({ store }: { store: Store }) {
         };
     }, [session, shopId, scope, round]);
 
+    useEffect(() => {
+        if (!session || !shopId) return;
+        let alive = true;
+        void (async () => {
+            try {
+                const response = await fetch(
+                    `${SUPABASE_URL}/rest/v1/staff?select=id,name,phone&shop_id=eq.${encodeURIComponent(shopId)}&active=is.true&order=name.asc&limit=200`,
+                    { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, Accept: 'application/json' } },
+                );
+                if (!response.ok) return;
+                const rows = (await response.json()) as { id: string; name: string; phone: string | null }[];
+                if (alive && Array.isArray(rows)) setServerStaff(rows);
+            } catch (error) {
+                console.warn('staff', error);
+            }
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [session, shopId]);
+
     if (!session || !shopId) {
         return (
             <Panel title={t('orders.title', 'الطلبات')} sub={t('orders.needsServer', 'الطلبات بتشتغل من حساب السيرفر. سجّل دخول من تاب السيرفر الأول.')}>
@@ -162,11 +204,19 @@ export function ShopOrders({ store }: { store: Store }) {
         );
     }
 
-    const staff = store.ops.people.staff.filter((member) => member.active);
+    // المندوب لازم يكون على السيرفر: set_order_status بياخد id الموظف هناك وهو
+    // uuid. أسماء الموظفين على الجهاز ليها ids شكلها st-... والنداء بيرفضها.
+    const staff = serverStaff;
     const openOrder = openId ? orders.find((order) => order.id === openId) || null : null;
 
     async function move(order: ShopOrder, status: OrderStatus) {
         if (!session || busy) return;
+        // أي طريق بيوصل لـ«اتسلّم» لازم يعدّي على الفاتورة، وإلا الطلب بيتقفل
+        // والفلوس والبضاعة ما بيتسجلوش.
+        if (status === 'collected') {
+            await deliver(order);
+            return;
+        }
         if (status === 'cancelled' && !window.confirm(t('orders.askCancel', 'تلغي الطلب ده؟ العميل هيشوفه ملغي.'))) return;
         setBusy(order.id);
         const answer = await setOrderStatus(session, order.id, status, null, order.courierName || null);
@@ -233,7 +283,7 @@ export function ShopOrders({ store }: { store: Store }) {
     async function deliver(order: ShopOrder) {
         if (!session || busy) return;
         setBusy(order.id);
-        const invoiceId = `ord-${order.id}`;
+        const invoiceId = invoiceIdFor(order.id);
         const answer = await deliverAndInvoice(session, order.id, invoiceId);
         setBusy('');
         if ('error' in answer) {
@@ -419,12 +469,12 @@ export function ShopOrders({ store }: { store: Store }) {
                                 {step.label}
                             </Btn>
                         ))}
-                        {isOwner && openOrder.status !== 'collected' && openOrder.status !== 'cancelled' ? (
+                        {isOwner && openOrder.fulfillment === 'delivery' && openOrder.status !== 'collected' && openOrder.status !== 'cancelled' ? (
                             <Btn small kind="ghost" onClick={() => setCourierFor(courierFor === openOrder.id ? '' : openOrder.id)} disabled={busy === openOrder.id}>
                                 {t('orders.assign', 'اسند مندوب')}
                             </Btn>
                         ) : null}
-                        {openOrder.status === 'out' ? (
+                        {canCollect(openOrder) ? (
                             <Btn small onClick={() => { void deliver(openOrder); }} disabled={busy === openOrder.id}>
                                 {t('orders.deliver', 'اتسلّم واعمل فاتورة')}
                             </Btn>
@@ -514,17 +564,17 @@ export function ShopOrders({ store }: { store: Store }) {
                                         {step.label}
                                     </Btn>
                                 ))}
-                                {isOwner && order.status !== 'collected' && order.status !== 'cancelled' ? (
+                                {isOwner && order.fulfillment === 'delivery' && order.status !== 'collected' && order.status !== 'cancelled' ? (
                                     <Btn small kind="ghost" onClick={() => setCourierFor(courierFor === order.id ? '' : order.id)} disabled={busy === order.id}>
                                         {t('orders.assign', 'اسند مندوب')}
                                     </Btn>
                                 ) : null}
-                                {isOwner && order.courierName ? (
+                                {isOwner && order.fulfillment === 'delivery' && order.courierName ? (
                                     <Btn small kind="ghost" onClick={() => { void dropCourier(order); }} disabled={busy === order.id}>
                                         {t('orders.clear', 'شيل المندوب')}
                                     </Btn>
                                 ) : null}
-                                {order.status === 'out' ? (
+                                {canCollect(order) ? (
                                     <Btn small onClick={() => { void deliver(order); }} disabled={busy === order.id}>
                                         {t('orders.deliver', 'اتسلّم واعمل فاتورة')}
                                     </Btn>
@@ -533,7 +583,7 @@ export function ShopOrders({ store }: { store: Store }) {
 
                             {courierFor === order.id ? (
                                 <ul className="nq-order-couriers">
-                                    {staff.length === 0 ? <li>{t('orders.noStaff', 'مفيش موظفين. ضيفهم من «الناس».')}</li> : null}
+                                    {staff.length === 0 ? <li>{t('orders.noStaff', 'مفيش مندوبين على السيرفر. ضيفهم من «الناس» وأنزلهم للسيرفر الأول.')}</li> : null}
                                     {staff.map((member) => (
                                         <li key={member.id}>
                                             <button type="button" onClick={() => { void giveCourier(order, member.id); }} disabled={busy === order.id}>
