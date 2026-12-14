@@ -794,6 +794,7 @@ export type ShopOrderEvent = { at?: string; by?: string | null; status?: string;
 
 export type ShopOrder = {
     id: string;
+    customerId: string | null;
     customerName: string;
     customerPhone: string | null;
     lines: ShopOrderLine[];
@@ -823,6 +824,7 @@ export type ShopOrder = {
 
 type OrderRow = {
     id: string;
+    customer_id: string | null;
     customer_name: string | null;
     customer_phone: string | null;
     lines: { product_id?: string; title?: string; qty?: number | string; unit_price?: number | string }[] | null;
@@ -853,6 +855,7 @@ type OrderRow = {
 function shopOrderOf(row: OrderRow): ShopOrder {
     return {
         id: row.id,
+        customerId: row.customer_id || null,
         customerName: row.customer_name || '',
         customerPhone: row.customer_phone || null,
         lines: (row.lines || []).map((line) => ({
@@ -887,7 +890,7 @@ function shopOrderOf(row: OrderRow): ShopOrder {
 }
 
 const ORDER_COLUMNS = [
-    'id', 'customer_name', 'customer_phone', 'lines', 'total', 'delivery_fee', 'cod_amount',
+    'id', 'customer_id', 'customer_name', 'customer_phone', 'lines', 'total', 'delivery_fee', 'cod_amount',
     'points_used', 'points_discount', 'status', 'fulfillment', 'pay_method', 'pay_status',
     'pay_ref', 'pay_proof_path', 'courier_staff_id', 'courier_name', 'courier_phone',
     'slot_date', 'slot_window', 'address', 'zone_id', 'note', 'created_at', 'updated_at', 'status_history',
@@ -900,8 +903,9 @@ export async function shopOrders(
     session: ServerSession,
     shopId: string,
     scope: 'pickup' | 'delivery' | 'all' = 'all',
+    customerId?: string,
 ): Promise<{ ok: true; orders: ShopOrder[] } | DeliveryError> {
-    const filter = scope === 'all' ? '' : `&fulfillment=eq.${scope}`;
+    const filter = `${scope === 'all' ? '' : `&fulfillment=eq.${scope}`}${customerId ? `&customer_id=eq.${customerId}` : ''}`;
     const answer = await table<OrderRow[]>(
         `orders?select=${ORDER_COLUMNS}&shop_id=eq.${shopId}&archived_at=is.null${filter}&order=created_at.desc&limit=300`,
         session,

@@ -1074,7 +1074,13 @@ function invoicesDocFromServer(store: Store, rows: ServerInvoiceRow[], day?: str
                     .map((row) => row.cells),
             },
         ],
-        foot: foot(),
+        // The paper says where its numbers came from: a sheet built from the
+        // server's book is not the device's book, and a shopkeeper reading the
+        // footer must not be told the wrong thing.
+        foot: tr(
+            'doc.foot.server',
+            'الأرقام دي من دفتر المحل على السيرفر. الصفوف اللي مكتوب عليها «لسه مارفعش» لسه على الجهاز ومستنية النت. مفيش ضريبة ولا تأمينات محسوبة، والمرتجعات بتتسجل كإلغاء.',
+        ),
     };
 }
 
