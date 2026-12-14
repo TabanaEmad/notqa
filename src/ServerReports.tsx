@@ -10,6 +10,7 @@ import { listCashEntries } from './lib/cashApi';
 import type { CashEntryRow } from './lib/cashApi';
 import { listInvoices } from './lib/invoicesApi';
 import { ReportBar } from './ReportBar';
+import { codeWord } from './lib/report';
 import type { ReportDoc } from './lib/report';
 import type { InvoiceRow } from './lib/invoicesApi';
 import { dayKey } from './lib/model';
@@ -106,10 +107,17 @@ export function ServerReports({ store }: { store: Store }) {
     const methodAr: Record<string, string> = { cash: 'كاش', wallet: 'محفظة إلكترونية', instapay: 'إنستاباي', card: 'فيزا', cod: 'عند الاستلام' };
     const kindAr: Record<string, string> = {
         sale: 'بيع', adjust: 'تسوية', expense: 'مصروف', purchase: 'شراء مخزون',
-        opening: 'رصيد افتتاحي',
+        opening: 'رصيد افتتاحي', installment: 'قسط',
         supplier_payment: 'دفعة مورد', salary: 'راتب', advance: 'سلفة', draw: 'مسحوبات', other_in: 'إيراد تاني',
     };
-    const word = (map: Record<string, string>, value: string) => map[String(value || '').toLowerCase()] || value || '—';
+    // كل كود بيدخل الورقة أو الملف بيمر من هنا. اللي الخريطة ماتعرفوش بيطلع جملة
+    // عربية مفهومة، مش الكود الخام.
+    const statusWord = (value: string) => codeWord(statusAr, value, 'حالة غير معروفة');
+    const methodWord = (value: string) => codeWord(methodAr, value, 'دفع غير معروف');
+    const kindWord = (value: string) => codeWord(kindAr, value, 'حركة غير معروفة');
+    // صفوف مكتوبة من السيرفر بملاحظة عامة (الرصيد الافتتاحي، القسط): البيان بيقول
+    // نفس كلمة النوع، فالعمودين ما يتناقضوش.
+    const ownWord: Record<string, string> = { opening: 'رصيد افتتاحي', installment: 'قسط' };
     const periodWord = scope === 'today' ? w('reports.server.today', 'النهاردة') : scope === 'week' ? w('reports.server.week', 'آخر ٧ أيام') : w('reports.server.month', 'آخر ٣٠ يوم');
     const serverDoc: ReportDoc = {
         file: `notqa-server-${scope}-${new Date().toISOString().slice(0, 10)}`,
@@ -132,8 +140,8 @@ export function ServerReports({ store }: { store: Store }) {
                     row.customerName || '—',
                     row.total,
                     row.paid,
-                    word(statusAr, row.status),
-                    word(methodAr, row.paymentMethod),
+                    statusWord(row.status),
+                    methodWord(row.paymentMethod),
                 ]),
             },
             {
@@ -141,10 +149,8 @@ export function ServerReports({ store }: { store: Store }) {
                 head: ['التاريخ', 'النوع', 'البيان', 'المبلغ'],
                 rows: entries.map((row) => [
                     new Date(row.occurredAt).toLocaleDateString('ar-EG'),
-                    word(kindAr, row.kind),
-                    // صف الرصيد الافتتاحي ملاحظته مكتوبة من السيرفر بكلمة تانية؛
-                    // الورقة بتقول نفس كلمة النوع عشان العمودين ما يتناقضوش.
-                    row.kind === 'opening' ? word(kindAr, 'opening') : row.note || '—',
+                    kindWord(row.kind),
+                    ownWord[String(row.kind || '').toLowerCase()] || row.note || '—',
                     row.amount,
                 ]),
             },

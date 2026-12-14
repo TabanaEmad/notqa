@@ -272,3 +272,15 @@ export function printReport(doc: ReportDoc): void {
         window.setTimeout(clean, 1500);
     }, 60);
 }
+
+// A code the server sent, said in Arabic before it reaches paper or a file.
+//
+// One door for every code that can land in a printed sheet or an exported cell:
+// the map says the word, and a code the map has never seen prints an Arabic
+// sentence instead of itself. A raw `installment` in a customer's printed report
+// is the bug this exists to stop.
+export function codeWord(map: Record<string, string>, value: unknown, fallback: string): string {
+    const key = String(value === null || value === undefined ? '' : value).trim().toLowerCase();
+    if (!key) return '—';
+    return map[key] || fallback;
+}
