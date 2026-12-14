@@ -3093,5 +3093,9 @@
   "reports.local.attendance": "Presenze oggi",
   "reports.local.salaries": "Stipendi registrati sul dispositivo",
   "reports.local.shifts": "Turni vecchi sul dispositivo",
-  "invoices.reverse.local_refused": "Il libro del dispositivo non è stato modificato: {reason}"
+  "invoices.reverse.local_refused": "Il libro del dispositivo non è stato modificato: {reason}",
+  "cashier.free.toggle": "Riga libera (non da magazzino) — venduta senza toccare lo scaffale",
+  "cashier.free.hint": "Scegli l’articolo dall’elenco sopra così il magazzino scala. La riga libera è solo per servizi e installazione.",
+  "cashier.line.free": "Riga libera — non da magazzino",
+  "cashier.free_confirm": "Questa fattura ha una riga non collegata al magazzino, quindi non scalerà nulla. Sei sicuro?"
 }

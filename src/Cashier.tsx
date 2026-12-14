@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState , useEffect} from 'react';
 import { CopyButton } from './kit';
 import { Btn, Field, Note, Panel, Table } from './ui';
 import type { Result } from './ui';
@@ -7,6 +7,8 @@ import { findCustomers, formatTime, pointsFor, pointsLabel, stampFor, stampsLabe
 import { PAY_KINDS, PAY_LABEL, egp, invoiceLabel, invoiceText, invoiceTotals } from './lib/ops';
 import type { PayMethod } from './lib/ops';
 import type { Store } from './store';
+import { SUPABASE_KEY, SUPABASE_URL, liveSession } from './lib/supabase';
+import { ensureLinkedShop, linkedShop } from './lib/sync';
 import { CountUp } from './motion';
 import { printReport } from './lib/report';
 import { invoiceDoc } from './lib/docs';
@@ -54,6 +56,11 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
     const [view, setView] = useState<'invoice' | 'card' | 'print'>('invoice');
 
     const [lines, setLines] = useState<Line[]>([]);
+    // أصناف المحل من السيرفر: البيع بيروح للسيرفر، فلازم يكون مربوط بصنف موجود
+    // هناك — وإلا المخزون ماينقصش والبيعة تعدّي من غير مخزون.
+    const [serverItems, setServerItems] = useState<{ id: string; name: string; price: number; qty: number; sku?: string; barcode?: string; shelf?: string }[]>([]);
+    // البند الحر مش مسموح بالكتابة على طول: لازم يتفعّل بشكل صريح.
+    const [freeLine, setFreeLine] = useState(false);
     const [itemQuery, setItemQuery] = useState('');
     const [customName, setCustomName] = useState('');
     const [customPrice, setCustomPrice] = useState('');
@@ -79,14 +86,39 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
     const matches = useMemo(() => findCustomers(store.data.customers, query).slice(0, 6), [store.data.customers, query]);
     const itemMatches = useMemo(() => {
         const q = itemQuery.trim();
-        const pool = store.ops.stock.items;
+        const pool = serverItems.length > 0 ? serverItems : store.ops.stock.items;
         if (!q) return pool.slice(0, 5);
         const upper = q.toUpperCase();
         return pool.filter((item) => item.name.includes(q) || item.sku.toUpperCase().includes(upper) || (item.barcode || '').includes(q)).slice(0, 6);
-    }, [store.ops.stock.items, itemQuery]);
+    }, [store.ops.stock.items, serverItems, itemQuery]);
 
     const customer = store.data.customers.find((item) => item.id === selected) || null;
     const balance = customer ? store.balance(customer.id) : null;
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const session = await liveSession();
+            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            if (!session || !shopId) return;
+            try {
+                const response = await fetch(
+                    `${SUPABASE_URL}/rest/v1/inventory_items?select=id,name,price,qty&shop_id=eq.${encodeURIComponent(shopId)}&archived_at=is.null&order=name.asc&limit=500`,
+                    { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, Accept: 'application/json' } },
+                );
+                if (!response.ok) return;
+                const rows = (await response.json()) as { id: string; name: string; price: number | string; qty: number | string }[];
+                if (alive && Array.isArray(rows)) {
+                    setServerItems(rows.map((row) => ({ id: row.id, name: row.name, price: Number(row.price) || 0, qty: Number(row.qty) || 0, shelf: '' })));
+                }
+            } catch (error) {
+                console.warn('inventory_items', error);
+            }
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+
     const totals = invoiceTotals(lines, Number(discount.replace(/,/g, '')) || 0);
     const points = customer ? pointsFor(totals.total, shop) : 0;
     const stamps = customer ? stampFor(totals.total, shop) : 0;
@@ -157,6 +189,11 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
     }
 
     function submit() {
+        // بند مكتوب بالإيد = بند مش من المخزن: بيتباع ومش بيخصم من الرف. لازم
+        // الراجل يقول إنه عارف ده قبل ما الفاتورة تتكتب.
+        if (lines.some((line) => !line.itemId)) {
+            if (!window.confirm(t('cashier.free_confirm', 'الفاتورة فيها بند مش مربوط بالمخزن، مش هيخصم منه. متأكد؟'))) return;
+        }
         const outcome = store.sell({
             customerId: guest ? null : selected,
             lines: lines.map((line) => ({ itemId: line.itemId, name: line.name, qty: line.qty, price: line.price })),
@@ -480,7 +517,7 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                                     <div className="nq-line" key={line.key}>
                                         <div className="nq-line-main">
                                             <b>{line.name}</b>
-                                            <i>{line.itemId ? t('cashier.line.from_stock', 'من المخزون') : t('cashier.line.typed', 'بند مكتوب')}</i>
+                                            <i>{line.itemId ? t('cashier.line.from_stock', 'من المخزون') : t('cashier.line.free', 'بند حر — مش من المخزن')}</i>
                                         </div>
                                         <div className="nq-line-qty">
                                             <button type="button" aria-label={t('cashier.line.decrease', 'قلل الكمية')} onClick={() => step(line.key, -1)}>−</button>
@@ -501,20 +538,31 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
 
                         <div className="nq-quick">
                             <p className="nq-label">{t('cashier.custom.label', 'بند من غير مخزون (خدمة، تركيب، منتج مش مسجل)')}</p>
-                            <Field label={t('cashier.custom.name', 'الاسم')} value={customName} onChange={setCustomName} placeholder={t('cashier.custom.name_placeholder', 'تركيب سكرينة')} />
-                            <Field
-                                label={t('cashier.custom.price', 'السعر (ج.م)')}
-                                value={customPrice}
-                                onChange={setCustomPrice}
-                                inputMode="decimal"
-                                placeholder={num(50)}
-                                onEnter={addCustom}
-                            />
-                            <div className="nq-act">
-                                <Btn kind="ghost" small onClick={addCustom} disabled={!customName.trim() || !customPrice}>
-                                    {t('cashier.custom.add', 'ضيف البند')}
-                                </Btn>
-                            </div>
+                            <label className="nq-fine" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                                <input type="checkbox" checked={freeLine} onChange={(event) => setFreeLine(event.target.checked)} />
+                                {t('cashier.free.toggle', 'بند حر (مش من المخزن) — هيتباع من غير ما ينقص من الرف')}
+                            </label>
+                            {freeLine ? null : <p className="nq-fine">{t('cashier.free.hint', 'اختار الصنف من القايمة فوق عشان المخزون ينقص. البند الحر للخدمات والتركيب بس.')}</p>}
+                            {freeLine ? (
+                                <Field label={t('cashier.custom.name', 'الاسم')} value={customName} onChange={setCustomName} placeholder={t('cashier.custom.name_placeholder', 'تركيب سكرينة')} />
+                            ) : null}
+                            {freeLine ? (
+                                <>
+                                    <Field
+                                        label={t('cashier.custom.price', 'السعر (ج.م)')}
+                                        value={customPrice}
+                                        onChange={setCustomPrice}
+                                        inputMode="decimal"
+                                        placeholder={num(50)}
+                                        onEnter={addCustom}
+                                    />
+                                    <div className="nq-act">
+                                        <Btn kind="ghost" small onClick={addCustom} disabled={!customName.trim() || !customPrice}>
+                                            {t('cashier.custom.add', 'ضيف البند')}
+                                        </Btn>
+                                    </div>
+                                </>
+                            ) : null}
                         </div>
 
                         <Field

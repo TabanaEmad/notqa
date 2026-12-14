@@ -3093,5 +3093,9 @@
   "reports.local.attendance": "Attendance today",
   "reports.local.salaries": "Salaries recorded on the device",
   "reports.local.shifts": "Old shifts on the device",
-  "invoices.reverse.local_refused": "The device book was not changed: {reason}"
+  "invoices.reverse.local_refused": "The device book was not changed: {reason}",
+  "cashier.free.toggle": "Free line (not from stock) — sold without touching the shelf",
+  "cashier.free.hint": "Pick the item from the list above so the stock is deducted. A free line is for services and installation only.",
+  "cashier.line.free": "Free line — not from stock",
+  "cashier.free_confirm": "This invoice has a line that is not tied to stock, so nothing will be deducted. Are you sure?"
 }
