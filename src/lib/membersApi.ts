@@ -15,7 +15,7 @@
 // readable with the anon key, so the address is kept on the member row itself —
 // and when the column is not there yet the row is still written, just without it.
 
-import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
+import { SUPABASE_KEY, SUPABASE_URL, createMemberAccount } from './supabase';
 import type { ServerSession } from './supabase';
 import { duplicateMessage, isDuplicate } from './dup';
 import { num, say } from './i18n';
@@ -127,6 +127,24 @@ export async function listShopMembers(session: ServerSession, shopId: string): P
     }
 }
 
+// What this account is in this shop, asked of the server. One read, no writes:
+// it is what makes it possible to refuse before an account is created, instead of
+// discovering the refusal after the address has already been taken.
+export async function myRoleInShop(session: ServerSession, shopId: string): Promise<{ ok: true; role: MemberRole | null } | MemberError> {
+    if (!shopId) return { ok: false, error: say('member.err.no_shop', 'مفيش محل مربوط بالسيرفر.') };
+    const url = `${SUPABASE_URL}/rest/v1/shop_members?select=role&shop_id=eq.${shopId}&user_id=eq.${session.user.id}&limit=1`;
+    try {
+        const response = await fetch(url, { headers: headers(session) });
+        const text = await response.text();
+        if (!response.ok) return failure(text, response.status);
+        const rows = (text ? JSON.parse(text) : []) as { role: string | null }[];
+        if (!rows[0]) return { ok: true, role: null };
+        return { ok: true, role: rows[0].role === 'owner' ? 'owner' : 'cashier' };
+    } catch {
+        return { ok: false, error: NO_NET() };
+    }
+}
+
 // Link an account that already exists to this shop. The row is the only thing
 // that gives that account anything at all — until it lands, the new account has
 // no shop and can see nothing.
@@ -162,10 +180,13 @@ export async function addShopMember(
 
     try {
         let { response, text } = await send(row);
-        // Before the email column exists the insert is refused for the whole row,
-        // so the same row goes again without it. The link matters more than the
-        // address; the address is a convenience for the list.
-        if (!response.ok && /email/i.test(text) && /(PGRST204|42703|column)/i.test(text)) {
+        // The email column is not writable by this role until migration-42 is in,
+        // and a body carrying a column it may not write is refused for the whole
+        // row — with PostgREST's generic «permission denied for table», which says
+        // nothing about which column. So a permission answer gets the same row
+        // once more without the address: the link is what matters, and the address
+        // is a convenience for the list. Any other refusal is reported as it came.
+        if (!response.ok && (response.status === 401 || response.status === 403)) {
             const { email: _dropped, ...withoutEmail } = row;
             const retry = await send(withoutEmail);
             response = retry.response;
@@ -212,4 +233,63 @@ export function generatePassword(length = 12): string {
         chars[j] = swap;
     }
     return chars.join('');
+}
+
+// ---------- the one call a screen needs ----------
+
+export type CashierInput = {
+    email: string;
+    password: string;
+    displayName: string;
+    role?: MemberRole;
+    phone?: string;
+};
+
+export type CashierAccount = { userId: string; email: string; password: string; via: 'signup' | 'signin' };
+
+// Make a server account for somebody and put them in this shop.
+//
+// Order matters, because the two writes cannot be one transaction: the shop is
+// asked first whether this account may do it at all, and nothing is created until
+// that answer is yes. Then the account, then the row.
+//
+// If the row fails after the account exists, the answer carries the account and
+// the password that was used, so the screen can say exactly what happened and try
+// again with the same password — the same address and the same password come back
+// as the same account (the sign-in path), never as a second one.
+export async function createCashierAccount(
+    session: ServerSession,
+    shopId: string,
+    input: CashierInput,
+): Promise<{ ok: true; member: ShopMember; account: CashierAccount } | { ok: false; error: string; account?: CashierAccount }> {
+    const role = input.role || 'cashier';
+    const displayName = (input.displayName || '').trim();
+    if (displayName.length < 2) return { ok: false, error: say('member.err.name', 'اكتب اسم الكاشير.') };
+    if (!input.email || !input.password) return { ok: false, error: say('member.err.email', 'اكتب إيميل وباسورد.') };
+
+    // 1. the shop decides first
+    const mine = await myRoleInShop(session, shopId);
+    if ('error' in mine) return { ok: false, error: mine.error };
+    if (mine.role === null) {
+        return { ok: false, error: say('member.err.not_member', 'الحساب اللي داخل بيه مش عضو في المحل ده.') };
+    }
+    if (mine.role !== 'owner') {
+        return { ok: false, error: say('member.err.not_owner', 'إضافة حسابات للمحل من صلاحية صاحب المحل — الحساب اللي داخل بيه كاشير.') };
+    }
+
+    // 2. the account
+    const made = await createMemberAccount(input.email, input.password);
+    if ('error' in made) return { ok: false, error: made.error };
+    const account: CashierAccount = { userId: made.userId, email: made.email, password: input.password, via: made.via };
+
+    // 3. the row that actually gives the account its shop
+    const linked = await addShopMember(session, shopId, {
+        userId: made.userId,
+        role,
+        displayName,
+        phone: input.phone,
+        email: made.email,
+    });
+    if ('error' in linked) return { ok: false, error: linked.error, account };
+    return { ok: true, member: linked.member, account };
 }

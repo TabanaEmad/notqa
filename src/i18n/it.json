@@ -1430,6 +1430,8 @@
   "lib.err.no_net": "Non riesco a raggiungere il server. Controlla la connessione e riprova.",
   "lib.err.no_net_plain": "Non riesco a raggiungere il server.",
   "lib.err.no_net_short": "Non riesco a raggiungere il server",
+    "member.err.not_member": "L'account con cui sei dentro non è membro di questo negozio.",
+    "member.err.not_owner": "Aggiungere account al negozio spetta al titolare. L'account con cui sei dentro è un cassiere.",
   "cust.err.code_shape": "Il codice deve essere di quattro lettere o cifre.",
   "cust.err.missing": "Quel cliente non esiste.",
   "staff.err.denied": "Questo account non può aggiungere personale.",
