@@ -3086,5 +3086,11 @@
   "invoices.status.paid": "Paid",
   "invoices.status.void": "Voided",
   "invoices.status.reversed": "Reversed",
-  "invoices.status.unpaid": "Unpaid"
+  "invoices.status.unpaid": "Unpaid",
+  "reports.local.title": "Local data (not on the server)",
+  "reports.local.sub": "These numbers are on this device only, and have no copy on the server.",
+  "reports.local.empty": "No local data on this device.",
+  "reports.local.attendance": "Attendance today",
+  "reports.local.salaries": "Salaries recorded on the device",
+  "reports.local.shifts": "Old shifts on the device"
 }

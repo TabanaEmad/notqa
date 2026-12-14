@@ -9,6 +9,8 @@ import { listCashEntries } from './lib/cashApi';
 import type { CashEntryRow } from './lib/cashApi';
 import { listInvoices } from './lib/invoicesApi';
 import type { InvoiceRow } from './lib/invoicesApi';
+import { dayKey } from './lib/model';
+import type { Store } from './store';
 
 // التقارير من السيرفر: مبيعات وفواتير وخزينة ومرتجعات لفترة مختارة.
 //
@@ -23,7 +25,7 @@ const dayStartOf = (offsetDays: number): string => {
     return date.toISOString().slice(0, 10);
 };
 
-export function ServerReports() {
+export function ServerReports({ store }: { store: Store }) {
     const { lang, num, money } = useLang();
     const w = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
 
@@ -112,7 +114,67 @@ export function ServerReports() {
                 <li><span>{w('reports.server.cash_in', 'داخل الخزينة')}</span><b>{money(cashIn)}</b></li>
                 <li><span>{w('reports.server.cash_out', 'خارج الخزينة')}</span><b>{money(cashOut)}</b></li>
             </ul>
-            <p className="nq-fine">{w('reports.server.note', 'الحضور والرواتب مش على السيرفر، فمكانهم قسم «بيانات محلية» في باندل جاي — مش بيتعرضوا هنا عشان ما يبقاش رقمين لنفس الحاجة.')}</p>
+            <p className="nq-fine">{w('reports.server.note', 'القسم ده من السيرفر. الحضور والرواتب والورديات القديمة تحت في قسم منفصل، لأنها مش على السيرفر.')}</p>
+
+            <LocalSection store={store} />
         </Panel>
+    );
+}
+
+// القسم المحلي: بس اللي مالهوش مقابل على السيرفر — الحضور، الرواتب، والورديات
+// اللي اتسجلت على الجهاز. مفيش مبيعات ولا فواتير ولا خزينة هنا، عشان ما يبقاش
+// رقمين لنفس الحاجة على نفس الشاشة.
+function LocalSection({ store }: { store: Store }) {
+    const { lang, num, money, day, time } = useLang();
+    const w = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
+
+    const punches = store.ops.people.punches || [];
+    const today = dayKey(Date.now());
+    const todayPunches = punches.filter((row) => String(row.d || '').slice(0, 10) === today || String(row.s || '').slice(0, 10) === today);
+    const staff = (store.ops.people.staff || []).filter((member) => member.active);
+    const salaries = staff.filter((member) => (Number(member.salary) || 0) > 0);
+    const oldShifts = (store.ops.front.shifts || []).filter((row) => row.closedAt);
+
+    const empty = todayPunches.length === 0 && salaries.length === 0 && oldShifts.length === 0;
+
+    return (
+        <div className="nq-order-block">
+            <p className="nq-label">{w('reports.local.title', 'بيانات محلية (مش على السيرفر)')}</p>
+            <p className="nq-fine">{w('reports.local.sub', 'الأرقام دي على الجهاز ده بس، ومالهاش نسخة على السيرفر.')}</p>
+            {empty ? (
+                <p className="nq-sub">{w('reports.local.empty', 'مفيش بيانات محلية على الجهاز ده.')}</p>
+            ) : (
+                <ul className="nq-list">
+                    {todayPunches.length > 0 ? (
+                        <li>
+                            <span>{w('reports.local.attendance', 'حضور النهاردة')}</span>
+                            <b>{num(todayPunches.length)}</b>
+                        </li>
+                    ) : null}
+                    {salaries.length > 0 ? (
+                        <li>
+                            <span>{w('reports.local.salaries', 'رواتب مسجلة على الجهاز')}</span>
+                            <b>{num(salaries.length)}</b>
+                        </li>
+                    ) : null}
+                    {oldShifts.length > 0 ? (
+                        <li>
+                            <span>{w('reports.local.shifts', 'ورديات قديمة على الجهاز')}</span>
+                            <b>{num(oldShifts.length)}</b>
+                        </li>
+                    ) : null}
+                </ul>
+            )}
+            {oldShifts.length > 0 ? (
+                <ul className="nq-list">
+                    {oldShifts.slice(0, 5).map((row) => (
+                        <li key={row.id}>
+                            <span>{day(row.openedAt)} {time(row.openedAt)}</span>
+                            <b>{money(row.openingFloat || 0)}</b>
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
+        </div>
     );
 }

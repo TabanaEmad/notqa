@@ -117,7 +117,7 @@ export function Reports({ store }: { store: Store }) {
     // already inside it, so only the digits change with the language here.
     const localize = (text: string) => text.replace(/\d+(?:\.\d+)?/g, (match) => num(Number(match)));
 
-    if (serverMode) return <ServerReports />;
+    if (serverMode) return <ServerReports store={store} />;
 
     return (
         <>

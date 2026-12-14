@@ -3086,5 +3086,11 @@
   "invoices.status.paid": "Pagata",
   "invoices.status.void": "Annullata",
   "invoices.status.reversed": "Stornata",
-  "invoices.status.unpaid": "Non pagata"
+  "invoices.status.unpaid": "Non pagata",
+  "reports.local.title": "Dati locali (non sul server)",
+  "reports.local.sub": "Questi numeri sono solo su questo dispositivo e non hanno copia sul server.",
+  "reports.local.empty": "Nessun dato locale su questo dispositivo.",
+  "reports.local.attendance": "Presenze oggi",
+  "reports.local.salaries": "Stipendi registrati sul dispositivo",
+  "reports.local.shifts": "Turni vecchi sul dispositivo"
 }
