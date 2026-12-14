@@ -478,8 +478,14 @@ export function App() {
             const opened = autoOpenedShop();
             if (opened && opened.server === shops[0].id) {
                 const mine = accounts.find((item) => item.shopId === opened.local);
-                if (mine) setSession({ accountId: mine.id, shopId: mine.shopId, at: Date.now() });
-                return;
+                if (mine) {
+                    setSession({ accountId: mine.id, shopId: mine.shopId, at: Date.now() });
+                    return;
+                }
+                // The server shop is remembered but the device's own book is gone
+                // (a wipe, another browser, a cleared storage). Falling through
+                // builds it again under the same server shop, so the door opens
+                // instead of leaving the shopkeeper outside his own shop.
             }
             const cred = await makeCredential(tempPassword());
             if (!alive || openingRef.current) return;

@@ -95,6 +95,11 @@ function SignedIn({ session, shops, onLeave, onEnter }: { session: ServerSession
             <p className="nq-fine">{t('auth.session.note', 'الجلسة محفوظة على الجهاز ده، وبترجع لوحدها بعد الريفريش، وبتتجدد قبل ما تنتهي. الخروج بيمسحها من الجهاز ومن السيرفر.')}</p>
             {held ? null : (
                 <div className="nq-act nq-act-row">
+                    {/* A door that is always there: if the shop did not open by
+                        itself, this opens it. */}
+                    {shops.status === 'ok' && shops.shops.length > 0 ? (
+                        <Btn onClick={() => window.dispatchEvent(new Event(SESSION_EVENT))}>{w('auth.enter.button', 'ادخل المحل')}</Btn>
+                    ) : null}
                     <Btn kind="ghost" small onClick={onLeave}>{t('auth.leave', 'خروج من حساب السيرفر')}</Btn>
                 </div>
             )}
