@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { shopPublic } from './lib/offers';
+import { customerMessage } from './lib/customerError';
 import { FAIL_TEXT } from './lib/gameServer';
 
 // Reasons the guest functions add on top of the card game's.
@@ -142,8 +143,10 @@ export function PublicGame({ shopId }: { shopId: string }) {
         // الرقم اختياري وبعد النتيجة: لو سيبه بيتسجل مع نتيجته، ولو غلط السيرفر
         // بيرد بجملته العربية، والنتيجة نفسها بتفضل ظاهرة.
         if (phone.trim()) {
-            const lead = await guestGameLead(shopId, phone.trim(), nickname.trim() || null, answer.score);
-            if (isGameError(lead)) setLeadProblem(lead.error);
+            const lead = await guestGameLead(shopId, deviceId(), phone.trim(), nickname.trim() || null);
+            // Never the server's own words: a technical string on a customer's
+            // screen reads as a broken page. The raw text goes to the console.
+            if (isGameError(lead)) setLeadProblem(customerMessage(lead.error, 'الرقم ماتسجلش، جرّب تاني.'));
         }
         const rows = await guestGameBoard(shopId, 'today');
         if (!isGameError(rows)) setBoard(rows);
