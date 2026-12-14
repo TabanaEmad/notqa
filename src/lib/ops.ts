@@ -780,7 +780,14 @@ export function fitFront(front: Front): Front {
 
 export type DayReport = {
     day: string;
+    // The day's takings from the till: every 'sale' row in the cash book. It is
+    // gross — an invoice voided later keeps its sale row (the void writes an
+    // 'adjust' row, it does not delete the sale), so this number is bigger than
+    // what the shop actually sold. `sales_gross` is the same number under the
+    // name that says so; `sales_net` is the invoices still standing.
     sales: number;
+    sales_gross: number;
+    sales_net: number;
     otherIn: number;
     expenses: number;
     purchases: number;
@@ -803,6 +810,11 @@ export function dayReport(ops: Ops, loyaltyEarn: { at: number; amount?: number }
     const rows = entriesOn(ops.cash, day);
     const sum = (kind: CashKind) => Math.round(rows.filter((row) => row.kind === kind).reduce((total, row) => total + row.amount, 0) * 100) / 100;
     const sales = sum('sale');
+    // The invoices of the day that still stand. A voided one is not a sale any
+    // more, even though its cash row is still in the book above.
+    const dayInvoices = ops.front.invoices.filter((invoice) => dayKey(invoice.at) === day);
+    const standingInvoices = dayInvoices.filter((invoice) => !invoice.voidedAt);
+    const salesNet = Math.round(standingInvoices.reduce((total, invoice) => total + invoice.total, 0) * 100) / 100;
     const otherIn = sum('income');
     const expenses = sum('expense');
     const purchases = sum('purchase');
@@ -818,6 +830,8 @@ export function dayReport(ops: Ops, loyaltyEarn: { at: number; amount?: number }
     return {
         day,
         sales,
+        sales_gross: sales,
+        sales_net: salesNet,
         otherIn,
         expenses,
         purchases,

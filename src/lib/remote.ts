@@ -17,6 +17,12 @@
 import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
+import { listInvoices } from './invoicesApi';
+
+// The statuses that mean the invoice is not a sale any more. The database's
+// invoice_status has 'void' today; the rest are the words older rows and the
+// reversal paths use.
+const VOID_INVOICE = new Set(['void', 'reversed', 'cancelled', 'canceled']);
 
 export type RemoteError = { error: string };
 
@@ -95,7 +101,13 @@ export type InvoiceRow = {
 export type CashRow = { id: string; kind: string; amount: number; note: string; occurred_at: string; invoice_id: string | null };
 export type LoyaltyRow = { id: string; customer_id: string; kind: string; points: number; stamps: number; occurred_at: string };
 export type DayReportRow = {
+    // The till's takings for the day, straight from day_report: every 'sale' row
+    // in the cash book. Gross, not the invoices — a voided invoice keeps its sale
+    // row and its reversal lands in cash_out. `sales_gross` is that same number
+    // under the name that says so; `sales_net` is the invoices still standing.
     sales: number;
+    sales_gross: number;
+    sales_net: number;
     other_in: number;
     expenses: number;
     purchases: number;
@@ -164,11 +176,27 @@ export async function readShopSnapshot(session: ServerSession, shopId: string): 
 
 // The day's totals. The function refuses a shop the caller is not a member of
 // with 42501, so that refusal is shown as a refusal, never as zeros.
+//
+// day_report counts the till, not the invoices: `sales` is every 'sale' row in
+// the day's cash book, and a voided invoice keeps its row (the reversal is an
+// 'adjust' in cash_out). So `sales` is reported as `sales_gross`, and the
+// invoices that still stand are added as `sales_net` — the same read the
+// invoices screen makes, so the two screens cannot disagree.
 export async function readDayReport(session: ServerSession, shopId: string, day: string): Promise<DayReportRow | RemoteError> {
     const answer = await rpc<DayReportRow[]>(session, 'day_report', { p_shop: shopId, p_day: day });
     if (isError(answer)) return answer;
     if (!Array.isArray(answer) || answer.length === 0) return { error: say('lib.err.day_report', 'السيرفر مرجّعش تقرير اليوم.') };
-    return answer[0];
+    const row = answer[0];
+
+    // A day the caller named as YYYY-MM-DD is the shop's own day, the same way
+    // the invoices screen reads it. A failed read stays a failed read: it never
+    // turns into a zero.
+    const invoices = await listInvoices(session, shopId, { from: day, to: day, limit: 500 });
+    if ('error' in invoices) return { error: invoices.error };
+    const standing = invoices.invoices.filter((invoice) => !VOID_INVOICE.has(String(invoice.status || '').toLowerCase()));
+    const salesNet = Math.round(standing.reduce((total, invoice) => total + (Number(invoice.total) || 0), 0) * 100) / 100;
+
+    return { ...row, sales_gross: Number(row.sales) || 0, sales_net: salesNet };
 }
 
 // ---------- the one write: a sale ----------
