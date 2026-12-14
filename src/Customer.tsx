@@ -8,6 +8,8 @@ import { listOffers, offerImageUrl, shopPublic } from './lib/offers';
 import type { Offer, PublicShop } from './lib/offers';
 import { ChipRow, PHONE_LABEL, StepList, cardStepsFor, useDevice } from './lib/install';
 import { CustomerShop } from './CustomerShop';
+import { readLiveCard, savePhone4, savedPhone4 } from './cardBalance';
+import type { LiveCard } from './cardBalance';
 import { MyOrders } from './MyOrders';
 import { CustomerGame } from './CustomerGame';
 import type { PhoneKind } from './lib/install';
@@ -104,6 +106,13 @@ export function CustomerPage({
     // for its own screens.
     const [shop, setShop] = useState<PublicShop | null>(null);
     const [offers, setOffers] = useState<Offer[]>([]);
+    // الرصيد الحقيقي: بيتقرا من السيرفر بآخر ٤ أرقام من موبايل العميل، وبيتحفظوا
+    // على جهازه عشان كل فتحة بعد كده تبقى لوحدها.
+    const [card, setCard] = useState<LiveCard | null>(null);
+    const [askPhone4, setAskPhone4] = useState(false);
+    const [phone4, setPhone4] = useState('');
+    const [phone4Busy, setPhone4Busy] = useState(false);
+    const [phone4Note, setPhone4Note] = useState('');
     useEffect(() => {
         if (!shopId) return;
         let alive = true;
@@ -117,6 +126,45 @@ export function CustomerPage({
             alive = false;
         };
     }, [shopId]);
+    // آخر ٤ أرقام محفوظين من مرة قبل كده؟ الرصيد بيتبعت لوحده من غير ما نسأل تاني.
+    useEffect(() => {
+        const saved = savedPhone4(code);
+        if (!saved || !shopId) return;
+        let alive = true;
+        void (async () => {
+            const answer = await readLiveCard(shopId, code, saved);
+            if (!alive) return;
+            if ('error' in answer) {
+                setPhone4Note(answer.error);
+                return;
+            }
+            setCard(answer);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [shopId, code]);
+
+    async function refreshBalance() {
+        const digits = phone4.replace(/[^0-9\u0660-\u0669]/g, '').replace(/[\u0660-\u0669]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).slice(0, 4);
+        if (digits.length !== 4) {
+            setPhone4Note('اكتب آخر ٤ أرقام من رقم موبايلك.');
+            return;
+        }
+        setPhone4Busy(true);
+        setPhone4Note('');
+        const answer = await readLiveCard(shopId, code, digits);
+        setPhone4Busy(false);
+        if ('error' in answer) {
+            setPhone4Note(answer.error);
+            return;
+        }
+        savePhone4(code, digits);
+        setCard(answer);
+        setAskPhone4(false);
+        setPhone4('');
+    }
+
     const snap = record || link;
     const live = Boolean(record);
     if (!snap) {
@@ -152,15 +200,19 @@ export function CustomerPage({
         );
     }
 
-    const left = Math.max(0, snap.stampsForFree - snap.stamps);
-    const stampRounds = Math.floor(snap.stamps / snap.stampsForFree);
-    const worth = Math.floor(snap.points * snap.pointValue);
+    // الرصيد الحي هو اللي بيتعرض؛ صورة اللينك بتفضل تحت كمرجع تاريخي.
+    const pointsNow = card ? card.points : snap.points;
+    const stampsNow = card ? card.stamps : snap.stamps;
+    const stampsForFree = card ? card.stampsForFree : snap.stampsForFree;
+    const left = Math.max(0, stampsForFree - stampsNow);
+    const stampRounds = Math.floor(stampsNow / stampsForFree);
+    const worth = Math.floor(pointsNow * (card ? card.pointValue : snap.pointValue));
     const ready = snap.rewards.filter(
-        (reward) => (reward.points === 0 || snap.points >= reward.points) && (reward.stamps === 0 || snap.stamps >= reward.stamps),
+        (reward) => (reward.points === 0 || pointsNow >= reward.points) && (reward.stamps === 0 || stampsNow >= reward.stamps),
     );
     const short = snap.rewards
         .filter((reward) => !ready.includes(reward))
-        .map((reward) => ({ ...reward, needPoints: Math.max(0, reward.points - snap.points), needStamps: Math.max(0, reward.stamps - snap.stamps) }))
+        .map((reward) => ({ ...reward, needPoints: Math.max(0, reward.points - pointsNow), needStamps: Math.max(0, reward.stamps - stampsNow) }))
         .sort((a, b) => a.needPoints - b.needPoints || a.needStamps - b.needStamps)
         .slice(0, 2);
     const stampReward = snap.rewards.find((reward) => reward.stamps > 0);
@@ -176,7 +228,9 @@ export function CustomerPage({
             <p className="nq-cust-badge">كارت عميل · مش شاشة المحل</p>
 
             <p className="nq-cust-stamp">
-                {live
+                {card
+                    ? 'الرصيد ده متقرا من سجل المحل دلوقتي.'
+                    : live
                     ? 'الأرقام دي متقراة من سجل المحل على الجهاز ده دلوقتي.'
                     : snap.at
                       ? `الأرقام دي حالة الكارت يوم ${formatDay(dayStart(snap.day))} الساعة ${formatTime(snap.at)}، وقت ما اللينك ده اتعمل.`
@@ -184,9 +238,42 @@ export function CustomerPage({
             </p>
 
             <div className="nq-cust-hero">
-                <b>{arNum(snap.points)}</b>
+                <b>{arNum(pointsNow)}</b>
                 <span>نقطة</span>
                 {worth > 0 ? <i>تساوي خصم {arNum(worth)} ج.م على أي فاتورة</i> : <i>أول ما تجمع نقاط هتلاقيها هنا</i>}
+            </div>
+
+            {card ? (
+                <p className="nq-fine">
+                    وقت ما اللينك ده اتعمل كان {arNum(snap.points)} نقطة و{arNum(snap.stamps)} أختام، وده اللي محفوظ في الصورة.
+                </p>
+            ) : null}
+            <div className="nq-shop-balance">
+                {card ? null : askPhone4 ? (
+                    <p>اكتب آخر ٤ أرقام من رقم موبايلك، ونشوف رصيدك.</p>
+                ) : (
+                    <p>الرقم اللي فوق صورة وقت ما اللينك اتعمل. حدّثه تشوف رصيدك دلوقتي.</p>
+                )}
+                {askPhone4 ? (
+                    <div className="nq-shop-p4">
+                        <input
+                            value={phone4}
+                            onChange={(event) => setPhone4(event.target.value)}
+                            inputMode="numeric"
+                            maxLength={4}
+                            placeholder="٤ أرقام"
+                            aria-label="آخر ٤ أرقام من الموبايل"
+                        />
+                        <button type="button" onClick={() => void refreshBalance()} disabled={phone4Busy}>
+                            {phone4Busy ? 'بجيب…' : 'اعرض رصيدي'}
+                        </button>
+                    </div>
+                ) : (
+                    <button type="button" className="nq-shop-again" onClick={() => { setAskPhone4(true); setPhone4Note(''); }}>
+                        حدّث رصيدي
+                    </button>
+                )}
+                {phone4Note ? <p className="nq-shop-problem">{phone4Note}</p> : null}
             </div>
 
             <Panel
@@ -194,17 +281,17 @@ export function CustomerPage({
                 sub={
                     left === 0
                         ? stampRounds > 1
-                            ? `عندك ${arNum(snap.stamps)} ختم، وفيهم ${arNum(stampRounds)} مكافآت جاهزة.`
+                            ? `عندك ${arNum(stampsNow)} ختم، وفيهم ${arNum(stampRounds)} مكافآت جاهزة.`
                             : `كمّلت الأختام: عندك مكافأة جاهزة على الأختام.`
                         : `فاضل ${arNum(left)} ختم وتاخد ${stampReward ? stampReward.name : 'مكافأة'}.`
                 }
             >
                 <div className="nq-cust-stamps">
-                    {Array.from({ length: snap.stampsForFree }, (_, index) => <Stamp key={index} on={index < Math.min(snap.stamps, snap.stampsForFree)} />)}
+                    {Array.from({ length: stampsForFree }, (_, index) => <Stamp key={index} on={index < Math.min(stampsNow, stampsForFree)} />)}
                 </div>
                 {left === 0 ? null : (
                     <p className="nq-sub">
-                        {arNum(snap.stamps)} من {arNum(snap.stampsForFree)} أختام.
+                        {arNum(stampsNow)} من {arNum(stampsForFree)} أختام.
                     </p>
                 )}
             </Panel>
@@ -213,7 +300,7 @@ export function CustomerPage({
 
             {shopId ? (
                 <div id="notqa-shelf">
-                    <CustomerShop code={snap.code} shopId={shopId} customerName={snap.name} points={snap.points} />
+                    <CustomerShop code={snap.code} shopId={shopId} customerName={snap.name} points={pointsNow} />
                 </div>
             ) : null}
 
