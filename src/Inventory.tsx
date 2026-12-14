@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { liveSession } from './lib/supabase';
 import { ensureLinkedShop, linkedShop } from './lib/sync';
-import { createItem } from './lib/inventoryApi';
+import { createItem, listItems } from './lib/inventoryApi';
+import type { ServerItem } from './lib/inventoryApi';
 import { activeLang, num, translate } from './lib/i18n';
 import { Callout } from './kit';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
@@ -75,6 +76,24 @@ export function Inventory({ store }: { store: Store }) {
 
     const low = lowStock(stock);
     const item = stock.items.find((row) => row.id === openId) || null;
+    // أصناف السيرفر: نفس اللي الكاشير بيبيع منه. أي صنف محلي لسه مارفعش بيظهر
+    // تحتها بعلامة، مش يختفي.
+    const [serverItems, setServerItems] = useState<ServerItem[]>([]);
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const session = await liveSession();
+            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            if (!session || !shopId) return;
+            const answer = await listItems(session, shopId);
+            if (alive && !('error' in answer)) setServerItems(answer.items);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+    const serverCodes = new Set(serverItems.map((row) => row.name));
+    const localOnly = serverItems.length > 0 ? stock.items.filter((row) => !serverCodes.has(row.name)) : [];
     // المتاح لازم يساوي مجموع حركات الصنف. لو اختلفوا، الفرق بيبان في سطر صغير
     // بدل ما يفضل مستخبي — وأي جرد بعد كده بيطابق.
     const movesQty = item ? stock.moves.filter((row) => row.it === item.id).reduce((sum, row) => sum + (Number(row.q) || 0), 0) : 0;
@@ -288,7 +307,24 @@ export function Inventory({ store }: { store: Store }) {
                 </Callout>
             ) : null}
 
-            <Panel title={tr('stock.list.title', 'الأصناف')} sub={tr('stock.list.sub', 'الكمية المتاحة وحد التنبيه. اضغط على الصنف تشوف حركته وتشتري أو تصرف أو تعدّل.')}>
+            <Panel title={tr('stock.list.title', 'الأصناف')} sub={serverItems.length > 0 ? tr('stock.list.sub_server', 'الأصناف من السيرفر. أي صنف على الجهاز لسه مارفعش بيظهر تحتها بعلامة.') : tr('stock.list.sub', 'الكمية المتاحة وحد التنبيه. اضغط على الصنف تشوف حركته وتشتري أو تصرف أو تعدّل.')}>
+                {serverItems.length > 0 ? (
+                    <>
+                        <ul className="nq-list">
+                            {serverItems.map((row) => (
+                                <li key={row.id}>
+                                    <span>
+                                        {row.name} · {row.sku || tr('cashier.item.no_sku', 'من غير كود')} · {tr('stock.kpi.available', 'المتاح')} {num(row.qty)}
+                                    </span>
+                                    <b>{egp(row.price)}</b>
+                                </li>
+                            ))}
+                        </ul>
+                        {localOnly.length > 0 ? (
+                            <p className="nq-fine">{tr('stock.list.local_only', 'فيه {count} صنف على الجهاز لسه مارفعش للسيرفر.', { count: num(localOnly.length) })}</p>
+                        ) : null}
+                    </>
+                ) : null}
                 <Field label={tr('stock.list.search', 'بحث')} value={query} onChange={setQuery} placeholder={tr('stock.list.search_placeholder', 'اسم الصنف، الكود، أو الباركود')} />
                 <div className="nq-chips" role="tablist" aria-label={tr('stock.list.filter_label', 'تصفية المخزون')}>
                     <button type="button" role="tab" aria-selected={!onlyLow} className={!onlyLow ? 'nq-chip is-on' : 'nq-chip'} onClick={() => setOnlyLow(false)}>{tr('stock.list.all', 'كل الأصناف')}</button>

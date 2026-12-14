@@ -549,6 +549,43 @@ export function Invoices({ store }: { store: Store }) {
                                 </span>
                                 <span className={row.voidedAt ? 'nq-pick-bal is-low' : 'nq-pick-bal'}>{money(row.total)}</span>
                             </button>
+                            {queued.has(row.id) ? (
+                                <div className="nq-act nq-act-row">
+                                    <Btn
+                                        small
+                                        kind="ghost"
+                                        onClick={() => {
+                                            void (async () => {
+                                                const live = await liveSession();
+                                                if (!live) {
+                                                    setResult({ ok: false, text: w('invoices.reverse.no_session', 'محتاج تسجيل دخول للسيرفر الأول.') });
+                                                    return;
+                                                }
+                                                setUploading(true);
+                                                await flushQueue(live);
+                                                setUploading(false);
+                                                setRound((value) => value + 1);
+                                                const left = pendingSales().find((sale) => sale.localInvoiceId === row.id);
+                                                setResult(
+                                                    left
+                                                        ? { ok: false, text: left.lastError ? w('invoices.upload_refused', 'مرفوضة: {reason}', { reason: left.lastError }) : w('invoices.upload_still', 'لسه مارفعتش. جرّب تاني.') }
+                                                        : { ok: true, text: w('invoices.uploaded', 'اترفعت.') },
+                                                );
+                                            })();
+                                        }}
+                                        disabled={uploading}
+                                    >
+                                        {uploading ? w('invoices.uploading', 'بيرفع…') : w('invoices.upload', 'ارفع للسيرفر')}
+                                    </Btn>
+                                    {pendingSales().find((sale) => sale.localInvoiceId === row.id)?.lastError ? (
+                                        <p className="nq-fine">
+                                            {w('invoices.upload_refused', 'مرفوضة: {reason}', {
+                                                reason: pendingSales().find((sale) => sale.localInvoiceId === row.id)?.lastError || '',
+                                            })}
+                                        </p>
+                                    ) : null}
+                                </div>
+                            ) : null}
                         </li>
                     ))}
                 </ul>
