@@ -538,22 +538,25 @@ export async function readDeliverySettings(session: ServerSession, shopId: strin
     return { ok: true, settings: settingsOf(answer.data[0]) };
 }
 
+// A plain PATCH on the shops row is refused by the database (403) and there is no
+// settings function, so migration-19 adds set_shop_settings: the owner's only, and
+// a field left out is a field that is not touched.
 export async function saveDeliverySettings(session: ServerSession, shopId: string, patch: Partial<DeliverySettings>): Promise<{ ok: true; settings: DeliverySettings } | DeliveryError> {
-    const body: Record<string, unknown> = {};
-    if (patch.deliveryEnabled !== undefined) body.delivery_enabled = patch.deliveryEnabled;
-    if (patch.defaultFee !== undefined) body.delivery_default_fee = Math.max(0, patch.defaultFee);
-    if (patch.freeAbove !== undefined) body.delivery_free_above = Math.max(0, patch.freeAbove);
-    if (patch.minOrder !== undefined) body.delivery_min_order = Math.max(0, patch.minOrder);
-    if (patch.prepMinutes !== undefined) body.prep_minutes = Math.max(0, Math.round(patch.prepMinutes));
-    if (patch.maxPointsPercent !== undefined) body.points_max_pct = Math.min(100, Math.max(0, patch.maxPointsPercent));
-    if (patch.instapayAddress !== undefined) body.instapay_address = patch.instapayAddress.trim() || null;
-    if (patch.walletNumber !== undefined) body.wallet_number = patch.walletNumber.trim() || null;
-    if (patch.walletName !== undefined) body.wallet_name = patch.walletName.trim() || null;
-    if (patch.payNote !== undefined) body.pay_note = patch.payNote.trim() || null;
-    if (Object.keys(body).length === 0) return readDeliverySettings(session, shopId);
-    const answer = await table<ShopSettingsRow[]>(`shops?id=eq.${shopId}&select=${SETTINGS_COLUMNS}`, session, { method: 'PATCH', body });
+    const answer = await rpc<unknown>('set_shop_settings', {
+        p_shop: shopId,
+        p_delivery_enabled: patch.deliveryEnabled === undefined ? null : patch.deliveryEnabled,
+        p_default_fee: patch.defaultFee === undefined ? null : Math.max(0, patch.defaultFee),
+        p_free_above: patch.freeAbove === undefined ? null : Math.max(0, patch.freeAbove),
+        p_min_order: patch.minOrder === undefined ? null : Math.max(0, patch.minOrder),
+        p_prep_minutes: patch.prepMinutes === undefined ? null : Math.max(0, Math.round(patch.prepMinutes)),
+        p_points_max_pct: patch.maxPointsPercent === undefined ? null : Math.min(100, Math.max(0, patch.maxPointsPercent)),
+        p_instapay: patch.instapayAddress === undefined ? null : patch.instapayAddress.trim(),
+        p_wallet_number: patch.walletNumber === undefined ? null : patch.walletNumber.trim(),
+        p_wallet_name: patch.walletName === undefined ? null : patch.walletName.trim(),
+        p_pay_note: patch.payNote === undefined ? null : patch.payNote.trim(),
+    }, session);
     if ('error' in answer) return answer;
-    return { ok: true, settings: settingsOf(answer.data[0]) };
+    return readDeliverySettings(session, shopId);
 }
 
 // ---------- the zones ----------
