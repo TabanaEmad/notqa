@@ -24,6 +24,7 @@ import { ServerShop } from './ServerShop';
 import { Offers } from './Offers';
 import { Products } from './Products';
 import { Reservations } from './Reservations';
+import { ShopOrders } from './ShopOrders';
 import { useLang } from './lib/lang';
 import { Ads } from './Ads';
 import { Installments } from './Installments';
@@ -115,6 +116,7 @@ const OWNER_GROUPS: Group[] = [
         subs: [
             { id: 'products', label: 'المنتجات' },
             { id: 'reservations', label: 'الحجوزات' },
+            { id: 'orders', label: 'الطلبات' },
         ],
     },
     { id: 'reports', label: 'التقارير', subs: [] },
@@ -317,6 +319,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'reviews' ? <ReviewsTab /> : null}
             {active.id === 'store' && activeSub === 'products' ? <Products store={store} /> : null}
             {active.id === 'store' && activeSub === 'reservations' ? <Reservations store={store} /> : null}
+            {active.id === 'store' && activeSub === 'orders' ? <ShopOrders store={store} /> : null}
             {active.id === 'reports' ? <Reports store={store} /> : null}
             {active.id === 'server' ? <ServerShop store={store} /> : null}
             {active.id === 'notes' ? (

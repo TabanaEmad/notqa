@@ -1,0 +1,353 @@
+import React, { useEffect, useState } from 'react';
+import { useLang } from './lib/lang';
+import { storeWord } from './i18n/store';
+import { Btn, Field, Note, Panel } from './ui';
+import type { Result } from './ui';
+import { liveSession } from './lib/supabase';
+import type { ServerSession } from './lib/supabase';
+import { ensureLinkedShop, linkedShop } from './lib/sync';
+import { assignCourier, clearCourier, confirmOrderTransfer, courierCustody, deliverAndInvoice, shopOrders, setOrderStatus } from './lib/deliveryApi';
+import type { CustodyRow, OrderStatus, ShopOrder } from './lib/deliveryApi';
+import type { Store } from './store';
+
+// تاب الطلبات عند صاحب المحل: اللي جاي من المتجر، بحالته وبفلوسه وبمندوبه.
+//
+// الشاشة دي مش بتحسب أي رقم: الإجمالي والرسوم والمطلوب عند الاستلام جايين مع
+// الطلب من السيرفر، والعهدة من courier_custody. اللي بتعمله إنها تقول للسيرفر
+// «الطلب ده بقى كذا» والسيرفر يقرر إذا كان الانتقال مسموح.
+//
+// وكل خطأ بيتعرض بجملته العربية زي ما جاية. لو السيرفر رفض الانتقال، الجملة
+// بتقول من إيه لإيه، واللي مطلوب إن الشاشة تتحدّث.
+
+const STATUS_WORD: Record<string, string> = {
+    pending: 'جديد',
+    confirmed: 'متأكد',
+    preparing: 'بيتجهز',
+    ready: 'جاهز للاستلام',
+    out: 'مع المندوب',
+    collected: 'اتسلّم',
+    cancelled: 'ملغي',
+};
+
+const statusWord = (status: string): string => STATUS_WORD[String(status || '')] || status || '—';
+
+const arNum = (value: number) => new Intl.NumberFormat('ar-EG').format(value);
+const money = (value: number) => `${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100)} ج.م`;
+
+// Which moves the board offers from where. The server is the judge; these are
+// only the buttons that make sense to show.
+const MOVES: Record<string, { status: OrderStatus; label: string }[]> = {
+    pending: [
+        { status: 'confirmed', label: 'تأكيد' },
+        { status: 'cancelled', label: 'إلغاء' },
+    ],
+    confirmed: [
+        { status: 'preparing', label: 'بيتجهز' },
+        { status: 'cancelled', label: 'إلغاء' },
+    ],
+    preparing: [
+        { status: 'ready', label: 'جاهز' },
+        { status: 'cancelled', label: 'إلغاء' },
+    ],
+    ready: [
+        { status: 'out', label: 'خرج للتوصيل' },
+        { status: 'collected', label: 'اتسلّم' },
+        { status: 'cancelled', label: 'إلغاء' },
+    ],
+    out: [
+        { status: 'collected', label: 'اتسلّم' },
+        { status: 'cancelled', label: 'إلغاء' },
+    ],
+};
+
+const payBadge = (order: ShopOrder): { text: string; tone: 'ok' | 'wait' | 'plain' } => {
+    const status = String(order.payStatus || '');
+    if (order.payMethod === 'cod' || !order.payMethod) return { text: 'كاش', tone: 'plain' };
+    if (status === 'confirmed' || status === 'paid') return { text: 'مدفوع', tone: 'ok' };
+    return { text: 'تحويل مستني تأكيد', tone: 'wait' };
+};
+
+export function ShopOrders({ store }: { store: Store }) {
+    const { lang } = useLang();
+    const t = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
+    const isOwner = store.role === 'owner' || store.role === 'developer';
+
+    const [session, setSession] = useState<ServerSession | null>(null);
+    const [shopId, setShopId] = useState('');
+    const [scope, setScope] = useState<'all' | 'pickup' | 'delivery'>('all');
+    const [orders, setOrders] = useState<ShopOrder[]>([]);
+    const [custody, setCustody] = useState<CustodyRow[]>([]);
+    const [problem, setProblem] = useState('');
+    const [note, setNote] = useState<Result | null>(null);
+    const [busy, setBusy] = useState('');
+    const [round, setRound] = useState(0);
+    const [courierFor, setCourierFor] = useState('');
+    const [rejectFor, setRejectFor] = useState('');
+    const [rejectWhy, setRejectWhy] = useState('');
+
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const live = await liveSession();
+            const linked = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            if (!alive) return;
+            setSession(live);
+            setShopId(linked);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!session || !shopId) return;
+        let alive = true;
+        void (async () => {
+            const rows = await shopOrders(session, shopId, scope);
+            if (!alive) return;
+            if ('error' in rows) {
+                setProblem(rows.error);
+                setOrders([]);
+                return;
+            }
+            setProblem('');
+            setOrders(rows.orders);
+            const held = await courierCustody(session, shopId);
+            if (alive && !('error' in held)) setCustody(held.rows);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [session, shopId, scope, round]);
+
+    if (!session || !shopId) {
+        return (
+            <Panel title={t('orders.title', 'الطلبات')} sub={t('orders.needsServer', 'الطلبات بتشتغل من حساب السيرفر. سجّل دخول من تاب السيرفر الأول.')}>
+                <p className="nq-fine">{t('orders.needsServerNote', 'مفيش طلب بيتعرض قبل ما تسجّل دخول بحساب المحل.')}</p>
+            </Panel>
+        );
+    }
+
+    const staff = store.ops.people.staff.filter((member) => member.active);
+
+    async function move(order: ShopOrder, status: OrderStatus) {
+        if (!session || busy) return;
+        if (status === 'cancelled' && !window.confirm(t('orders.askCancel', 'تلغي الطلب ده؟ العميل هيشوفه ملغي.'))) return;
+        setBusy(order.id);
+        const answer = await setOrderStatus(session, order.id, status, null, order.courierName || null);
+        setBusy('');
+        if ('error' in answer) {
+            setNote({ ok: false, text: answer.error });
+            setRound((value) => value + 1);
+            return;
+        }
+        setNote({ ok: true, text: t('orders.moved', 'الطلب بقى {status}.', { status: statusWord(status) }) });
+        setRound((value) => value + 1);
+    }
+
+    async function giveCourier(order: ShopOrder, staffId: string) {
+        if (!session || busy) return;
+        const member = staff.find((item) => item.id === staffId);
+        if (!member) return;
+        setBusy(order.id);
+        const answer = await assignCourier(session, order.id, staffId, 'out');
+        setBusy('');
+        setCourierFor('');
+        if ('error' in answer) {
+            setNote({ ok: false, text: answer.error });
+            return;
+        }
+        setNote({ ok: true, text: t('orders.courierSet', 'المندوب: {name}.', { name: member.name }) });
+        setRound((value) => value + 1);
+    }
+
+    async function dropCourier(order: ShopOrder) {
+        if (!session || busy) return;
+        setBusy(order.id);
+        const answer = await clearCourier(session, order.id, 'ready');
+        setBusy('');
+        if ('error' in answer) {
+            setNote({ ok: false, text: answer.error });
+            return;
+        }
+        setNote({ ok: true, text: t('orders.courierCleared', 'المندوب اتشال من الطلب.') });
+        setRound((value) => value + 1);
+    }
+
+    async function answerTransfer(order: ShopOrder, ok: boolean) {
+        if (!session || busy) return;
+        if (!ok && rejectWhy.trim().length < 3) {
+            setNote({ ok: false, text: t('orders.needReason', 'اكتب سبب الرفض.') });
+            return;
+        }
+        setBusy(order.id);
+        const answer = await confirmOrderTransfer(session, order.id, ok, ok ? null : rejectWhy.trim());
+        setBusy('');
+        setRejectFor('');
+        setRejectWhy('');
+        if ('error' in answer) {
+            setNote({ ok: false, text: answer.error });
+            return;
+        }
+        setNote({ ok: true, text: ok ? t('orders.transferOk', 'التحويل اتأكد.') : t('orders.transferNo', 'التحويل اترفض، والعميل هيشوف السبب.') });
+        setRound((value) => value + 1);
+    }
+
+    // The invoice number is made here, once, and the server points the order at it:
+    // a retry sends the same number, so the sale is never counted twice.
+    async function deliver(order: ShopOrder) {
+        if (!session || busy) return;
+        setBusy(order.id);
+        const invoiceId = `ord-${order.id}`;
+        const answer = await deliverAndInvoice(session, order.id, invoiceId);
+        setBusy('');
+        if ('error' in answer) {
+            setNote({ ok: false, text: t('orders.deliverFailed', 'الفاتورة ماتعملتش والطلب زي ما هو.') });
+            return;
+        }
+        setNote({ ok: true, text: t('orders.delivered', 'اتسلّم، والفاتورة اتعملت.') });
+        setRound((value) => value + 1);
+    }
+
+    return (
+        <Panel
+            title={t('orders.title', 'الطلبات')}
+            sub={t('orders.sub', 'الطلبات اللي جاية من المتجر: حالتها، وفلوسها، ومين بيوصّلها. الطلب مايتحذفش، بيتغيّر حالته بس.')}
+        >
+            <div className="nq-switch nq-switch-two" role="tablist" aria-label={t('orders.how', 'نوع الطلب')}>
+                {([
+                    ['all', t('orders.all', 'الكل')],
+                    ['pickup', t('orders.pickup', 'استلام من المحل')],
+                    ['delivery', t('orders.delivery', 'توصيل')],
+                ] as const).map(([id, label]) => (
+                    <button key={id} type="button" role="tab" aria-selected={scope === id} className={scope === id ? 'is-on' : ''} onClick={() => setScope(id)}>
+                        {label}
+                    </button>
+                ))}
+            </div>
+
+            {problem ? <p className="nq-note is-err">{problem}</p> : null}
+            <Note result={note} />
+
+            {orders.length === 0 && !problem ? <p className="nq-fine">{t('orders.empty', 'مفيش طلبات في الفترة دي.')}</p> : null}
+
+            <ul className="nq-orders">
+                {orders.map((order) => {
+                    const badge = payBadge(order);
+                    const waiting = order.payMethod && order.payMethod !== 'cod' && badge.tone === 'wait';
+                    return (
+                        <li key={order.id} className="nq-order">
+                            <header>
+                                <b>{order.customerName || t('orders.noName', 'من غير اسم')}</b>
+                                <span className={`nq-order-badge is-${badge.tone}`}>{badge.text}</span>
+                            </header>
+                            <p className="nq-order-line">
+                                {order.fulfillment === 'delivery' ? t('orders.deliveryTag', 'توصيل') : t('orders.pickupTag', 'استلام من المحل')} · {statusWord(order.status)}
+                                {order.courierName ? ` · ${order.courierName}` : ''}
+                            </p>
+                            <ul className="nq-order-lines">
+                                {order.lines.map((line, i) => (
+                                    <li key={`${order.id}-${i}`}>
+                                        <span>
+                                            {line.title} × {arNum(line.qty)}
+                                        </span>
+                                        <b>{money(line.unitPrice * line.qty)}</b>
+                                    </li>
+                                ))}
+                            </ul>
+                            <p className="nq-order-total">
+                                {t('orders.total', 'الإجمالي')} {money(order.total)}
+                                {order.codAmount > 0 ? ` · ${t('orders.cod', 'عند الاستلام')} ${money(order.codAmount)}` : ''}
+                            </p>
+                            {order.address ? (
+                                <p className="nq-order-line">
+                                    {[order.address.area, order.address.street, order.address.building, order.address.floor, order.address.landmark].filter(Boolean).join('، ')}
+                                </p>
+                            ) : null}
+                            {order.slotDate || order.slotWindow ? (
+                                <p className="nq-order-line">{[order.slotDate, order.slotWindow].filter(Boolean).join(' · ')}</p>
+                            ) : null}
+
+                            {waiting ? (
+                                <div className="nq-order-transfer">
+                                    <p className="nq-order-line">
+                                        {t('orders.transferWaiting', 'تحويل مستني تأكيد')}
+                                        {order.payRef ? ` · ${t('orders.ref', 'رقم العملية')} ${order.payRef}` : ''}
+                                    </p>
+                                    {order.payProofPath ? <p className="nq-order-line">{t('orders.hasProof', 'فيه صورة تحويل مرفوعة.')}</p> : null}
+                                    <div className="nq-act nq-act-row">
+                                        <Btn small onClick={() => { void answerTransfer(order, true); }} disabled={busy === order.id}>
+                                            {t('orders.confirmTransfer', 'تأكيد التحويل')}
+                                        </Btn>
+                                        <Btn small kind="ghost" onClick={() => setRejectFor(rejectFor === order.id ? '' : order.id)} disabled={busy === order.id}>
+                                            {t('orders.rejectTransfer', 'رفض')}
+                                        </Btn>
+                                    </div>
+                                    {rejectFor === order.id ? (
+                                        <>
+                                            <Field label={t('orders.reason', 'السبب')} value={rejectWhy} onChange={setRejectWhy} />
+                                            <Btn small kind="ghost" onClick={() => { void answerTransfer(order, false); }} disabled={busy === order.id}>
+                                                {t('orders.rejectNow', 'ارفض بالسبب')}
+                                            </Btn>
+                                        </>
+                                    ) : null}
+                                </div>
+                            ) : null}
+
+                            <div className="nq-act nq-act-row">
+                                {(MOVES[order.status] || []).map((step) => (
+                                    <Btn key={step.status} small kind="ghost" onClick={() => { void move(order, step.status); }} disabled={busy === order.id}>
+                                        {step.label}
+                                    </Btn>
+                                ))}
+                                {isOwner && order.status !== 'collected' && order.status !== 'cancelled' ? (
+                                    <Btn small kind="ghost" onClick={() => setCourierFor(courierFor === order.id ? '' : order.id)} disabled={busy === order.id}>
+                                        {t('orders.assign', 'اسند مندوب')}
+                                    </Btn>
+                                ) : null}
+                                {isOwner && order.courierName ? (
+                                    <Btn small kind="ghost" onClick={() => { void dropCourier(order); }} disabled={busy === order.id}>
+                                        {t('orders.clear', 'شيل المندوب')}
+                                    </Btn>
+                                ) : null}
+                                {order.status === 'out' ? (
+                                    <Btn small onClick={() => { void deliver(order); }} disabled={busy === order.id}>
+                                        {t('orders.deliver', 'اتسلّم واعمل فاتورة')}
+                                    </Btn>
+                                ) : null}
+                            </div>
+
+                            {courierFor === order.id ? (
+                                <ul className="nq-order-couriers">
+                                    {staff.length === 0 ? <li>{t('orders.noStaff', 'مفيش موظفين. ضيفهم من «الناس».')}</li> : null}
+                                    {staff.map((member) => (
+                                        <li key={member.id}>
+                                            <button type="button" onClick={() => { void giveCourier(order, member.id); }} disabled={busy === order.id}>
+                                                {member.name}
+                                                <span>{member.phone}</span>
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : null}
+                        </li>
+                    );
+                })}
+            </ul>
+
+            {isOwner && custody.length > 0 ? (
+                <div className="nq-order-custody">
+                    <p className="nq-label">{t('orders.custody', 'عهدة مع مندوبين')}</p>
+                    <ul>
+                        {custody.map((row, i) => (
+                            <li key={`${row.staff_id || i}`}>
+                                <span>{row.staff_name || ''}</span>
+                                <b>{money(Number(row.held) || 0)}</b>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            ) : null}
+        </Panel>
+    );
+}
