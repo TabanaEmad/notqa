@@ -6,6 +6,7 @@ import { customerMessage } from './lib/customerError';
 import type { Product } from './lib/storefront';
 import { attachDelivery, attachPaymentProof, listPublicZones, quoteOrder, uploadPaymentProof } from './lib/deliveryApi';
 import type { PublicZone, Quote } from './lib/deliveryApi';
+import { SUPABASE_KEY, SUPABASE_URL } from './lib/supabase';
 
 // The shop's shelf on the customer's own card.
 //
@@ -65,6 +66,35 @@ function money(value: number): string {
 
 const count = (value: number): string => new Intl.NumberFormat('ar-EG').format(value);
 
+// أرقام التحويل اللي العميل بيبعت عليها.
+//
+// صفحة العميل من غير جلسة، فبتقرا الأعمدة دي من صف المحل بالمفتاح العام. لو
+// السياسة مانعاها، بيرجع فاضي — وساعتها الشاشة بتقول «التحويل مش متاح دلوقتي»
+// بدل ما تسيب خانة فاضية العميل يحوّل عليها وهو مش عارف فين.
+type PayInfo = { instapay: string; wallet: string; name: string; note: string };
+
+async function readPayInfo(shopId: string): Promise<PayInfo | null> {
+    if (!shopId) return null;
+    try {
+        const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/shops?select=instapay_address,wallet_number,wallet_name,pay_note&id=eq.${encodeURIComponent(shopId)}&limit=1`,
+            { headers: { apikey: SUPABASE_KEY, Accept: 'application/json' } },
+        );
+        if (!response.ok) return null;
+        const rows = (await response.json()) as { instapay_address?: string | null; wallet_number?: string | null; wallet_name?: string | null; pay_note?: string | null }[];
+        const row = Array.isArray(rows) ? rows[0] : null;
+        if (!row) return null;
+        return {
+            instapay: (row.instapay_address || '').trim(),
+            wallet: (row.wallet_number || '').trim(),
+            name: (row.wallet_name || '').trim(),
+            note: (row.pay_note || '').trim(),
+        };
+    } catch {
+        return null;
+    }
+}
+
 const digits = (text: string): string => text.replace(/[^\d٠-٩]/g, '');
 const latinDigits = (text: string): string => text.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 
@@ -108,6 +138,8 @@ export function CustomerShop({
     const [payRef, setPayRef] = useState('');
     const [proofFile, setProofFile] = useState<File | null>(null);
     const [usePoints, setUsePoints] = useState('');
+    // أرقام التحويل بتاعة المحل، ومن غيرها التحويل مقفول.
+    const [payInfo, setPayInfo] = useState<PayInfo | null>(null);
 
     // The server's answer about what this basket costs.
     const [quote, setQuote] = useState<Quote | null>(null);
@@ -129,6 +161,17 @@ export function CustomerShop({
                 return;
             }
             setProducts(rows);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [shopId]);
+
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const info = await readPayInfo(shopId);
+            if (alive) setPayInfo(info);
         })();
         return () => {
             alive = false;
@@ -206,11 +249,16 @@ export function CustomerShop({
         if (name.trim().length < 2) return 'اكتب اسمك.';
         if (digits(phone).length < 8) return 'اكتب رقم موبايل صح، عشان المحل يكلمك.';
         if (how === 'delivery') {
-            if (!zone) return 'اختار المنطقة اللي نوصل فيها.';
-            if (area.trim().length < 2) return 'اكتب المنطقة والعنوان.';
+            if (zones.length === 0) return 'التوصيل مش متاح دلوقتي، اختار استلام من المحل.';
+            if (!zone) return 'اختار منطقة التوصيل من القايمة.';
+            if (area.trim().length < 2) return 'اكتب المنطقة (الحي) اللي نوصل فيها.';
             if (street.trim().length < 2) return 'اكتب اسم الشارع.';
         }
-        if (pay !== 'cod' && payRef.trim().length < 3) return 'اكتب رقم العملية اللي في التحويل.';
+        if (pay !== 'cod') {
+            const number = pay === 'instapay' ? payInfo && payInfo.instapay : payInfo && payInfo.wallet;
+            if (!number) return 'التحويل مش متاح دلوقتي، اختار كاش عند الاستلام.';
+            if (payRef.trim().length < 3) return 'اكتب رقم العملية اللي في التحويل.';
+        }
         return '';
     }
 
@@ -460,10 +508,10 @@ export function CustomerShop({
 
                         <p className="nq-shop-step">إزاي تستلم</p>
                         <div className="nq-shop-choice" role="tablist" aria-label="إزاي تستلم">
-                            <button type="button" role="tab" aria-selected={how === 'pickup'} className={how === 'pickup' ? 'is-on' : ''} onClick={() => setHow('pickup')}>
+                            <button type="button" role="tab" aria-selected={how === 'pickup'} className={how === 'pickup' ? 'is-on' : ''} onClick={() => { setHow('pickup'); setError(''); }}>
                                 هتستلم من المحل
                             </button>
-                            <button type="button" role="tab" aria-selected={how === 'delivery'} className={how === 'delivery' ? 'is-on' : ''} onClick={() => setHow('delivery')}>
+                            <button type="button" role="tab" aria-selected={how === 'delivery'} className={how === 'delivery' ? 'is-on' : ''} onClick={() => { setHow('delivery'); setError(''); }}>
                                 توصيل
                             </button>
                         </div>
@@ -471,6 +519,10 @@ export function CustomerShop({
                         {how === 'delivery' ? (
                             <div className="nq-shop-delivery">
                                 {zonesProblem ? <p className="nq-shop-error" role="alert">{zonesProblem}</p> : null}
+                                {zones.length === 0 ? (
+                                    <p className="nq-shop-error" role="status">التوصيل مش متاح دلوقتي، اختار استلام من المحل.</p>
+                                ) : null}
+                                {zones.length > 0 ? <p className="nq-shop-step">منطقة التوصيل</p> : null}
                                 {zones.length > 0 ? (
                                     <div className="nq-shop-zones" role="tablist" aria-label="منطقة التوصيل">
                                         {zones.map((item) => (
@@ -480,7 +532,7 @@ export function CustomerShop({
                                                 role="tab"
                                                 aria-selected={zone === item.id}
                                                 className={zone === item.id ? 'is-on' : ''}
-                                                onClick={() => setZone(item.id)}
+                                                onClick={() => { setZone(item.id); setError(''); }}
                                             >
                                                 {item.name}
                                                 <span>{money(item.fee)}</span>
@@ -491,29 +543,29 @@ export function CustomerShop({
                                 {quote && quote.fee > 0 ? <p className="nq-shop-fee">رسوم التوصيل {money(quote.fee)}</p> : null}
                                 <label className="nq-field">
                                     <span>المحافظة</span>
-                                    <input value={governorate} onChange={(event) => setGovernorate(event.target.value)} autoComplete="address-level1" />
+                                    <input value={governorate} onChange={(event) => { setGovernorate(event.target.value); setError(''); }} autoComplete="address-level1" />
                                 </label>
                                 <label className="nq-field">
-                                    <span>المنطقة</span>
-                                    <input value={area} onChange={(event) => setArea(event.target.value)} autoComplete="address-level2" />
+                                    <span>المنطقة (الحي)</span>
+                                    <input value={area} onChange={(event) => { setArea(event.target.value); setError(''); }} autoComplete="address-level2" />
                                 </label>
                                 <label className="nq-field">
                                     <span>الشارع</span>
-                                    <input value={street} onChange={(event) => setStreet(event.target.value)} autoComplete="address-line1" />
+                                    <input value={street} onChange={(event) => { setStreet(event.target.value); setError(''); }} autoComplete="address-line1" />
                                 </label>
                                 <div className="nq-shop-two">
                                     <label className="nq-field">
                                         <span>العمارة</span>
-                                        <input value={building} onChange={(event) => setBuilding(event.target.value)} inputMode="numeric" />
+                                        <input value={building} onChange={(event) => { setBuilding(event.target.value); setError(''); }} inputMode="numeric" />
                                     </label>
                                     <label className="nq-field">
                                         <span>الدور</span>
-                                        <input value={floor} onChange={(event) => setFloor(event.target.value)} inputMode="numeric" />
+                                        <input value={floor} onChange={(event) => { setFloor(event.target.value); setError(''); }} inputMode="numeric" />
                                     </label>
                                 </div>
                                 <label className="nq-field">
                                     <span>علامة مميزة</span>
-                                    <input value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="جنب مسجد، فوق صيدلية…" />
+                                    <input value={landmark} onChange={(event) => { setLandmark(event.target.value); setError(''); }} placeholder="جنب مسجد، فوق صيدلية…" />
                                 </label>
                                 <label className="nq-field">
                                     <span>ميعاد تحبه (اختياري)</span>
@@ -528,33 +580,66 @@ export function CustomerShop({
 
                         <p className="nq-shop-step">إزاي تدفع</p>
                         <div className="nq-shop-choice" role="tablist" aria-label="إزاي تدفع">
-                            <button type="button" role="tab" aria-selected={pay === 'cod'} className={pay === 'cod' ? 'is-on' : ''} onClick={() => setPay('cod')}>
+                            <button type="button" role="tab" aria-selected={pay === 'cod'} className={pay === 'cod' ? 'is-on' : ''} onClick={() => { setPay('cod'); setError(''); }}>
                                 كاش عند الاستلام
                             </button>
-                            <button type="button" role="tab" aria-selected={pay === 'instapay'} className={pay === 'instapay' ? 'is-on' : ''} onClick={() => setPay('instapay')}>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={pay === 'instapay'}
+                                className={pay === 'instapay' ? 'is-on' : ''}
+                                disabled={!payInfo || !payInfo.instapay}
+                                onClick={() => { setPay('instapay'); setError(''); }}
+                            >
                                 إنستا باي
                             </button>
-                            <button type="button" role="tab" aria-selected={pay === 'wallet'} className={pay === 'wallet' ? 'is-on' : ''} onClick={() => setPay('wallet')}>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={pay === 'wallet'}
+                                className={pay === 'wallet' ? 'is-on' : ''}
+                                disabled={!payInfo || !payInfo.wallet}
+                                onClick={() => { setPay('wallet'); setError(''); }}
+                            >
                                 فودافون كاش
                             </button>
                         </div>
 
                         {pay !== 'cod' ? (
                             <div className="nq-shop-transfer">
-                                <p className="nq-shop-fee">حوّل المبلغ على {pay === 'instapay' ? 'إنستا باي' : 'فودافون كاش'} المحل، واكتب رقم العملية تحت.</p>
-                                <label className="nq-field">
-                                    <span>رقم العملية</span>
-                                    <input value={payRef} onChange={(event) => setPayRef(event.target.value)} placeholder="الرقم اللي في رسالة التحويل" />
-                                </label>
-                                <label className="nq-field">
-                                    <span>ارفع صورة التحويل</span>
-                                    <input
-                                        type="file"
-                                        accept="image/*"
-                                        onChange={(event) => setProofFile(event.target.files && event.target.files[0] ? event.target.files[0] : null)}
-                                    />
-                                    <i className="nq-hint">{proofFile ? `الصورة: ${proofFile.name}` : 'صورة من شاشة التحويل بتسرّع التأكيد.'}</i>
-                                </label>
+                                {(() => {
+                                    const number = pay === 'instapay' ? payInfo && payInfo.instapay : payInfo && payInfo.wallet;
+                                    if (!number) {
+                                        return (
+                                            <p className="nq-shop-error" role="alert">
+                                                التحويل مش متاح دلوقتي، اختار كاش عند الاستلام.
+                                            </p>
+                                        );
+                                    }
+                                    return (
+                                        <>
+                                            <div className="nq-shop-topay" role="status">
+                                                <p className="nq-shop-topay-label">حوّل على</p>
+                                                <p className="nq-shop-topay-number" dir="ltr">{number}</p>
+                                                {payInfo && payInfo.name ? <p className="nq-shop-topay-name">{payInfo.name}</p> : null}
+                                                {payInfo && payInfo.note ? <p className="nq-shop-fine">{payInfo.note}</p> : null}
+                                            </div>
+                                            <label className="nq-field">
+                                                <span>رقم العملية</span>
+                                                <input value={payRef} onChange={(event) => { setPayRef(event.target.value); setError(''); }} placeholder="الرقم اللي في رسالة التحويل" />
+                                            </label>
+                                            <label className="nq-field">
+                                                <span>ارفع صورة التحويل</span>
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    onChange={(event) => setProofFile(event.target.files && event.target.files[0] ? event.target.files[0] : null)}
+                                                />
+                                                <i className="nq-hint">{proofFile ? `الصورة: ${proofFile.name}` : 'صورة من شاشة التحويل بتسرّع التأكيد.'}</i>
+                                            </label>
+                                        </>
+                                    );
+                                })()}
                             </div>
                         ) : null}
 

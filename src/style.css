@@ -2579,3 +2579,17 @@ ul.nq-daymoney b { font-size: 17px; font-variant-numeric: tabular-nums; }
 .nq-daymoney-each li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--ds-hairline); font-size: 13px; }
 .nq-daymoney-each li:last-child { border-bottom: 0; }
 .nq-daymoney-each b { font-variant-numeric: tabular-nums; }
+
+/* ---------- where to send the money ---------- */
+.nq-shop-topay {
+    margin: 0 0 12px;
+    padding: 12px;
+    border: 1px solid #cfe3d8;
+    border-radius: 12px;
+    background: #f2faf6;
+    text-align: center;
+}
+.nq-shop-topay-label { margin: 0 0 4px; font-size: 12px; color: #24604f; }
+.nq-shop-topay-number { margin: 0; font-size: 20px; font-weight: 700; color: #1f4a3d; font-variant-numeric: tabular-nums; letter-spacing: 0.5px; }
+.nq-shop-topay-name { margin: 4px 0 0; font-size: 13px; color: var(--ds-ink-2); }
+.nq-shop-choice button:disabled { opacity: 0.45; cursor: default; }
