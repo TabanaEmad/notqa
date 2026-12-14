@@ -3127,5 +3127,9 @@
   "stock.server.truncated": "I movimenti sono più di quanti se ne possano sommare qui; il totale copre gli ultimi 5000.",
   "stock.server.close": "Chiudi",
   "stock.server.loading": "Carico l’articolo dal server…",
-  "stock.info.price": "Prezzo di vendita"
+  "stock.info.price": "Prezzo di vendita",
+  "cashier.need_server": "Questo articolo è sul server: serve accedere per controllarne la quantità.",
+  "cashier.stock_short": "Solo {qty} di {item} disponibili.",
+  "orders.deliverUnclear": "Il server ha accettato la consegna ma l’ordine non risulta ancora consegnato. Apri l’ordine e controlla lo stato prima di dire al cliente che la fattura è pronta.",
+  "reports.title": "Report"
 }

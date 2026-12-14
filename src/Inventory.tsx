@@ -321,10 +321,22 @@ export function Inventory({ store }: { store: Store }) {
         <>
             <ReportBar doc={stockDoc(store)} note={translate(activeLang(), 'stock.reportbar', 'المخزون وقيمته واللي اتباع، ملف أو ورقة.')} />
             <div className="nq-kpis">
-                <Kpi value={num(stock.items.length)} label={tr('stock.kpi.count', 'صنف')} />
-                {canCost ? <Kpi value={egp(stockValue(stock))} label={tr('stock.kpi.value_cost', 'قيمة المخزون بتكلفة')} /> : null}
-                <Kpi value={egp(retailValue(stock))} label={tr('stock.kpi.value_retail', 'قيمته بسعر البيع')} />
-                <Kpi value={num(low.length)} label={tr('stock.kpi.low', 'تحت الحد الأدنى')} />
+                {/* الملخص من نفس مصدر القايمة: أصناف السيرفر لما تكون موجودة. */}
+                <Kpi value={num(serverItems.length > 0 ? serverItems.length : stock.items.length)} label={tr('stock.kpi.count', 'صنف')} />
+                {canCost ? (
+                    <Kpi
+                        value={serverItems.length > 0 ? '—' : egp(stockValue(stock))}
+                        label={tr('stock.kpi.value_cost', 'قيمة المخزون بتكلفة')}
+                    />
+                ) : null}
+                <Kpi
+                    value={egp(serverItems.length > 0 ? serverItems.reduce((sum, row) => sum + (Number(row.qty) || 0) * (Number(row.price) || 0), 0) : retailValue(stock))}
+                    label={tr('stock.kpi.value_retail', 'قيمته بسعر البيع')}
+                />
+                <Kpi
+                    value={num(serverItems.length > 0 ? serverItems.filter((row) => (Number(row.qty) || 0) <= (Number(row.minQty) || 0)).length : low.length)}
+                    label={tr('stock.kpi.low', 'تحت الحد الأدنى')}
+                />
             </div>
 
             {low.length > 0 ? (

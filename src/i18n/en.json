@@ -3127,5 +3127,9 @@
   "stock.server.truncated": "The movements are longer than can be summed here; the total covers the last 5000.",
   "stock.server.close": "Close",
   "stock.server.loading": "Getting the item from the server…",
-  "stock.info.price": "Sale price"
+  "stock.info.price": "Sale price",
+  "cashier.need_server": "This item lives on the server, so signing in is needed to check its quantity.",
+  "cashier.stock_short": "Only {qty} of {item} are available.",
+  "orders.deliverUnclear": "The server accepted the delivery but the order does not read as delivered yet. Open the order and check its status before telling the customer the invoice is ready.",
+  "reports.title": "Reports"
 }
