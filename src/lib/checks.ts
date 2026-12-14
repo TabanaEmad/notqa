@@ -12,9 +12,9 @@ type Text = { name: string; ok?: string; bad?: string; detail?: string };
 
 const AR: Record<CheckId, Text> = {
     sales_match: {
-        name: 'مبيعات الخزينة = مجموع الفواتير',
-        ok: '{invoices} فاتورة بمجموع {receipts}، وكل فاتورة مربوطة بحركة خزينة',
-        bad: 'الخزينة {cash} والفواتير {receipts}.',
+        name: 'حركات بيع الفواتير الواقفة = مجموع الفواتير الواقفة',
+        ok: '{invoices} فاتورة واقفة بمجموع {receipts}، وكل واحدة مربوطة بحركة خزينة بنفس مبلغها',
+        bad: 'الحركات المربوطة بفواتير واقفة {linked_cash}، والفواتير الواقفة {receipts}. إجمالي الدرج {till} (بيشمل فواتير اتلغت بعد البيع).',
     },
     invoice_cash: {
         name: 'كل فاتورة ليها حركة خزينة بنفس المبلغ',
@@ -61,7 +61,7 @@ function valuesOf(check: Check, money: (value: number) => string, count: (value:
     const at = (key: string) => Number(v[key]) || 0;
     switch (check.id) {
         case 'sales_match':
-            return { invoices: count(at('invoices')), cash: money(at('cash')), receipts: money(at('receipts')), unlinked: count(at('unlinked')) };
+            return { invoices: count(at('invoices')), linked_cash: money(at('linked_cash')), receipts: money(at('receipts')), till: money(at('till')), net: money(at('net')), unlinked: count(at('unlinked')) };
         case 'invoice_cash':
         case 'supplier_paid':
         case 'staff_paid':

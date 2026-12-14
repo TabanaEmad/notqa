@@ -780,7 +780,14 @@ export function fitFront(front: Front): Front {
 
 export type DayReport = {
     day: string;
+    // The day's takings from the till: every 'sale' row in the cash book. It is
+    // gross — an invoice voided later keeps its sale row (the void writes an
+    // 'adjust' row, it does not delete the sale), so this number is bigger than
+    // what the shop actually sold. `sales_gross` is the same number under the
+    // name that says so; `sales_net` is the invoices still standing.
     sales: number;
+    sales_gross: number;
+    sales_net: number;
     otherIn: number;
     expenses: number;
     purchases: number;
@@ -803,6 +810,11 @@ export function dayReport(ops: Ops, loyaltyEarn: { at: number; amount?: number }
     const rows = entriesOn(ops.cash, day);
     const sum = (kind: CashKind) => Math.round(rows.filter((row) => row.kind === kind).reduce((total, row) => total + row.amount, 0) * 100) / 100;
     const sales = sum('sale');
+    // The invoices of the day that still stand. A voided one is not a sale any
+    // more, even though its cash row is still in the book above.
+    const dayInvoices = ops.front.invoices.filter((invoice) => dayKey(invoice.at) === day);
+    const standingInvoices = dayInvoices.filter((invoice) => !invoice.voidedAt);
+    const salesNet = Math.round(standingInvoices.reduce((total, invoice) => total + invoice.total, 0) * 100) / 100;
     const otherIn = sum('income');
     const expenses = sum('expense');
     const purchases = sum('purchase');
@@ -818,6 +830,8 @@ export function dayReport(ops: Ops, loyaltyEarn: { at: number; amount?: number }
     return {
         day,
         sales,
+        sales_gross: sales,
+        sales_net: salesNet,
         otherIn,
         expenses,
         purchases,
@@ -895,14 +909,21 @@ export function tieOut(ops: Ops, loyaltyEarn: { at: number; amount?: number; id:
     const saleRows = rows.filter((row) => row.kind === 'sale');
     const invoices = ops.front.invoices.filter((invoice) => dayKey(invoice.at) === day);
     const live = invoices.filter((invoice) => !invoice.voidedAt);
-    const invoiceIds = new Set(live.map((invoice) => invoice.id));
+    const liveIds = new Set(live.map((invoice) => invoice.id));
+    // Every invoice of the day, voided ones included: a sale row that names a
+    // voided invoice is not a lost receipt, the invoice was cancelled.
+    const allIds = new Set(invoices.map((invoice) => invoice.id));
 
-    // Every sale row written by the counter names its invoice, and every invoice
-    // has a cash row for the same amount. A sale with no receipt, or a receipt
-    // with no money, fails here.
-    const unlinkedSales = saleRows.filter((row) => !row.ref || !invoiceIds.has(row.ref));
+    // The sale rows that name a standing invoice, against those invoices. A sale
+    // with no receipt at all, or an invoice with no money, fails here. Voided
+    // invoices are left out of both sides, because their sale row stays in the
+    // till and their reversal is an 'adjust' row.
+    const unlinkedSales = saleRows.filter((row) => !row.ref || !allIds.has(row.ref));
     const invoiceSum = Math.round(live.reduce((total, invoice) => total + invoice.total, 0) * 100) / 100;
-    const receiptsMatch = Math.abs(invoiceSum - report.sales) < 0.01 && unlinkedSales.length === 0;
+    const linkedToStanding = Math.round(saleRows
+        .filter((row) => row.ref && liveIds.has(row.ref))
+        .reduce((total, row) => total + row.amount, 0) * 100) / 100;
+    const receiptsMatch = Math.abs(linkedToStanding - invoiceSum) < 0.01 && unlinkedSales.length === 0;
 
     const invoiceNoCash = live.filter((invoice) => {
         const row = ops.cash.entries.find((entry) => entry.id === invoice.cashId || entry.ref === invoice.id);
@@ -936,7 +957,7 @@ export function tieOut(ops: Ops, loyaltyEarn: { at: number; amount?: number; id:
     const openingOk = Math.abs(balance - byKindTotal) < 0.01;
 
     return [
-        { id: 'sales_match', ok: receiptsMatch, values: { invoices: live.length, cash: report.sales, receipts: invoiceSum, unlinked: unlinkedSales.length } },
+        { id: 'sales_match', ok: receiptsMatch, values: { invoices: live.length, receipts: invoiceSum, linked_cash: linkedToStanding, unlinked: unlinkedSales.length, till: report.sales, net: report.sales_net } },
         { id: 'invoice_cash', ok: invoiceNoCash.length === 0, values: { missing: invoiceNoCash.length } },
         { id: 'customer_split', ok: report.walkInSales >= -0.01 && report.loyaltySales <= report.sales + 0.01, values: { card: report.loyaltySales, walkIn: report.walkInSales, sales: report.sales } },
         { id: 'supplier_paid', ok: supplierMissing.length === 0, values: { payments: supplierDocs.length, missing: supplierMissing.length } },
