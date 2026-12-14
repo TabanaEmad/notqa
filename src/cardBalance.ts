@@ -4,7 +4,7 @@
 // هو الحقيقة. الدالة على السيرفر محتاجة آخر ٤ أرقام من موبايله، فبنسأله مرة
 // واحدة، بنحفظهم على جهازه، وبعد كده بنقرا لوحدنا كل ما يفتح صفحته.
 
-import { SUPABASE_KEY, SUPABASE_URL } from './lib/supabase';
+import { cardPublic } from './lib/deliveryApi';
 
 const PHONE4_KEY = 'notqa.card.phone4.v1';
 
@@ -35,37 +35,20 @@ export function savePhone4(code: string, value: string) {
 
 export async function readLiveCard(shopId: string, code: string, phone4: string): Promise<LiveCard | { error: string }> {
     if (!shopId || !code) return { error: 'مفيش كارت.' };
-    try {
-        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/card_public`, {
-            method: 'POST',
-            headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({ p_shop: shopId, p_code: code, p_phone4: phone4 }),
-        });
-        const text = await response.text();
-        let body: unknown = null;
-        try {
-            body = JSON.parse(text);
-        } catch {
-            body = null;
-        }
-        if (!response.ok) {
-            // جملة السيرفر العربي بتتعرض زي ما هي (زي «محاولات كتير»)، وأي كود أو
-            // تفاصيل تقنية بتطلع في الكونسول وبس.
-            const message = body && typeof body === 'object' && typeof (body as { message?: unknown }).message === 'string' ? (body as { message: string }).message : '';
-            const clean = message.length > 0 && /[\u0600-\u06FF]/.test(message) && !/PGRST|schema|transaction|error/i.test(message);
-            if (!clean) console.warn('card_public', response.status, text);
-            return { error: clean ? message : 'مش قادر أجيب رصيدك دلوقتي.' };
-        }
-        const row = (Array.isArray(body) ? body[0] : body) as { points?: number; stamps?: number; stamps_for_free?: number; point_value?: number } | null;
-        if (!row) return { error: 'مفيش رصيد على الكارت ده.' };
-        return {
-            points: Number(row.points) || 0,
-            stamps: Number(row.stamps) || 0,
-            stampsForFree: Number(row.stamps_for_free) || 0,
-            pointValue: Number(row.point_value) || 0,
-        };
-    } catch (error) {
-        console.warn('card_public', error);
-        return { error: 'مش قادر أجيب رصيدك دلوقتي.' };
+    const answer = await cardPublic(shopId, code, phone4);
+    if ('error' in answer) {
+        // جملة السيرفر العربي بتتعرض زي ما هي (زي «محاولات كتير»)، وأي كود أو
+        // تفاصيل تقنية بتطلع في الكونسول وبس.
+        const message = answer.error || '';
+        const clean = message.length > 0 && /[\u0600-\u06FF]/.test(message) && !/PGRST|schema|transaction|error/i.test(message);
+        if (!clean) console.warn('card_public', message);
+        return { error: clean ? message : 'مش قادر أجيب رصيدك دلوقتي.' };
     }
+    const card = answer.card;
+    return {
+        points: Number(card.points) || 0,
+        stamps: Number(card.stamps) || 0,
+        stampsForFree: Number(card.stampsForFree) || 0,
+        pointValue: Number(card.pointValue) || 0,
+    };
 }

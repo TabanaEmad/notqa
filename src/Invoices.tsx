@@ -10,7 +10,8 @@ import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { NoteLines } from './Notes';
 import { invoiceDoc, invoicesDoc } from './lib/docs';
-import { SUPABASE_KEY, SUPABASE_URL, liveSession } from './lib/supabase';
+import { liveSession } from './lib/supabase';
+import { reverseInvoice } from './lib/deliveryApi';
 import { markReversed, reversedAt, serverInvoiceId } from './serverInvoices';
 
 type Scope = 'today' | 'week' | 'all';
@@ -225,25 +226,19 @@ export function Invoices({ store }: { store: Store }) {
                 setResult({ ok: false, text: w('invoices.reverse.no_session', 'محتاج تسجيل دخول للسيرفر الأول.') });
                 return;
             }
-            const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/reverse_invoice`, {
-                method: 'POST',
-                headers: {
-                    apikey: SUPABASE_KEY,
-                    Authorization: `Bearer ${session.accessToken}`,
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                },
-                body: JSON.stringify({ p_invoice: serverId, p_note: reverseReason.trim() }),
-            });
-            const body = await response.text();
-            if (!response.ok) {
+            const answer = await reverseInvoice(session, serverId, reverseReason.trim());
+            if ('error' in answer) {
                 // الرد الخام بيطلع في الكونسول بس، واللي بيشوفه صاحب المحل جملة قصيرة.
-                console.warn('reverse_invoice', response.status, body);
+                const message = answer.error || '';
+                const clean = message.length > 0 && /[\u0600-\u06FF]/.test(message) && !/PGRST|schema|transaction|error/i.test(message);
+                if (!clean) console.warn('reverse_invoice', message);
                 setResult({
                     ok: false,
-                    text: body.includes('مرتجع')
+                    text: /مرتجع/.test(message)
                         ? w('invoices.reverse.already', 'الفاتورة دي مرتجعة أصلاً.')
-                        : w('invoices.reverse.err', 'مش قادر أرجّع الفاتورة دلوقتي. جرّب تاني.'),
+                        : clean
+                            ? message
+                            : w('invoices.reverse.err', 'مش قادر أرجّع الفاتورة دلوقتي. جرّب تاني.'),
                 });
                 return;
             }
