@@ -125,6 +125,9 @@ export function CustomerShop({
     const [how, setHow] = useState<'pickup' | 'delivery'>('pickup');
     const [zones, setZones] = useState<PublicZone[]>([]);
     const [zonesProblem, setZonesProblem] = useState('');
+    // Whether the areas list has come back yet: until it has, the delivery button
+    // must not be judged.
+    const [zonesReady, setZonesReady] = useState(false);
     const [zone, setZone] = useState('');
     const [governorate, setGovernorate] = useState('');
     const [area, setArea] = useState('');
@@ -184,6 +187,7 @@ export function CustomerShop({
         void (async () => {
             const answer = await listPublicZones(shopId);
             if (!alive) return;
+            setZonesReady(true);
             if ('error' in answer) {
                 setZonesProblem(customerMessage(answer.error, 'مناطق التوصيل مش متاحة دلوقتي.'));
                 setZones([]);
@@ -511,7 +515,14 @@ export function CustomerShop({
                             <button type="button" role="tab" aria-selected={how === 'pickup'} className={how === 'pickup' ? 'is-on' : ''} onClick={() => { setHow('pickup'); setError(''); }}>
                                 هتستلم من المحل
                             </button>
-                            <button type="button" role="tab" aria-selected={how === 'delivery'} className={how === 'delivery' ? 'is-on' : ''} onClick={() => { setHow('delivery'); setError(''); }}>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={how === 'delivery'}
+                                className={how === 'delivery' ? 'is-on' : ''}
+                                disabled={zonesReady && zones.length === 0}
+                                onClick={() => { setHow('delivery'); setError(''); }}
+                            >
                                 توصيل
                             </button>
                         </div>
