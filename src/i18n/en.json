@@ -1430,6 +1430,8 @@
   "lib.err.no_net": "I can't reach the server. Check the connection and try again.",
   "lib.err.no_net_plain": "I can't reach the server.",
   "lib.err.no_net_short": "I can't reach the server",
+    "member.err.not_member": "The account you are signed in with is not a member of this shop.",
+    "member.err.not_owner": "Adding accounts to the shop is the owner's. The account you are signed in with is a cashier.",
   "cust.err.code_shape": "The code must be four letters or digits.",
   "cust.err.missing": "That customer does not exist.",
   "staff.err.denied": "This account is not allowed to add staff.",
