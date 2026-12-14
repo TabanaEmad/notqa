@@ -447,6 +447,9 @@ body { background: var(--ds-page); }
 .nq-table-mark { text-align: center; font-weight: 600; white-space: nowrap; }
 
 /* ---------- the customer's own card page (what the QR opens) ---------- */
+.nq-cust-owners { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid #d8c9a6; border-radius: 12px; background: #fdf7e8; }
+.nq-cust-owners p { margin: 0; flex: 1 1 220px; font-size: var(--nq-fs-fine); line-height: 1.7; color: #5a4a22; }
+.nq-cust-owners button { min-height: 38px; padding: 0 14px; border: 1px solid #b9a271; border-radius: 10px; background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; color: #5a4a22; cursor: pointer; }
 .nq-cust-badge {
     display: inline-block;
     width: fit-content;
@@ -2159,7 +2162,8 @@ ul.nq-shop-grid > li { list-style: none; margin: 0; }
 @media (min-width: 640px) { .nq-shop-grid { grid-template-columns: repeat(3, 1fr); } }
 ul.nq-shop-grid > li.nq-shop-card { display: flex; flex-direction: column; border: 1px solid var(--ds-hairline); border-radius: 14px; background: #fff; overflow: hidden; }
 .nq-shop-card img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #f0f2f1; display: block; }
-.nq-shop-card-empty { width: 100%; aspect-ratio: 1 / 1; display: grid; place-items: center; background: #f4f6f5; color: var(--ds-ink-3); font-size: 26px; }
+/* منتج بلا صورة: مساحة صغيرة، مش مربع فاضي بيطول الكارت لـ٥٨٠px */
+.nq-shop-card-empty { width: 100%; height: 64px; display: grid; place-items: center; background: #f4f6f5; color: var(--ds-ink-3); font-size: 22px; }
 .nq-shop-card b { display: block; padding: 8px 10px 0; font-size: var(--nq-fs-small); font-weight: 700; line-height: 1.5; }
 .nq-shop-card p { margin: 3px 0 0; padding: 0 10px; font-size: var(--nq-fs-fine); line-height: 1.7; color: var(--ds-ink-2); }
 .nq-shop-card-price { display: block; padding: 6px 10px 8px; font-size: var(--nq-fs-small); font-weight: 700; color: #2f6f5e; font-variant-numeric: tabular-nums; }
@@ -2188,6 +2192,10 @@ ul.nq-shop-grid > li.nq-shop-card { display: flex; flex-direction: column; borde
 .nq-shop-done > b { display: block; font-size: var(--nq-fs-body); font-weight: 700; color: #24604f; }
 .nq-shop-done p { margin: 6px 0 0; font-size: var(--nq-fs-small); line-height: 1.7; color: var(--ds-ink); }
 .nq-shop-done-when { color: var(--ds-ink-2) !important; font-size: var(--nq-fs-fine) !important; }
+/* حجز اتسجل ناقص: بيانات التوصيل والدفع ماتسجلتش. اللون بيفرّقه عن «تم الحجز». */
+.nq-shop-done.is-half { border-color: #e6c9a8; background: #fdf6ec; }
+.nq-shop-done.is-half > b { color: #8a5a1e; }
+.nq-shop-done-why { font-weight: 700; color: #8a5a1e !important; }
 .nq-shop-done-fine { font-size: var(--nq-fs-fine) !important; color: var(--ds-ink-2) !important; }
 .nq-shop-again { margin-top: 10px; min-height: 38px; padding: 0 13px; border-radius: 10px; border: 1px solid #bcd8cb; background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; color: #24604f; cursor: pointer; }
 .nq-shop-card button.is-out { border-color: var(--ds-hairline); background: #f4f6f5; color: var(--ds-ink-3); cursor: default; }
@@ -2573,6 +2581,12 @@ a.nq-myorders-link.is-go, a.nq-shop-again.is-go {
 }
 a.nq-myorders-link.is-go { background: #251f21; color: #fff; border-color: #251f21; margin-inline-end: 8px; }
 a.nq-shop-again.is-go { background: #251f21; color: #fff; border-color: #251f21; }
+.nq-myorders-steps { list-style: none; display: flex; gap: 6px; margin: 8px 0; padding: 0; }
+.nq-myorders-steps li { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; border-top: 3px solid var(--ds-hairline); font-size: 11px; color: var(--ds-ink-3); text-align: center; }
+.nq-myorders-steps li i { font-style: normal; font-size: 13px; }
+.nq-myorders-steps li.is-done { border-top-color: #2f6f5e; color: #24604f; }
+.nq-myorders-steps li.is-here { border-top-color: #251f21; color: var(--ds-ink); font-weight: 700; }
+.nq-myorders-route.is-off { margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: #fdecec; color: #8a2b2b; font-size: 13px; }
 .nq-track-steps { list-style: none; margin: 8px 0 0; padding: 0; }
 .nq-track-steps li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--ds-hairline); font-size: 13px; }
 .nq-track-steps li:last-child { border-bottom: 0; }

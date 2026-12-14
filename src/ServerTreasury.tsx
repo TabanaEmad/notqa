@@ -24,7 +24,7 @@ const KIND_WORD: Record<string, string> = {
     installment: 'قسط',
     salary: 'راتب',
     transfer: 'تحويل بين الأماكن',
-    opening: 'فكة أول الوردية',
+    opening: 'رصيد افتتاحي',
 };
 
 export function ServerTreasury() {
@@ -170,7 +170,7 @@ export function ServerTreasury() {
                         <li key={row.id}>
                             <span>
                                 {KIND_WORD[row.kind] || row.kind} · {day(row.occurredAt)} {time(row.occurredAt)}
-                                {row.note ? ` · ${row.note}` : ''}
+                                {row.kind === 'opening' ? '' : row.note ? ` · ${row.note}` : ''}
                                 {row.invoiceNumber ? ` · ${row.invoiceNumber}` : ''}
                             </span>
                             <b>{money(row.amount)}</b>

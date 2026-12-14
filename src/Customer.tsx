@@ -90,6 +90,7 @@ export function CustomerPage({
     record,
     link,
     onShopLogin,
+    viewingFromShop,
 }: {
     code: string;
     // The shop's id on the server, when the link carries one. Without it the
@@ -99,6 +100,9 @@ export function CustomerPage({
     record: Snapshot | null;
     link: Snapshot | null;
     onShopLogin: () => void;
+    // صاحب محل فتح لينك كارت محل تاني وهو داخل بحسابه: الصفحة بتفتح للزائر،
+    // وشريط فوق بيرجّعه لمحله.
+    viewingFromShop?: boolean;
 }) {
     // The customer's phone has no session, so everything here is read with the
     // public key only: the shop's own header and its running offers. Both are
@@ -166,6 +170,29 @@ export function CustomerPage({
     }
 
     const snap = record || link;
+    const backToShop = () => {
+        window.location.hash = '';
+        window.location.search = '';
+    };
+    const ownerBar = viewingFromShop ? (
+        <div className="nq-cust-owners">
+            <p>
+                {(() => {
+                    const name = (shop && shop.name) || (snap && snap.shop) || '';
+                    return name ? (
+                        <>
+                            إنت بتشوف صفحة العميل لمحل <b>{name}</b> — ده لينك كارت، مش شاشة محلك.
+                        </>
+                    ) : (
+                        <>إنت بتشوف صفحة عميل لمحل تاني — ده لينك كارت، مش شاشة محلك.</>
+                    );
+                })()}
+            </p>
+            <button type="button" onClick={backToShop}>
+                ارجع لمحلي
+            </button>
+        </div>
+    ) : null;
     const live = Boolean(record);
     if (!snap) {
         return (
@@ -175,6 +202,7 @@ export function CustomerPage({
                     fact={shop ? `${shop.area || ''} · الكود ${code}`.trim() : `الكود ${code}`}
                     intro="الكود ده بيعرّف المحل عليك. الأرقام بتتقرا من سجل المحل، والموبايل ده مش عليه سجل المحل."
                 />
+                {ownerBar}
                 <Panel title="الرصيد مش على الموبايل ده">
                     <p className="nq-sub">
                         الكود <bdi>{code}</bdi> بيعرّف المحل عليك بس، ومفيش معاه حالة الكارت. عشان تشوف نقاطك وأختامك ومكافآتك، اطلب من الكاشير يعرضلك كارتك
@@ -240,6 +268,8 @@ export function CustomerPage({
                 fact={`كارت ${snap.name.split(' ')[0]} · الكود ${snap.code}`}
                 intro="ده كارتك عند المحل: نقاطك، وأختامك، والمكافآت اللي تقدر تستلمها، وآخر زياراتك. من غير تسجيل دخول."
             />
+
+            {ownerBar}
 
             <p className="nq-cust-badge">كارت عميل · مش شاشة المحل</p>
 

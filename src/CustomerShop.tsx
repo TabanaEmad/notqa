@@ -28,7 +28,20 @@ import { savedPhone4 } from './cardBalance';
 // quote_order: one arithmetic, on the server, for the shop and the customer alike.
 
 const LAST_KEY = (code: string) => `notqa.card.order.v1.${code}`;
+// الطلب بيتكتب على السيرفر في `place_order` لوحده. العنوان والرسوم والسلوت وطريقة
+// الدفع والنقاط كلهم بيتكتبوا في `attach_delivery` بعد كده. لو التانية رجعت خطأ،
+// الطلب بيفضل ناقص عند المحل — والشاشة لازم تقول ده بصراحة، مش تطمّن العميل.
+const HALF = 'الحجز اتسجل، بس بيانات التوصيل والدفع ماتسجلتش، والطلب ناقص عند المحل.';
+// `attach_delivery` بترفض أي طلب فات عليه نص ساعة، فالوقت اللي بنحاول فيه تاني
+// محدود، والشاشة مش بتوعد بحاجة بعد كده.
+const HALF_LIFE_MS = 29 * 60 * 1000;
+// كل الطلبات اللي اتعملت من الكارت ده على الجهاز ده: «طلباتي» بتعرضها فوق قايمة
+// السيرفر، عشان الحجز يبان فورًا مش بعد ما السيرفر يرجّعه.
+const ORDERS_KEY = (code: string) => `notqa.card.orders.v1.${code}`;
 const CART_KEY = (code: string) => `notqa.card.cart.v1.${code}`;
+// الحجز الناقص بيفضل معروف بعد ما الصفحة تتقفل وتتفتح تاني: من غيره العميل
+// اللي عمل ريفريش بيلاقي زرار «تأكيد الحجز» زي ما هو ويعمل طلب تاني ناقص.
+const HALF_KEY = (code: string) => `notqa.card.half.v1.${code}`;
 
 type Done = {
     id: string;
@@ -63,10 +76,49 @@ function writeJson(key: string, value: unknown) {
     }
 }
 
+// آخر ٢٠ طلب اتعملوا من الكارت على الجهاز.
+function rememberOrder(code: string, order: Done) {
+    try {
+        const raw = window.localStorage.getItem(ORDERS_KEY(code));
+        const rows = raw ? (JSON.parse(raw) as Done[]) : [];
+        const list = Array.isArray(rows) ? rows.filter((row) => row && row.id !== order.id) : [];
+        list.unshift(order);
+        window.localStorage.setItem(ORDERS_KEY(code), JSON.stringify(list.slice(0, 20)));
+        // «طلباتي» في نفس الصفحة تسمع بالحجز الجديد وتحدّث قايمتها على طول.
+        window.dispatchEvent(new Event('notqa:orders'));
+    } catch {
+        // مفيش تخزين: الحجز يفضل على السيرفر، والشاشة تعرضه من هناك
+    }
+}
+
 function readLast(code: string): Done | null {
     const parsed = readJson<Done>(LAST_KEY(code));
     if (!parsed || typeof parsed.title !== 'string') return null;
     return parsed;
+}
+
+// طلب اتكتب على السيرفر وناقص. العمر بيبدأ من لحظة الرد، والسيرفر بيقبل
+// التكميل لحد نص ساعة على الطلب.
+type Half = { orderId: string; token: string; needProof: boolean; reason: string; until: number };
+
+function readHalf(code: string): Half | null {
+    const parsed = readJson<Half>(HALF_KEY(code));
+    if (!parsed || typeof parsed.orderId !== 'string' || !parsed.orderId) return null;
+    return {
+        orderId: parsed.orderId,
+        token: typeof parsed.token === 'string' ? parsed.token : '',
+        needProof: parsed.needProof === true,
+        reason: typeof parsed.reason === 'string' ? parsed.reason : '',
+        until: Number(parsed.until) || 0,
+    };
+}
+
+function forgetHalf(code: string) {
+    try {
+        window.localStorage.removeItem(HALF_KEY(code));
+    } catch {
+        // مفيش تخزين: الشاشة هتنسى الحجز الناقص لو الصفحة اتقفلت
+    }
 }
 
 // The basket outlives a closed tab: a customer who goes to look for their card,
@@ -189,7 +241,11 @@ export function CustomerShop({
 
     // An order that was written but whose delivery details did not land. The
     // order is never placed twice: the same one is finished.
-    const [halfDone, setHalfDone] = useState<{ orderId: string; token: string; needProof: boolean } | null>(null);
+    //
+    // `reason` is the server's own sentence, kept so the customer reads the real
+    // cause instead of a guess, and `until` is the last moment the server will
+    // still take the missing details at all.
+    const [halfDone, setHalfDone] = useState<Half | null>(() => readHalf(code));
 
     useEffect(() => {
         let alive = true;
@@ -389,6 +445,28 @@ export function CustomerShop({
     }
 
     async function finish(orderId: string) {
+        // الطلب بقى موجود على السيرفر من لحظة `placeOrder`. أي حاجة بعد كده —
+        // رد بخطأ، أو استثناء، أو شبكة قطعت — مش مسموح إنها تخفي البانر.
+        const showReceipt = (token: string, why: string, needProof: boolean, reason = '') => {
+            const receipt = receiptOf(orderId, token);
+            const half = { orderId, token, needProof, reason, until: Date.now() + HALF_LIFE_MS };
+            writeJson(LAST_KEY(code), receipt);
+            writeJson(HALF_KEY(code), half);
+            rememberOrder(code, receipt);
+            setDone(receipt);
+            setHalfDone(half);
+            setError(why);
+        };
+        try {
+            return await finishRest(orderId, showReceipt);
+        } catch (error) {
+            console.error('[notqa] finish threw', orderId, error);
+            showReceipt('', HALF, false, 'حصل خطأ مش متوقع والشاشة وقفت قبل ما تسجّل البيانات.');
+            return false;
+        }
+    }
+
+    async function finishRest(orderId: string, showReceipt: (token: string, why: string, needProof: boolean, reason?: string) => void) {
         const answer = await attachDelivery(orderId, shopId, code, {
             // Without this the server saves a pickup order with no fee.
             fulfillment: how,
@@ -400,18 +478,20 @@ export function CustomerShop({
             points: pointsAsked,
         });
         if ('error' in answer) {
-            setHalfDone({ orderId, token: '', needProof: false });
-            setError('الحجز اتسجل، بس بيانات التوصيل ماتسجلتش.');
+            // السبب الخام للمبرمج في الكونسول، والسبب المفهوم للعميل في البانر.
+            console.error('[notqa] attach_delivery failed', orderId, answer.code || '', answer.error);
+            showReceipt('', HALF, false, customerMessage(answer.error, 'السيرفر مارضيش يسجّل بيانات التوصيل والدفع.'));
             return false;
         }
         const proofLanded = await sendProof(orderId, answer.token);
         if (!proofLanded) {
-            setHalfDone({ orderId, token: answer.token, needProof: true });
-            setError('الحجز اتسجل، بس بيانات التحويل ماتسجلتش.');
+            showReceipt(answer.token, 'الحجز اتسجل، بس صورة التحويل لسه. اضغط «كمّل البيانات» — متحجزش تاني.', true);
             return false;
         }
         const receipt = receiptOf(orderId, answer.token);
         writeJson(LAST_KEY(code), receipt);
+        forgetHalf(code);
+        rememberOrder(code, receipt);
         setDone(receipt);
         setHalfDone(null);
         setCart([]);
@@ -458,6 +538,9 @@ export function CustomerShop({
 
     async function finishHalfDone() {
         if (!halfDone || sending) return;
+        // بعد نص ساعة السيرفر مش هيقبل بيانات الطلب ده. الزرار نفسه بيتحول
+        // لـ«اطلب من جديد» في الحالة دي، وده حزام أمان لو اتنده من مكان تاني.
+        if (Date.now() > halfDone.until) return;
         setSending(true);
         if (!halfDone.token) {
             await finish(halfDone.orderId);
@@ -466,6 +549,8 @@ export function CustomerShop({
             if (landed) {
                 const receipt = receiptOf(halfDone.orderId, halfDone.token);
                 writeJson(LAST_KEY(code), receipt);
+                forgetHalf(code);
+                rememberOrder(code, receipt);
                 setDone(receipt);
                 setHalfDone(null);
                 setCart([]);
@@ -483,7 +568,15 @@ export function CustomerShop({
     // it deserves to see that it exists and is gone, not to wonder.
     // A thing with no stock is not on the shelf: it disappears rather than sitting
     // there saying «خلص». The shop's own rule: no sale without stock.
-    const list = (products || []).filter((item) => !(item.stock !== undefined && item.stock !== null && item.stock <= 0));
+    // كل اللي راجع من `shop_products` بيتعرض زي ما هو.
+    //
+    // الفلتر (مربوط بصنف + متاح + كمية أكبر من صفر) موجود في الدالة على السيرفر،
+    // وأي فلتر تاني هنا بيشيل صف راجع من غير ما حد يعرف ليه — ده اللي شال منتج
+    // من المتجر والزائر شاف ٣ بدل ٤.
+    const list = products || [];
+    // الطلب الناقص بيسيب المحل شايف حجز من غير عنوان ولا طريقة دفع. الشاشة بتعرض
+    // السبب، وبتمنع حجز تاني لحد ما يتكمّل أو الوقت يخلص.
+    const halfExpired = halfDone ? Date.now() > halfDone.until : false;
     const soldOut = (item: Product) => item.stock !== undefined && item.stock !== null && item.stock <= 0;
     const inCart = (id: string) => cart.find((line) => line.id === id);
     const basketCount = cart.reduce((sum, line) => sum + line.qty, 0);
@@ -495,8 +588,8 @@ export function CustomerShop({
                 sub="دي حاجات المحل معروضها دلوقتي. ضيف اللي يعجبك للسلة، وتستلمه من المحل أو نوصّلهولك. مفيش دفع على النت ولا بيانات كارت بنك."
             >
                 {done ? (
-                    <div className="nq-shop-done" role="status">
-                        <b>تم الحجز</b>
+                    <div className={`nq-shop-done${done.token ? '' : ' is-half'}`} role="status">
+                        <b>{done.token ? 'تم الحجز' : 'الحجز ناقص'}</b>
                         <p>
                             {done.title}
                             {done.qty > 0 ? ` · ${count(done.qty)} قطعة` : ''}
@@ -534,12 +627,26 @@ export function CustomerShop({
                                     انسخ كود الحجز
                                 </button>
                             </>
+                        ) : (
+                            <>
+                                <p className="nq-shop-done-when">
+                                    بيانات التوصيل والدفع ماتسجلتش على السيرفر، فالطلب عند المحل ناقص.
+                                </p>
+                                {halfDone && halfDone.reason ? (
+                                    <p className="nq-shop-done-why">السبب من السيرفر: {halfDone.reason}</p>
+                                ) : null}
+                                <p className="nq-shop-done-fine">
+                                    متحجزش تاني — كل حجز جديد بيزوّد الطلبات الناقصة عند المحل. كمّل بيانات الطلب ده من تحت، أو كلم المحل.
+                                </p>
+                            </>
+                        )}
+                        {done.token ? (
+                            <p className="nq-shop-done-fine">
+                                المحل شاف الحجز، وهيكلمك على الرقم اللي كتبته. مفيش أي مبلغ اتخصم منك على النت.
+                            </p>
                         ) : null}
-                        <p className="nq-shop-done-fine">
-                            المحل شاف الحجز، وهيكلمك على الرقم اللي كتبته. مفيش أي مبلغ اتخصم منك على النت.
-                        </p>
                         <button type="button" className="nq-shop-again" onClick={() => setDone(null)}>
-                            احجز حاجة تانية
+                            {done.token ? 'احجز حاجة تانية' : 'تمام، شفت'}
                         </button>
                     </div>
                 ) : null}
@@ -866,9 +973,28 @@ export function CustomerShop({
                         ) : null}
                         <div className="nq-shop-reserve-act">
                             {halfDone ? (
-                                <button type="button" className="nq-shop-cta" onClick={() => { void finishHalfDone(); }} disabled={sending}>
-                                    {sending ? 'بيكمّل…' : 'كمّل البيانات'}
-                                </button>
+                                halfExpired ? (
+                                    <button
+                                        type="button"
+                                        className="nq-shop-cta"
+                                        onClick={() => {
+                                            forgetHalf(code);
+                                            setHalfDone(null);
+                                            setError('الطلب الناقص ده فات عليه نص ساعة، فمش ممكن يتكمّل تاني. اعمله من جديد لو لسه محتاجه.');
+                                        }}
+                                    >
+                                        اطلب من جديد
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className="nq-shop-cta"
+                                        onClick={() => { void finishHalfDone(); }}
+                                        disabled={sending}
+                                    >
+                                        {sending ? 'بيكمّل…' : 'كمّل البيانات'}
+                                    </button>
+                                )
                             ) : (
                                 <button
                                     type="button"
@@ -891,6 +1017,13 @@ export function CustomerShop({
                                 رجوع للسلة
                             </button>
                         </div>
+                        {halfDone ? (
+                            <p className="nq-shop-error" role="status">
+                                {halfExpired
+                                    ? 'الطلب الناقص ده فات عليه نص ساعة والسيرفر مش هيقبل بياناته تاني. كلم المحل، أو اطلب من جديد.'
+                                    : 'عندك حجز ناقص عند المحل. كمّله قبل أي حجز جديد.'}
+                            </p>
+                        ) : null}
                         <p className="nq-shop-fine">الحجز مش دفع. مفيش بيانات كارت بنك بتتكتب هنا، ومفيش مبلغ بيتخصم منك على النت. الحجز باسم كارتك عند المحل.</p>
                     </div>
                 ) : null}

@@ -248,7 +248,7 @@ export function ServerShop({ store }: { store: Store }) {
                                                 <b>{invoice.number}</b>
                                                 <i>
                                                     {dayText(new Date(invoice.issued_at).getTime())} · {timeText(new Date(invoice.issued_at).getTime())} ·{' '}
-                                                    {sw('servershop.invoices.lines', `${num(invoice.invoice_items.length)} بند`, { count: num(invoice.invoice_items.length) })} · {invoice.status === 'paid' ? tr('servershop.invoices.paid', 'مدفوعة') : invoice.status === 'partial' ? tr('servershop.invoices.partial', 'مدفوعة جزئيًا') : tr('servershop.invoices.unpaid', 'غير مدفوعة')}
+                                                    {sw('servershop.invoices.lines', `${num(invoice.invoice_items.length)} بند`, { count: num(invoice.invoice_items.length) })} · {invoice.status === 'paid' ? tr('servershop.invoices.paid', 'مدفوعة') : invoice.status === 'partial' ? tr('servershop.invoices.partial', 'مدفوعة جزئيًا') : tr('servershop.invoices.unpaid', 'متسددش')}
                                                 </i>
                                             </span>
                                             <span className="nq-pick-bal">{egp(Number(invoice.total))} {tr('labels.money.unit', 'ج.م')}</span>

@@ -12,6 +12,21 @@ import type { MyOrder, TrackOrder } from './lib/deliveryApi';
 // السيرفر مع الطلب.
 
 const phone4Key = (code: string) => `notqa.card.phone4.v1.${code}`;
+const localOrdersKey = (code: string) => `notqa.card.orders.v1.${code}`;
+
+// الطلبات اللي اتعملت من الكارت على الجهاز ده. بتتعرض فوق قايمة السيرفر لحد ما
+// السيرفر يرجّعها، وبعدها بتتشال من هنا (نفس الـid أو نفس التوكن = نفس الطلب).
+type LocalOrder = { id: string; title: string; qty: number; total: number | null; at: number; token?: string };
+
+function readLocalOrders(code: string): LocalOrder[] {
+    try {
+        const raw = window.localStorage.getItem(localOrdersKey(code));
+        const rows = raw ? (JSON.parse(raw) as LocalOrder[]) : [];
+        return Array.isArray(rows) ? rows.filter((row) => row && typeof row.id === 'string') : [];
+    } catch {
+        return [];
+    }
+}
 const seenKey = (code: string) => `notqa.card.seen.v1.${code}`;
 
 // What the customer last saw of each order. A status that is not in here, or is
@@ -54,22 +69,53 @@ const arNum = (value: number) => new Intl.NumberFormat('ar-EG').format(value);
 const money = (value: number) => `${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100)} ج.م`;
 
 // The states the server uses, in the customer's words.
+// الحالات اللي `my_orders` بترجّعها فعلًا (١١)، بكلام العميل. أي قيمة تانية
+// بتتعرض زي ما هي — مش بتختفي ومش بتترجم غلط.
 const STATUS: Record<string, string> = {
-    pending: 'جديد',
-    confirmed: 'متأكد',
-    preparing: 'بيتجهز',
-    ready: 'جاهز للاستلام',
-    out: 'مع المندوب',
-    collected: 'اتسلّم',
+    pending: 'محجوز — مستني تأكيد المحل',
+    confirmed: 'المحل أكّده',
+    preparing: 'بيتجهّز',
+    ready: 'جاهز',
+    out: 'في الطريق',
     delivered: 'اتسلّم',
+    collected: 'اتستلم من المحل',
     failed: 'فشل التسليم',
-    returned: 'مرتجع',
+    returned: 'رجع للمحل',
+    rejected: 'المحل رفضه',
     cancelled: 'ملغي',
-    canceled: 'ملغي',
-    rejected: 'مرفوض',
 };
 
 const statusWord = (status: string): string => STATUS[String(status || '').toLowerCase()] || status || '—';
+
+// مسار الطلب: أربع خطوات، والقيم اللي السيرفر بيبعتها هي اللي بتحدد الخطوة.
+// اللي مش في المسار (ملغي/مرتجع/فشل) بيتعرض مسار منفصل، وأي حالة مش معروفة
+// بتتعرض بنصها زي ما هي — مش بتختفي.
+const STEPS: { id: string; label: string; from: string[] }[] = [
+    { id: 'received', label: 'محجوز', from: ['pending'] },
+    { id: 'confirmed', label: 'المحل أكّده', from: ['confirmed'] },
+    { id: 'preparing', label: 'بيتجهّز', from: ['preparing'] },
+    { id: 'ready', label: 'جاهز', from: ['ready'] },
+    { id: 'out', label: 'في الطريق', from: ['out'] },
+    { id: 'done', label: 'اتسلّم', from: ['delivered', 'collected'] },
+];
+const OFF_ROUTE = ['cancelled', 'canceled', 'rejected', 'returned', 'failed'];
+
+function routeOf(status: string): { step: number; off: boolean; label: string } {
+    const key = String(status || '').toLowerCase();
+    const step = STEPS.findIndex((row) => row.from.includes(key));
+    return { step, off: OFF_ROUTE.includes(key) || step === -1, label: statusWord(status) };
+}
+
+// حالة الدفع بكلام عربي؛ أي قيمة مش معروفة بتتعرض زي ما هي.
+// حالات الدفع الخمسة اللي السيرفر بيبعتها.
+const PAY: Record<string, string> = {
+    unpaid: 'متسددش',
+    claimed: 'العميل قال حوّل',
+    confirmed: 'المحل أكّد التحويل',
+    rejected: 'التحويل اترفض',
+    refunded: 'اترجّع',
+};
+const payWord = (status: string): string => PAY[String(status || '').toLowerCase()] || status || '—';
 
 const dayOf = (iso: string): string => {
     const at = Date.parse(iso);
@@ -79,11 +125,29 @@ const dayOf = (iso: string): string => {
 export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
     const [phone4, setPhone4] = useState(() => readPhone4(code));
     const [typed, setTyped] = useState('');
+    // السيرفر بيطلب الكود وآخر ٤ أرقام مع بعض عن قصد (الكود لوحده بيخلي أي حد
+    // يقرا طلبات الناس)، فالرقم شرط. ولو الرقم محفوظ على الجهاز من مرة قبل كده
+    // بنبعته تلقائي من غير ما نسأل.
     const [stage, setStage] = useState<'ask' | 'loading' | 'list' | 'empty' | 'error'>(() => (readPhone4(code) ? 'loading' : 'ask'));
     const [orders, setOrders] = useState<MyOrder[]>([]);
     const [message, setMessage] = useState('');
     const [copied, setCopied] = useState('');
     const [round, setRound] = useState(0);
+    // حجز جديد على نفس الجهاز: بنقرا تاني بدل ما نستنى ريلود.
+    useEffect(() => {
+        const onNew = () => setRound((value) => value + 1);
+        // رجوع العميل للتاب: بنقرا الطلبات من السيرفر تاني، عشان الحالة تكون
+        // اللي عليها دلوقتي مش اللي كانت وقت ما فتح الصفحة.
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') setRound((value) => value + 1);
+        };
+        window.addEventListener('notqa:orders', onNew);
+        document.addEventListener('visibilitychange', onVisible);
+        return () => {
+            window.removeEventListener('notqa:orders', onNew);
+            document.removeEventListener('visibilitychange', onVisible);
+        };
+    }, []);
     // How many orders were news when this page was opened. It stays for the visit
     // and clears next time, so the dot is not gone before it is read.
     const [news, setNews] = useState(0);
@@ -138,6 +202,10 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [stage, orders.length, code]);
 
+    const local = readLocalOrders(code);
+    const onServer = new Set(orders.flatMap((order) => [order.id, order.token].filter(Boolean) as string[]));
+    const pendingLocal = local.filter((row) => !onServer.has(row.id) && !(row.token && onServer.has(row.token)));
+
     const trackLink = (order: MyOrder): string => {
         if (typeof window === 'undefined' || !window.location) return '';
         return `${window.location.origin}${window.location.pathname}#/track?s=${shopId}&c=${code}&t=${order.token}`;
@@ -150,7 +218,10 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
                     طلباتي
                     {news > 0 ? <span className="nq-myorders-dot" aria-label={`${arNum(news)} طلب اتغيرت حالته`} /> : null}
                 </h2>
-                <p>{news > 0 ? `${arNum(news)} طلب اتغيرت حالته من آخر مرة فتحت.` : 'كل طلب وحالته دلوقتي، من غير ما تسجّل دخول.'}</p>
+                <p>
+                    {news > 0 ? `${arNum(news)} طلب اتغيرت حالته من آخر مرة فتحت.` : 'كل طلب وحالته دلوقتي، من غير ما تسجّل دخول.'}
+                    {stage === 'list' ? ` · ${arNum(orders.length)} طلب على الكارت${phone4 ? ` (بالرقم ${phone4.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])})` : ''}.` : ''}
+                </p>
             </div>
 
             {stage === 'ask' ? (
@@ -158,7 +229,7 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
                     <label className="nq-field">
                         <span>آخر ٤ أرقام من موبايلك</span>
                         <input value={typed} onChange={(event) => setTyped(event.target.value)} inputMode="numeric" maxLength={4} placeholder="٤ أرقام" />
-                        <i className="nq-hint">عشان نعرف نطلع طلباتك إنت بس. بتتحفظ على الموبايل ده.</i>
+                        <i className="nq-hint">آخر ٤ أرقام من رقمك إنت — بيسأل عنها عشان محدش يقدر يقرا طلبات حد تاني بالكود لوحده. بتتحفظ على الموبايل ده.</i>
                     </label>
                     <button type="button" className="nq-myorders-cta" onClick={usePhone4}>
                         ورّيني طلباتي
@@ -169,7 +240,11 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
 
             {stage === 'loading' ? <p className="nq-myorders-note">بجيب طلباتك…</p> : null}
 
-            {stage === 'empty' ? <p className="nq-myorders-note">مفيش طلبات لسه.</p> : null}
+            {stage === 'empty' ? (
+                <p className="nq-myorders-note">
+                    مفيش طلبات على الكارت ده.
+                </p>
+            ) : null}
 
             {stage === 'error' ? (
                 <div className="nq-myorders-ask">
@@ -188,26 +263,76 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
                 </div>
             ) : null}
 
+            {pendingLocal.length > 0 ? (
+                <div className="nq-myorders-local">
+                    <p className="nq-myorders-note">طلبات اتعملت من الكارت ده على الموبايل ده — لسه بتوصل للمحل:</p>
+                    {pendingLocal.map((row) => (
+                        <article key={row.id} className="nq-myorders-card">
+                            <header>
+                                <b>اتحجز</b>
+                                <span>{dayOf(new Date(row.at).toISOString())}</span>
+                            </header>
+                            <p className="nq-myorders-sum">
+                                {row.title}
+                                {row.qty > 0 ? ` × ${arNum(row.qty)}` : ''}
+                                {row.total !== null ? ` · ${money(row.total)}` : ''}
+                            </p>
+                            {row.token ? <p className="nq-myorders-line">رقم الحجز: {row.token}</p> : null}
+                        </article>
+                    ))}
+                </div>
+            ) : null}
+
             {stage === 'list'
                 ? orders.map((order) => (
                       <article key={order.id} className="nq-myorders-card">
                           <header>
                               <b>{statusWord(order.status)}</b>
-                              <span>{dayOf(new Date(order.createdAt).toISOString())}</span>
+                              <span>
+                                  {order.token ? `رقم ${order.token} · ` : ''}
+                                  {dayOf(new Date(order.createdAt).toISOString())}
+                              </span>
                           </header>
+                          {(() => {
+                              const route = routeOf(order.status);
+                              if (route.off) {
+                                  return (
+                                      <p className="nq-myorders-route is-off">
+                                          المسار: <b>{route.label}</b>
+                                      </p>
+                                  );
+                              }
+                              return (
+                                  <ol className="nq-myorders-steps">
+                                      {STEPS.map((step, index) => (
+                                          <li key={step.id} className={index < route.step ? 'is-done' : index === route.step ? 'is-here' : ''}>
+                                              <i aria-hidden="true">{index < route.step ? '✓' : index === route.step ? '●' : '○'}</i>
+                                              <span>{step.label}</span>
+                                          </li>
+                                      ))}
+                                  </ol>
+                              );
+                          })()}
                           <ul className="nq-myorders-lines">
                               {order.lines.map((line, i) => (
                                   <li key={`${order.id}-${i}`}>
                                       <span>
-                                          {line.title} × {arNum(line.qty)}
+                                          {line.title} × {arNum(line.qty)} · {money(line.unit_price)} للواحدة
                                       </span>
                                       <b>{money(line.unit_price * line.qty)}</b>
                                   </li>
                               ))}
+                              {order.deliveryFee > 0 ? (
+                                  <li>
+                                      <span>توصيل</span>
+                                      <b>{money(order.deliveryFee)}</b>
+                                  </li>
+                              ) : null}
                           </ul>
                           <p className="nq-myorders-sum">
                               الإجمالي {money(order.total)}
                               {order.payMethod === 'cod' ? `، تدفع عند الاستلام ${money(order.total)}` : ''}
+                              {order.payStatus ? ` · الدفع: ${payWord(order.payStatus)}` : ''}
                           </p>
                           {order.courierName ? <p className="nq-myorders-line">اللي بيوصّل: {order.courierName}</p> : null}
                           {order.slotDate || order.slotWindow ? (
@@ -216,10 +341,14 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
                               </p>
                           ) : null}
                           <p className="nq-myorders-line">آخر مكان: {statusWord(order.status)}</p>
-                          <a className="nq-myorders-link is-go" href={trackLink(order)} target="_blank" rel="noopener">
-                              تابع الطلب
-                          </a>
-                          <button
+                          {order.token ? (
+                              <a className="nq-myorders-link is-go" href={trackLink(order)} target="_blank" rel="noopener">
+                                  تابع الطلب
+                              </a>
+                          ) : (
+                              <p className="nq-myorders-line">التتبع المباشر مش متاح للطلب ده — الحالة فوق من السجل.</p>
+                          )}
+                          {order.token ? <button
                               type="button"
                               className="nq-myorders-link"
                               onClick={() => {
@@ -235,7 +364,7 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
                               }}
                           >
                               {copied === order.id ? 'اتنسخ' : 'انسخ لينك الطلب'}
-                          </button>
+                          </button> : null}
                       </article>
                   ))
                 : null}

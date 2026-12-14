@@ -50,7 +50,18 @@ function useServerSession() {
             const next = await loadProfile(live);
             if (!alive) return;
             if ('error' in next) setShops({ status: 'error', text: next.error });
-            else setShops({ status: 'ok', shops: next.shops });
+            else {
+                // صف لكل عضوية، والمحل الواحد ممكن يكون ليه أكتر من عضوية: القايمة
+                // بتعرض المحل مرة واحدة، مرتّب بالاسم.
+                const seen = new Map<string, { id: string; name: string; role: string }>();
+                for (const shop of next.shops) {
+                    if (!shop || !shop.id) continue;
+                    const known = seen.get(shop.id);
+                    if (!known) seen.set(shop.id, shop);
+                    else if (shop.role === 'owner' && known.role !== 'owner') seen.set(shop.id, shop);
+                }
+                setShops({ status: 'ok', shops: Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name, 'ar')) });
+            }
         })();
         return () => {
             alive = false;
@@ -63,7 +74,12 @@ function shopsText(shops: Shops, t: (key: string, arabic: string, values?: Recor
     if (shops.status === 'loading') return t('auth.shops.loading', 'بيتقرا…');
     if (shops.status === 'error') return t('auth.shops.error', `مش قادر أجيب الفروع: ${shops.text}`, { error: shops.text });
     if (shops.shops.length === 0) return t('auth.shops.none', 'مفيش فرع على السيرفر');
-    return shops.shops.map((shop) => shop.name || shop.id).join(' · ');
+    const seen = new Map<string, string>();
+    for (const shop of shops.shops) {
+        const name = (shop.name || shop.id || '').trim();
+        if (name && !seen.has(name)) seen.set(name, name);
+    }
+    return Array.from(seen.values()).join(' · ');
 }
 
 function SignedIn({ session, shops, onLeave, onEnter }: { session: ServerSession; shops: Shops; onLeave: () => void; onEnter?: () => void }) {

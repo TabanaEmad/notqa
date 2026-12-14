@@ -3229,5 +3229,9 @@
   "servershop.compare.net_row": "Dal server — vendite nette (fatture attive)",
   "customers.from_device": "da questo dispositivo",
   "customers.kpi.spend_device": "Spesa registrata (EGP) · da questo dispositivo",
-  "customers.kpi.birthday_device": "Compleanno vicino · da questo dispositivo"
+  "customers.kpi.birthday_device": "Compleanno vicino · da questo dispositivo",
+  "customers.loyalty.earn": "Punti guadagnati",
+  "customers.loyalty.redeem": "Punti scalati",
+  "customers.loyalty.undo": "Punti restituiti",
+  "customers.loyalty.other": "Movimento punti"
 }

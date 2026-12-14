@@ -5,6 +5,9 @@ import {ensureLinkedShop, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
 import { listCustomers } from './lib/customersApi';
 import { useServerPoints } from './serverPoints';
+import { ReportBar } from './ReportBar';
+import { customersDoc } from './lib/docs';
+import type { ReportDoc } from './lib/report';
 import { getCustomerDetail } from './lib/customerDetail';
 import type { CustomerDetail } from './lib/customerDetail';
 import type { CustomerRow } from './lib/customersApi';
@@ -32,6 +35,76 @@ const SEGMENTS: { id: Segment; arabic: string; rule: string }[] = [
 
 // The two rules that carry a number in their sentence.
 const RULE_NUMBER: Record<string, number> = { lapsed: 30, birthday: 30, top: 10 };
+
+
+// حركة الولاء بكلام عربي: الـkind اللي جاي من السيرفر (earn/redeem/undo) عمره ما
+// بيتعرض للعميل، والملاحظة اللي جواها اسم حالة إنجليزي (cancelled، delivered…)
+// بتتكتب عربي برضه. والإشارة بتتبع المعنى: «إرجاع» معناه نقاط رجعت للعميل.
+function loyaltyWord(kind: string, t: (key: string, arabic: string, values?: Record<string, string | number>) => string): string {
+    const key = String(kind || '').toLowerCase();
+    if (key === 'earn') return t('customers.loyalty.earn', 'كسب نقاط');
+    if (key === 'redeem') return t('customers.loyalty.redeem', 'خصم نقاط');
+    if (key === 'undo') return t('customers.loyalty.undo', 'إرجاع نقاط');
+    return t('customers.loyalty.other', 'حركة نقاط');
+}
+
+const STATUS_WORDS: Record<string, string> = {
+    cancelled: 'ملغي',
+    canceled: 'ملغي',
+    pending: 'جديد',
+    confirmed: 'متأكد',
+    preparing: 'بيتجهز',
+    ready: 'جاهز',
+    out: 'في الطريق',
+    collected: 'اتسلّم',
+    delivered: 'اتسلّم',
+    rejected: 'مرفوض',
+    reversed: 'فاتورة مرتجعة',
+    void: 'فاتورة ملغية',
+    paid: 'مدفوعة',
+    unpaid: 'متسددش',
+};
+
+function cleanNote(note: string, t: (key: string, arabic: string, values?: Record<string, string | number>) => string): string {
+    return String(note || '')
+        // «طلب طلب ملغي» بتيجي لما النص الأصلي فيه كلمة طلب والكود بيتترجم بعده
+        .replace(/طلب\s+طلب/g, 'طلب')
+        .replace(/\b([a-z_]+)\b/gi, (word) => {
+        const arabic = STATUS_WORDS[word.toLowerCase()];
+        if (!arabic) return word;
+        return t(`customers.status.${word.toLowerCase()}`, arabic);
+    });
+}
+
+// سطر واحد بس: لو نص الحركة الجاي من السيرفر بيبدأ بنفس كلام العنوان، بنعرض
+// النص لوحده — مش عنوان فوق عنوان.
+function loyaltyLine(
+    kind: string,
+    note: string,
+    t: (key: string, arabic: string, values?: Record<string, string | number>) => string,
+): string {
+    const word = loyaltyWord(kind, t);
+    const clean = cleanNote(note, t).replace(/\s+/g, ' ').trim();
+    if (!clean) return word;
+    const head = clean.split(/[·:]/)[0].trim();
+    if (head.includes(word) || word.includes(head)) return clean.replace(/\s+/g, ' ');
+    return `${word} · ${clean}`;
+}
+
+function loyaltyPoints(
+    kind: string,
+    points: number,
+    t: (key: string, arabic: string, values?: Record<string, string | number>) => string,
+    num: (value: number) => string,
+): string {
+    const value = Math.abs(Number(points) || 0);
+    if (value === 0) return num(0);
+    // «إرجاع نقاط» معناه إن النقاط رجعت للعميل، فالإشارة موجبة دايمًا مهما كان
+    // الرقم الخام في الصف.
+    const key = String(kind || '').toLowerCase();
+    if (key === 'undo' || key === 'earn') return `+${num(value)}`;
+    return `-${num(value)}`;
+}
 
 export function Customers({ store, openId, onOpen, onStartSale }: { store: Store; openId: string | null; onOpen: (id: string | null) => void; onStartSale: (id: string) => void }) {
     const { t, lang, num, money } = useLang();
@@ -163,6 +236,25 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
         });
     }, [serverRows, customers]);
 
+    // ملف/ورقة العملاء: صفوف السيرفر لما القايمة من السيرفر، ودفتر الجهاز لما لأ.
+    // نفس الأرقام اللي على الشاشة، مفيش حساب تاني هنا.
+    const customersReport: ReportDoc =
+        serverRows && serverRows.length > 0
+            ? {
+                  file: `notqa-customers-${new Date().toISOString().slice(0, 10)}`,
+                  title: t('customers.report.title', 'العملاء (من السيرفر)'),
+                  meta: [new Date().toLocaleString('ar-EG')],
+                  tables: [
+                      {
+                          title: t('customers.report.table', 'العملاء'),
+                          head: ['الاسم', 'الكود', 'الموبايل', 'النقاط', 'الأختام'],
+                          rows: serverRows.map((row) => [row.name, row.code, row.phone, row.points, row.stamps]),
+                      },
+                  ],
+                  notes: [t('customers.report.source', 'كل الأرقام من صفوف السيرفر، زي اللي على الشاشة.')],
+              }
+            : customersDoc(store);
+
     const list = useMemo(() => {
         const found = findCustomers(customers, live);
         const filtered = rows.filter((row) => {
@@ -220,6 +312,8 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
 
     return (
         <>
+            <ReportBar doc={customersReport} note={serverRows && serverRows.length > 0 ? t('customers.report.note_server', 'من السيرفر') : t('customers.report.note_device', 'من دفتر الجهاز')} />
+
             <div className="nq-kpis">
                 {/* كروت العملاء من نفس مصدر القايمة. اللي السيرفر مابيرجّعهوش (قيمة
                     الشراء، أعياد الميلاد) بيتكتب من الدفتر ومكتوب جنبه «من الجهاز» —
@@ -323,6 +417,9 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                                         const keys = { id: row.customer.id, code: row.customer.code, phone: row.customer.phone };
                                         const points = seatPoints.pointsOf(keys);
                                         const stamps = seatPoints.stampsOf(keys);
+                                        // قبل ما السيرفر يرد: حالة تحميل، مش رقم من
+                                        // دفتر الجهاز ولو لثانية.
+                                        if (!seatPoints.ready) return '…';
                                         // عميل على الجهاز ومالوش صف على السيرفر: رقمه من
                                         // الدفتر ومكتوب جنبه مصدره — مش «—» ومش رقم مجهول.
                                         if (points === null) {
@@ -372,6 +469,7 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                                     <i>{birthdayDate(birthdayLabel(row.customer), num)} · {birthdayWord(row.birth, t, num)}</i>
                                 </span>
                                 <b>{(() => {
+                                    if (!seatPoints.ready) return '…';
                                     const points = seatPoints.pointsOf({ id: row.customer.id, code: row.customer.code, phone: row.customer.phone });
                                     if (points === null) return `${countWord('points', row.balance.points, t, num)} · ${t('customers.from_device', 'من الجهاز')}`;
                                     return countWord('points', points, t, num);
@@ -450,8 +548,8 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                             <ul className="nq-list">
                                 {detail.loyalty.slice(0, 8).map((row) => (
                                     <li key={row.id}>
-                                        <span>{row.kind}{row.note ? ` · ${row.note}` : ''}</span>
-                                        <b>{num(row.points)}</b>
+                                        <span>{loyaltyLine(row.kind, row.note, t)}</span>
+                                        <b>{loyaltyPoints(row.kind, row.points, t, num)}</b>
                                     </li>
                                 ))}
                             </ul>

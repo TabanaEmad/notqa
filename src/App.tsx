@@ -593,7 +593,18 @@ export function App() {
 
     // Opened from a card by someone who is not signed in to a shop: the customer's
     // own page. No login form, no tabs, and no shop numbers.
-    if (customerView && sessionReady && accountsReady) {
+    // A card link opened while this device is signed in to a shop: if the card
+    // belongs to another shop, the customer page opens for that shop and a bar
+    // offers the way back. A card for the signed-in shop keeps the old behaviour
+    // (the workspace, with the code looked up there).
+    const cardShopId = card ? (card as CardLink).shop : null;
+    const myShopId = session && session.shopId ? session.shopId : '';
+    // الشريط بيتحدد من اللينك نفسه: المحل اللي في `s=` مش محل الجهاز ده، يبقى
+    // العميل بيشوف كارت محل تاني — من غير ما نستنى جلسة السيرفر.
+    const deviceShopId = linkedShop() || '';
+    const otherShopCard = Boolean(card) && Boolean(cardShopId) && (me ? cardShopId !== myShopId : Boolean(deviceShopId) && cardShopId !== deviceShopId);
+
+    if ((customerView || otherShopCard) && sessionReady && accountsReady) {
         const code = (card as CardLink).code;
         const payload = (card as CardLink).payload;
         return (
@@ -604,6 +615,7 @@ export function App() {
                 record={recordForCode(code)}
                 link={payload ? decodeSnapshot(payload) : null}
                 onShopLogin={() => setShopLogin(true)}
+                viewingFromShop={otherShopCard}
             />
             </Suspense>
         );
