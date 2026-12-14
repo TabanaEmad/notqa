@@ -599,29 +599,52 @@ export async function listZones(session: ServerSession, shopId: string): Promise
     return { ok: true, zones: answer.data.map(zoneOf) };
 }
 
+// The owner's writes go through the server's own functions (migration 23), not a
+// table INSERT: the table grants read only, so a direct write is refused before the
+// policy ever runs. Each function checks the owner itself.
 export async function addZone(session: ServerSession, shopId: string, input: { name: string; fee: number }): Promise<{ ok: true; zone: Zone } | DeliveryError> {
     const name = input.name.trim();
     if (name.length < 2) return { ok: false, error: say('del.err.zone_name', 'اكتب اسم المنطقة.') };
-    const answer = await table<ZoneRow[]>('delivery_zones', session, {
-        method: 'POST',
-        body: { shop_id: shopId, name, fee: Math.max(0, input.fee), active: true },
-    });
+    if (input.fee < 0) return { ok: false, error: say('del.err.zone_fee', 'الرسوم مش ممكن تكون بالسالب.') };
+    const answer = await rpc<string>('add_zone', { p_shop: shopId, p_name: name, p_fee: input.fee }, session);
     if ('error' in answer) return answer;
-    return { ok: true, zone: zoneOf(answer.data[0]) };
+    const id = typeof answer.data === 'string' ? answer.data : '';
+    if (!id) return { ok: false, error: say('del.err.zone_missing', 'المنطقة ماحصلتش. جرب تاني.') };
+    return zoneById(session, id);
 }
 
-export async function updateZone(session: ServerSession, zoneId: string, patch: { name?: string; fee?: number; active?: boolean; sortOrder?: number }): Promise<{ ok: true; zone: Zone } | DeliveryError> {
-    const body: Record<string, unknown> = {};
-    if (patch.name !== undefined) body.name = patch.name.trim();
-    if (patch.fee !== undefined) body.fee = Math.max(0, patch.fee);
-    if (patch.active !== undefined) body.active = patch.active;
-    if (patch.sortOrder !== undefined) body.sort_order = Math.round(patch.sortOrder);
-    if (Object.keys(body).length === 0) return { ok: false, error: say('del.err.nothing', 'مفيش حاجة اتغيرت.') };
-    const answer = await table<ZoneRow[]>(`delivery_zones?id=eq.${zoneId}`, session, { method: 'PATCH', body });
+async function zoneById(session: ServerSession, zoneId: string): Promise<{ ok: true; zone: Zone } | DeliveryError> {
+    const answer = await table<ZoneRow[]>(`delivery_zones?select=id,name,fee,active,sort_order&id=eq.${zoneId}`, session);
     if ('error' in answer) return answer;
     const row = answer.data[0];
     if (!row) return { ok: false, error: say('del.err.zone_missing', 'المنطقة دي مش موجودة.') };
     return { ok: true, zone: zoneOf(row) };
+}
+
+export async function updateZone(session: ServerSession, zoneId: string, patch: { name?: string; fee?: number; active?: boolean; sortOrder?: number }): Promise<{ ok: true; zone: Zone } | DeliveryError> {
+    if (patch.sortOrder !== undefined) {
+        return { ok: false, error: say('del.err.zone_sort', 'ترتيب المناطق مش متاح من الشاشة دلوقتي.') };
+    }
+    const current = await table<ZoneRow[]>(`delivery_zones?select=id,name,fee,active,sort_order&id=eq.${zoneId}`, session);
+    if ('error' in current) return current;
+    const row = current.data[0];
+    if (!row) return { ok: false, error: say('del.err.zone_missing', 'المنطقة دي مش موجودة.') };
+
+    const name = patch.name !== undefined ? patch.name.trim() : row.name || '';
+    const fee = patch.fee !== undefined ? patch.fee : Number(row.fee) || 0;
+    const names = patch.name !== undefined || patch.fee !== undefined;
+    if (!names && patch.active === undefined) return { ok: false, error: say('del.err.nothing', 'مفيش حاجة اتغيرت.') };
+    if (names) {
+        if (name.length < 2) return { ok: false, error: say('del.err.zone_name', 'اكتب اسم المنطقة.') };
+        if (fee < 0) return { ok: false, error: say('del.err.zone_fee', 'الرسوم مش ممكن تكون بالسالب.') };
+        const answer = await rpc('update_zone', { p_zone: zoneId, p_name: name, p_fee: fee }, session);
+        if ('error' in answer) return answer;
+    }
+    if (patch.active !== undefined) {
+        const answer = await rpc('set_zone_active', { p_zone: zoneId, p_active: patch.active }, session);
+        if ('error' in answer) return answer;
+    }
+    return zoneById(session, zoneId);
 }
 
 export async function setZoneActive(session: ServerSession, zoneId: string, active: boolean): Promise<{ ok: true; zone: Zone } | DeliveryError> {
