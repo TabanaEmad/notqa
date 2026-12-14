@@ -12,6 +12,21 @@ import type { MyOrder, TrackOrder } from './lib/deliveryApi';
 // السيرفر مع الطلب.
 
 const phone4Key = (code: string) => `notqa.card.phone4.v1.${code}`;
+const localOrdersKey = (code: string) => `notqa.card.orders.v1.${code}`;
+
+// الطلبات اللي اتعملت من الكارت على الجهاز ده. بتتعرض فوق قايمة السيرفر لحد ما
+// السيرفر يرجّعها، وبعدها بتتشال من هنا (نفس الـid أو نفس التوكن = نفس الطلب).
+type LocalOrder = { id: string; title: string; qty: number; total: number | null; at: number; token?: string };
+
+function readLocalOrders(code: string): LocalOrder[] {
+    try {
+        const raw = window.localStorage.getItem(localOrdersKey(code));
+        const rows = raw ? (JSON.parse(raw) as LocalOrder[]) : [];
+        return Array.isArray(rows) ? rows.filter((row) => row && typeof row.id === 'string') : [];
+    } catch {
+        return [];
+    }
+}
 const seenKey = (code: string) => `notqa.card.seen.v1.${code}`;
 
 // What the customer last saw of each order. A status that is not in here, or is
@@ -138,6 +153,10 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [stage, orders.length, code]);
 
+    const local = readLocalOrders(code);
+    const onServer = new Set(orders.flatMap((order) => [order.id, order.token].filter(Boolean) as string[]));
+    const pendingLocal = local.filter((row) => !onServer.has(row.id) && !(row.token && onServer.has(row.token)));
+
     const trackLink = (order: MyOrder): string => {
         if (typeof window === 'undefined' || !window.location) return '';
         return `${window.location.origin}${window.location.pathname}#/track?s=${shopId}&c=${code}&t=${order.token}`;
@@ -185,6 +204,26 @@ export function MyOrders({ shopId, code }: { shopId: string; code: string }) {
                     >
                         اكتب الأرقام تاني
                     </button>
+                </div>
+            ) : null}
+
+            {pendingLocal.length > 0 ? (
+                <div className="nq-myorders-local">
+                    <p className="nq-myorders-note">طلبات اتعملت من الكارت ده على الموبايل ده — لسه بتوصل للمحل:</p>
+                    {pendingLocal.map((row) => (
+                        <article key={row.id} className="nq-myorders-card">
+                            <header>
+                                <b>اتحجز</b>
+                                <span>{dayOf(new Date(row.at).toISOString())}</span>
+                            </header>
+                            <p className="nq-myorders-sum">
+                                {row.title}
+                                {row.qty > 0 ? ` × ${arNum(row.qty)}` : ''}
+                                {row.total !== null ? ` · ${money(row.total)}` : ''}
+                            </p>
+                            {row.token ? <p className="nq-myorders-line">رقم الحجز: {row.token}</p> : null}
+                        </article>
+                    ))}
                 </div>
             ) : null}
 

@@ -447,6 +447,9 @@ body { background: var(--ds-page); }
 .nq-table-mark { text-align: center; font-weight: 600; white-space: nowrap; }
 
 /* ---------- the customer's own card page (what the QR opens) ---------- */
+.nq-cust-owners { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid #d8c9a6; border-radius: 12px; background: #fdf7e8; }
+.nq-cust-owners p { margin: 0; flex: 1 1 220px; font-size: var(--nq-fs-fine); line-height: 1.7; color: #5a4a22; }
+.nq-cust-owners button { min-height: 38px; padding: 0 14px; border: 1px solid #b9a271; border-radius: 10px; background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; color: #5a4a22; cursor: pointer; }
 .nq-cust-badge {
     display: inline-block;
     width: fit-content;

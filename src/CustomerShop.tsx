@@ -28,6 +28,9 @@ import { savedPhone4 } from './cardBalance';
 // quote_order: one arithmetic, on the server, for the shop and the customer alike.
 
 const LAST_KEY = (code: string) => `notqa.card.order.v1.${code}`;
+// كل الطلبات اللي اتعملت من الكارت ده على الجهاز ده: «طلباتي» بتعرضها فوق قايمة
+// السيرفر، عشان الحجز يبان فورًا مش بعد ما السيرفر يرجّعه.
+const ORDERS_KEY = (code: string) => `notqa.card.orders.v1.${code}`;
 const CART_KEY = (code: string) => `notqa.card.cart.v1.${code}`;
 
 type Done = {
@@ -60,6 +63,19 @@ function writeJson(key: string, value: unknown) {
         window.localStorage.setItem(key, JSON.stringify(value));
     } catch {
         // a browser that blocks storage just means it lasts this visit
+    }
+}
+
+// آخر ٢٠ طلب اتعملوا من الكارت على الجهاز.
+function rememberOrder(code: string, order: Done) {
+    try {
+        const raw = window.localStorage.getItem(ORDERS_KEY(code));
+        const rows = raw ? (JSON.parse(raw) as Done[]) : [];
+        const list = Array.isArray(rows) ? rows.filter((row) => row && row.id !== order.id) : [];
+        list.unshift(order);
+        window.localStorage.setItem(ORDERS_KEY(code), JSON.stringify(list.slice(0, 20)));
+    } catch {
+        // مفيش تخزين: الحجز يفضل على السيرفر، والشاشة تعرضه من هناك
     }
 }
 
@@ -412,6 +428,7 @@ export function CustomerShop({
         }
         const receipt = receiptOf(orderId, answer.token);
         writeJson(LAST_KEY(code), receipt);
+        rememberOrder(code, receipt);
         setDone(receipt);
         setHalfDone(null);
         setCart([]);
@@ -466,6 +483,7 @@ export function CustomerShop({
             if (landed) {
                 const receipt = receiptOf(halfDone.orderId, halfDone.token);
                 writeJson(LAST_KEY(code), receipt);
+                rememberOrder(code, receipt);
                 setDone(receipt);
                 setHalfDone(null);
                 setCart([]);
