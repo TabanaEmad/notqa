@@ -14,6 +14,7 @@
 import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
+import { duplicateMessage, isDuplicate } from './dup';
 
 export const STAFF_MAP_KEY = 'notqa.supa.staff.v1';
 
@@ -63,6 +64,7 @@ function headers(session: ServerSession): Record<string, string> {
 const NO_NET = () => say('lib.err.no_net_short', 'مش قادر أوصل للسيرفر');
 
 function failure(text: string, status: number): { ok: false; error: string } {
+    if (isDuplicate(status, text)) return { ok: false, error: duplicateMessage(text) };
     let message = '';
     try {
         const body = JSON.parse(text) as { message?: string; code?: string };

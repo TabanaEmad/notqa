@@ -19,6 +19,7 @@
 import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
+import { duplicateMessage, isDuplicate } from './dup';
 
 export const ITEM_MAP_KEY = 'notqa.supa.items.v1';
 
@@ -72,6 +73,7 @@ function headers(session: ServerSession): Record<string, string> {
 const NO_NET = () => say('lib.err.no_net', 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.');
 
 function failure(text: string, status: number): InventoryError {
+    if (isDuplicate(status, text)) return { ok: false, error: duplicateMessage(text), code: '23505' };
     let message = '';
     let code = '';
     try {
@@ -414,7 +416,7 @@ export async function resolveItemId(
         const sku = (local.sku || '').trim();
         if (sku) {
             const bySku = await fetch(
-                `${SUPABASE_URL}/rest/v1/inventory_items?select=id&shop_id=eq.${shopId}&sku=eq.${encodeURIComponent(sku)}&archived_at=is.null&limit=1`,
+                `${SUPABASE_URL}/rest/v1/inventory_items?select=id,name&shop_id=eq.${shopId}&sku=eq.${encodeURIComponent(sku)}&archived_at=is.null&limit=1`,
                 { headers: head },
             );
             if (bySku.ok) {
@@ -422,6 +424,25 @@ export async function resolveItemId(
                 if (rows[0]) {
                     mapItem(local.id, rows[0].id);
                     return { ok: true, id: rows[0].id };
+                }
+            }
+            // A stopped item keeps its SKU, and the unique index does not care that
+            // it is archived: creating a second one would fail on a name the
+            // shopkeeper never sees. Say which item is holding it instead.
+            const stoppedRes = await fetch(
+                `${SUPABASE_URL}/rest/v1/inventory_items?select=id,name&shop_id=eq.${shopId}&sku=eq.${encodeURIComponent(sku)}&archived_at=not.is.null&limit=1`,
+                { headers: head },
+            );
+            if (stoppedRes.ok) {
+                const stopped = (await stoppedRes.json()) as { id: string; name: string | null }[];
+                if (stopped[0]) {
+                    return {
+                        ok: false,
+                        error: say('inv.err.sku_stopped', 'كود الصنف {sku} على صنف متوقف ({name}). رجّعه من الأرشيف أو استخدم كود تاني.', {
+                            sku,
+                            name: (stopped[0].name || '').trim() || say('lib.err.someone', 'صنف تاني'),
+                        }),
+                    };
                 }
             }
         }
