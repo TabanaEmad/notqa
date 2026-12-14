@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveSession } from './lib/supabase';
 import { ensureLinkedShop, linkedShop } from './lib/sync';
-import { createItem, listItems } from './lib/inventoryApi';
-import type { ServerItem } from './lib/inventoryApi';
+import { createItem, getItemDetail, listItems } from './lib/inventoryApi';
+import type { ItemDetail, ServerItem } from './lib/inventoryApi';
 import { activeLang, num, translate } from './lib/i18n';
 import { Callout } from './kit';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
@@ -92,6 +92,32 @@ export function Inventory({ store }: { store: Store }) {
             alive = false;
         };
     }, []);
+    // ملف صنف السيرفر: بيتفتح بالضغط على الصنف، والبيانات كلها من الطبقة.
+    const [openServerItem, setOpenServerItem] = useState<string | null>(null);
+    const [detail, setDetail] = useState<ItemDetail | null>(null);
+    const [detailProblem, setDetailProblem] = useState('');
+    useEffect(() => {
+        if (!openServerItem) return;
+        let alive = true;
+        setDetail(null);
+        setDetailProblem('');
+        void (async () => {
+            const session = await liveSession();
+            const shopId = (session ? await ensureLinkedShop(session) : null) || linkedShop() || '';
+            if (!session || !shopId) return;
+            const answer = await getItemDetail(session, shopId, openServerItem);
+            if (!alive) return;
+            if ('error' in answer) {
+                setDetailProblem(answer.error);
+                return;
+            }
+            setDetail(answer.detail);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [openServerItem]);
+
     const serverCodes = new Set(serverItems.map((row) => row.name));
     const localOnly = serverItems.length > 0 ? stock.items.filter((row) => !serverCodes.has(row.name)) : [];
     // المتاح لازم يساوي مجموع حركات الصنف. لو اختلفوا، الفرق بيبان في سطر صغير
@@ -313,10 +339,12 @@ export function Inventory({ store }: { store: Store }) {
                         <ul className="nq-list">
                             {serverItems.map((row) => (
                                 <li key={row.id}>
-                                    <span>
-                                        {row.name} · {row.sku || tr('cashier.item.no_sku', 'من غير كود')} · {tr('stock.kpi.available', 'المتاح')} {num(row.qty)}
-                                    </span>
-                                    <b>{egp(row.price)}</b>
+                                    <button type="button" className="nq-pick-row" onClick={() => setOpenServerItem(row.id)}>
+                                        <span>
+                                            {row.name} · {row.sku || tr('cashier.item.no_sku', 'من غير كود')} · {tr('stock.kpi.available', 'المتاح')} {num(row.qty)}
+                                        </span>
+                                        <b>{egp(row.price)}</b>
+                                    </button>
                                 </li>
                             ))}
                         </ul>
@@ -348,6 +376,50 @@ export function Inventory({ store }: { store: Store }) {
                 </ul>
                 {list.length === 0 ? <p className="nq-sub">{tr('stock.list.empty', 'مفيش صنف بالاسم ده.')}</p> : null}
             </Panel>
+
+            {openServerItem ? (
+                <Panel
+                    title={detail ? tr('stock.server.file_title', 'صنف من السيرفر: {name}', { name: detail.item.name }) : tr('stock.server.loading', 'بجيب الصنف من السيرفر…')}
+                    sub={tr('stock.server.file_sub', 'البيانات دي من السيرفر. الحركات بتتقرا من سجل المخزون هناك.')}
+                >
+                    {detailProblem ? <p className="nq-note is-err">{detailProblem}</p> : null}
+                    {detail ? (
+                        <ul className="nq-list">
+                            <li><span>{tr('stock.kpi.available', 'المتاح')}</span><b>{num(detail.item.qty)}</b></li>
+                            <li><span>{tr('stock.kpi.moves', 'حركات المخزون')}</span><b>{detail.movesSum === null ? tr('stock.server.hidden', 'مش متاحة للحساب ده') : num(detail.movesSum)}</b></li>
+                            <li><span>{tr('stock.info.price', 'سعر البيع')}</span><b>{egp(detail.item.price)}</b></li>
+                            {detail.item.sku ? <li><span>{tr('stock.new.sku', 'كود الصنف')}</span><b>{detail.item.sku}</b></li> : null}
+                        </ul>
+                    ) : null}
+                    {detail && detail.movesSum !== null && detail.movesSum !== detail.item.qty ? (
+                        <p className="nq-fine">
+                            {tr('stock.moves.gap', 'المتاح {qty} وحركات المخزون {moves}: فيه فرق من قبل ما الحركات تتسجل.', {
+                                qty: num(detail.item.qty),
+                                moves: num(detail.movesSum),
+                            })}
+                        </p>
+                    ) : null}
+                    {detail && detail.moves.length > 0 ? (
+                        <>
+                            <p className="nq-label">{tr('stock.server.moves', 'آخر الحركات')}</p>
+                            <ul className="nq-list">
+                                {detail.moves.slice(0, 15).map((row) => (
+                                    <li key={row.id}>
+                                        <span>
+                                            {row.reason || row.source} · {dayText(row.occurredAt)}
+                                        </span>
+                                        <b>{num(row.qtyDelta)}</b>
+                                    </li>
+                                ))}
+                            </ul>
+                            {detail.truncated ? <p className="nq-fine">{tr('stock.server.truncated', 'الحركات أطول من إنها تتجمع كلها هنا، والمجموع محسوب على آخر ٥٠٠٠ حركة.')}</p> : null}
+                        </>
+                    ) : null}
+                    <div className="nq-act nq-act-row">
+                        <Btn small kind="ghost" onClick={() => setOpenServerItem(null)}>{tr('stock.server.close', 'اقفل')}</Btn>
+                    </div>
+                </Panel>
+            ) : null}
 
             {canManage ? (
                 <Panel title={tr('stock.new.title', 'صنف جديد')} sub={tr('stock.new.sub', 'الاسم والسعر والكمية. المورد والرف والباركود بيسهلوا الطلب والجرد بعد كده.')}>

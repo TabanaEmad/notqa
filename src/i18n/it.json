@@ -3119,5 +3119,13 @@
   "invoices.upload_refused": "Rifiutata: {reason}",
   "invoices.upload_still": "Non ancora inviata. Riprova.",
   "stock.list.sub_server": "Gli articoli vengono dal server. Quelli sul dispositivo non ancora inviati sono segnati sotto.",
-  "stock.list.local_only": "{count} articoli sul dispositivo non sono ancora stati inviati al server."
+  "stock.list.local_only": "{count} articoli sul dispositivo non sono ancora stati inviati al server.",
+  "stock.server.file_title": "Articolo dal server: {name}",
+  "stock.server.file_sub": "Questi dati vengono dal server. I movimenti si leggono dal registro di magazzino lì.",
+  "stock.server.hidden": "Non disponibile per questo account",
+  "stock.server.moves": "Ultimi movimenti",
+  "stock.server.truncated": "I movimenti sono più di quanti se ne possano sommare qui; il totale copre gli ultimi 5000.",
+  "stock.server.close": "Chiudi",
+  "stock.server.loading": "Carico l’articolo dal server…",
+  "stock.info.price": "Prezzo di vendita"
 }

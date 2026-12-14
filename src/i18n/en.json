@@ -3119,5 +3119,13 @@
   "invoices.upload_refused": "Refused: {reason}",
   "invoices.upload_still": "Still not uploaded. Try again.",
   "stock.list.sub_server": "Items come from the server. Any item on the device that has not been uploaded yet is marked below.",
-  "stock.list.local_only": "{count} items on the device have not been uploaded to the server yet."
+  "stock.list.local_only": "{count} items on the device have not been uploaded to the server yet.",
+  "stock.server.file_title": "Item from the server: {name}",
+  "stock.server.file_sub": "These details come from the server. Movements are read from the stock log there.",
+  "stock.server.hidden": "Not available to this account",
+  "stock.server.moves": "Latest movements",
+  "stock.server.truncated": "The movements are longer than can be summed here; the total covers the last 5000.",
+  "stock.server.close": "Close",
+  "stock.server.loading": "Getting the item from the server…",
+  "stock.info.price": "Sale price"
 }
