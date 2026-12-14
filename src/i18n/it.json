@@ -3220,5 +3220,6 @@
   "dash.kpi.customers_device": "Clienti registrati · da questo dispositivo",
   "dash.kpi.visits_today_device": "Visite oggi · da questo dispositivo",
   "dash.kpi.open_points_device": "Punti aperti · da questo dispositivo",
-  "dash.kpi.open_stamps_device": "Timbri aperti · da questo dispositivo"
+  "dash.kpi.open_stamps_device": "Timbri aperti · da questo dispositivo",
+  "dash.today.rewards_device": "Premio riscattato · da questo dispositivo"
 }

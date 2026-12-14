@@ -6,7 +6,8 @@ import { balanceOf, customersLabel, dayKey, daysSince, entryText, formatDay, for
 import { PAY_LABEL, agingOf, dayLabel, dayReport, egp, lowStock, monthKey, monthReport, openShift, totalOwed } from './lib/ops';
 import { liveSession } from './lib/supabase';
 import { ensureLinkedShop, linkedShop, pendingSales } from './lib/sync';
-import { dayReportCash, shopToday } from './lib/deliveryApi';
+import { dayReport as serverDayReport, dayReportCash, shopToday } from './lib/deliveryApi';
+import { listInvoices } from './lib/invoicesApi';
 import { listCustomers } from './lib/customersApi';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
@@ -66,6 +67,74 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         };
     }, []);
 
+    // أرقام اليوم والأسبوع من السيرفر، بنفس استعلام التقارير (`day_report`) —
+    // مش حساب جديد في الواجهة. دفتر الجهاز بيفضل للحاجات اللي مالهاش مقابل.
+    const [serverDay, setServerDay] = useState<{
+        day: string;
+        sales: number;
+        invoices: number;
+        average: number;
+        customers: number;
+        newCustomers: number;
+        methods: { method: string; total: number; count: number }[];
+        week: { day: string; sales: number }[];
+        yesterday: number;
+    } | null>(null);
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const live = await liveSession();
+            const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            if (!live || !shop || !alive) return;
+            const today = await shopToday(live, shop);
+            if ('error' in today) return;
+            // يوم المحل من السيرفر؛ لو مجابش، بنستعمل يوم الجهاز زي ما التقارير بتعمل.
+            const day = today.day || todayKey();
+            const back = (n: number) => {
+                const at = new Date(`${day}T12:00:00Z`).getTime() - n * 86400000;
+                return new Date(at).toISOString().slice(0, 10);
+            };
+            const days = [0, 1, 2, 3, 4, 5, 6].map(back);
+            const [reports, bills, people] = await Promise.all([
+                Promise.all(days.map((key) => serverDayReport(live, shop, key))),
+                listInvoices(live, shop, { from: day, to: day, limit: 500 }),
+                listCustomers(live, shop),
+            ]);
+            if (!alive) return;
+            const todayReport = reports[0];
+            if ('error' in todayReport) return;
+            const rows = 'ok' in bills && bills.ok ? bills.invoices.filter((row) => row.status !== 'void' && row.status !== 'reversed') : [];
+            const methods = new Map<string, { total: number; count: number }>();
+            for (const row of rows) {
+                const key = row.paymentMethod || 'cash';
+                const seen = methods.get(key) || { total: 0, count: 0 };
+                methods.set(key, { total: seen.total + row.total, count: seen.count + 1 });
+            }
+            const named = new Set(rows.map((row) => row.customerCode || row.customerName).filter(Boolean));
+            const startOfDay = new Date(`${day}T00:00:00+02:00`).getTime();
+            const fresh = 'ok' in people && people.ok ? people.customers.filter((row) => row.createdAt >= startOfDay).length : 0;
+            const sales = todayReport.report.sales;
+            const yesterday = (() => {
+                const row = reports[1];
+                return 'error' in row ? 0 : row.report.sales;
+            })();
+            setServerDay({
+                day,
+                sales,
+                invoices: todayReport.report.sales_count,
+                average: todayReport.report.sales_count > 0 ? Math.round(sales / todayReport.report.sales_count) : 0,
+                customers: named.size,
+                newCustomers: fresh,
+                methods: Array.from(methods, ([method, value]) => ({ method, total: value.total, count: value.count })).sort((a, b) => b.total - a.total),
+                week: reports.map((row, index) => ({ day: days[index], sales: 'error' in row ? 0 : row.report.sales })),
+                yesterday,
+            });
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+
     const [undoNote, setUndoNote] = useState<Result | null>(null);
     // The screen's words go through the dictionary; the numbers, dates and money
     // follow the same language, so a row never mixes «٢٠٢٦» with «EGP».
@@ -97,6 +166,11 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
     // The last seven days, counted the same way as the day report, so the bars
     // and the number under them cannot disagree.
     const week = useMemo(() => {
+        if (serverDay) {
+            const days = serverDay.week.map((row) => ({ day: row.day, sales: row.sales, net: row.sales }));
+            const peak = Math.max(1, ...days.map((row) => row.sales));
+            return { days, peak, total: days.reduce((sum, row) => sum + row.sales, 0) };
+        }
         const days: { day: string; sales: number; net: number }[] = [];
         for (let back = 6; back >= 0; back -= 1) {
             const key = dayKey(Date.now() - back * 86400000);
@@ -105,7 +179,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         }
         const peak = Math.max(1, ...days.map((row) => row.sales));
         return { days, peak, total: days.reduce((sum, row) => sum + row.sales, 0) };
-    }, [earn, store.ops]);
+    }, [earn, store.ops, serverDay]);
 
     const lapsed = useMemo(
         () =>
@@ -183,10 +257,12 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         // them: without t here the alerts kept the language they were built in.
     }, [lapsed.length, shift, store.ops.people.punches, store.ops.partners, store.ops.stock, today, t, num, money]);
 
-    const change = summary.yesterdayRevenue > 0 ? Math.round(((summary.revenue - summary.yesterdayRevenue) / summary.yesterdayRevenue) * 100) : null;
+    const todayRevenue = serverDay ? serverDay.sales : summary.revenue;
+    const yesterdayRevenue = serverDay ? serverDay.yesterday : summary.yesterdayRevenue;
+    const change = yesterdayRevenue > 0 ? Math.round(((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100) : null;
     const top = summary.top ? summary.top.amount : 0;
     const verdict =
-        summary.visits === 0
+        (serverDay ? serverDay.invoices : summary.visits) === 0
             ? t('dash.verdict.no_visits', 'مفيش زيارة مسجلة النهاردة لسه.')
             : change === null
               ? t('dash.verdict.no_yesterday', `مفيش مبيعات مسجلة إمبارح، فمفيش مقارنة. أعلى فاتورة النهاردة ${money(top)} لـ${summary.top ? summary.top.name.split(' ')[0] : '—'}.`, { top: money(top) })
@@ -205,8 +281,8 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     label={serverCards ? t('dash.kpi.customers', 'عميل مسجل') : t('dash.kpi.customers_device', 'عميل مسجل · من الجهاز')}
                 />
                 <Kpi
-                    value={num(numbers.todayVisits)}
-                    label={serverCards ? t('dash.kpi.visits_today_device', 'زيارة النهاردة · من الجهاز') : t('dash.kpi.visits_today', 'زيارة النهاردة')}
+                    value={num(serverDay ? serverDay.invoices : numbers.todayVisits)}
+                    label={serverDay ? t('dash.kpi.visits_today', 'زيارة النهاردة') : t('dash.kpi.visits_today_device', 'زيارة النهاردة · من الجهاز')}
                 />
                 <Kpi
                     value={num(serverCards ? serverCards.points : numbers.points)}
@@ -226,13 +302,13 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 />
                 <MethodBars
                     title={t('dash.chart.methods_title', 'الدفع النهاردة')}
-                    rows={day.methods.map((row) => ({ label: t(`labels.pay.${row.method}`, PAY_LABEL[row.method]), value: row.total, count: row.count }))}
+                    rows={(serverDay ? serverDay.methods : day.methods).map((row) => ({ label: t(`labels.pay.${row.method}`, PAY_LABEL[row.method]), value: row.total, count: row.count }))}
                 />
                 <StampsRing
                     title={t('dash.chart.stamps_title', 'أختام قربت من المكافأة')}
-                    caption={t('dash.chart.stamps_caption', `${num(numbers.stamps)} ختم مفتوح`, { count: num(numbers.stamps) })}
-                    value={numbers.stamps}
-                    target={Math.max(1, customers.length * shop.stampsForFree)}
+                    caption={t('dash.chart.stamps_caption', `${num(serverCards ? serverCards.stamps : numbers.stamps)} ختم مفتوح`, { count: num(serverCards ? serverCards.stamps : numbers.stamps) })}
+                    value={serverCards ? serverCards.stamps : numbers.stamps}
+                    target={Math.max(1, (serverCards ? serverCards.customers : customers.length) * shop.stampsForFree)}
                 />
             </div>
 
@@ -273,23 +349,26 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
             >
                 <div className="nq-summary">
                     <div className="nq-summary-main">
-                        <b>{num(summary.revenue)}</b>
+                        <b>{num(serverDay ? serverDay.sales : summary.revenue)}</b>
                         <span>{t('dash.today.revenue_label', 'جنيه مبيعات مسجلة')}</span>
                     </div>
                     <div className="nq-summary-grid">
-                        <div><b>{num(summary.visits)}</b><span>{t('dash.today.visits', 'زيارة')}</span></div>
-                        <div><b>{num(summary.customers)}</b><span>{t('dash.today.customers', 'عميل مختلف')}</span></div>
-                        <div><b>{num(summary.newCustomers)}</b><span>{t('dash.today.new_customers', 'عميل جديد')}</span></div>
-                        <div><b>{num(summary.rewards)}</b><span>{t('dash.today.rewards', 'مكافأة اتستبدلت')}</span></div>
+                        <div><b>{num(serverDay ? serverDay.invoices : summary.visits)}</b><span>{t('dash.today.visits', 'زيارة')}</span></div>
+                        <div><b>{num(serverDay ? serverDay.customers : summary.customers)}</b><span>{t('dash.today.customers', 'عميل مختلف')}</span></div>
+                        <div><b>{num(serverDay ? serverDay.newCustomers : summary.newCustomers)}</b><span>{t('dash.today.new_customers', 'عميل جديد')}</span></div>
+                        <div>
+                            <b>{num(summary.rewards)}</b>
+                            <span>{serverDay ? t('dash.today.rewards_device', 'مكافأة اتستبدلت · من الجهاز') : t('dash.today.rewards', 'مكافأة اتستبدلت')}</span>
+                        </div>
                     </div>
                 </div>
                 <p className="nq-calc">{verdict}</p>
                 <ul className="nq-list">
-                    <li><span>{t('dash.today.invoices', 'فواتير النهاردة')}</span><b>{num(day.invoices)}</b></li>
-                    <li><span>{t('dash.today.average', 'متوسط الفاتورة')}</span><b>{money(summary.average)}</b></li>
+                    <li><span>{t('dash.today.invoices', 'فواتير النهاردة')}</span><b>{num(serverDay ? serverDay.invoices : day.invoices)}</b></li>
+                    <li><span>{t('dash.today.average', 'متوسط الفاتورة')}</span><b>{money(serverDay ? serverDay.average : summary.average)}</b></li>
                     <li><span>{t('dash.today.card_sales', 'مبيعات كارت العميل')}</span><b>{money(day.loyaltySales)}</b></li>
                     <li><span>{t('dash.today.walkin_sales', 'مبيعات زوار من غير كارت')}</span><b>{money(day.walkInSales)}</b></li>
-                    {day.methods
+                    {(serverDay ? serverDay.methods : day.methods)
                         .filter((row) => row.total > 0)
                         .map((row) => (
                             <li key={row.method}>
