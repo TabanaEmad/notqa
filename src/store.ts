@@ -509,7 +509,9 @@ export function makeStore(args: StoreArgs): Store {
                 id: customerId,
                 name: name.trim(),
                 phone: normalized,
-                code: codeFor(customerId + normalized),
+                // العمود على السيرفر character(4) بالظبط، وأي كود أطول بيترفض بـ22001.
+                // codeFor بترجّع ٤ دايماً؛ القص هنا حزام أمان لو حد غيّرها بعدين.
+                code: codeFor(customerId + normalized).slice(0, 4),
                 consent,
                 createdAt: Date.now(),
                 birthday: birthday || undefined,
