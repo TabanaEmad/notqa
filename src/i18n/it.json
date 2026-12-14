@@ -3196,5 +3196,8 @@
   "member.password.new": "Nuova password",
   "member.password.action": "Cambia la password",
   "member.password.done": "La password è stata cambiata.",
-  "member.added": "L’account è creato; la password è sotto — mostrala una volta e consegnala."
+  "member.added": "L’account è creato; la password è sotto — mostrala una volta e consegnala.",
+  "products.not_shown_unlinked": "Non visibile ai clienti — non collegato a un articolo",
+  "products.link.suggest": "Forse è lo stesso articolo:",
+  "products.link.suggest_action": "Collegalo a {name}"
 }

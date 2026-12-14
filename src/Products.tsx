@@ -3,6 +3,8 @@ import { Callout } from './kit';
 import { Btn, Empty, Field, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { useLang } from './lib/lang';
+import { listItems } from './lib/inventoryApi';
+import type { ServerItem } from './lib/inventoryApi';
 import { storeWord } from './i18n/store';
 import { createProduct, deleteProduct, dropReplacedPhoto, findStockColumn, isAuthError, isShopError, listShopProducts, productImageUrl, updateProduct, uploadProductImage } from './lib/storefront';
 import type { Product } from './lib/storefront';
@@ -49,6 +51,22 @@ export function Products({ store }: { store: Store }) {
     const [missing, setMissing] = useState<string[]>([]);
     const [linkFor, setLinkFor] = useState('');
     const [linkQuery, setLinkQuery] = useState('');
+    // أصناف الرف من السيرفر: المنتج على السيرفر لازم يتـربط بـid صنف سيرفر، ولو
+    // ربطنا صنف الجهاز (`it-...`) الربط ما بيتحفظش والمنتج يفضل «مش مربوط».
+    const [shelfItems, setShelfItems] = useState<ServerItem[]>([]);
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const live = await liveSession();
+            const shop = (live ? await ensureLinkedShop(live) : null) || linkedShop() || '';
+            if (!live || !shop) return;
+            const answer = await listItems(live, shop);
+            if (alive && !('error' in answer)) setShelfItems(answer.items);
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
     const [linkNote, setLinkNote] = useState<Result | null>(null);
 
     const owner = store.role === 'owner';
@@ -380,7 +398,11 @@ export function Products({ store }: { store: Store }) {
                                         <i>
                                             <span className="nq-shop-price">{money(product.price)}</span>
                                             {' · '}
-                                            {product.available ? t('products.visible', 'ظاهر للعميل') : t('products.hidden', 'متخبّي')}
+                                            {missing.includes(product.id)
+                                                ? t('products.not_shown_unlinked', 'مش ظاهر للعميل — مش مربوط بصنف')
+                                                : product.available
+                                                  ? t('products.visible', 'ظاهر للعميل')
+                                                  : t('products.hidden', 'متخبّي')}
                                             {product.stock === null || product.stock === undefined ? '' : ` · ${t('products.stockLeft', 'فاضل {count}', { count: num(product.stock) })}`}
                                         </i>
                                         {missing.includes(product.id) ? (
@@ -401,9 +423,28 @@ export function Products({ store }: { store: Store }) {
                                         ) : null}
                                         {owner && session && linkFor === product.id ? (
                                             <div className="nq-shop-linkpick">
+                                                {(() => {
+                                                    // اقتراح من الاسم: لو اسم المنتج فيه اسم/كود صنف على الرف،
+                                                    // بنعرضه كزرار — الربط مايحصلش لوحده أبدًا.
+                                                    const pool = shelfItems.length > 0 ? shelfItems : store.ops.stock.items.map((row) => ({ id: row.id, name: row.name, sku: row.sku, qty: row.qty }));
+                                                    const title = product.title.toLowerCase();
+                                                    const guess = pool.find((item) => item.sku && title.includes(String(item.sku).toLowerCase())) || pool.find((item) => item.name && title.includes(item.name.toLowerCase()));
+                                                    if (!guess) return null;
+                                                    return (
+                                                        <p className="nq-fine">
+                                                            {t('products.link.suggest', 'يمكن ده نفس الصنف:')}{' '}
+                                                            <button type="button" className="nq-chip" onClick={() => { void link(product.id, guess.id); }}>
+                                                                {t('products.link.suggest_action', 'اربطه بـ{name}', { name: guess.name })}
+                                                            </button>
+                                                        </p>
+                                                    );
+                                                })()}
                                                 <Field label={t('products.link.search', 'دوّر على صنف في الرف بالاسم أو الكود')} value={linkQuery} onChange={setLinkQuery} />
                                                 <ul>
-                                                    {store.ops.stock.items
+                                                    {(shelfItems.length > 0
+                                                        ? shelfItems.map((row) => ({ id: row.id, name: row.name, sku: row.sku, qty: row.qty }))
+                                                        : store.ops.stock.items.map((row) => ({ id: row.id, name: row.name, sku: row.sku, qty: row.qty }))
+                                                    )
                                                         .filter((item) => !linkQuery.trim() || `${item.name} ${item.sku}`.toLowerCase().includes(linkQuery.trim().toLowerCase()))
                                                         .slice(0, 6)
                                                         .map((item) => (
