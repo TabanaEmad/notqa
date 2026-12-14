@@ -7,7 +7,6 @@ import { storeWord } from './i18n/store';
 import { PAY_KINDS, PAY_LABEL, egp, openShift, shiftTotals, signedAmount } from './lib/ops';
 import { ServerShifts } from './ServerShifts';
 import { liveSession } from './lib/supabase';
-import { linkedShop } from './lib/sync';
 import type { Shift } from './lib/ops';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
@@ -38,7 +37,9 @@ export function Shifts({ store }: { store: Store }) {
         let alive = true;
         void (async () => {
             const session = await liveSession();
-            if (alive) setServerMode(Boolean(session && linkedShop()));
+            // محل على السيرفر = شاشة السيرفر دايمًا: الرقم من `shift_expected`،
+            // مش حساب تاني في المتصفح يطلع رقم مختلف عن اللي السيرفر بيسجله.
+            if (alive) setServerMode(Boolean(session));
         })();
         return () => {
             alive = false;

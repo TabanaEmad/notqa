@@ -8,7 +8,7 @@ import { PAY_KINDS, PAY_LABEL, egp, invoiceLabel, invoiceText, invoiceTotals } f
 import type { PayMethod } from './lib/ops';
 import type { Store } from './store';
 import { SUPABASE_KEY, SUPABASE_URL, liveSession } from './lib/supabase';
-import {ensureLinkedShop, linkedShop, resolveCustomer} from './lib/sync';
+import {ensureLinkedShop, flushQueue, linkedShop, pendingSales, resolveCustomer} from './lib/sync';
 import { resolveShopId } from './serverShop';
 import { itemQty, listItems } from './lib/inventoryApi';
 import { findCustomerByPhone, listCustomers } from './lib/customersApi';
@@ -316,11 +316,32 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
             note,
             paid,
         });
-        // المكافأة بتتخصم على السيرفر مع الفاتورة. الدفتر على الجهاز بيتظبط معاه
-        // بعد ما البيع يتسجل، عشان الكاشير يشوف الرصيد الجديد على طول.
+        // الاستبدال بيتخصم على السيرفر مع الفاتورة (`create_invoice_redeem`).
+        // مفيش خصم محلي ومفيش رسالة نجاح قبل ما الـrpc يرجع: الشاشة كانت
+        // بتقول «تم استبدال» والسيرفر لسه ما شافش حاجة، فالنقاط كانت بتتحسب
+        // مرتين — مرة محليًا ومرة من الفاتورة.
         if (outcome.ok && pickedReward && customer) {
-            const spent = store.redeem(customer.id, pickedReward.id);
-            setRedeemResult(spent);
+            const live = await liveSession();
+            if (!live) {
+                setRedeemResult({
+                    ok: false,
+                    text: t('cashier.redeem.needs_server', 'الاستبدال بيتخصم على السيرفر — سجّل دخول الأول. الفاتورة محفوظة على الجهاز وهتترفع أول ما تدخل.'),
+                });
+            } else {
+                await flushQueue(live);
+                const waiting = pendingSales().some((row) => row.localInvoiceId === outcome.ref);
+                setRedeemResult(
+                    waiting
+                        ? {
+                              ok: false,
+                              text: t('cashier.redeem.not_yet', 'الفاتورة لسه ماوصلتش للسيرفر، فالمكافأة لسه مااتخصمتش. هتترفع لوحدها، وبص على طابور السيرفر لو التأخير طال.'),
+                          }
+                        : {
+                              ok: true,
+                              text: t('cashier.redeem.done_server', 'الفاتورة اتسجلت على السيرفر والمكافأة اتخصمت من رصيده هناك.'),
+                          },
+                );
+            }
             setPickedReward(null);
         }
         // وانت أوفلاين: الفاتورة على الجهاز بس، والكاشير لازم يعرف ده مش يفكرها
