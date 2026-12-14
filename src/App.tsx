@@ -15,6 +15,7 @@ import type { CashBook, Front, Ops, Partners, People, Stock } from './lib/ops';
 import { recordForCode } from './lib/record';
 import { decodeSnapshot } from './lib/snapshot';
 import { CustomerPage } from './Customer';
+import { PublicGame, readPlayRoute } from './PublicGame';
 import { LangProvider, useLang } from './lib/lang';
 import { ScreenBoundary } from './ErrorBoundary';
 import { SESSION_EVENT, liveSession, loadProfile } from './lib/supabase';
@@ -152,6 +153,9 @@ export function App() {
     const [seedingAccounts, setSeedingAccounts] = useState(false);
     const [slowStore, setSlowStore] = useState(false);
     const [card, setCard] = useState<CardLink | null>(readCardLink());
+    // The ad's landing page: #/play?s=<shop>. It opens on the game itself, with
+    // no shop sign-in and no card, so a stranger who taps an ad can play.
+    const [play, setPlay] = useState<{ shopId: string } | null>(readPlayRoute());
     // The developer door: open the page with ?dev=1 to see the developer tab on
     // the sign-in screen. Shopkeepers never see it, so the product does not look
     // half-built; the developer can still reach it from any browser.
@@ -164,7 +168,10 @@ export function App() {
     const [changePass, setChangePass] = useState(false);
 
     useEffect(() => {
-        const onHash = () => setCard(readCardLink());
+        const onHash = () => {
+            setCard(readCardLink());
+            setPlay(readPlayRoute());
+        };
         window.addEventListener('hashchange', onHash);
         return () => window.removeEventListener('hashchange', onHash);
     }, []);
@@ -502,6 +509,12 @@ export function App() {
         if (patch.people) setPeople(patch.people);
         if (patch.stock) setStock(patch.stock);
         if (patch.front) setFront(patch.front);
+    }
+
+    // The public game comes first: whatever else is on this device, a link that
+    // says #/play is the customer's game, not the shop's screens.
+    if (play) {
+        return <PublicGame shopId={play.shopId} />;
     }
 
     // Opened from a card by someone who is not signed in to a shop: the customer's
