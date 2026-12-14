@@ -16,6 +16,7 @@ import { Security } from './Security';
 import { Treasury } from './Treasury';
 import { Suppliers } from './Suppliers';
 import { StaffPanel } from './StaffPanel';
+import { MembersPanel } from './MembersPanel';
 import { Attendance } from './Attendance';
 import { Inventory } from './Inventory';
 import { Reports } from './Reports';
@@ -357,7 +358,12 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'money' && activeSub === 'shifts' ? <Shifts store={store} /> : null}
             {active.id === 'money' && activeSub === 'suppliers' ? <Suppliers store={store} /> : null}
             {active.id === 'money' && activeSub === 'installments' ? <Installments store={store} /> : null}
-            {active.id === 'people' && activeSub === 'staff' ? <StaffPanel store={store} /> : null}
+            {active.id === 'people' && activeSub === 'staff' ? (
+                <>
+                    <MembersPanel />
+                    <StaffPanel store={store} />
+                </>
+            ) : null}
             {active.id === 'people' && activeSub === 'attendance' ? <Attendance store={store} /> : null}
             {active.id === 'stock' ? <Inventory store={store} /> : null}
             {active.id === 'marketing' ? <Messages store={store} /> : null}
