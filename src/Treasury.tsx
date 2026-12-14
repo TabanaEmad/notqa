@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Btn, Field, Kpi, Note, Panel } from './ui';
+import { DayMoney } from './DayMoney';
 import type { Result } from './ui';
 import { CASH_LABEL, EXPENSE_CATS, cashBalance, cashTotals, categoryTotals, dayLabel, drawerBalance, egp, monthKey, monthReport, signedAmount } from './lib/ops';
 import type { CashEntry, CashKind } from './lib/ops';
@@ -106,6 +107,7 @@ export function Treasury({ store }: { store: Store }) {
 
     return (
         <>
+            <DayMoney />
             <ReportBar doc={cashDoc(store)} note={t('treasury.reportbar', 'دفتر الخزينة كامل بكل حركة، ملف أو ورقة.')} />
             <div className="nq-kpis">
                 <Kpi value={num(balance)} label={t('treasury.kpi.balance', 'رصيد الخزينة (ج.م)')} />
