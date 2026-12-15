@@ -18,7 +18,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { liveSession } from './supabase';
 import { resolveShopId } from '../serverShop';
-import { createNote, listNotes, removeNote as removeNoteOnServer, setNoteDone as setDoneOnServer, setNoteSnooze } from './notesApi';
+import { createNote, listNotes, markNoteDoneAsMember, removeNote as removeNoteOnServer, setNoteDone as setDoneOnServer, setNoteSnooze } from './notesApi';
 import { NOTE_CAP } from './ops';
 import type { Note, NoteTarget } from './ops';
 import { num, say } from './i18n';
@@ -46,6 +46,55 @@ async function server(): Promise<{ session: Awaited<ReturnType<typeof liveSessio
     return { session, shopId };
 }
 
+// ---------- the counter's closes, when there is no connection ----------
+//
+// The counter closes a note where the work happens, which is often a phone with
+// no signal. The close is written down here first, the screen shows the note as
+// closed at once, and the next read sends it. The server's function is
+// idempotent, so a close that goes twice changes nothing.
+const DONE_QUEUE_KEY = 'notqa.notes.done.v1';
+
+type QueuedDone = { id: string; at: number };
+
+function readDoneQueue(): QueuedDone[] {
+    try {
+        const raw = window.localStorage.getItem(DONE_QUEUE_KEY);
+        const parsed = raw ? (JSON.parse(raw) as QueuedDone[]) : [];
+        return Array.isArray(parsed) ? parsed.filter((row) => row && typeof row.id === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
+function writeDoneQueue(rows: QueuedDone[]) {
+    try {
+        window.localStorage.setItem(DONE_QUEUE_KEY, JSON.stringify(rows));
+    } catch {
+        // storage blocked: the close is for this visit only
+    }
+}
+
+function queueDone(noteId: string, at: number) {
+    writeDoneQueue([...readDoneQueue().filter((row) => row.id !== noteId), { id: noteId, at }]);
+}
+
+function dropDone(noteId: string) {
+    writeDoneQueue(readDoneQueue().filter((row) => row.id !== noteId));
+}
+
+// One attempt each. A close the server refuses for good — the note is gone, or it
+// was never the counter's — leaves the queue: sending it again changes nothing.
+// A close that failed because the connection dropped stays for the next read.
+async function flushDone(session: NonNullable<Awaited<ReturnType<typeof liveSession>>>): Promise<void> {
+    const queue = readDoneQueue();
+    if (queue.length === 0) return;
+    for (const row of queue) {
+        const answer = await markNoteDoneAsMember(session, row.id);
+        if ('error' in answer && answer.retry) return;
+        dropDone(row.id);
+    }
+}
+
 // Reading the list and putting it where the screens already look.
 //
 // getStore is called when the answer is written, not when the request goes out:
@@ -59,6 +108,10 @@ export async function pullNotes(getStore: () => Store): Promise<NotesSyncState> 
 
     const { session, shopId } = await server();
     if (!session || !shopId) return { status: 'local' };
+
+    // A close the counter made without a connection goes first, so the list that
+    // comes back already has it.
+    await flushDone(session);
 
     const listed = await listNotes(session, shopId, NOTE_CAP);
     if ('error' in listed) return { status: 'stale', error: listed.error, at: Date.now() };
@@ -103,6 +156,12 @@ export async function pullNotes(getStore: () => Store): Promise<NotesSyncState> 
 
     const latest = getStore();
     const onServer = new Set(rows.map((note) => note.id));
+    // A close that has not reached the server yet still reads as closed: the
+    // person did it, and the read must not reopen it on his screen.
+    const pendingDone = new Map(readDoneQueue().map((row) => [row.id, row.at]));
+    if (pendingDone.size > 0) {
+        rows = rows.map((note) => (!note.done && pendingDone.has(note.id) ? { ...note, done: pendingDone.get(note.id) } : note));
+    }
     // Written during the read: not in the answer, and not one of the notes that
     // were already here when it started. It stays until the next read.
     const wroteMeanwhile = (latest.ops.front.notes || []).filter((note) => !onServer.has(note.id) && !startedIds.has(note.id));
@@ -184,6 +243,31 @@ export async function saveNote(store: Store, input: SaveNoteInput): Promise<Resu
 export async function markNoteDone(store: Store, noteId: string, done: boolean): Promise<Result> {
     const { session, shopId } = await server();
     if (!session || !shopId) return store.setNoteDone(noteId, done);
+
+    const note = (store.ops.front.notes || []).find((row) => row.id === noteId);
+
+    // The counter closes a note it was given, and only that. Reopening, snoozing
+    // and deleting stay the owner's: the server refuses them from a cashier
+    // anyway, and a button that cannot work is worse than no button.
+    if (store.role !== 'owner') {
+        if (!done) return failed(say('notes.err.owner_only', 'الرجوع عن القفل والتأجيل لصاحب المحل.'));
+        if (!note || note.visibility !== 'cashier') return failed(say('notes.err.not_for_you', 'الملاحظة دي مش موجّهة للكاشير.'));
+
+        const answer = await markNoteDoneAsMember(session, noteId);
+        if ('error' in answer && !answer.retry) return failed(answer.error);
+        const at = 'error' in answer ? Date.now() : answer.doneAt;
+        if ('error' in answer) queueDone(noteId, at);
+        store.syncNotes(
+            (store.ops.front.notes || []).map((row) => (row.id === noteId ? { ...row, done: at, snoozeUntil: undefined } : row)),
+        );
+        return {
+            ok: true,
+            text:
+                'error' in answer
+                    ? say('notes.done.queued', 'اتقفلت، وهتتسجل على السيرفر أول ما النت يرجع.')
+                    : say('store.note.closed', 'اتقفلت.'),
+        };
+    }
 
     const answer = await setDoneOnServer(session, noteId, done);
     if ('error' in answer) return failed(answer.error);

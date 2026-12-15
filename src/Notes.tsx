@@ -164,21 +164,21 @@ export function NoteStrip({ store, sync }: { store: Store; sync?: NotesSyncState
                 {note.refName ? ` · ${note.refName}` : ''} — {note.text}
                 {stale ? <i className="nq-notestrip-stale">{tr('notes.sync.strip', '· آخر نسخة على الجهاز')}</i> : null}
             </span>
-            {isOwner ? (
-                <div className="nq-notestrip-act">
-                    <button
-                        type="button"
-                        disabled={busy}
-                        onClick={async () => {
-                            setBusy(true);
-                            const next = await markNoteDone(store, note.id, true);
-                            setBusy(false);
-                            setHidden([...hidden, note.id]);
-                            setResult(next);
-                        }}
-                    >
-                        {tr('notes.strip.done', 'تم')}
-                    </button>
+            <div className="nq-notestrip-act">
+                <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                        setBusy(true);
+                        const next = await markNoteDone(store, note.id, true);
+                        setBusy(false);
+                        setHidden([...hidden, note.id]);
+                        setResult(next);
+                    }}
+                >
+                    {tr('notes.strip.done', 'تم')}
+                </button>
+                {isOwner ? (
                     <button
                         type="button"
                         disabled={busy}
@@ -192,8 +192,8 @@ export function NoteStrip({ store, sync }: { store: Store; sync?: NotesSyncState
                     >
                         {tr('notes.strip.later', 'بعدين')}
                     </button>
-                </div>
-            ) : null}
+                ) : null}
+            </div>
             {result ? <Note result={result} /> : null}
         </div>
     );
@@ -314,7 +314,7 @@ export function Notes({ store, onGo, readOnly = false, sync }: { store: Store; o
         return (
             <>
                 <SyncLine sync={sync} />
-                <Panel title={tr('notes.readonly.title', 'الملاحظات')} sub={tr('notes.readonly.sub', 'الملاحظات اللي صاحب المحل كتبها للكاشير. للقراءة بس: مفيش كتابة ولا تعديل من هنا.')}>
+                <Panel title={tr('notes.readonly.title', 'الملاحظات')} sub={tr('notes.readonly.sub', 'الملاحظات اللي صاحب المحل كتبها للكاشير. تقدر تقفل الملاحظة اللي خلصت؛ النص والميعاد والتأجيل والمسح لصاحب المحل.')}>
                     {mine.length === 0 ? (
                         <Empty title={tr('notes.readonly.empty_title', 'مفيش ملاحظات ليك دلوقتي')} sub={tr('notes.readonly.empty_sub', 'لو صاحب المحل كتب ملاحظة عليها «للكاشير كمان»، هتلاقيها هنا.')} />
                     ) : (
@@ -326,12 +326,19 @@ export function Notes({ store, onGo, readOnly = false, sync }: { store: Store; o
                                         <i>
                                             {targetText(note.target)}
                                             {note.refName ? ` · ${note.refName}` : ''} · {dueText(note)} · {note.by} · {dayText(note.at)} {timeText(note.at)}
+                                            {note.done ? ` · ${tr('notes.readonly.closed', 'اتقفلت')}` : ''}
                                         </i>
                                     </div>
+                                    {note.done ? null : (
+                                        <div className="nq-note-act">
+                                            <button type="button" disabled={busy} onClick={() => act(() => markNoteDone(store, note.id, true))}>{tr('notes.strip.done', 'تم')}</button>
+                                        </div>
+                                    )}
                                 </li>
                             ))}
                         </ul>
                     )}
+                    <Note result={result} />
                 </Panel>
             </>
         );
@@ -497,6 +504,9 @@ function markCatchupSeen() {
 export function NoteCatchUp({ store }: { store: Store }) {
     const [closed, setClosed] = useState(() => catchupSeen());
     const [busy, setBusy] = useState(false);
+    // A note closed from this sheet leaves it: the sheet is what is waiting, and a
+    // note that is done is not waiting for anything.
+    const [doneNow, setDoneNow] = useState<string[]>([]);
     // The list is read once, when the app opens: this sheet is «what came due
     // while you were away». A note saved five minutes ago is not that, and used
     // to pop this open on top of the form that had just been filled.
@@ -508,11 +518,12 @@ export function NoteCatchUp({ store }: { store: Store }) {
             .sort((a, b) => a.due! - b.due!)
             .slice(0, 3);
     });
-    if (closed || missed.length === 0) return null;
+    const waiting = missed.filter((note) => !doneNow.includes(note.id));
+    if (closed || waiting.length === 0) return null;
     return (
         <Sheet title={tr('notes.catchup.title', 'اللي فات')} meta={tr('notes.catchup.meta', 'تنبيهات استحقت وإنت مش فاتح البرنامج')}>
             <ul className="nq-notelist">
-                {missed.map((note) => (
+                {waiting.map((note) => (
                     <li key={note.id} className="is-due">
                         <div className="nq-note-main">
                             <b>{num(note.text)}</b>
@@ -522,11 +533,9 @@ export function NoteCatchUp({ store }: { store: Store }) {
                             </i>
                         </div>
                         <div className="nq-note-act">
+                            <button type="button" disabled={busy} onClick={async () => { setBusy(true); await markNoteDone(store, note.id, true); setBusy(false); setDoneNow([...doneNow, note.id]); }}>{tr('notes.strip.done', 'تم')}</button>
                             {store.role === 'owner' ? (
-                                <>
-                                    <button type="button" disabled={busy} onClick={async () => { setBusy(true); await markNoteDone(store, note.id, true); setBusy(false); }}>{tr('notes.strip.done', 'تم')}</button>
-                                    <button type="button" disabled={busy} onClick={async () => { setBusy(true); await snoozeNote(store, note.id, 3); setBusy(false); }}>{tr('notes.strip.later', 'بعدين')}</button>
-                                </>
+                                <button type="button" disabled={busy} onClick={async () => { setBusy(true); await snoozeNote(store, note.id, 3); setBusy(false); }}>{tr('notes.strip.later', 'بعدين')}</button>
                             ) : null}
                         </div>
                     </li>

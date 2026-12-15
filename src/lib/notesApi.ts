@@ -74,6 +74,10 @@ function failure(text: string, status: number): NotesError {
         // the one reading the screen.
         return { ok: false, error: say('notes.err.table', 'جدول الملاحظات مش متسطب على السيرفر بعد — محتاج ملف الإضافة ٥٠.'), code: code || '42P01', retry: false };
     }
+    if (code === 'PGRST202') {
+        // The closing function is not there: migration-51 has not been run.
+        return { ok: false, error: say('notes.err.no_function', 'دالة إقفال الملاحظات مش متسقطة على السيرفر بعد — محتاج ملف الإضافة ٥١.'), code, retry: false };
+    }
     return { ok: false, error: say('notes.err.read', 'ملاحظات المحل ماقرتش من السيرفر (كود {code}).', { code: num(status) }), code: code || undefined, retry };
 }
 
@@ -178,6 +182,29 @@ export async function setNoteDone(session: ServerSession, noteId: string, done: 
 
 export async function setNoteSnooze(session: ServerSession, noteId: string, until: number): Promise<{ ok: true } | NotesError> {
     return patchNote(session, noteId, { snooze_until: new Date(until).toISOString() });
+}
+
+// The counter closing a note it was given. This is a function on the server, not
+// a write on the table: the update policy stays the owner's, and the function
+// closes a note marked for the counter and changes nothing else (see
+// supabase/migration-51-shop-note-done.sql). Closing twice is not an error — the
+// server answers with the day it was closed — so a retry is always safe.
+export async function markNoteDoneAsMember(session: ServerSession, noteId: string): Promise<{ ok: true; doneAt: number } | NotesError> {
+    if (!noteId) return { ok: false, error: say('notes.err.no_id', 'الملاحظة مش معروفة.') };
+    try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/shop_note_mark_done`, {
+            method: 'POST',
+            headers: headers(session),
+            body: JSON.stringify({ p_note: noteId }),
+        });
+        const text = await response.text();
+        if (!response.ok) return failure(text, response.status);
+        const stamp = text ? (JSON.parse(text) as string) : '';
+        const doneAt = stamp ? new Date(stamp).getTime() : Date.now();
+        return { ok: true, doneAt: Number.isFinite(doneAt) ? doneAt : Date.now() };
+    } catch {
+        return { ok: false, error: NO_NET(), retry: true };
+    }
 }
 
 async function patchNote(session: ServerSession, noteId: string, patch: Record<string, unknown>): Promise<{ ok: true } | NotesError> {
