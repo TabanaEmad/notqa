@@ -211,6 +211,7 @@ export const STORE_EN: Record<string, string> = {
     'notes.lines_placeholder': 'A note on this one',
     'notes.lines_aria': 'A new note',
     'notes.lines_save': 'Save',
+    'backup.count.notes': 'Notes',
 
     // The table of row counts on the backup screen.
     'backup.count.customers': 'Customers',
@@ -981,6 +982,7 @@ export const STORE_IT: Record<string, string> = {
     'notes.lines_placeholder': 'Una nota su questo',
     'notes.lines_aria': 'Una nota nuova',
     'notes.lines_save': 'Salva',
+    'backup.count.notes': 'Note',
 
     'backup.count.customers': 'Clienti',
     'backup.count.rewards': 'Premi',

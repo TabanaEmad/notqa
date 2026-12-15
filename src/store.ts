@@ -71,6 +71,9 @@ export type Store = {
     snoozeNote: (noteId: string, days: number) => Result;
     deleteNote: (noteId: string) => Result;
     notesFor: (target: NoteTarget, ref?: string) => Note[];
+    // الملاحظات بقت على السيرفر: الدالة دي بتكتب آخر قايمة اتقرت على الجهاز، عشان
+    // الشاشة تلاقي حاجة تعرضها وهي أوفلاين. مفيش كتابة لو القايمة هي هي.
+    syncNotes: (rows: Note[]) => void;
     addCustomer: (name: string, phone: string, consent: boolean, extra?: { birthday?: string; notes?: string; tags?: string[] }) => Result;
     // عميل موجود على السيرفر بينزل على الجهاز نسخة مطابقة بكوده، عشان الكاشير
     // يبيع له من أي جهاز. مفيش دفع للسيرفر هنا: الصف موجود هناك أصلاً.
@@ -519,6 +522,13 @@ export function makeStore(args: StoreArgs): Store {
                 if (note.done) return false;
                 return true;
             });
+        },
+        // آخر قايمة اتقرت من السيرفر، بنفس الترتيب اللي جت بيه. المقارنة قبل
+        // الكتابة عشان القراءة كل دقيقة ما تكتبش نفس القايمة في المتصفح كل مرة.
+        syncNotes(rows: Note[]): void {
+            const current = ops.front.notes || [];
+            if (JSON.stringify(current) === JSON.stringify(rows)) return;
+            saveOps({ front: fitFront({ ...ops.front, notes: rows }) });
         },
         addCustomer(name: string, phone: string, consent: boolean, extra?: { birthday?: string; notes?: string; tags?: string[] }): Result {
             if (!can(role, 'loyalty.customers')) return deny('loyalty.customers', say('act.add_customer', 'إضافة عميل'));

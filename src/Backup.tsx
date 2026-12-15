@@ -53,7 +53,7 @@ export function Backup({ store }: { store: Store }) {
         () =>
             JSON.stringify(
                 {
-                    version: 4,
+                    version: 5,
                     exportedAt: new Date().toISOString(),
                     shop: store.data.shop,
                     customers: store.data.customers,
@@ -71,6 +71,9 @@ export function Backup({ store }: { store: Store }) {
                     invoices: store.ops.front.invoices,
                     shifts: store.ops.front.shifts,
                     messages: store.ops.front.messages,
+                    // الملاحظات كانت برا النسخة الاحتياطية، وكانت الحاجة الوحيدة
+                    // اللي بتضيع لو المتصفح اتمسح.
+                    notes: store.ops.front.notes || [],
                 },
                 null,
                 1,
@@ -93,6 +96,7 @@ export function Backup({ store }: { store: Store }) {
         [tr('backup.count.punches', 'تسجيلات الحضور'), store.ops.people.punches.length],
         [sw('backup.count.items', 'الأصناف'), store.ops.stock.items.length],
         [tr('backup.count.stock_moves', 'حركات المخزون'), store.ops.stock.moves.length],
+        [sw('backup.count.notes', 'الملاحظات'), (store.ops.front.notes || []).length],
     ] as [string, number][];
 
     return (

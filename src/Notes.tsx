@@ -11,6 +11,8 @@ import { liveSession } from './lib/supabase';
 import { resolveShopId } from './serverShop';
 import { listItems } from './lib/inventoryApi';
 import { listShifts, SHIFT_LIST_LIMIT } from './lib/shiftsApi';
+import { deleteNote, markNoteDone, saveNote, snoozeNote } from './lib/notesSync';
+import type { NotesSyncState } from './lib/notesSync';
 
 // Notes: one place to write something once, and it shows up where the work
 // happens. The tab is for writing and reading them all; the strip above the
@@ -119,48 +121,103 @@ function downloadIcs(name: string, body: string) {
     window.setTimeout(() => URL.revokeObjectURL(url), 20000);
 }
 
-// The strip: one line, at most one note, with تم and بعدين. It never covers the
-// screen and it never opens a dialog.
-export function NoteStrip({ store }: { store: Store }) {
+// The strip: one line, at most one note. It never covers the screen and it
+// never opens a dialog.
+//
+// The owner sees the note that came due. The counter sees that, and also a note
+// that has no day at all: a note written for the counter is something to be read
+// at the counter, and waiting for a day that was never set meant it was never
+// read. The counter's copy carries no تم and no بعدين — the counter reads, the
+// owner closes.
+export function NoteStrip({ store, sync }: { store: Store; sync?: NotesSyncState }) {
     const [tick, setTick] = useState(0);
     const [hidden, setHidden] = useState<string[]>([]);
     const [result, setResult] = useState<Result | null>(null);
+    const [busy, setBusy] = useState(false);
     useEffect(() => {
         const timer = window.setInterval(() => setTick((value) => value + 1), 60000);
         return () => window.clearInterval(timer);
     }, []);
     const now = Date.now();
     void tick;
+    const isOwner = store.role === 'owner';
     const due = useMemo(() => {
-        const notes = (store.ops.front.notes || []).filter((note) => isDue(note, now) && !hidden.includes(note.id));
-        const visible = store.role === 'owner' ? notes : notes.filter((note) => note.visibility === 'cashier');
-        // Money first, then the oldest thing that came due.
-        return visible.sort((a, b) => {
+        const notes = (store.ops.front.notes || []).filter((note) => !hidden.includes(note.id));
+        const visible = notes.filter((note) => (isOwner ? true : note.visibility === 'cashier'));
+        // The counter also gets the open notes that carry no day; the owner's own
+        // list is long, and a strip for every note without a day would never leave
+        // his screen.
+        const shown = visible.filter((note) => isDue(note, now) || (!isOwner && !note.done && !note.due));
+        // Money first, then the oldest thing that came due, then the oldest note.
+        return shown.sort((a, b) => {
             const money = (note: NoteRow) => (note.target === 'supplier' || note.target === 'invoice' ? 0 : 1);
-            return money(a) - money(b) || a.due! - b.due!;
+            return money(a) - money(b) || (a.due || a.at) - (b.due || b.at);
         });
-    }, [store.ops.front.notes, store.role, now, hidden]);
+    }, [store.ops.front.notes, isOwner, now, hidden]);
     const note = due[0] || null;
     if (!note) return null;
+    const stale = sync && sync.status === 'stale';
     return (
         <div className="nq-notestrip">
             <span>
                 <b>{targetText(note.target)}</b>
                 {note.refName ? ` · ${note.refName}` : ''} — {note.text}
+                {stale ? <i className="nq-notestrip-stale">{tr('notes.sync.strip', '· آخر نسخة على الجهاز')}</i> : null}
             </span>
-            <div className="nq-notestrip-act">
-                <button type="button" onClick={() => { store.setNoteDone(note.id, true); setHidden([...hidden, note.id]); setResult(null); }}>{tr('notes.strip.done', 'تم')}</button>
-                <button type="button" onClick={() => { store.snoozeNote(note.id, 3); setHidden([...hidden, note.id]); setResult(null); }}>{tr('notes.strip.later', 'بعدين')}</button>
-            </div>
+            {isOwner ? (
+                <div className="nq-notestrip-act">
+                    <button
+                        type="button"
+                        disabled={busy}
+                        onClick={async () => {
+                            setBusy(true);
+                            const next = await markNoteDone(store, note.id, true);
+                            setBusy(false);
+                            setHidden([...hidden, note.id]);
+                            setResult(next);
+                        }}
+                    >
+                        {tr('notes.strip.done', 'تم')}
+                    </button>
+                    <button
+                        type="button"
+                        disabled={busy}
+                        onClick={async () => {
+                            setBusy(true);
+                            const next = await snoozeNote(store, note.id, 3);
+                            setBusy(false);
+                            setHidden([...hidden, note.id]);
+                            setResult(next);
+                        }}
+                    >
+                        {tr('notes.strip.later', 'بعدين')}
+                    </button>
+                </div>
+            ) : null}
             {result ? <Note result={result} /> : null}
         </div>
+    );
+}
+
+// A line the screen says when the list on it is not the server's list: the read
+// failed, or this device has no server session at all. Both are worth saying out
+// loud, because a note that never reached the server never reaches the counter.
+function SyncLine({ sync }: { sync?: NotesSyncState }) {
+    if (!sync || sync.status === 'ok' || sync.status === 'idle') return null;
+    if (sync.status === 'local') {
+        return <p className="nq-note">{tr('notes.sync.local', 'الجهاز ده مش داخل بحساب سيرفر، فالملاحظات على الجهاز بس — مش هتوصل لجهاز الكاشير.')}</p>;
+    }
+    return (
+        <p className="nq-note is-err">
+            {tr('notes.sync.stale', 'القراءة من السيرفر فشلت، واللي تحت آخر نسخة على الجهاز — ممكن تكون ناقصة. {error}', { error: sync.error || '' })}
+        </p>
     );
 }
 
 // readOnly is the cashier's copy: the notes the owner marked «للكاشير كمان»,
 // listed to be read at the counter, with no writing, no snoozing and no
 // deleting. The owner's own notes never appear here at all.
-export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (group: string, sub?: string) => void; readOnly?: boolean }) {
+export function Notes({ store, onGo, readOnly = false, sync }: { store: Store; onGo: (group: string, sub?: string) => void; readOnly?: boolean; sync?: NotesSyncState }) {
     const [text, setText] = useState('');
     const [target, setTarget] = useState<NoteTarget>('shop');
     const [ref, setRef] = useState('');
@@ -168,6 +225,7 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
     const [visibility, setVisibility] = useState<'owner' | 'cashier'>('owner');
     const [result, setResult] = useState<Result | null>(null);
     const [filter, setFilter] = useState<'open' | 'done' | 'all'>('open');
+    const [busy, setBusy] = useState(false);
     // أصناف وورديات السيرفر للاختيار في نفس المحل. المحل اللي شغال على السيرفر
     // مالوش أصناف ولا ورديات في دفتر الجهاز، فالقايمة كانت فاضية.
     const [serverRefs, setServerRefs] = useState<{ items: { id: string; label: string }[]; shifts: { id: string; label: string }[] }>({ items: [], shifts: [] });
@@ -219,10 +277,11 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
         return [];
     }, [target, serverRefs, store.data.customers, store.ops.partners.suppliers, store.ops.stock.items, store.ops.people.staff, store.ops.front.shifts, store.ops.front.invoices]);
 
-    function save() {
+    async function save() {
         const picked = options.find((option) => option.id === ref);
         const dueAt = due ? new Date(`${due}T09:00:00`).getTime() : undefined;
-        const next = store.addNote({
+        setBusy(true);
+        const next = await saveNote(store, {
             text,
             target,
             ref: target === 'shop' ? undefined : ref || undefined,
@@ -230,6 +289,7 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
             due: Number.isFinite(dueAt) ? dueAt : undefined,
             visibility,
         });
+        setBusy(false);
         setResult(next);
         if (next.ok) {
             setText('');
@@ -240,9 +300,20 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
 
     const shown = filter === 'open' ? open : filter === 'done' ? done : mine;
 
+    // كل زرار في القايمة بيكتب على السيرفر الأول (أو على الجهاز لو مفيش سيرفر)،
+    // والنتيجة بتظهر في نفس مكان رسالة الحفظ.
+    async function act(run: () => Promise<Result>) {
+        if (busy) return;
+        setBusy(true);
+        const next = await run();
+        setBusy(false);
+        setResult(next);
+    }
+
     if (readOnly) {
         return (
             <>
+                <SyncLine sync={sync} />
                 <Panel title={tr('notes.readonly.title', 'الملاحظات')} sub={tr('notes.readonly.sub', 'الملاحظات اللي صاحب المحل كتبها للكاشير. للقراءة بس: مفيش كتابة ولا تعديل من هنا.')}>
                     {mine.length === 0 ? (
                         <Empty title={tr('notes.readonly.empty_title', 'مفيش ملاحظات ليك دلوقتي')} sub={tr('notes.readonly.empty_sub', 'لو صاحب المحل كتب ملاحظة عليها «للكاشير كمان»، هتلاقيها هنا.')} />
@@ -268,6 +339,7 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
 
     return (
         <>
+            <SyncLine sync={sync} />
             <Panel title={tr('notes.title', 'الملاحظات')} sub={tr('notes.sub', 'اكتب الحاجة مرة واحدة، وهتلاقيها على العميل أو المورد أو الصنف اللي تخصه، وقبل ميعادها لو حطيت ميعاد.')}>
                 <Field label={tr('notes.field.text', 'الملاحظة')} value={text} onChange={setText} placeholder={tr('notes.field.text_placeholder', 'مثال: الثلاجة محتاجة صيانة')} />
                 <div className="nq-notegrid">
@@ -309,11 +381,11 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
                     </label>
                 </div>
                 <div className="nq-act nq-act-row">
-                    <Btn onClick={save} disabled={text.trim().length < 2}>{tr('notes.save', 'احفظ الملاحظة')}</Btn>
+                    <Btn onClick={save} disabled={busy || text.trim().length < 2}>{tr('notes.save', 'احفظ الملاحظة')}</Btn>
                 </div>
                 <Note result={result} />
                 <p className="nq-fine">
-                    {tr('notes.note_body', 'الملاحظة بتتخزن على الجهاز ده. البرنامج مش بيقدر يصحّي نفسه وهو مقفول، فاللي له ميعاد بيظهر أول ما تفتح الشاشة، وشريط فوق الشاشة بيقولك في اللحظة. للحاجة اللي مينفعش تتفوّت، نزّل ملف التقويم وخلّي الموبايل ينبّهك.')}
+                    {tr('notes.note_body', 'الملاحظة بتتحفظ على السيرفر، فبتوصل لجهاز الكاشير أول ما شاشته تقرا تاني. البرنامج مش بيقدر يصحّي نفسه وهو مقفول، فاللي له ميعاد بيظهر أول ما تفتح الشاشة، وشريط فوق الشاشة بيقولك في اللحظة. للحاجة اللي مينفعش تتفوّت، نزّل ملف التقويم وخلّي الموبايل ينبّهك.')}
                 </p>
             </Panel>
 
@@ -326,7 +398,11 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
 
             <Panel
                 title={tr('notes.list.title', 'قايمة الملاحظات')}
-                sub={tr('notes.list.sub', `${num(mine.length)} من ${num(NOTE_CAP)} ملاحظة على الجهاز.`, { count: num(mine.length), cap: num(NOTE_CAP) })}
+                sub={
+                    sync && sync.status === 'ok'
+                        ? tr('notes.list.sub_server', `${num(mine.length)} ملاحظة على السيرفر، وآخر نسخة محفوظة على الجهاز.`, { count: num(mine.length) })
+                        : tr('notes.list.sub', `${num(mine.length)} من ${num(NOTE_CAP)} ملاحظة على الجهاز.`, { count: num(mine.length), cap: num(NOTE_CAP) })
+                }
             >
                 <div className="nq-switch nq-switch-three" role="tablist" aria-label={tr('notes.list.filter_label', 'الملاحظات')}>
                     {([['open', 'مفتوحة'], ['done', 'اتقفلت'], ['all', 'الكل']] as const).map(([id, label]) => (
@@ -348,17 +424,17 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
                                 </div>
                                 <div className="nq-note-act">
                                     {note.done ? (
-                                        <button type="button" onClick={() => store.setNoteDone(note.id, false)}>{tr('notes.row.reopen', 'رجّعها')}</button>
+                                        <button type="button" disabled={busy} onClick={() => act(() => markNoteDone(store, note.id, false))}>{tr('notes.row.reopen', 'رجّعها')}</button>
                                     ) : (
                                         <>
-                                            <button type="button" onClick={() => store.setNoteDone(note.id, true)}>{tr('notes.strip.done', 'تم')}</button>
-                                            <button type="button" onClick={() => store.snoozeNote(note.id, 3)}>{tr('notes.row.snooze', 'بعد ٣ أيام')}</button>
+                                            <button type="button" disabled={busy} onClick={() => act(() => markNoteDone(store, note.id, true))}>{tr('notes.strip.done', 'تم')}</button>
+                                            <button type="button" disabled={busy} onClick={() => act(() => snoozeNote(store, note.id, 3))}>{tr('notes.row.snooze', 'بعد ٣ أيام')}</button>
                                         </>
                                     )}
                                     {note.due ? (
                                         <button type="button" onClick={() => downloadIcs(`note-${note.id}`, icsFor([note], store.data.shop.name))}>{tr('notes.row.calendar', 'التقويم')}</button>
                                     ) : null}
-                                    <button type="button" className="is-quiet" onClick={() => store.deleteNote(note.id)}>{tr('notes.row.delete', 'امسح')}</button>
+                                    <button type="button" className="is-quiet" disabled={busy} onClick={() => act(() => deleteNote(store, note.id))}>{tr('notes.row.delete', 'امسح')}</button>
                                 </div>
                             </li>
                         ))}
@@ -420,6 +496,7 @@ function markCatchupSeen() {
 
 export function NoteCatchUp({ store }: { store: Store }) {
     const [closed, setClosed] = useState(() => catchupSeen());
+    const [busy, setBusy] = useState(false);
     // The list is read once, when the app opens: this sheet is «what came due
     // while you were away». A note saved five minutes ago is not that, and used
     // to pop this open on top of the form that had just been filled.
@@ -445,8 +522,12 @@ export function NoteCatchUp({ store }: { store: Store }) {
                             </i>
                         </div>
                         <div className="nq-note-act">
-                            <button type="button" onClick={() => store.setNoteDone(note.id, true)}>{tr('notes.strip.done', 'تم')}</button>
-                            <button type="button" onClick={() => store.snoozeNote(note.id, 3)}>{tr('notes.strip.later', 'بعدين')}</button>
+                            {store.role === 'owner' ? (
+                                <>
+                                    <button type="button" disabled={busy} onClick={async () => { setBusy(true); await markNoteDone(store, note.id, true); setBusy(false); }}>{tr('notes.strip.done', 'تم')}</button>
+                                    <button type="button" disabled={busy} onClick={async () => { setBusy(true); await snoozeNote(store, note.id, 3); setBusy(false); }}>{tr('notes.strip.later', 'بعدين')}</button>
+                                </>
+                            ) : null}
                         </div>
                     </li>
                 ))}
@@ -465,9 +546,23 @@ export function NoteCatchUp({ store }: { store: Store }) {
 export function NoteLines({ store, target, ref: recordRef, name }: { store: Store; target: NoteTarget; ref?: string; name?: string }) {
     const { t } = useLang();
     const [text, setText] = useState('');
+    const [visibility, setVisibility] = useState<'owner' | 'cashier'>('owner');
     const [result, setResult] = useState<Result | null>(null);
+    const [busy, setBusy] = useState(false);
     const notes = store.notesFor(target, recordRef).filter((note) => (store.role === 'owner' ? true : note.visibility === 'cashier'));
     const [open, setOpen] = useState(false);
+    const isOwner = store.role === 'owner';
+
+    async function save() {
+        setBusy(true);
+        const next = await saveNote(store, { text, target, ref: recordRef, refName: name, visibility });
+        setBusy(false);
+        setResult(next);
+        if (next.ok) {
+            setText('');
+            setOpen(false);
+        }
+    }
 
     return (
         <div className="nq-notelines">
@@ -483,7 +578,9 @@ export function NoteLines({ store, target, ref: recordRef, name }: { store: Stor
                                 </i>
                             </div>
                             <div className="nq-note-act">
-                                <button type="button" onClick={() => store.setNoteDone(note.id, true)}>{tr('notes.strip.done', 'تم')}</button>
+                                {isOwner ? (
+                                    <button type="button" disabled={busy} onClick={async () => { setBusy(true); const next = await markNoteDone(store, note.id, true); setBusy(false); setResult(next); }}>{tr('notes.strip.done', 'تم')}</button>
+                                ) : null}
                             </div>
                         </li>
                     ))}
@@ -494,22 +591,22 @@ export function NoteLines({ store, target, ref: recordRef, name }: { store: Stor
             {open ? (
                 <div className="nq-notelines-add">
                     <input value={text} onChange={(event) => setText(event.target.value)} placeholder={sw('notes.lines_placeholder', 'ملاحظة على الحاجة دي')} aria-label={sw('notes.lines_aria', 'ملاحظة جديدة')} />
-                    <button
-                        type="button"
-                        onClick={() => {
-                            const next = store.addNote({ text, target, ref: recordRef, refName: name, visibility: 'owner' });
-                            setResult(next);
-                            if (next.ok) {
-                                setText('');
-                                setOpen(false);
-                            }
-                        }}
+                    <select
+                        value={visibility}
+                        onChange={(event) => setVisibility(event.target.value as 'owner' | 'cashier')}
+                        aria-label={tr('notes.field.visibility', 'مين يشوفها')}
                     >
+                        <option value="owner">{tr('notes.field.visibility_owner', 'صاحب المحل بس')}</option>
+                        <option value="cashier">{tr('notes.field.visibility_cashier', 'الكاشير كمان')}</option>
+                    </select>
+                    <button type="button" disabled={busy || text.trim().length < 2} onClick={save}>
                         {sw('notes.lines_save', 'احفظ')}
                     </button>
                 </div>
-            ) : (
+            ) : isOwner ? (
                 <button type="button" className="nq-notelines-open" onClick={() => setOpen(true)}>{t('notes.add', 'ضيف ملاحظة')}</button>
+            ) : (
+                <p className="nq-fine">{tr('notes.lines.owner_only', 'الملاحظة بتتكتب من حساب صاحب المحل، وبتوصلك هنا لو مكتوب إنها للكاشير.')}</p>
             )}
             {result ? <Note result={result} /> : null}
         </div>

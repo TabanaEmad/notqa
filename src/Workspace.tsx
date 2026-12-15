@@ -28,6 +28,7 @@ import { ComingSoon } from './ComingSoon';
 import { Learn } from './Learn';
 import { Guide } from './Guide';
 import { NoteCatchUp, NoteStrip, Notes } from './Notes';
+import { useNotesSync } from './lib/notesSync';
 import { ServerShop } from './ServerShop';
 import { Offers } from './Offers';
 import { Products } from './Products';
@@ -222,6 +223,11 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
     );
 
     const active = groups.find((item) => item.id === group) || groups[0];
+
+    // الملاحظات بتتقرا من السيرفر أول ما الشاشة تفتح وكل دقيقة: ملاحظة صاحب المحل
+    // بتوصل لجهاز الكاشير من غير ما حد يعمل حاجة. من غير جلسة سيرفر بتفضل على
+    // الجهاز زي ما كانت، والشاشة بتقول كده.
+    const notesSync = useNotesSync(store);
     const activeSub = active.subs.length ? sub[active.id] || active.subs[0].id : '';
 
     // الرفع التلقائي: أول ما التطبيق يفتح، أول ما النت يرجع، وكل دقيقة. الفاتورة
@@ -346,7 +352,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
                 whichever screen is open. They used to be rendered after the screen,
                 which put a reminder 4700px down the dashboard: a reminder nobody
                 sees is not a reminder. */}
-            <NoteStrip store={store} />
+            <NoteStrip store={store} sync={notesSync} />
             <NoteCatchUp store={store} />
 
             {focusMissed ? (
@@ -394,6 +400,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
                 <Notes
                     readOnly={store.role !== 'owner'}
                     store={store}
+                    sync={notesSync}
                     onGo={(group, sub) => {
                         setGroup(group);
                         if (sub) setSub((current) => ({ ...current, [group]: sub }));

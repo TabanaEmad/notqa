@@ -1605,6 +1605,8 @@ body,
 .nq-notelines-add { display: flex; gap: 6px; margin-top: 8px; }
 .nq-notelines-add input { flex: 1 1 auto; min-height: 40px; padding: 0 10px; border: 1px solid var(--ds-hairline); border-radius: 10px; font: inherit; font-size: var(--nq-fs-small); }
 .nq-notelines-add button, .nq-notelines-open { min-height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--ds-hairline); background: #fff; font: inherit; font-size: var(--nq-fs-fine); font-weight: 700; cursor: pointer; }
+.nq-notelines-add select { min-height: 40px; padding: 0 8px; border: 1px solid var(--ds-hairline); border-radius: 10px; background: #fff; font: inherit; font-size: var(--nq-fs-fine); }
+.nq-notestrip-stale { display: inline; margin-inline-start: 6px; font-style: normal; font-size: var(--nq-fs-fine); color: #8a6a2f; }
 .nq-notelines-open { margin-top: 8px; }
 
 /* ---------- the break tab: one small game ----------
