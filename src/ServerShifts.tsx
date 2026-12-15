@@ -31,6 +31,8 @@ export function ServerShifts({ store }: { store: Store }) {
     const [closed, setClosed] = useState<ClosedShift | null>(null);
     const [result, setResult] = useState<Result | null>(null);
     const [busy, setBusy] = useState(false);
+    // صف مقفول مفتوح للتفاصيل: الملاحظة مكانها هناك، مش في سطر مضغوط.
+    const [openClosed, setOpenClosed] = useState<string | null>(null);
     const [round, setRound] = useState(0);
 
     useEffect(() => {
@@ -68,6 +70,7 @@ export function ServerShifts({ store }: { store: Store }) {
 
     const open = (shifts || []).filter((row) => row.status === 'open');
     const closedRows = (shifts || []).filter((row) => row.status === 'closed');
+    const openClosedRow = closedRows.find((row) => row.id === openClosed) || null;
 
     async function doOpen() {
         if (!session || !shopId || busy) return;
@@ -191,14 +194,27 @@ export function ServerShifts({ store }: { store: Store }) {
                     <ul className="nq-list">
                         {closedRows.slice(0, 20).map((row) => (
                             <li key={row.id}>
-                                <span>{day(row.openedAt)} {time(row.openedAt)}</span>
+                                <span>
+                                    {day(row.openedAt)} {time(row.openedAt)}
+                                </span>
                                 <b>
                                     {money(row.counted ?? 0)}
                                     {row.difference !== null && Math.abs(row.difference) > 0.009 ? ` · ${w('shift.diff_short', 'فرق {value}', { value: money(row.difference) })}` : ''}
+                                    <button type="button" className="nq-notelines-open" onClick={() => setOpenClosed(openClosed === row.id ? null : row.id)}>
+                                        {openClosed === row.id ? w('shift.closed.hide', 'اقفل') : w('shift.closed.details', 'ملاحظة')}
+                                    </button>
                                 </b>
                             </li>
                         ))}
                     </ul>
+                    {/* الملاحظة بتتكتب تحت القايمة بالعرض الكامل: جوه سطر مضغوط
+                        (يوم في ناحية ومبلغ في ناحية) النص بيتزنق جنب الأرقام. */}
+                    {openClosedRow ? (
+                        <div className="nq-quick">
+                            <p className="nq-label">{day(openClosedRow.openedAt)} {time(openClosedRow.openedAt)}</p>
+                            <NoteLines store={store} target="shift" ref={openClosedRow.id} name={`${day(openClosedRow.openedAt)} ${time(openClosedRow.openedAt)}`} />
+                        </div>
+                    ) : null}
                 </>
             ) : null}
         </Panel>

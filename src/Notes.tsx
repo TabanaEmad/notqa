@@ -7,6 +7,10 @@ import { storeWord } from './i18n/store';
 import { NOTE_CAP } from './lib/ops';
 import type { Note as NoteRow, NoteTarget } from './lib/ops';
 import type { Store } from './store';
+import { liveSession } from './lib/supabase';
+import { resolveShopId } from './serverShop';
+import { listItems } from './lib/inventoryApi';
+import { listShifts } from './lib/shiftsApi';
 
 // Notes: one place to write something once, and it shows up where the work
 // happens. The tab is for writing and reading them all; the strip above the
@@ -164,6 +168,9 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
     const [visibility, setVisibility] = useState<'owner' | 'cashier'>('owner');
     const [result, setResult] = useState<Result | null>(null);
     const [filter, setFilter] = useState<'open' | 'done' | 'all'>('open');
+    // أصناف وورديات السيرفر للاختيار في نفس المحل. المحل اللي شغال على السيرفر
+    // مالوش أصناف ولا ورديات في دفتر الجهاز، فالقايمة كانت فاضية.
+    const [serverRefs, setServerRefs] = useState<{ items: { id: string; label: string }[]; shifts: { id: string; label: string }[] }>({ items: [], shifts: [] });
 
     const notes = store.ops.front.notes || [];
     const now = Date.now();
@@ -172,16 +179,45 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
     const dueNow = open.filter((note) => isDue(note, now));
     const done = mine.filter((note) => note.done);
 
+    useEffect(() => {
+        let alive = true;
+        void (async () => {
+            const live = await liveSession();
+            if (!live) return;
+            const shopId = (await resolveShopId(live)) || '';
+            if (!shopId) return;
+            const [items, shifts] = await Promise.all([listItems(live, shopId), listShifts(live, shopId, { limit: 50 })]);
+            if (!alive) return;
+            setServerRefs({
+                // الكود جنب الاسم والتوقيت جنب اليوم: صنفين بنفس الاسم أو ورديتين
+                // في نفس اليوم لازم يبانوا مختلفين وانت بتختار.
+                items: 'error' in items ? [] : items.items.map((row) => ({ id: row.id, label: row.sku ? `${row.name} · ${row.sku}` : row.name })),
+                shifts: 'error' in shifts ? [] : shifts.shifts.map((row) => ({ id: row.id, label: `${dayText(row.openedAt)} ${timeText(row.openedAt)}` })),
+            });
+        })();
+        return () => {
+            alive = false;
+        };
+    }, []);
+
     const options = useMemo(() => {
         if (target === 'customer') return store.data.customers.map((row) => ({ id: row.id, label: row.name }));
         if (target === 'supplier') return store.ops.partners.suppliers.map((row) => ({ id: row.id, label: row.name }));
-        if (target === 'item') return store.ops.stock.items.map((row) => ({ id: row.id, label: row.name }));
+        if (target === 'item') {
+            const local = store.ops.stock.items.map((row) => ({ id: row.id, label: row.name }));
+            const seen = new Set(local.map((row) => row.id));
+            return [...local, ...serverRefs.items.filter((row) => !seen.has(row.id))];
+        }
         if (target === 'staff') return store.ops.people.staff.map((row) => ({ id: row.id, label: row.name }));
-        if (target === 'shift') return store.ops.front.shifts.map((row) => ({ id: row.id, label: `${dayText(row.openedAt)} · ${row.openedBy}` }));
+        if (target === 'shift') {
+            const local = store.ops.front.shifts.map((row) => ({ id: row.id, label: `${dayText(row.openedAt)} · ${row.openedBy}` }));
+            const seen = new Set(local.map((row) => row.id));
+            return [...local, ...serverRefs.shifts.filter((row) => !seen.has(row.id))];
+        }
         if (target === 'invoice') return store.ops.front.invoices.slice(0, 40).map((row) => ({ id: row.id, label: `${row.number} · ${num(Math.round(row.total))} ${tr('labels.money.unit', 'ج.م')}` }));
         if (target === 'campaign') return [];
         return [];
-    }, [target, store.data.customers, store.ops.partners.suppliers, store.ops.stock.items, store.ops.people.staff, store.ops.front.shifts, store.ops.front.invoices]);
+    }, [target, serverRefs, store.data.customers, store.ops.partners.suppliers, store.ops.stock.items, store.ops.people.staff, store.ops.front.shifts, store.ops.front.invoices]);
 
     function save() {
         const picked = options.find((option) => option.id === ref);

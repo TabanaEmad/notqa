@@ -211,6 +211,9 @@ export function Shifts({ store }: { store: Store }) {
                         <li><span>{tr('shifts.row.cash_out', 'كاش خارج الوردية')}</span><b>{egp(totals.cashOut)} {tr('labels.money.unit', 'ج.م')}</b></li>
                         <li><span>{tr('shifts.open.row_expected', 'متوقع الوردية في الدرج (الفكة + كاش الوردية)')}</span><b>{egp(totals.expected)} {tr('labels.money.unit', 'ج.م')}</b></li>
                     </ul>
+
+                    {/* الوردية المفتوحة مالهاش شاشة تفاصيل، فملاحظتها مكانها هنا. */}
+                    <NoteLines store={store} target="shift" ref={current.id} name={`${dayText(current.openedAt)}`} />
                     <Field label={tr('shifts.open.count_field', 'عدّيت كام في الدرج؟ (ج.م)')} value={counted} onChange={setCounted} inputMode="decimal" placeholder={String(totals.expected)} />
                     <Field label={tr('shifts.open.note_field', 'ملاحظة (لو فيه فرق)')} value={note} onChange={setNote} placeholder={tr('shifts.open.note_placeholder', 'دفعت ٥٠ ج.م من الدرج ومتسجلتش')} />
                     <div className="nq-act">

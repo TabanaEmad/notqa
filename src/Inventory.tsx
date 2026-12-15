@@ -400,6 +400,9 @@ export function Inventory({ store }: { store: Store }) {
                     sub={tr('stock.server.file_sub', 'البيانات دي من السيرفر. الحركات بتتقرا من سجل المخزون هناك.')}
                 >
                     {detailProblem ? <p className="nq-note is-err">{detailProblem}</p> : null}
+
+                    {/* ملاحظة الصنف اللي على السيرفر: نفس المفتاح اللي الشاشة بتفتحه. */}
+                    {detail ? <NoteLines store={store} target="item" ref={openServerItem} name={detail.item.name} /> : null}
                     {detail ? (
                         <ul className="nq-list">
                             <li><span>{tr('stock.kpi.available', 'المتاح')}</span><b>{num(detail.item.qty)}</b></li>
