@@ -6,7 +6,6 @@ import { balanceOf, customersLabel, dayKey, daysSince, entryText, formatDay, for
 import { PAY_LABEL, agingOf, dayLabel, dayReport, egp, lowStock, monthKey, monthReport, openShift, totalOwed } from './lib/ops';
 import { SESSION_EVENT, liveSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop, pendingSales} from './lib/sync';
-import { resolveShopId } from './serverShop';
 import { dayReportCash, shopToday } from './lib/deliveryApi';
 import { listInvoices } from './lib/invoicesApi';
 import { listCustomers } from './lib/customersApi';
@@ -33,7 +32,10 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         setWaiting(pendingSales().length);
         void (async () => {
             const session = await liveSession();
-            const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
+            // ربط المحل هو الفيصل، مش الجلسة: جلسة قديمة على جهاز مش مربوط مالهاش
+            // حق تحوّل شاشة الجهاز لشاشة سيرفر. ومفيش `resolveShopId` هنا عشان
+            // مايعملش ربط تلقائي لمحل السيرفر على جهاز مش مربوط.
+            const shopId = linkedShop() || '';
             if (!alive) return;
             setServerLinked(Boolean(shopId));
             if (!session || !shopId) return;
@@ -88,10 +90,15 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
 
         const read = async () => {
             const live = await liveSession();
-            const shop = (live ? await resolveShopId(live) : null) || linkedShop() || '';
+            const shop = linkedShop() || '';
             if (!alive) return;
             setServerLinked(Boolean(shop));
-            if (!live || !shop) return;
+            if (!live || !shop) {
+                // محل مربوط من غير جلسة (أو جهاز لوحده): قراءة العملاء مش جاية،
+                // فالحلقة بتقول «مش متاحة» بدل ما تفضل «بتتجاب» للأبد.
+                setPeopleState(shop ? 'failed' : 'failed');
+                return;
+            }
             const today = await shopToday(live, shop);
             // يوم المحل من السيرفر. لو مجابش، مفيش يوم: مش بنستعمل تاريخ الجهاز،
             // لأن بعد منتصف الليل في القاهرة تاريخ UTC بيبقى إمبارح.
@@ -106,8 +113,25 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 listCustomers(live, shop),
             ]);
             if (!alive) return;
+            // قراءة العملاء مستقلة عن الفواتير: بتتحسب الأول، عشان فشل الفواتير
+            // مايسيبش حلقة الأختام على «بتتجاب» للأبد.
+            const peopleOk = 'ok' in people && people.ok;
+            if (peopleOk) {
+                const open = people.customers.filter((row) => !row.archivedAt);
+                setPeopleState('ok');
+                setServerCards({
+                    customers: open.length,
+                    points: people.loyaltyOk ? open.reduce((sum, row) => sum + (Number(row.points) || 0), 0) : null,
+                    stamps: people.loyaltyOk ? open.reduce((sum, row) => sum + (Number(row.stamps) || 0), 0) : null,
+                });
+            } else {
+                setPeopleState('failed');
+                setServerCards(null);
+            }
             // قراءة فشلت مش صفر: بنسيب اللي على الشاشة زي ما هو بدل ما نكتب رقم غلط.
-            if (!('ok' in bills) || !bills.ok) return;
+            if (!('ok' in bills) || !bills.ok) {
+                return;
+            }
             // نفس تعريف شاشة «التقارير من السيرفر» بالحرف: فاتورة ملغية أو مرتجعة
             // مش مبيعات، والفلوس مجموع `total` للباقي.
             const reversed = (status: string) => ['reversed', 'void'].includes(String(status || '').toLowerCase());
@@ -154,20 +178,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 week,
                 yesterday: week[week.length - 2] ? week[week.length - 2].sales : 0,
             });
-            if ('ok' in people && people.ok) {
-                const open = people.customers.filter((row) => !row.archivedAt);
-                // القايمة رجعت، لكن سجل الولاء ممكن يكون فشل: العدد بيتعرض، والرصيد
-                // بيتعلّم null («مش معروف») بدل ما يطلع صفر.
-                setPeopleState('ok');
-                setServerCards({
-                    customers: open.length,
-                    points: people.loyaltyOk ? open.reduce((sum, row) => sum + (Number(row.points) || 0), 0) : null,
-                    stamps: people.loyaltyOk ? open.reduce((sum, row) => sum + (Number(row.stamps) || 0), 0) : null,
-                });
-            } else {
-                setPeopleState('failed');
-                setServerCards(null);
-            }
+
         };
 
         void read();
@@ -365,12 +376,12 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
             />
             <div className="nq-kpis">
                 <Kpi
-                    value={num(serverCards ? serverCards.customers : customers.length)}
-                    label={serverCards ? t('dash.kpi.customers', 'عميل مسجل') : t('dash.kpi.customers_device', 'عميل مسجل · من الجهاز')}
+                    value={serverCards ? num(serverCards.customers) : serverLinked ? '—' : num(customers.length)}
+                    label={serverCards ? t('dash.kpi.customers', 'عميل مسجل') : serverLinked ? t('dash.kpi.customers_unknown', 'عميل مسجل · مش متاح دلوقتي') : t('dash.kpi.customers_device', 'عميل مسجل · من الجهاز')}
                 />
                 <Kpi
-                    value={num(serverDay ? serverDay.invoices : numbers.todayVisits)}
-                    label={serverDay ? t('dash.kpi.visits_today', 'زيارة النهاردة') : t('dash.kpi.visits_today_device', 'زيارة النهاردة · من الجهاز')}
+                    value={serverDay ? num(serverDay.invoices) : serverLinked ? '—' : num(numbers.todayVisits)}
+                    label={serverDay ? t('dash.kpi.visits_today', 'زيارة النهاردة') : serverLinked ? t('dash.kpi.visits_unknown', 'زيارة النهاردة · مش متاحة دلوقتي') : t('dash.kpi.visits_today_device', 'زيارة النهاردة · من الجهاز')}
                 />
                 <Kpi
                     value={serverCards && serverCards.points !== null ? num(serverCards.points) : serverLinked ? '—' : num(numbers.points)}
@@ -405,11 +416,9 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     // «مش متاح» مش صفر، والسبب بيتقال صح: تحميل ≠ فشل قراءة العملاء ≠
                     // فشل قراءة سجل الولاء.
                     <p className="nq-fine">
-                        {peopleState === 'loading'
-                            ? t('dash.chart.stamps_loading', 'أختام العملاء: بتتجاب من السيرفر…')
-                            : peopleState === 'failed'
-                              ? t('dash.chart.stamps_unavailable_customers', 'أختام العملاء: مش متاحة دلوقتي — قراءة العملاء من السيرفر فشلت.')
-                              : t('dash.chart.stamps_unavailable_loyalty', 'أختام العملاء: مش متاحة دلوقتي — قراءة سجل الولاء من السيرفر فشلت.')}
+                        {serverCards === null
+                            ? t('dash.chart.stamps_unavailable_customers', 'أختام العملاء: مش متاحة دلوقتي — قراءة العملاء من السيرفر ماقرتش.')
+                            : t('dash.chart.stamps_unavailable_loyalty', 'أختام العملاء: مش متاحة دلوقتي — قراءة سجل الولاء من السيرفر فشلت.')}
                     </p>
                 ) : (
                     <StampsRing
@@ -462,9 +471,11 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
             <Panel
                 title={t('dash.today.title', 'ملخص النهاردة')}
                 sub={
-                    serverDay
-                        ? t('dash.today.sub_server', 'الأرقام من فواتير السيرفر على يوم {day}. اللي مكتوب — معناه القراءة مش متاحة دلوقتي، مش صفر.', { day: dayText(new Date(`${serverDay.day}T12:00:00Z`).getTime()) })
-                        : t('dash.today.sub', `كل رقم هنا محسوب من دفتر الحركات، ومقفول على يوم ${dayText(new Date(`${today}T12:00:00Z`).getTime())}.`, { day: dayText(new Date(`${today}T12:00:00Z`).getTime()) })
+                    serverGap
+                        ? t('dash.today.sub_unavailable', 'الأرقام مش متاحة دلوقتي — قراءة فواتير السيرفر فشلت، ومفيش أرقام بديلة من دفتر الجهاز.')
+                        : serverDay
+                          ? t('dash.today.sub_server', 'الأرقام من فواتير السيرفر على يوم {day}. اللي مكتوب — معناه القراءة مش متاحة دلوقتي، مش صفر.', { day: dayText(new Date(`${serverDay.day}T12:00:00Z`).getTime()) })
+                          : t('dash.today.sub', `كل رقم هنا محسوب من دفتر الحركات، ومقفول على يوم ${dayText(new Date(`${today}T12:00:00Z`).getTime())}.`, { day: dayText(new Date(`${today}T12:00:00Z`).getTime()) })
                 }
             >
                 <div className="nq-summary">

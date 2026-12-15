@@ -49,7 +49,10 @@ export function Reports({ store }: { store: Store }) {
             const session = await liveSession();
             // محل مربوط = شاشة السيرفر دايمًا، حتى لو الجلسة انتهت: الشاشة بتقول
             // «سجّل دخول» بدل ما ترجع بصمت لتقارير دفتر الجهاز.
-            if (alive) setServerMode(Boolean(session || linkedShop()));
+            // الفيصل هو ربط المحل، مش وجود جلسة قديمة على الجهاز: محل الجهاز
+            // اللي عليه جلسة قديمة بيفضل على تقارير دفتره.
+            void session;
+            if (alive) setServerMode(Boolean(linkedShop()));
         })();
         return () => {
             alive = false;

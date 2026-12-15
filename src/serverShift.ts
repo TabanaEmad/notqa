@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { liveSession } from './lib/supabase';
-import { resolveShopId } from './serverShop';
 import { linkedShop } from './lib/sync';
 import { listShifts } from './lib/shiftsApi';
 
@@ -25,7 +24,8 @@ export function useServerShift(): ShiftState {
         let alive = true;
         const read = async () => {
             const session = await liveSession();
-            const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
+            // الفيصل ربط المحل: جهاز مش مربوط بيفضل على دفتره حتى لو فيه جلسة قديمة.
+            const shopId = linkedShop() || '';
             if (!alive) return;
             if (!shopId) {
                 setState({ kind: 'device' });

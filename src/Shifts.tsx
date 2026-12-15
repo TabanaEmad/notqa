@@ -42,7 +42,8 @@ export function Shifts({ store }: { store: Store }) {
             // محل على السيرفر = شاشة السيرفر دايمًا: الرقم من `shift_expected`،
             // مش حساب تاني في المتصفح يطلع رقم مختلف عن اللي السيرفر بيسجله.
             // نفس القاعدة: محل مربوط بيفضل على شاشة السيرفر بعد انتهاء الجلسة.
-            if (alive) setServerMode(Boolean(session || linkedShop()));
+            void session;
+            if (alive) setServerMode(Boolean(linkedShop()));
         })();
         return () => {
             alive = false;
