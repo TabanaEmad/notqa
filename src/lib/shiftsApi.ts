@@ -124,6 +124,10 @@ function mapShift(row: ServerShift): ShiftRow {
 }
 
 // The shifts a screen lists: all of them, or one day's, or only the open one.
+// حد واحد لكل قوايم الورديات: الشاشة وتاب الملاحظات بيقروا نفس الورديات، فأي
+// وردية تتختار في تاب الملاحظات لازم تلاقيها وتفتحها في شاشة الورديات.
+export const SHIFT_LIST_LIMIT = 100;
+
 export async function listShifts(
     session: ServerSession,
     shopId: string,

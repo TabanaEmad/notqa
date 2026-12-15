@@ -7,7 +7,7 @@ import { liveSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
-import { closeShift, listShifts, openShift, shiftExpected } from './lib/shiftsApi';
+import { closeShift, listShifts, openShift, shiftExpected, SHIFT_LIST_LIMIT } from './lib/shiftsApi';
 import { NoteLines } from './Notes';
 import type { Store } from './store';
 import type { ClosedShift, ShiftRow } from './lib/shiftsApi';
@@ -16,6 +16,9 @@ import type { ClosedShift, ShiftRow } from './lib/shiftsApi';
 //
 // الفتح بياخد الفكة بس، والسيرفر بيكتب صف الفكة لوحده. القفل بياخد المعدود بس،
 // والمتوقع والفرق بيرجعوا من رد `close_shift` — الشاشة مابتجمعش ولا بتطرح.
+
+// كل «اعرض المزيد» بتزود الدفعة دي من الورديات المقفولة.
+const CLOSED_STEP = 20;
 
 export function ServerShifts({ store }: { store: Store }) {
     const { lang, num, money, day, time } = useLang();
@@ -33,6 +36,7 @@ export function ServerShifts({ store }: { store: Store }) {
     const [busy, setBusy] = useState(false);
     // صف مقفول مفتوح للتفاصيل: الملاحظة مكانها هناك، مش في سطر مضغوط.
     const [openClosed, setOpenClosed] = useState<string | null>(null);
+    const [closedShown, setClosedShown] = useState(CLOSED_STEP);
     const [round, setRound] = useState(0);
 
     useEffect(() => {
@@ -53,7 +57,7 @@ export function ServerShifts({ store }: { store: Store }) {
         if (!session || !shopId) return;
         let alive = true;
         void (async () => {
-            const answer = await listShifts(session, shopId, { limit: 100 });
+            const answer = await listShifts(session, shopId, { limit: SHIFT_LIST_LIMIT });
             if (!alive) return;
             if ('error' in answer) {
                 setProblem(answer.error);
@@ -70,6 +74,9 @@ export function ServerShifts({ store }: { store: Store }) {
 
     const open = (shifts || []).filter((row) => row.status === 'open');
     const closedRows = (shifts || []).filter((row) => row.status === 'closed');
+    // القايمة بتتقري بنفس حد تاب الملاحظات (SHIFT_LIST_LIMIT)، فاللي يتختار هناك
+    // هو اللي ينفتح هنا. العرض بيبدأ بـ٢٠ و«اعرض المزيد» بيفتح الباقي، مش بيخفيه.
+    const closedVisible = closedRows.slice(0, closedShown);
     const openClosedRow = closedRows.find((row) => row.id === openClosed) || null;
 
     async function doOpen() {
@@ -192,7 +199,7 @@ export function ServerShifts({ store }: { store: Store }) {
                 <>
                     <p className="nq-label">{w('shift.closed_list', 'ورديات مقفولة')}</p>
                     <ul className="nq-list">
-                        {closedRows.slice(0, 20).map((row) => (
+                        {closedVisible.map((row) => (
                             <li key={row.id}>
                                 <span>
                                     {day(row.openedAt)} {time(row.openedAt)}
@@ -207,6 +214,15 @@ export function ServerShifts({ store }: { store: Store }) {
                             </li>
                         ))}
                     </ul>
+                    {/* اللي اتجاب كله يتفتح: نفس اللي في تاب الملاحظات، مفيش وردية
+                        تتختار هناك ومتقدرش تفتحها هنا. */}
+                    {closedRows.length > closedShown ? (
+                        <div className="nq-act nq-act-row">
+                            <Btn kind="ghost" small onClick={() => setClosedShown((value) => value + CLOSED_STEP)}>
+                                {w('shift.closed.more', 'اعرض المزيد ({count})', { count: num(closedRows.length - closedShown) })}
+                            </Btn>
+                        </div>
+                    ) : null}
                     {/* الملاحظة بتتكتب تحت القايمة بالعرض الكامل: جوه سطر مضغوط
                         (يوم في ناحية ومبلغ في ناحية) النص بيتزنق جنب الأرقام. */}
                     {openClosedRow ? (

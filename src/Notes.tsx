@@ -10,7 +10,7 @@ import type { Store } from './store';
 import { liveSession } from './lib/supabase';
 import { resolveShopId } from './serverShop';
 import { listItems } from './lib/inventoryApi';
-import { listShifts } from './lib/shiftsApi';
+import { listShifts, SHIFT_LIST_LIMIT } from './lib/shiftsApi';
 
 // Notes: one place to write something once, and it shows up where the work
 // happens. The tab is for writing and reading them all; the strip above the
@@ -186,7 +186,7 @@ export function Notes({ store, onGo, readOnly = false }: { store: Store; onGo: (
             if (!live) return;
             const shopId = (await resolveShopId(live)) || '';
             if (!shopId) return;
-            const [items, shifts] = await Promise.all([listItems(live, shopId), listShifts(live, shopId, { limit: 50 })]);
+            const [items, shifts] = await Promise.all([listItems(live, shopId), listShifts(live, shopId, { limit: SHIFT_LIST_LIMIT })]);
             if (!alive) return;
             setServerRefs({
                 // الكود جنب الاسم والتوقيت جنب اليوم: صنفين بنفس الاسم أو ورديتين
