@@ -9,6 +9,7 @@ import {ensureLinkedShop, linkedShop, pendingSales} from './lib/sync';
 import { dayReportCash, shopMonthReport, shopToday } from './lib/deliveryApi';
 import { listInvoices } from './lib/invoicesApi';
 import { listCustomers } from './lib/customersApi';
+import { useLoyaltyOpening } from './lib/loyaltyOpening';
 import { drawerBalance } from './lib/cashApi';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
@@ -232,6 +233,9 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
     // The screen's words go through the dictionary; the numbers, dates and money
     // follow the same language, so a row never mixes «٢٠٢٦» with «EGP».
     const { t, money, num, lang, day: dayText, time: timeText } = useLang();
+    // الأرصدة اللي لسه على الجهاز: بتترفع مرة واحدة أول ما المحل يفتح، والسطر
+    // ده بيقول اللي ما اترفعش — من غير ما يدّي إحساس إنه اتحوّل.
+    const { state: loyaltyOpening, retry: retryLoyaltyOpening } = useLoyaltyOpening(store);
     const { customers, ledger, shop } = store.data;
 
     const today = todayKey();
@@ -527,6 +531,28 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     </li>
                 </ul>
             </Panel>
+
+            {loyaltyOpening.status !== 'idle' && (loyaltyOpening.left > 0 || loyaltyOpening.mismatched.length > 0) ? (
+                <p className={loyaltyOpening.mismatched.length > 0 ? 'nq-note is-err' : 'nq-note'}>
+                    {loyaltyOpening.left > 0
+                        ? t('dash.loyalty.left', `${num(loyaltyOpening.left)} عميل رصيدهم لسه على الجهاز ومش مرفوع للسيرفر.`, { count: num(loyaltyOpening.left) })
+                        : null}
+                    {loyaltyOpening.left > 0 && loyaltyOpening.mismatched.length > 0 ? ' ' : null}
+                    {loyaltyOpening.mismatched.length > 0
+                        ? t('dash.loyalty.mismatch', `${num(loyaltyOpening.mismatched.length)} عميل رصيد السيرفر عندهم مش مطابق للي على الجهاز.`, { count: num(loyaltyOpening.mismatched.length) })
+                        : null}
+                    {loyaltyOpening.error ? ` ${loyaltyOpening.error}` : null}
+                    {loyaltyOpening.left > 0 ? (
+                        <Btn
+                            kind="ghost"
+                            small
+                            onClick={retryLoyaltyOpening}
+                        >
+                            {t('dash.loyalty.retry', 'ارفع الباقي دلوقتي')}
+                        </Btn>
+                    ) : null}
+                </p>
+            ) : null}
 
             <Panel
                 title={t('dash.today.title', 'ملخص النهاردة')}
