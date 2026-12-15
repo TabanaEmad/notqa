@@ -13,6 +13,16 @@ import { fill } from '../lib/i18n';
 import type { Lang } from '../lib/i18n';
 
 export const STORE_EN: Record<string, string> = {
+    'invoices.gap.loading': 'The invoices are being read from the server…',
+    'invoices.gap.session': 'The numbers are not available right now — this device has no server session, and there are no numbers from the device book to stand in.',
+    'invoices.gap.day': 'The numbers are not available right now — the shop day is not available from the server, and there are no numbers from the device book to stand in.',
+    'invoices.gap.bills': 'The numbers are not available right now — reading the server invoices failed, and there are no numbers from the device book to stand in.',
+    'invoices.block.loading': 'Reading from the server — one moment.',
+    'invoices.block.session': 'Export is off: this device has no server session.',
+    'invoices.block.day': 'Export is off: the shop day is not available from the server.',
+    'invoices.block.bills': 'Export is off: reading the server invoices failed.',
+    'invoices.list.sub_loading': 'The server invoices are loading. What has not been uploaded from the device yet is listed below.',
+    'invoices.list.sub_gap': 'Only what has not been uploaded yet is listed. The server invoices are not available right now, and there is no stand-in from the device book.',
     'store.group': 'Shop',
     'store.products': 'Products',
     'store.reservations': 'Reservations',
@@ -777,6 +787,16 @@ export const STORE_EN: Record<string, string> = {
 };
 
 export const STORE_IT: Record<string, string> = {
+    'invoices.gap.loading': 'Le fatture vengono lette dal server…',
+    'invoices.gap.session': 'I numeri non sono disponibili ora — questo dispositivo non ha una sessione server, e non ci sono numeri dal registro del dispositivo.',
+    'invoices.gap.day': 'I numeri non sono disponibili ora — il giorno del negozio non è disponibile dal server, e non ci sono numeri dal registro del dispositivo.',
+    'invoices.gap.bills': 'I numeri non sono disponibili ora — la lettura delle fatture del server è fallita, e non ci sono numeri dal registro del dispositivo.',
+    'invoices.block.loading': 'Lettura dal server — un momento.',
+    'invoices.block.session': 'Esportazione disattivata: questo dispositivo non ha una sessione server.',
+    'invoices.block.day': 'Esportazione disattivata: il giorno del negozio non è disponibile dal server.',
+    'invoices.block.bills': 'Esportazione disattivata: la lettura delle fatture del server è fallita.',
+    'invoices.list.sub_loading': 'Le fatture del server stanno caricando. Quello che non è ancora stato caricato dal dispositivo è elencato sotto.',
+    'invoices.list.sub_gap': 'È elencato solo ciò che non è ancora stato caricato. Le fatture del server non sono disponibili ora, e non c’è un sostituto dal registro del dispositivo.',
     'store.group': 'Negozio',
     'store.products': 'Prodotti',
     'store.reservations': 'Prenotazioni',

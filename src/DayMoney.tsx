@@ -20,8 +20,13 @@ import type { CashPlaceRow, CustodyRow } from './lib/deliveryApi';
 // ومفيش أصفار كذب: لو القراءة فشلت، الشاشة بتقول إنها مش قادرة وتفضل واقفة على
 // آخر رقم معروف، ومابتكتبش صفر كأنه الحقيقة.
 
-const money = (value: number) => `${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100)} ج.م`;
-const arNum = (value: number) => new Intl.NumberFormat('ar-EG').format(value);
+// الفلوس بتتنسّق بلغة الشاشة: أرقام عربية و«ج.م» في العربي، وأرقام لاتينية وEGP
+// في الإنجليزي والإيطالي. رقم بالعربي في واجهة إنجليزية بيبان زي خطأ.
+const localeOf = (lang: string) => (lang === 'en' ? 'en-GB' : lang === 'it' ? 'it-IT' : 'ar-EG');
+const CURRENCY: Record<string, string> = { ar: 'ج.م', en: 'EGP', it: 'EGP' };
+const money = (value: number, lang: string) =>
+    `${new Intl.NumberFormat(localeOf(lang), { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100)} ${CURRENCY[lang] || 'ج.م'}`;
+const arNum = (value: number, lang: string) => new Intl.NumberFormat(localeOf(lang)).format(value);
 // يوم المحل جاي من السيرفر نص زي 2026-12-14، وده بيتعرض بأرقام عربية زي باقي
 // الشاشة بدل ما يفضل لاتيني.
 // يوم المحل جاي من السيرفر نص زي 2026-12-14. بيتكتب بتاريخ مقروء بلغة الشاشة
@@ -163,7 +168,7 @@ export function DayMoney() {
             <ul className="nq-daymoney">
                 <li>
                     <span>{t('day.drawer', 'الدرج النهاردة')}</span>
-                    <b>{drawer === null ? '—' : money(drawer)}</b>
+                    <b>{drawer === null ? '—' : money(drawer, lang)}</b>
                 </li>
                 {/* الأقساط والمرتجع بيتعرضوا كل واحد لوحده من حركات السيرفر.
                     مفيش سطر «مبيعات» محسوب بالطرح من الدرج: الطرح ده كان بيسمّي
@@ -171,29 +176,29 @@ export function DayMoney() {
                 {reversedToday !== null && reversedToday > 0 ? (
                     <li className="is-sub">
                         <span>{t('day.drawer.reversed', 'منها مرتجع (حركات السيرفر)')}</span>
-                        <b>{money(reversedToday)}</b>
+                        <b>{money(reversedToday, lang)}</b>
                     </li>
                 ) : null}
                 {installmentsToday !== null && installmentsToday > 0 ? (
                     <li className="is-sub">
                         <span>{t('day.drawer.installments', 'منها أقساط (خطط السيرفر)')}</span>
-                        <b>{money(installmentsToday)}</b>
+                        <b>{money(installmentsToday, lang)}</b>
                     </li>
                 ) : null}
                 <li>
                     <span>{t('day.account', 'حساب / تحويل (النهاردة)')}</span>
-                    <b>{account === null ? '—' : money(account)}</b>
+                    <b>{account === null ? '—' : money(account, lang)}</b>
                 </li>
                 {held === null || held > 0 ? (
                     <li>
                         <span>{t('day.held', 'عهدة مع مندوبين (النهاردة)')}</span>
-                        <b>{held === null ? '—' : money(held)}</b>
+                        <b>{held === null ? '—' : money(held, lang)}</b>
                     </li>
                 ) : null}
                 {others.map((row, i) => (
                     <li key={`other-${i}`}>
                         <span>{row.place}</span>
-                        <b>{money(row.net)}</b>
+                        <b>{money(row.net, lang)}</b>
                     </li>
                 ))}
             </ul>
@@ -208,7 +213,7 @@ export function DayMoney() {
                         {custody.map((row, i) => (
                             <li key={`${row.staff_id || i}`}>
                                 <span>{row.staff_name || ''}</span>
-                                <b>{money(Number(row.held) || 0)}</b>
+                                <b>{money(Number(row.held) || 0, lang)}</b>
                             </li>
                         ))}
                     </ul>

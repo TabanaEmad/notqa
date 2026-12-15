@@ -530,7 +530,9 @@ export function Invoices({ store }: { store: Store }) {
                 title={t('invoices.list.title', 'الفواتير')}
                 sub={
                     billsGap
-                        ? w('invoices.list.sub_gap', 'المعلّق اللي لسه مارفعش بس هو اللي معروض. فواتير السيرفر مش متاحة دلوقتي، ومفيش بديل من دفتر الجهاز.')
+                        ? billsState.kind === 'loading'
+                            ? w('invoices.list.sub_loading', 'فواتير السيرفر بتتجاب دلوقتي. اللي لسه مارفعش من الجهاز معروض تحت.')
+                            : w('invoices.list.sub_gap', 'المعلّق اللي لسه مارفعش بس هو اللي معروض. فواتير السيرفر مش متاحة دلوقتي، ومفيش بديل من دفتر الجهاز.')
                         : onServer
                           ? w('invoices.list.sub_server', 'فواتير السيرفر فوق، وتحتها اللي لسه مارفعش من الجهاز. اضغط على أي فاتورة محلية تشوفها.')
                           : t('invoices.list.sub', 'كل فاتورة بتتكتب مرة واحدة بتفاصيل أصنافها وطريقة دفعها. اضغط عليها تشوفها وتطبعها أو تلغيها.')
@@ -820,7 +822,7 @@ export function Invoices({ store }: { store: Store }) {
                         </li>
                     ))}
                 </ul>
-                {list.length === 0 ? <Empty title={t('invoices.empty.title', 'مفيش فواتير في المدة دي')} sub={t('invoices.empty.sub', 'أول ما تسجل بيعة من الكاشير هتظهر هنا.')} /> : null}
+                {list.length === 0 && !billsGap ? <Empty title={t('invoices.empty.title', 'مفيش فواتير في المدة دي')} sub={t('invoices.empty.sub', 'أول ما تسجل بيعة من الكاشير هتظهر هنا.')} /> : null}
             </Panel>
 
             <Panel
@@ -851,12 +853,14 @@ export function Invoices({ store }: { store: Store }) {
                         </b>
                     </li>
                 </ul>
+                {billsGap ? null : (
                 <p className="nq-fine">
                     {t('invoices.period.note', 'الجهاز بيحفظ آخر {cap} فاتورة، وفيه دلوقتي {count}. أول ما توصل للحد، أقدم فاتورة بتتشال من القايمة وحركتها بتفضل في الخزينة والرصيد، والتنبيه اللي فوق بيفضل ظاهر لحد ما تنزّل نسخة. الأرشيف الكامل اللي مش بيتشال محتاج السيرفر.', {
                         cap: num(INVOICE_CAP),
                         count: num(all.length),
                     })}
                 </p>
+                )}
             </Panel>
 
             {list.length > 0 ? (
