@@ -156,19 +156,25 @@ export async function pushOpeningBalances(store: Store): Promise<OpeningState> {
         markMoved(shopId, row.id, { at: Date.now(), points, stamps, serverId: resolved.id });
     }
 
-    // Read it back: the server's number for each carried customer has to be the
-    // device's number. A difference is a fault to show, not to smooth over.
+    // Read it back: a customer whose opening entry was written must now read the
+    // device's number on the server. Only that case is a fault. A customer who
+    // earned points on the server after the link reads HIGHER than the device,
+    // which is the system working, and a customer whose difference was zero never
+    // needed a row at all — neither is a warning.
     const after = await listCustomers(session, shopId, { limit: 1000 });
     const mismatched: { name: string; device: number; server: number }[] = [];
     if (!('error' in after)) {
         const byId = new Map(after.customers.map((row) => [row.id, row]));
         for (const [localId, moved] of Object.entries(openingMoved(shopId))) {
+            if (moved.points <= 0 && moved.stamps <= 0) continue;
             const local = store.data.customers.find((item) => item.id === localId);
             if (!local) continue;
             const device = Math.max(0, Math.round(store.balance(localId).points));
             const serverRow = byId.get(moved.serverId);
             const server = Math.max(0, Math.round(serverRow ? serverRow.points : 0));
-            if (server !== device) mismatched.push({ name: local.name, device, server });
+            // The entry went up and the server still reads less than the device:
+            // the carry did not take.
+            if (server < device) mismatched.push({ name: local.name, device, server });
         }
     }
 

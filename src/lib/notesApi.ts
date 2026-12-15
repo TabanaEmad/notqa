@@ -68,15 +68,18 @@ function failure(text: string, status: number): NotesError {
         // is there under another id.
         return { ok: false, error: say('notes.err.duplicate', 'الملاحظة دي مرفوعة بالفعل.'), code, retry: false };
     }
+    if (code === 'PGRST202') {
+        // The closing function is not there: migration-51 has not been run. This
+        // comes before the 404 branch: PostgREST answers a missing function with
+        // 404 too, and the table's sentence would send the reader to the wrong
+        // migration.
+        return { ok: false, error: say('notes.err.no_function', 'دالة إقفال الملاحظات مش متسقطة على السيرفر بعد — محتاج ملف الإضافة ٥١.'), code, retry: false };
+    }
     if (code === '42P01' || status === 404) {
         // The table is not there yet: migration-50 has not been run on this
         // database. The sentence says so, because the person who can fix it is
         // the one reading the screen.
         return { ok: false, error: say('notes.err.table', 'جدول الملاحظات مش متسطب على السيرفر بعد — محتاج ملف الإضافة ٥٠.'), code: code || '42P01', retry: false };
-    }
-    if (code === 'PGRST202') {
-        // The closing function is not there: migration-51 has not been run.
-        return { ok: false, error: say('notes.err.no_function', 'دالة إقفال الملاحظات مش متسقطة على السيرفر بعد — محتاج ملف الإضافة ٥١.'), code, retry: false };
     }
     return { ok: false, error: say('notes.err.read', 'ملاحظات المحل ماقرتش من السيرفر (كود {code}).', { code: num(status) }), code: code || undefined, retry };
 }
