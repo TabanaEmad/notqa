@@ -6,6 +6,7 @@ import { Btn, Empty, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
 import { dayKey, formatDay } from './lib/model';
 import { INVOICE_CAP, PAY_LABEL, dayLabel, invoiceLabel, invoiceText, openShift } from './lib/ops';
+import { useServerShift } from './serverShift';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { NoteLines } from './Notes';
@@ -34,6 +35,8 @@ export function Invoices({ store }: { store: Store }) {
     // yet live in the shop's own file, so they are read through storeWord.
     const w = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
     const { shop } = store.data;
+    // حالة الوردية من السيرفر زي شاشة الورديات، مش من دفتر الجهاز.
+    const shiftState = useServerShift();
     const [scope, setScope] = useState<Scope>('today');
     const [query, setQuery] = useState('');
     const [openId, setOpenId] = useState<string | null>(null);
@@ -731,13 +734,31 @@ export function Invoices({ store }: { store: Store }) {
                 {list.length === 0 ? <Empty title={t('invoices.empty.title', 'مفيش فواتير في المدة دي')} sub={t('invoices.empty.sub', 'أول ما تسجل بيعة من الكاشير هتظهر هنا.')} /> : null}
             </Panel>
 
-            <Panel title={t('invoices.period.title', 'ملخص المدة')} sub={t('invoices.period.sub', 'نفس الأرقام من الفواتير المحفوظة على الجهاز.')}>
+            <Panel
+                title={t('invoices.period.title', 'ملخص المدة')}
+                sub={
+                    serverRows && serverRows.length > 0
+                        ? t('invoices.period.sub_server', 'أرقام الفواتير من السيرفر، نفس اللي في القايمة.')
+                        : t('invoices.period.sub', 'نفس الأرقام من الفواتير المحفوظة على الجهاز.')
+                }
+            >
                 <ul className="nq-list">
                     <li><span>{t('invoices.period.count', 'عدد الفواتير')}</span><b>{num(kpi.count)}</b></li>
                     <li><span>{t('invoices.period.sales', 'إجمالي المبيعات')}</span><b>{money(kpi.total)}</b></li>
                     <li><span>{t('invoices.kpi.average', 'متوسط الفاتورة')}</span><b>{money(kpi.average)}</b></li>
                     <li><span>{t('invoices.period.voided', 'فواتير ملغية')}</span><b>{num(serverRows && serverRows.length > 0 ? serverRows.filter((row) => isReversedStatus(row.status)).length : list.length - live.length)}</b></li>
-                    <li><span>{t('invoices.period.open_shift', 'الوردية المفتوحة')}</span><b>{openShift(store.ops.front) ? t('invoices.period.has_shift', 'فيه وردية مفتوحة') : t('invoices.period.no_shift', 'مفيش وردية مفتوحة')}</b></li>
+                    <li>
+                        <span>{t('invoices.period.open_shift', 'الوردية المفتوحة')}</span>
+                        <b>
+                            {shiftState.kind === 'open'
+                                ? t('invoices.period.has_shift', 'فيه وردية مفتوحة')
+                                : shiftState.kind === 'unavailable' || shiftState.kind === 'loading' || shiftState.kind === 'signedOut'
+                                  ? t('invoices.period.shift_unknown', 'مش متاح دلوقتي')
+                                  : openShift(store.ops.front)
+                                    ? t('invoices.period.has_shift', 'فيه وردية مفتوحة')
+                                    : t('invoices.period.no_shift', 'مفيش وردية مفتوحة')}
+                        </b>
+                    </li>
                 </ul>
                 <p className="nq-fine">
                     {t('invoices.period.note', 'الجهاز بيحفظ آخر {cap} فاتورة، وفيه دلوقتي {count}. أول ما توصل للحد، أقدم فاتورة بتتشال من القايمة وحركتها بتفضل في الخزينة والرصيد، والتنبيه اللي فوق بيفضل ظاهر لحد ما تنزّل نسخة. الأرشيف الكامل اللي مش بيتشال محتاج السيرفر.', {

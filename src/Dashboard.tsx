@@ -14,6 +14,7 @@ import { drawerBalance } from './lib/cashApi';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { dayDoc, serverDayDoc, serverSummaryText } from './lib/docs';
+import { useServerShift } from './serverShift';
 import { MethodBars, SalesLine, StampsRing } from './Charts';
 import { useLang } from './lib/lang';
 
@@ -23,6 +24,9 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
     // رقم واحد للفلوس، ومن السيرفر: نفس اللي في «فلوس النهاردة». دفتر الجهاز مش
     // بيتعرض هنا خالص عشان ما يبقاش في رقمين بيتناقضوا على نفس الشاشة.
     const [drawerToday, setDrawerToday] = useState<number | null>(null);
+    // المحل مربوط بالسيرفر ولا لأ. لما يبقى مربوط وقراءة أرقامه تفشل، مفيش تصدير
+    // من دفتر الجهاز بدل أرقام السيرفر — ده مش وضع «جهاز لوحده»، ده فشل قراءة.
+    const [serverLinked, setServerLinked] = useState(false);
     const [waiting, setWaiting] = useState(0);
     useEffect(() => {
         let alive = true;
@@ -30,7 +34,9 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         void (async () => {
             const session = await liveSession();
             const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
-            if (!session || !shopId || !alive) return;
+            if (!alive) return;
+            setServerLinked(Boolean(shopId));
+            if (!session || !shopId) return;
             // نفس الرقم اللي في «الخزينة» بالظبط: رصيد الدرج من `drawer_balance`،
             // مش صافي حركة اليوم من تقرير تاني. رقمين لنفس الدرج على شاشتين
             // معناهما إن واحد فيهم غلط، والمستخدم مش عنده طريقة يعرف مين.
@@ -81,7 +87,9 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         const read = async () => {
             const live = await liveSession();
             const shop = (live ? await resolveShopId(live) : null) || linkedShop() || '';
-            if (!live || !shop || !alive) return;
+            if (!alive) return;
+            setServerLinked(Boolean(shop));
+            if (!live || !shop) return;
             const today = await shopToday(live, shop);
             // يوم المحل من السيرفر؛ لو مجابش، بنستعمل يوم الجهاز زي ما التقارير بتعمل.
             const day = !('error' in today) && today.day ? today.day : todayKey();
@@ -182,7 +190,12 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
     const earn = useMemo(() => ledger.filter((entry) => entry.kind === 'earn'), [ledger]);
     const day = useMemo(() => dayReport(store.ops, earn, today), [store.ops, earn, today]);
     const hereToday = store.ops.people.punches.filter((punch) => punch.d === today).length;
-    const shift = openShift(store.ops.front);
+    // الوردية من السيرفر زي شاشة الورديات: نفس المصدر، فمستحيل اللوحة تقول
+    // «مفيش وردية» والوردية شغالة. وقراءة فشلت ليها حالتها، مش «مفيش».
+    const shiftState = useServerShift();
+    const deviceShift = openShift(store.ops.front);
+    const shiftOpen: boolean | null =
+        shiftState.kind === 'open' ? true : shiftState.kind === 'none' ? false : shiftState.kind === 'device' ? Boolean(deviceShift) : null;
 
     const numbers = useMemo(() => {
         const todayVisits = earn.filter((entry) => dayKey(entry.at) === today);
@@ -256,7 +269,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 tone: 'warn',
             });
         }
-        if (!shift) {
+        if (shiftOpen === false) {
             rows.push({
                 title: t('dash.alerts.no_shift', 'مفيش وردية مفتوحة'),
                 detail: t('dash.alerts.no_shift_detail', 'فاتورة النهاردة مش هتتحسب على وردية، والفرق في الدرج مش هيبان.'),
@@ -290,7 +303,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         return rows;
         // The words are part of the result, so a language change has to rebuild
         // them: without t here the alerts kept the language they were built in.
-    }, [lapsed.length, shift, store.ops.people.punches, store.ops.partners, store.ops.stock, today, t, num, money]);
+    }, [lapsed.length, shiftOpen, store.ops.people.punches, store.ops.partners, store.ops.stock, today, t, num, money]);
 
     const todayRevenue = serverDay ? serverDay.sales : summary.revenue;
     const yesterdayRevenue = serverDay ? serverDay.yesterday : summary.yesterdayRevenue;
@@ -321,12 +334,16 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 note={
                     serverDay
                         ? t('dash.reportbar_server', 'تقرير النهاردة من فواتير السيرفر — نفس أرقام الشاشة.')
-                        : t('dash.reportbar_device', 'أرقام السيرفر مش متاحة دلوقتي، فالتقرير من دفتر الجهاز زي ما الشاشة بتقول.')
+                        : serverLinked
+                          ? t('dash.reportbar_device_linked', 'أرقام السيرفر مش متاحة دلوقتي، فمفيش ملف ولا ورقة لحد ما القراءة ترجع.')
+                          : t('dash.reportbar_device', 'الشاشة دي على دفتر الجهاز، فالتقرير من دفتر الجهاز زي ما الشاشة بتقول.')
                 }
                 blocked={
-                    serverDay && serverDay.capped
-                        ? t('dash.reportbar_capped', 'الملف والورقة مقفولين: النهاردة فيها أكتر من {cap} فاتورة، فاللي على الشاشة عينة مش إجمالي.', { cap: num(500) })
-                        : undefined
+                    serverLinked && !serverDay
+                        ? t('dash.reportbar_blocked', 'الملف والورقة مقفولين: المحل مربوط بالسيرفر وقراءة أرقامه فشلت. مش بنصدّر دفتر الجهاز بدل أرقام السيرفر. جرّب تاني.')
+                        : serverDay && serverDay.capped
+                          ? t('dash.reportbar_capped', 'الملف والورقة مقفولين: آخر ٧ أيام فيها أكتر من {cap} فاتورة، فاللي على الشاشة عينة مش إجمالي.', { cap: num(500) })
+                          : undefined
                 }
             />
             <div className="nq-kpis">
@@ -339,11 +356,11 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     label={serverDay ? t('dash.kpi.visits_today', 'زيارة النهاردة') : t('dash.kpi.visits_today_device', 'زيارة النهاردة · من الجهاز')}
                 />
                 <Kpi
-                    value={num(serverCards ? serverCards.points : numbers.points)}
+                    value={serverLinked && !serverCards ? '—' : num(serverCards ? serverCards.points : numbers.points)}
                     label={serverCards ? t('dash.kpi.open_points', 'نقاط مفتوحة') : t('dash.kpi.open_points_device', 'نقاط مفتوحة · من الجهاز')}
                 />
                 <Kpi
-                    value={num(serverCards ? serverCards.stamps : numbers.stamps)}
+                    value={serverLinked && !serverCards ? '—' : num(serverCards ? serverCards.stamps : numbers.stamps)}
                     label={serverCards ? t('dash.kpi.open_stamps', 'أختام مفتوحة') : t('dash.kpi.open_stamps_device', 'أختام مفتوحة · من الجهاز')}
                 />
             </div>
@@ -425,7 +442,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 </div>
                 <p className="nq-calc">{verdict}</p>
                 {serverDay && serverDay.capped ? (
-                    <p className="nq-note is-err">{t('dash.today.capped', 'النهاردة فيها أكتر من {cap} فاتورة: الأرقام هنا من أول {cap} فاتورة بس، مش إجمالي اليوم.', { cap: num(500) })}</p>
+                    <p className="nq-note is-err">{t('dash.today.capped', 'آخر ٧ أيام فيها أكتر من {cap} فاتورة: الأرقام هنا من أول {cap} فاتورة بس، فمبيعات اليوم ناقصة.', { cap: num(500) })}</p>
                 ) : null}
                 <ul className="nq-list">
                     <li><span>{t('dash.today.invoices', 'فواتير النهاردة')}</span><b>{num(serverDay ? serverDay.invoices : day.invoices)}</b></li>
@@ -455,7 +472,13 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 </p>
                 <div className="nq-act nq-act-row">
                     <CopyButton
-                        text={serverDay ? serverSummaryText(serverDay, shop) : summaryText(summary, shop)}
+                        text={
+                            serverDay
+                                ? serverSummaryText(serverDay, shop)
+                                : serverLinked
+                                  ? `${t('dash.copy.device_fallback', 'من دفتر الجهاز — أرقام السيرفر مش متاحة دلوقتي')}\n${summaryText(summary, shop)}`
+                                  : summaryText(summary, shop)
+                        }
                         label={t('dash.today.copy', 'انسخ ملخص اليوم')}
                     />
                 </div>

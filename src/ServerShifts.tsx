@@ -161,7 +161,9 @@ export function ServerShifts({ store }: { store: Store }) {
         <Panel title={w('shift.title', 'الورديات')} sub={w('shift.sub', 'الفتح والقفل على السيرفر: الفكة بتتكتب هناك، والمتوقع والفرق من رد السيرفر.')}>
             {problem ? <p className="nq-note is-err">{problem}</p> : null}
 
-            {problem && shifts === null ? (
+            {shifts === null && !problem ? (
+                <p className="nq-sub">{w('shift.loading', 'بجيب الورديات…')}</p>
+            ) : problem && shifts === null ? (
                 <div className="nq-quick">
                     <p className="nq-label">{w('shift.unavailable', 'الورديات مش متاحة دلوقتي.')}</p>
                     <p className="nq-fine">{w('shift.unavailable_note', 'السيرفر ماردّش على قراءة الورديات، فمش عارفين فيه وردية مفتوحة ولا لأ. مش بنعرض «افتح وردية» عشان ما تفتحش وردية تانية بالغلط. جرّب تاني.')}</p>

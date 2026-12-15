@@ -51,6 +51,9 @@ export function ServerShop({ store }: { store: Store }) {
     const [shopId, setShopId] = useState<string>('');
     const [snapshot, setSnapshot] = useState<ShopSnapshot | null>(null);
     const [report, setReport] = useState<DayReportRow | null>(null);
+    // اليوم اللي `day_report` اتقرا بيه. صفوف «النهاردة» بتتفلتر عليه هو، مش على
+    // إجمالي كل الفواتير اللي جاية في اللقطة.
+    const [reportDay, setReportDay] = useState('');
     const [problem, setProblem] = useState<string>('');
     const [loading, setLoading] = useState(true);
 
@@ -93,12 +96,14 @@ export function ServerShop({ store }: { store: Store }) {
         setLoading(true);
         setProblem('');
         (async () => {
-            const [data, day] = await Promise.all([readShopSnapshot(session, shopId), readDayReport(session, shopId, today())]);
+            const day = today();
+            const [data, dayReport] = await Promise.all([readShopSnapshot(session, shopId), readDayReport(session, shopId, day)]);
             if (!alive) return;
+            setReportDay(day);
             if (isError(data)) setProblem(tr('servershop.error.snapshot', `مش قادر أقرا بيانات الفرع من السيرفر: ${data.error}`, { error: data.error }));
             else setSnapshot(data);
-            if (isError(day)) setProblem((current) => current || tr('servershop.error.day', `مش قادر أقرا تقرير اليوم من السيرفر: ${day.error}`, { error: day.error }));
-            else setReport(day);
+            if (isError(dayReport)) setProblem((current) => current || tr('servershop.error.day', `مش قادر أقرا تقرير اليوم من السيرفر: ${dayReport.error}`, { error: dayReport.error }));
+            else setReport(dayReport);
             setLoading(false);
         })();
         return () => {
@@ -136,6 +141,12 @@ export function ServerShop({ store }: { store: Store }) {
     const isReversedStatus = (status: string) => ['reversed', 'void'].includes(String(status || '').toLowerCase());
     const liveBills = snapshot ? snapshot.invoices.filter((row) => !isReversedStatus(row.status)) : [];
     const liveSales = liveBills.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
+    // فواتير اليوم بس. اللقطة بترجع كل الفواتير، فإجماليها بيتحط في سطره لوحده
+    // بره جدول «النهاردة».
+    const cairoDay = (at: number) =>
+        new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at));
+    const todayBills = reportDay ? liveBills.filter((row) => cairoDay(new Date(row.issued_at || 0).getTime()) === reportDay) : [];
+    const todayNet = todayBills.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
     // A difference is either a different total or a different count. Comparing the
     // total alone would call 250 ج.م from one invoice and 250 ج.م from three the
     // same, which is exactly the kind of quiet agreement this screen must not do.
@@ -175,15 +186,21 @@ export function ServerShop({ store }: { store: Store }) {
                         <Kpi value={snapshot.items.length} label={tr('servershop.kpi.items', 'صنف · من السيرفر')} />
                         <Kpi value={snapshot.invoices.length} label={tr('servershop.kpi.invoices', 'فاتورة · من السيرفر')} />
                         <Kpi value={egp(Number(report.sales))} label={tr('servershop.kpi.sales', 'مبيعات الدرج قبل التسويات · من السيرفر')} />
-                        <Kpi value={egp(liveSales)} label={tr('servershop.kpi.net_sales', 'صافي المبيعات (الفواتير الحيّة) · من السيرفر')} />
+                        <Kpi value={egp(liveSales)} label={tr('servershop.kpi.net_sales', 'صافي الفواتير الحيّة · كل الفترات · من السيرفر')} />
                     </div>
 
+                    <p className="nq-fine">
+                        {tr('servershop.all_periods', 'إجمالي الفواتير الحيّة على السيرفر (كل الفترات، مش النهاردة): {count} فاتورة · {total} ج.م.', {
+                            count: num(liveBills.length),
+                            total: egp(liveSales),
+                        })}
+                    </p>
                     <Panel title={tr('servershop.compare.title', 'مبيعات النهاردة: السيرفر والجهاز')} sub={tr('servershop.compare.sub', 'نفس اليوم من المصدرين، كل واحد باسمه.')}>
                         <Table
                             head={[tr('servershop.compare.head.source', 'المصدر'), tr('servershop.compare.head.count', 'عدد الفواتير'), tr('servershop.compare.head.total', 'الإجمالي')]}
                             rows={[
                                 [tr('servershop.compare.server_row', 'من السيرفر — مبيعات الدرج قبل التسويات'), num(report.sales_count), `${egp(Number(report.sales))} ${tr('labels.money.unit', 'ج.م')}`],
-                                [tr('servershop.compare.net_row', 'من السيرفر — صافي المبيعات (الفواتير الحيّة)'), num(liveBills.length), `${egp(liveSales)} ${tr('labels.money.unit', 'ج.م')}`],
+                                [tr('servershop.compare.net_row', 'من السيرفر — صافي المبيعات النهاردة (الفواتير الحيّة)'), num(todayBills.length), `${egp(todayNet)} ${tr('labels.money.unit', 'ج.م')}`],
                                 [tr('servershop.compare.device_row', 'من كتب الجهاز ده (الفواتير المحفوظة هنا)'), num(local.count), `${egp(local.total)} ${tr('labels.money.unit', 'ج.م')}`],
                             ]}
                         />

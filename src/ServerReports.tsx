@@ -9,6 +9,7 @@ import { resolveShopId } from './serverShop';
 import { listCashEntries } from './lib/cashApi';
 import type { CashEntryRow } from './lib/cashApi';
 import { listInvoices } from './lib/invoicesApi';
+import { shopToday } from './lib/deliveryApi';
 import { ReportBar } from './ReportBar';
 import { codeWord } from './lib/report';
 import type { ReportDoc } from './lib/report';
@@ -29,6 +30,12 @@ const dayStartOf = (offsetDays: number): string => {
     return date.toISOString().slice(0, 10);
 };
 
+// يوم المحل من السيرفر ناقص عدد أيام، من غير ما نمر على UTC.
+const shiftDay = (day: string, by: number): string => {
+    const at = new Date(`${day}T12:00:00Z`).getTime() + by * 86400000;
+    return new Date(at).toISOString().slice(0, 10);
+};
+
 export function ServerReports({ store }: { store: Store }) {
     const { lang, num, money } = useLang();
     const w = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
@@ -42,6 +49,9 @@ export function ServerReports({ store }: { store: Store }) {
     // الفواتير مش معناه إن الخزينة صفر. اللي فشل بيتعرض «—»، مش ٠.
     const [billsProblem, setBillsProblem] = useState('');
     const [cashProblem, setCashProblem] = useState('');
+    // الفترة اللي الصفوف اللي على الشاشة بتخصها. لما تبدّل الفترة، الصفوف
+    // القديمة بتتشال فورًا: مفيش تصدير لأرقام النهاردة تحت عنوان الأسبوع.
+    const [loadedScope, setLoadedScope] = useState<Scope | null>(null);
 
     useEffect(() => {
         let alive = true;
@@ -60,8 +70,26 @@ export function ServerReports({ store }: { store: Store }) {
     useEffect(() => {
         if (!session || !shopId) return;
         let alive = true;
-        const from = scope === 'today' ? dayStartOf(0) : scope === 'week' ? dayStartOf(6) : dayStartOf(29);
+        // الفترة اتغيرت: اللي على الشاشة مابقاش بتاعها.
+        setLoadedScope(null);
+        setInvoices(null);
+        setCash(null);
+        setBillsProblem('');
+        setCashProblem('');
         void (async () => {
+            // الفترة بتبدأ من يوم المحل على السيرفر (`shop_today`)، مش من تاريخ UTC
+            // في الجهاز: بعد منتصف الليل في القاهرة كان التاريخ ده بيعود لإمبارح،
+            // وفواتير إمبارح تتحسب تحت النهاردة.
+            const today = await shopToday(session, shopId);
+            if (!alive) return;
+            const shopDay = !('error' in today) && today.day ? today.day : '';
+            if (!shopDay) {
+                setBillsProblem(w('reports.server.no_day', 'مش قادر أجيب يوم المحل من السيرفر، فمش هحسب فترة على تاريخ الجهاز. جرّب تاني.'));
+                setLoadedScope(scope);
+                return;
+            }
+            const back = scope === 'today' ? 0 : scope === 'week' ? 6 : 29;
+            const from = shiftDay(shopDay, -back);
             const [bills, entries] = await Promise.all([
                 listInvoices(session, shopId, { from, limit: 500 }),
                 listCashEntries(session, shopId, { from, limit: 1000 }),
@@ -81,6 +109,7 @@ export function ServerReports({ store }: { store: Store }) {
                 setCashProblem('');
                 setCash(entries.entries);
             }
+            setLoadedScope(scope);
         })();
         return () => {
             alive = false;
@@ -119,7 +148,10 @@ export function ServerReports({ store }: { store: Store }) {
         const text = asMoney ? money(value) : num(value);
         return capped ? `${text} · ${w('reports.server.sample_only', 'عينة')}` : text;
     };
-    const blockedReason = billsProblem || cashProblem
+    const scopePending = loadedScope !== scope;
+    const blockedReason = scopePending
+        ? w('reports.server.blocked_loading', 'الملف والورقة مقفولين: بيانات الفترة دي لسه بتتجاب. استنى ثانية وجرّب تاني.')
+        : billsProblem || cashProblem
         ? w('reports.server.blocked_read', 'الملف والورقة مقفولين: {source} ماقراش، فالإجمالي ناقص. جرّب تاني لما القراءة تنجح.', {
             source: billsProblem ? w('reports.server.blocked_bills', 'فواتير الفترة') : w('reports.server.blocked_cash', 'حركة الخزينة'),
         })
