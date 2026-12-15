@@ -8,6 +8,8 @@ import type { ServerSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
 import { closeShift, listShifts, openShift, shiftExpected } from './lib/shiftsApi';
+import { NoteLines } from './Notes';
+import type { Store } from './store';
 import type { ClosedShift, ShiftRow } from './lib/shiftsApi';
 
 // الورديات من السيرفر.
@@ -15,7 +17,7 @@ import type { ClosedShift, ShiftRow } from './lib/shiftsApi';
 // الفتح بياخد الفكة بس، والسيرفر بيكتب صف الفكة لوحده. القفل بياخد المعدود بس،
 // والمتوقع والفرق بيرجعوا من رد `close_shift` — الشاشة مابتجمعش ولا بتطرح.
 
-export function ServerShifts() {
+export function ServerShifts({ store }: { store: Store }) {
     const { lang, num, money, day, time } = useLang();
     const w = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
 
@@ -168,6 +170,7 @@ export function ServerShifts() {
                         <div className="nq-act">
                             <Btn onClick={() => void doClose(shift)} disabled={busy}>{busy ? w('shift.closing', 'بيقفل…') : w('shift.close', 'اقفل الوردية')}</Btn>
                         </div>
+                        <NoteLines store={store} target="shift" ref={shift.id} name={`${day(shift.openedAt)} ${time(shift.openedAt)}`} />
                     </div>
                 ))
             )}

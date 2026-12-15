@@ -7,6 +7,7 @@ import { storeWord } from './i18n/store';
 import { PAY_KINDS, PAY_LABEL, egp, openShift, shiftTotals, signedAmount } from './lib/ops';
 import { ServerShifts } from './ServerShifts';
 import { liveSession } from './lib/supabase';
+import { NoteLines } from './Notes';
 import type { Shift } from './lib/ops';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
@@ -125,6 +126,9 @@ export function Shifts({ store }: { store: Store }) {
                     <p className="nq-fine">{tr('shifts.close.note', 'المحفظة والفيزا مش في الدرج، فمش داخلين في العدّ. إجماليهم في التقرير اليومي لوحده.')}</p>
                 </Panel>
 
+                {/* ملاحظة الوردية على شاشتها: نفس الجهاز. */}
+                <NoteLines store={store} target="shift" ref={selected.id} name={`${dayText(selected.openedAt)}`} />
+
                 <Panel title={tr('shifts.moves.title', 'حركة الوردية')} sub={tr('shifts.moves.sub', 'كل حركة اتكتبت بين الفتح والقفل، بالترتيب.')}>
                     <ul className="nq-list">
                         {entries.map((entry) => (
@@ -181,7 +185,7 @@ export function Shifts({ store }: { store: Store }) {
     }
 
     if (serverMode) {
-        return <ServerShifts />;
+        return <ServerShifts store={store} />;
     }
 
     return (

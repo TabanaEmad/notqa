@@ -10,6 +10,7 @@ import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
 import { egp, itemStats, lowStock, movesOf, retailValue, stockValue } from './lib/ops';
 import { storeWord } from './i18n/store';
+import { NoteLines } from './Notes';
 import type { Item } from './lib/ops';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
@@ -216,6 +217,9 @@ export function Inventory({ store }: { store: Store }) {
                     </ul>
                     <p className="nq-fine">{tr('stock.info.note', 'التغطية محسوبة على متوسط البيع في آخر شهر تقريبًا. لو الأسبوع أقل من واحد، الطلب بقى مستعجل.')}</p>
                 </Panel>
+
+                {/* ملاحظة الصنف مكانها هنا: تتكتب وتتقري على نفس الجهاز. */}
+                <NoteLines store={store} target="item" ref={item.id} name={item.name} />
 
                 {canManage ? (
                     <Panel title={tr('stock.edit.title', 'تعديل الصنف')} sub={tr('stock.edit.sub', 'السعر وحد التنبيه والرف. التكلفة بتتغير من الشراء، مش من هنا.')}>

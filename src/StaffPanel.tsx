@@ -8,6 +8,7 @@ import type { Staff } from './lib/ops';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { staffDoc } from './lib/docs';
+import { NoteLines } from './Notes';
 
 // The screen speaks the page's language. The Arabic below is the fallback,
 // exactly like t() on the other screens.
@@ -86,6 +87,9 @@ export function StaffPanel({ store }: { store: Store }) {
                     <Kpi value={egp(paidSum)} label={tr('staff.kpi.paid', 'اتقبض الشهر ده')} />
                     <Kpi value={egp(Math.max(0, net))} label={tr('staff.kpi.left', 'الباقي')} />
                 </div>
+
+                {/* ملاحظة الموظف على شاشته: نفس الجهاز، نفس الدفتر. */}
+                <NoteLines store={store} target="staff" ref={staff.id} name={staff.name} />
 
                 <Panel title={tr('staff.advance.title', 'سلفة')} sub={tr('staff.advance.sub', 'السلفة بتتخصم من مرتب الشهر ده، وبتخرج من الخزينة في نفس اللحظة.')}>
                     <Field label={tr('staff.advance.amount', 'مبلغ السلفة (ج.م)')} value={advance} onChange={setAdvance} inputMode="decimal" placeholder="1000" />
