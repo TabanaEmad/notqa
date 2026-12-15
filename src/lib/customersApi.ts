@@ -83,7 +83,10 @@ export async function listCustomers(
         const people = (peopleText ? JSON.parse(peopleText) : []) as ServerCustomer[];
 
         const loyaltyText = await loyaltyRes.text();
-        const loyalty = loyaltyRes.ok ? ((loyaltyText ? JSON.parse(loyaltyText) : []) as ServerLoyalty[]) : [];
+        // سجل الولاء جزء من الرقم مش زينة: لو ماقراش، الرصيد مش صفر — الرصيد مش
+        // معروف. بنرجّع فشل بدل ما نصدر «صفر نقاط» على عميل عنده نقاط.
+        if (!loyaltyRes.ok) return failure(loyaltyText, loyaltyRes.status);
+        const loyalty = (loyaltyText ? JSON.parse(loyaltyText) : []) as ServerLoyalty[];
 
         // One pass over the book: points add up, and the stamp window restarts at a
         // real reward (a negative stamp count that is not an undo).

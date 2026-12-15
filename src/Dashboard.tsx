@@ -375,12 +375,18 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     title={t('dash.chart.methods_title', 'الدفع النهاردة (طرق دفع الفواتير)')}
                     rows={(serverDay ? serverDay.methods : day.methods).map((row) => ({ label: t(`labels.pay.${row.method}`, PAY_LABEL[row.method]), value: row.total, count: row.count }))}
                 />
-                <StampsRing
-                    title={t('dash.chart.stamps_title', 'أختام قربت من المكافأة')}
-                    caption={t('dash.chart.stamps_caption', `${num(serverCards ? serverCards.stamps : numbers.stamps)} ختم مفتوح`, { count: num(serverCards ? serverCards.stamps : numbers.stamps) })}
-                    value={serverCards ? serverCards.stamps : numbers.stamps}
-                    target={Math.max(1, (serverCards ? serverCards.customers : customers.length) * shop.stampsForFree)}
-                />
+                {serverLinked && !serverCards ? (
+                    // قراءة الولاء فشلت: «—» مش صفر. صفر هنا معناه «مفيش أختام»،
+                    // وده كلام مختلف تمامًا عن «مش عارف».
+                    <p className="nq-fine">{t('dash.chart.stamps_unavailable', 'أختام العملاء: مش متاحة دلوقتي — قراءة سجل الولاء من السيرفر فشلت.')}</p>
+                ) : (
+                    <StampsRing
+                        title={t('dash.chart.stamps_title', 'أختام قربت من المكافأة')}
+                        caption={t('dash.chart.stamps_caption', `${num(serverCards ? serverCards.stamps : numbers.stamps)} ختم مفتوح`, { count: num(serverCards ? serverCards.stamps : numbers.stamps) })}
+                        value={serverCards ? serverCards.stamps : numbers.stamps}
+                        target={Math.max(1, (serverCards ? serverCards.customers : customers.length) * shop.stampsForFree)}
+                    />
+                )}
             </div>
 
             <Panel title={t('dash.alerts.title', 'محتاج انتباهك')} sub={t('dash.alerts.sub', 'الحاجات اللي لو سبتها بتتحول لخسارة: مخزون ناقص، ديون متأخرة، وردية مفتوحة، وناس غايبة.')}>
@@ -471,16 +477,19 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     })}
                 </p>
                 <div className="nq-act nq-act-row">
-                    <CopyButton
-                        text={
-                            serverDay
-                                ? serverSummaryText(serverDay, shop)
-                                : serverLinked
-                                  ? `${t('dash.copy.device_fallback', 'من دفتر الجهاز — أرقام السيرفر مش متاحة دلوقتي')}\n${summaryText(summary, shop)}`
-                                  : summaryText(summary, shop)
-                        }
-                        label={t('dash.today.copy', 'انسخ ملخص اليوم')}
-                    />
+                    {serverLinked && !serverDay ? (
+                        // محل مربوط وقراءته فشلت: مفيش نسخ لأرقام الجهاز. النسخ
+                        // بيطلع رسالة إن الأرقام مش متاحة، مش ملخص بديل.
+                        <CopyButton
+                            text={t('dash.copy.unavailable', 'أرقام السيرفر مش متاحة دلوقتي، فمفيش ملخص للنسخ. جرّب تاني بعد شوية.')}
+                            label={t('dash.copy.unavailable_btn', 'مفيش ملخص دلوقتي')}
+                        />
+                    ) : (
+                        <CopyButton
+                            text={serverDay ? serverSummaryText(serverDay, shop) : summaryText(summary, shop)}
+                            label={t('dash.today.copy', 'انسخ ملخص اليوم')}
+                        />
+                    )}
                 </div>
                 <p className="nq-fine">{t('dash.today.note', 'الملخص بيتحسب من الحركات، مش من أرقام بتتكتب بإيد، فمش بيختلف مع أرصدة العملاء.')}</p>
             </Panel>
