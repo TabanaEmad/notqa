@@ -27,7 +27,7 @@ type Scope = 'today' | 'week' | 'all';
 const SCOPES: { id: Scope; arabic: string }[] = [
     { id: 'today', arabic: 'النهاردة' },
     { id: 'week', arabic: 'آخر {days} أيام' },
-    { id: 'all', arabic: 'كل الفواتير' },
+    { id: 'all', arabic: 'آخر ٣٠ يوم' },
 ];
 
 export function Invoices({ store }: { store: Store }) {
@@ -84,6 +84,11 @@ export function Invoices({ store }: { store: Store }) {
     // بيوري اللي لسه مارفعش بس، وعليه علامة، عشان ما يبقاش في رقمين لدفترين.
     const [serverRows, setServerRows] = useState<InvoiceRow[] | null>(null);
     const [serverProblem, setServerProblem] = useState('');
+    // نفس نمط `dayState` بتاع اللوحة: «بيتجاب» و«فشل» و«فشل ليه» حالات مختلفة.
+    // محل مربوط + فشل قراءة ≠ محل على الجهاز، والكروت مايصحّش ترجع للدفتر في الحالة دي.
+    const [billsState, setBillsState] = useState<{ kind: 'loading' } | { kind: 'ok' } | { kind: 'failed'; reason: 'session' | 'day' | 'bills' }>({ kind: 'loading' });
+    // المحل مربوط ولا لأ: هو اللي بيقول إذا كان دفتر الجهاز هو المصدر أو مفيش مصدر.
+    const [shopLinked, setShopLinked] = useState(false);
     const [round, setRound] = useState(0);
     // فاتورة السيرفر اللي مفتوحة دلوقتي، وحالتها بعد الإرجاع.
     const [openServer, setOpenServer] = useState<InvoiceRow | null>(null);
@@ -98,10 +103,15 @@ export function Invoices({ store }: { store: Store }) {
     useEffect(() => {
         let alive = true;
         void (async () => {
+            if (alive) setBillsState({ kind: 'loading' });
             const session: ServerSession | null = await liveSession();
             const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
+            if (alive) setShopLinked(Boolean(shopId));
             if (!session || !shopId) {
-                if (alive) setServerRows([]);
+                if (alive) {
+                    setServerRows([]);
+                    setBillsState({ kind: 'failed', reason: 'session' });
+                }
                 return;
             }
             // الفترة المختارة هي اللي بتتقرا من السيرفر. قبل كده كان بيقرا آخر ٥٠٠
@@ -112,6 +122,7 @@ export function Invoices({ store }: { store: Store }) {
             if (!shopDay) {
                 setServerProblem(w('invoices.server.no_day', 'مش قادر أجيب يوم المحل من السيرفر، فمش هحسب فترة على تاريخ الجهاز.'));
                 setServerRows([]);
+                setBillsState({ kind: 'failed', reason: 'day' });
                 return;
             }
             const shiftDay = (day: string, by: number) => new Date(new Date(`${day}T12:00:00Z`).getTime() + by * 86400000).toISOString().slice(0, 10);
@@ -119,13 +130,16 @@ export function Invoices({ store }: { store: Store }) {
             const answer = await listInvoices(session, shopId, { from, to: shopDay, limit: 500 });
             if (!alive) return;
             if ('error' in answer) {
-                // جملة السيرفر العربي بتتعرض زي ما هي، والدفتر المحلي بيفضل ظاهر.
+                // جملة السيرفر العربي بتتعرض زي ما هي. والدفتر المحلي **مش** بديل هنا:
+                // محل مربوط فشلت قراءته مش محل على الجهاز.
                 setServerProblem(answer.error);
                 setServerRows([]);
+                setBillsState({ kind: 'failed', reason: 'bills' });
                 return;
             }
             setServerProblem('');
             setServerRows(answer.invoices);
+            setBillsState({ kind: 'ok' });
         })();
         return () => {
             alive = false;
@@ -133,8 +147,15 @@ export function Invoices({ store }: { store: Store }) {
     }, [round, scope]);
 
     const all = store.ops.front.invoices;
-    const onServer = serverRows !== null && serverRows.length > 0;
-    const localList = onServer ? all.filter((invoice) => queued.has(invoice.id)) : all;
+    // المحل مش مربوط = دفتر الجهاز هو المصدر الوحيد، وده مش «فشل».
+    const deviceMode = !shopLinked;
+    // مربوط وفيه حاجة مش تمام: تحميل، أو فشل بسببه. الكروت «—» والتصدير مقفول.
+    const billsGap = shopLinked && billsState.kind !== 'ok';
+    // فواتير السيرفر هي المصدر لما القراءة نجحت — حتى لو الفترة مفيهاش ولا فاتورة
+    // (صفر حقيقي، مش رجوع للدفتر).
+    const onServer = shopLinked && billsState.kind === 'ok' && serverRows !== null;
+    // في وضع الجهاز: كل فواتير الدفتر. في وضع السيرفر أو الفشل: اللي لسه مارفعش بس.
+    const localList = deviceMode ? all : all.filter((invoice) => queued.has(invoice.id));
     void queued;
     const list = useMemo(() => {
         const now = Date.now();
@@ -163,19 +184,43 @@ export function Invoices({ store }: { store: Store }) {
     // سقف الجلب: لو الرد وصل الحد، اللي معانا عينة مش إجمالي الفترة.
     const serverCapped = serverRows !== null && serverRows.length >= 500;
     const kpi = (() => {
-        if (serverRows && serverRows.length > 0) {
-            const rows = serverRows.filter((row) => !isReversedStatus(row.status));
+        if (billsGap) return null;
+        if (onServer) {
+            const rows = (serverRows || []).filter((row) => !isReversedStatus(row.status));
             const sum = Math.round(rows.reduce((acc, row) => acc + (Number(row.total) || 0), 0) * 100) / 100;
             const count = rows.length;
             const pcs = rows.reduce((acc, row) => acc + row.lines.reduce((n, line) => n + (Number(line.qty) || 0), 0), 0);
             return { count, total: sum, average: count ? Math.round((sum / count) * 100) / 100 : 0, pieces: pcs };
         }
-        return { count: live.length, total, average, pieces };
+        return deviceMode ? { count: live.length, total, average, pieces } : null;
     })();
     // المعلّق (لسه مارفعش) بيتعدّ لوحده، ومش بيتضاف على رقم السيرفر.
     const pendingRows = onServer ? localList : [];
     const pendingTotal = Math.round(pendingRows.filter((row) => !row.voidedAt).reduce((sum, row) => sum + row.total, 0) * 100) / 100;
-    const scopeWord = scope === 'today' ? t('invoices.scope.today', 'النهاردة') : scope === 'week' ? t('invoices.scope.week', 'آخر ٧ أيام') : t('invoices.scope.all', 'كل الفترات');
+    const scopeWord = scope === 'today' ? t('invoices.scope.today', 'النهاردة') : scope === 'week' ? t('invoices.scope.week', 'آخر ٧ أيام') : t('invoices.scope.all', 'آخر ٣٠ يوم');
+    // سبب الفشل بيتقال بنفس جملة اللوحة: جلسة، ولا يوم محل، ولا قراءة الفواتير.
+    const gapWord =
+        billsState.kind === 'loading'
+            ? w('invoices.gap.loading', 'الفواتير بتتجاب من السيرفر…')
+            : billsState.kind === 'failed'
+              ? billsState.reason === 'session'
+                  ? w('invoices.gap.session', 'الأرقام مش متاحة دلوقتي — مفيش جلسة سيرفر على الجهاز ده، ومفيش أرقام بديلة من دفتر الجهاز.')
+                  : billsState.reason === 'day'
+                    ? w('invoices.gap.day', 'الأرقام مش متاحة دلوقتي — يوم المحل مش متاح من السيرفر، ومفيش أرقام بديلة من دفتر الجهاز.')
+                    : w('invoices.gap.bills', 'الأرقام مش متاحة دلوقتي — قراءة فواتير السيرفر فشلت، ومفيش أرقام بديلة من دفتر الجهاز.')
+              : '';
+    // سبب قفل التصدير: نفس السبب، وبصيغة أقصر تناسب زر مقفول.
+    const exportBlocked = !billsGap
+        ? ''
+        : billsState.kind === 'loading'
+            ? w('invoices.block.loading', 'بيتجاب من السيرفر — استنى ثانية.')
+            : billsState.kind === 'failed'
+              ? billsState.reason === 'session'
+                  ? w('invoices.block.session', 'التصدير مقفول: مفيش جلسة سيرفر على الجهاز ده.')
+                  : billsState.reason === 'day'
+                    ? w('invoices.block.day', 'التصدير مقفول: يوم المحل مش متاح من السيرفر.')
+                    : w('invoices.block.bills', 'التصدير مقفول: قراءة فواتير السيرفر فشلت.')
+              : '';
 
     const invoice = all.find((row) => row.id === openId) || null;
 
@@ -432,11 +477,14 @@ export function Invoices({ store }: { store: Store }) {
     return (
         <>
             <ReportBar
-                    doc={invoicesDoc(store, undefined, serverRows && serverRows.length > 0 ? serverRows : undefined, pendingDocs)}
+                    doc={invoicesDoc(store, undefined, onServer ? serverRows || undefined : undefined, pendingDocs)}
+                    blocked={exportBlocked || undefined}
                     note={
-                        serverRows && serverRows.length > 0
-                            ? w('invoices.list.reportbar_server', 'السجل ده من فواتير السيرفر، واللي لسه مارفعش بيتكتب معاها ومعلّم.')
-                            : t('invoices.list.reportbar', 'سجل الفواتير كله في ملف Excel أو ورقة للطباعة.')
+                        billsGap
+                            ? gapWord
+                            : onServer
+                              ? w('invoices.list.reportbar_server', 'السجل ده من فواتير السيرفر، واللي لسه مارفعش بيتكتب معاها ومعلّم.')
+                              : t('invoices.list.reportbar', 'سجل الفواتير كله في ملف Excel أو ورقة للطباعة.')
                     }
                 />
             {!store.ops.front.dropped && all.length >= INVOICE_CAP - 25 ? (
@@ -459,11 +507,12 @@ export function Invoices({ store }: { store: Store }) {
             {/* الأرقام دي من نفس المصدر اللي اللستة بتقرا منه: فواتير السيرفر لما
                 تكون موجودة، وإلا دفتر الجهاز. مفيش رقمين لسجلين على شاشة واحدة. */}
             <div className="nq-kpis">
-                <Kpi value={num(kpi.count)} label={t('invoices.kpi.count', 'فاتورة')} />
-                <Kpi value={num(kpi.total)} label={t('invoices.kpi.sum', 'إجمالي (ج.م)')} />
-                <Kpi value={num(kpi.average)} label={t('invoices.kpi.average', 'متوسط الفاتورة')} />
-                <Kpi value={num(kpi.pieces)} label={t('invoices.kpi.pieces_sold', 'قطعة اتباعت')} />
+                <Kpi value={kpi ? num(kpi.count) : '—'} label={t('invoices.kpi.count', 'فاتورة')} />
+                <Kpi value={kpi ? num(kpi.total) : '—'} label={t('invoices.kpi.sum', 'إجمالي (ج.م)')} />
+                <Kpi value={kpi ? num(kpi.average) : '—'} label={t('invoices.kpi.average', 'متوسط الفاتورة')} />
+                <Kpi value={kpi ? num(kpi.pieces) : '—'} label={t('invoices.kpi.pieces_sold', 'قطعة اتباعت')} />
             </div>
+            {billsGap ? <p className="nq-fine">{gapWord}</p> : null}
             {onServer ? (
                 <p className="nq-fine">
                     {serverCapped
@@ -477,7 +526,16 @@ export function Invoices({ store }: { store: Store }) {
                 </p>
             ) : null}
 
-            <Panel title={t('invoices.list.title', 'الفواتير')} sub={serverRows && serverRows.length > 0 ? w('invoices.list.sub_server', 'فواتير السيرفر فوق، وتحتها اللي لسه مارفعش من الجهاز. اضغط على أي فاتورة محلية تشوفها.') : t('invoices.list.sub', 'كل فاتورة بتتكتب مرة واحدة بتفاصيل أصنافها وطريقة دفعها. اضغط عليها تشوفها وتطبعها أو تلغيها.')}>
+            <Panel
+                title={t('invoices.list.title', 'الفواتير')}
+                sub={
+                    billsGap
+                        ? w('invoices.list.sub_gap', 'المعلّق اللي لسه مارفعش بس هو اللي معروض. فواتير السيرفر مش متاحة دلوقتي، ومفيش بديل من دفتر الجهاز.')
+                        : onServer
+                          ? w('invoices.list.sub_server', 'فواتير السيرفر فوق، وتحتها اللي لسه مارفعش من الجهاز. اضغط على أي فاتورة محلية تشوفها.')
+                          : t('invoices.list.sub', 'كل فاتورة بتتكتب مرة واحدة بتفاصيل أصنافها وطريقة دفعها. اضغط عليها تشوفها وتطبعها أو تلغيها.')
+                }
+            >
                 {serverProblem ? <p className="nq-note is-err">{serverProblem}</p> : null}
                 {queued.size > 0 ? (
                     <div className="nq-act nq-act-row">
@@ -504,7 +562,7 @@ export function Invoices({ store }: { store: Store }) {
                         <p className="nq-fine">{w('invoices.upload_pending', 'في {count} فاتورة لسه مارفعتش للسيرفر.', { count: num(queued.size) })}</p>
                     </div>
                 ) : null}
-                {serverRows && serverRows.length > 0 ? (
+                {onServer && serverRows && serverRows.length > 0 ? (
                     <div className="nq-order-block">
                         <p className="nq-label">
                             {w('invoices.server.title', 'فواتير السيرفر')} · {num(serverRows.length)} · {w('invoices.server.total', 'إجمالي')} {money(serverTotal)}
@@ -768,16 +826,18 @@ export function Invoices({ store }: { store: Store }) {
             <Panel
                 title={t('invoices.period.title', 'ملخص المدة')}
                 sub={
-                    serverRows && serverRows.length > 0
-                        ? t('invoices.period.sub_server', 'أرقام الفواتير من السيرفر للفترة المختارة، نفس اللي في القايمة.')
-                        : t('invoices.period.sub', 'نفس الأرقام من الفواتير المحفوظة على الجهاز.')
+                    billsGap
+                        ? gapWord
+                        : onServer
+                          ? t('invoices.period.sub_server', 'أرقام الفواتير من السيرفر للفترة المختارة، نفس اللي في القايمة.')
+                          : t('invoices.period.sub', 'نفس الأرقام من الفواتير المحفوظة على الجهاز.')
                 }
             >
                 <ul className="nq-list">
-                    <li><span>{t('invoices.period.count', 'عدد الفواتير')}</span><b>{num(kpi.count)}</b></li>
-                    <li><span>{t('invoices.period.sales', 'إجمالي المبيعات')}</span><b>{money(kpi.total)}</b></li>
-                    <li><span>{t('invoices.kpi.average', 'متوسط الفاتورة')}</span><b>{money(kpi.average)}</b></li>
-                    <li><span>{t('invoices.period.voided', 'فواتير ملغية')}</span><b>{num(serverRows && serverRows.length > 0 ? serverRows.filter((row) => isReversedStatus(row.status)).length : list.length - live.length)}</b></li>
+                    <li><span>{t('invoices.period.count', 'عدد الفواتير')}</span><b>{kpi ? num(kpi.count) : '—'}</b></li>
+                    <li><span>{t('invoices.period.sales', 'إجمالي المبيعات')}</span><b>{kpi ? money(kpi.total) : '—'}</b></li>
+                    <li><span>{t('invoices.kpi.average', 'متوسط الفاتورة')}</span><b>{kpi ? money(kpi.average) : '—'}</b></li>
+                    <li><span>{t('invoices.period.voided', 'فواتير ملغية')}</span><b>{kpi ? num(onServer ? (serverRows || []).filter((row) => isReversedStatus(row.status)).length : list.length - live.length) : '—'}</b></li>
                     <li>
                         <span>{t('invoices.period.open_shift', 'الوردية المفتوحة')}</span>
                         <b>

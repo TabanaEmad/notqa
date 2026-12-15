@@ -6,7 +6,7 @@ import { balanceOf, customersLabel, dayKey, daysSince, entryText, formatDay, for
 import { PAY_LABEL, agingOf, dayLabel, dayReport, egp, lowStock, monthKey, monthReport, openShift, totalOwed } from './lib/ops';
 import { SESSION_EVENT, liveSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop, pendingSales} from './lib/sync';
-import { dayReportCash, shopToday } from './lib/deliveryApi';
+import { dayReportCash, shopMonthReport, shopToday } from './lib/deliveryApi';
 import { listInvoices } from './lib/invoicesApi';
 import { listCustomers } from './lib/customersApi';
 import { drawerBalance } from './lib/cashApi';
@@ -85,6 +85,10 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
     const [serverCards, setServerCards] = useState<{ customers: number; points: number | null; stamps: number | null } | null>(null);
     // التحميل مش فشل: الشاشة بتقول «بيتجاب» ولا بتقول «مش متاح» إلا لما القراءة تفشل.
     const [peopleState, setPeopleState] = useState<'loading' | 'ok' | 'failed'>('loading');
+    // صافي الشهر: من السيرفر لما الدالة تكون مطبَّقة، ودفتر الجهاز (معلَّم «من
+    // الجهاز») لما المحل مش مربوط أو الدالة لسه مش موجودة على القاعدة، و«—» لما
+    // القراءة نفسها تفشل. ثلاث حالات، وكل واحدة بتقول مصدرها على الشاشة.
+    const [monthState, setMonthState] = useState<{ kind: 'loading' } | { kind: 'ok'; net: number; days: number } | { kind: 'failed' } | { kind: 'device' }>({ kind: 'loading' });
     useEffect(() => {
         let alive = true;
         const cairoDay = (ms: number) =>
@@ -101,9 +105,22 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 // والسبب بيتقال: مفيش جلسة، مش «فشلت».
                 setPeopleState('failed');
                 if (shop) setDayState({ kind: 'failed', reason: 'session' });
+                // مفيش جلسة: الشهر بيرجع لدفتر الجهاز، ومكتوب جنبه «من الجهاز».
+                setMonthState({ kind: 'device' });
                 return;
             }
-            const today = await shopToday(live, shop);
+            // صافي الشهر مستقل عن يوم المحل وعن الفواتير: بيتبعت مع `shop_today` في
+            // نفس اللحظة، وحالته بتتحط قبل أي `return` عشان مايفضلش «بيتجاب» للأبد.
+            const [today, month] = await Promise.all([shopToday(live, shop), shopMonthReport(live, shop)]);
+            if (!alive) return;
+            if ('ok' in month && month.ok) {
+                setMonthState({ kind: 'ok', net: month.report.total.net, days: month.report.days.length });
+            } else if ('missing' in month && month.missing) {
+                // الدالة لسه مش مطبَّقة على القاعدة: بديل دفتر الجهاز معلَّم بوضوح.
+                setMonthState({ kind: 'device' });
+            } else {
+                setMonthState({ kind: 'failed' });
+            }
             // يوم المحل من السيرفر. لو مجابش، مفيش يوم: مش بنستعمل تاريخ الجهاز،
             // لأن بعد منتصف الليل في القاهرة تاريخ UTC بيبقى إمبارح.
             const day = !('error' in today) && today.day ? today.day : '';
@@ -492,8 +509,21 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     <li><span>{t('dash.line.low_items', 'أصناف تحت الحد الأدنى')}</span><b>{num(lowStock(store.ops.stock).length)} / {num(store.ops.stock.items.length)}</b></li>
                     <li><span>{t('dash.line.present_today', 'حضروا النهاردة')}</span><b>{num(hereToday)} / {num(store.ops.people.staff.length)}</b></li>
                     <li>
-                        <span>{t('dash.line.month_net', 'صافي الشهر')}{` · ${t('dash.line.from_device', 'من الجهاز')}`}</span>
-                        <b className={opsMonth.net < 0 ? 'is-out' : ''}>{money(opsMonth.net)}</b>
+                        <span>
+                            {t('dash.line.month_net', 'صافي الشهر')}
+                            {` · ${
+                                monthState.kind === 'ok'
+                                    ? `${t('dash.line.from_server', 'من السيرفر')} · ${t('dash.line.month_period', 'شهر المحل الحالي')}`
+                                    : monthState.kind === 'loading'
+                                      ? `${t('dash.line.from_server', 'من السيرفر')} · ${t('dash.line.loading', 'بيتجاب…')}`
+                                      : monthState.kind === 'failed'
+                                        ? `${t('dash.line.from_server', 'من السيرفر')} · ${t('dash.line.unavailable', 'مش متاح دلوقتي')}`
+                                        : t('dash.line.from_device', 'من الجهاز')
+                            }`}
+                        </span>
+                        <b className={(monthState.kind === 'ok' ? monthState.net : opsMonth.net) < 0 ? 'is-out' : ''}>
+                            {monthState.kind === 'ok' ? money(monthState.net) : monthState.kind === 'device' ? money(opsMonth.net) : '—'}
+                        </b>
                     </li>
                 </ul>
             </Panel>

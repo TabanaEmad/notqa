@@ -472,6 +472,43 @@ export async function courierCustody(session: ServerSession, shopId: string): Pr
     };
 }
 
+// ---------- the month, in money ----------
+
+export type MonthDay = { day: string; sales: number; sales_net: number; cash_in: number; cash_out: number; net: number; invoices: number };
+export type MonthReport = { days: MonthDay[]; total: MonthDay };
+
+// صافي الشهر من السيرفر: دالة قراءة واحدة (`shop_month_report`) بتجمّع تقرير
+// كل يوم في الشهر على القاعدة، وبترجّع صف لكل يوم وصف `total`. المتصفح ما بيجمعش
+// حاجة بنفسه، وما بياخدش رقم من دفتر الجهاز ويلبسه لبس السيرفر.
+//
+// لو الدالة لسه مش موجودة على القاعدة، دي مش «فشل قراءة»: دي «مش متاحة بعد»،
+// و`missing` بتقول كده للشاشة عشان تعرض بديلها المعلَّم بوضوح.
+export async function shopMonthReport(
+    session: ServerSession,
+    shopId: string,
+    month?: string,
+): Promise<{ ok: true; report: MonthReport } | (DeliveryError & { missing?: boolean })> {
+    const answer = await rpc<MonthDay[]>('shop_month_report', { p_shop: shopId, p_month: month || null }, session);
+    if ('error' in answer) {
+        const missing = answer.code === 'PGRST202' || answer.code === '404';
+        return { ...answer, missing };
+    }
+    const rows = Array.isArray(answer.data) ? answer.data : [];
+    const map = (row: MonthDay): MonthDay => ({
+        day: String(row.day || ''),
+        sales: Number(row.sales) || 0,
+        sales_net: Number(row.sales_net) || 0,
+        cash_in: Number(row.cash_in) || 0,
+        cash_out: Number(row.cash_out) || 0,
+        net: Number(row.net) || 0,
+        invoices: Number(row.invoices) || 0,
+    });
+    const mapped = rows.map(map);
+    const total = mapped.find((row) => row.day === 'total');
+    if (!total) return { ok: false, error: say('del.err.no_month', 'السيرفر مرجّعش مجموع الشهر.') };
+    return { ok: true, report: { days: mapped.filter((row) => row.day !== 'total'), total } };
+}
+
 // ---------- the day, in money ----------
 
 export type CashPlaceRow = { place: string; cash_in: number; cash_out: number; net: number; moved: number };

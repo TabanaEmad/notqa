@@ -24,7 +24,14 @@ const money = (value: number) => `${new Intl.NumberFormat('ar-EG', { maximumFrac
 const arNum = (value: number) => new Intl.NumberFormat('ar-EG').format(value);
 // يوم المحل جاي من السيرفر نص زي 2026-12-14، وده بيتعرض بأرقام عربية زي باقي
 // الشاشة بدل ما يفضل لاتيني.
-const arDay = (text: string) => text.replace(/[0-9]/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
+// يوم المحل جاي من السيرفر نص زي 2026-12-14. بيتكتب بتاريخ مقروء بلغة الشاشة
+// («الثلاثاء، ١٥ ديسمبر»)، مش بصيغة ٢٠٢٦-١٢-١٥ اللي مالهاش معنى لعين صاحب محل.
+const arDay = (text: string, lang: string) => {
+    const ms = new Date(`${text}T12:00:00Z`).getTime();
+    if (!Number.isFinite(ms)) return text;
+    const locale = lang === 'en' ? 'en-GB' : lang === 'it' ? 'it-IT' : 'ar-EG';
+    return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(ms));
+};
 
 // The server has exactly three places: drawer, account, custody. Anything else is
 // shown under its own name: a line with a strange name is better than money in
@@ -148,7 +155,7 @@ export function DayMoney() {
     return (
         <Panel
             title={t('day.title', 'فلوس النهاردة')}
-            sub={day ? t('day.sub', 'يوم {day} على ساعة المحل، من حركة الخزينة. مش من ساعة الموبايل.', { day: arDay(day) }) : t('day.subNoDay', 'من حركة الخزينة على ساعة المحل.')}
+            sub={day ? t('day.sub', 'يوم {day} على ساعة المحل، من حركة الخزينة. مش من ساعة الموبايل.', { day: arDay(day, lang) }) : t('day.subNoDay', 'من حركة الخزينة على ساعة المحل.')}
         >
             {problem ? <p className="nq-note is-err">{problem}</p> : null}
             {nothing ? <p className="nq-fine">{t('day.empty', 'مفيش حركة النهاردة.')}</p> : null}
