@@ -60,8 +60,10 @@ export function ServerShifts({ store }: { store: Store }) {
             const answer = await listShifts(session, shopId, { limit: SHIFT_LIST_LIMIT });
             if (!alive) return;
             if ('error' in answer) {
+                // قراءة فشلت مش «مفيش وردية»: القايمة بتبقى null عشان الشاشة تقول
+                // «الورديات مش متاحة» بدل ما تفتح صندوق «افتح وردية» على العمياني.
                 setProblem(answer.error);
-                setShifts([]);
+                setShifts(null);
                 return;
             }
             setProblem('');
@@ -159,7 +161,15 @@ export function ServerShifts({ store }: { store: Store }) {
         <Panel title={w('shift.title', 'الورديات')} sub={w('shift.sub', 'الفتح والقفل على السيرفر: الفكة بتتكتب هناك، والمتوقع والفرق من رد السيرفر.')}>
             {problem ? <p className="nq-note is-err">{problem}</p> : null}
 
-            {open.length === 0 ? (
+            {problem && shifts === null ? (
+                <div className="nq-quick">
+                    <p className="nq-label">{w('shift.unavailable', 'الورديات مش متاحة دلوقتي.')}</p>
+                    <p className="nq-fine">{w('shift.unavailable_note', 'السيرفر ماردّش على قراءة الورديات، فمش عارفين فيه وردية مفتوحة ولا لأ. مش بنعرض «افتح وردية» عشان ما تفتحش وردية تانية بالغلط. جرّب تاني.')}</p>
+                    <div className="nq-act nq-act-row">
+                        <Btn onClick={() => setRound((value) => value + 1)} disabled={busy}>{w('shift.retry', 'جرّب تاني')}</Btn>
+                    </div>
+                </div>
+            ) : open.length === 0 ? (
                 <div className="nq-quick">
                     <Field label={w('shift.float', 'فكة أول الوردية (ج.م)')} value={float} onChange={setFloat} inputMode="decimal" placeholder="0" />
                     <div className="nq-act">

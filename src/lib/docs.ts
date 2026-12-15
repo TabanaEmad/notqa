@@ -58,6 +58,7 @@ import type { CashKind, PayMethod } from './ops';
 import { money } from './report';
 import type { Cell, Money, ReportDoc } from './report';
 import type { Store } from '../store';
+import type { Shop } from './model';
 
 const lang = (): Lang => activeLang();
 // The sheet's word, its number, and its date, all in the shop's language.
@@ -93,6 +94,93 @@ const foot = () =>
 
 const totalLabel = () => tr('doc.total.label', 'الإجمالي');
 const noValue = '—';
+
+// ---------- the day, from the server ----------
+
+// ملخص اللوحة لما أرقامها من السيرفر. الشاشة والنسخ والملف بيقروا الحاجات دي
+// نفسها، فالورقة ما تختلفش عن الشاشة. أي رقم مالوش قراءة سيرفر وقتها بيتكتب
+// «—» ومش بيتحوّل لصفر ولا لرقم من دفتر الجهاز.
+export type ServerDayFigures = {
+    day: string;
+    sales: number;
+    invoices: number;
+    average: number;
+    customers: number;
+    // null يعني قراءة العملاء فشلت: مش صفر.
+    newCustomers: number | null;
+    card: number;
+    walkIn: number;
+    top: { amount: number; name: string } | null;
+    yesterday: number;
+    methods: { method: string; total: number; count: number }[];
+    week: { day: string; sales: number }[];
+    capped: boolean;
+};
+
+const orDash = (value: number | null) => (value === null ? noValue : value);
+
+export function serverDayDoc(store: Store, figures: ServerDayFigures): ReportDoc {
+    const at = new Date(`${figures.day}T12:00:00Z`).getTime();
+    const total = figures.methods.reduce((sum, row) => sum + row.count, 0);
+    return {
+        file: `notqa-server-day-${figures.day}`,
+        title: tr('doc.server_day.title', 'تقرير يوم {date} — من السيرفر', { date: dayOf(at) }),
+        meta: meta(store, [tr('doc.day.day_line', 'اليوم: {day}', { day: dayLabel(figures.day, lang()) }), stamp()]),
+        summary: [
+            { label: tr('doc.server_day.sales', 'مبيعات'), value: m(figures.sales) },
+            { label: tr('doc.server_day.invoices', 'عدد الفواتير'), value: m(figures.invoices) },
+            { label: tr('doc.server_day.average', 'متوسط الفاتورة'), value: m(figures.average) },
+            { label: tr('doc.server_day.customers', 'عملاء مختلفين'), value: m(figures.customers) },
+            { label: tr('doc.server_day.new_customers', 'عملاء جداد'), value: figures.newCustomers === null ? noValue : m(figures.newCustomers) },
+            { label: tr('doc.server_day.top', 'أعلى فاتورة'), value: figures.top ? m(figures.top.amount) : noValue },
+            { label: tr('doc.server_day.yesterday', 'مبيعات إمبارح'), value: m(figures.yesterday) },
+        ],
+        tables: [
+            {
+                title: tr('doc.day.pay_title', 'المبيعات بطريقة الدفع'),
+                head: [tr('doc.day.pay_head_method', 'طريقة الدفع'), tr('doc.day.pay_head_count', 'فواتير'), tr('doc.day.pay_head_amount', 'المبلغ (ج.م)')],
+                rows: figures.methods.map((row) => [payWord(row.method as PayMethod), m(row.count), m(row.total)]),
+                total: [totalLabel(), m(total), m(figures.sales)],
+            },
+            {
+                title: tr('doc.server_day.card_split', 'كارت العميل والزوار'),
+                head: [tr('doc.server_day.split_head', 'النوع'), tr('doc.server_day.split_amount', 'المبلغ (ج.م)')],
+                rows: [
+                    [tr('doc.server_day.card_sales', 'مبيعات كارت العميل'), m(figures.card)],
+                    [tr('doc.server_day.walkin_sales', 'مبيعات زوار من غير كارت'), m(figures.walkIn)],
+                ],
+                total: [totalLabel(), m(figures.sales)],
+            },
+            {
+                title: tr('doc.server_day.week', 'آخر ٧ أيام'),
+                head: [tr('doc.server_day.week_head_day', 'اليوم'), tr('doc.server_day.week_head_amount', 'المبيعات (ج.م)')],
+                rows: figures.week.map((row) => [dayLabel(row.day, lang()), m(row.sales)]),
+            },
+        ],
+        notes: [
+            tr('doc.server_day.source', 'كل رقم هنا من فواتير المحل على السيرفر، زي اللي على الشاشة بالحرف.'),
+            tr('doc.server_day.dash', 'اللي مكتوب {dash} معناه إن القراءة مش متاحة دلوقتي، مش صفر.', { dash: noValue }),
+            tr('doc.server_day.device_only', 'أرقام دفتر الجهاز (مستحق الموردين، المخزون، الحضور، صافي الشهر) مش في الملف ده.'),
+        ],
+        foot: tr('doc.server_day.foot', 'الأرقام دي من فواتير المحل على السيرفر. مفيش ضريبة ولا تأمينات محسوبة، والمرتجعات بتتسجل كإلغاء.'),
+    };
+}
+
+// نص «انسخ ملخص اليوم» من نفس أرقام الشاشة. اللي مش متاح بيتكتب «—».
+export function serverSummaryText(figures: ServerDayFigures, shop: Shop): string {
+    const at = new Date(`${figures.day}T12:00:00Z`).getTime();
+    return [
+        `${shop.name} — ${dayOf(at)}`,
+        `${tr('doc.server_day.sales', 'مبيعات')}: ${formatNumber(lang(), figures.sales)}`,
+        `${tr('doc.server_day.invoices', 'عدد الفواتير')}: ${formatNumber(lang(), figures.invoices)}`,
+        `${tr('doc.server_day.average', 'متوسط الفاتورة')}: ${formatNumber(lang(), figures.average)}`,
+        `${tr('doc.server_day.new_customers', 'عملاء جداد')}: ${figures.newCustomers === null ? noValue : formatNumber(lang(), figures.newCustomers)}`,
+        `${tr('doc.server_day.top', 'أعلى فاتورة')}: ${figures.top ? formatNumber(lang(), figures.top.amount) : noValue}`,
+        ...(figures.capped
+            ? [tr('doc.server_day.capped', 'الأرقام دي عينة: اليوم فيه أكتر من {cap} فاتورة، فمش إجمالي اليوم.', { cap: formatNumber(lang(), 500) })]
+            : []),
+    ].join('\n');
+}
 
 // ---------- the day ----------
 

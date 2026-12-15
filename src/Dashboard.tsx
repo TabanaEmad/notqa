@@ -13,7 +13,7 @@ import { listCustomers } from './lib/customersApi';
 import { drawerBalance } from './lib/cashApi';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
-import { dayDoc } from './lib/docs';
+import { dayDoc, serverDayDoc, serverSummaryText } from './lib/docs';
 import { MethodBars, SalesLine, StampsRing } from './Charts';
 import { useLang } from './lib/lang';
 
@@ -60,7 +60,13 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         invoices: number;
         average: number;
         customers: number;
-        newCustomers: number;
+        // null يعني قراءة العملاء فشلت: الشاشة بتكتب «—» مش صفر.
+        newCustomers: number | null;
+        card: number;
+        walkIn: number;
+        top: { amount: number; name: string } | null;
+        // الرد وصل سقف الجلب: الأرقام عينة مش إجمالي فترة.
+        capped: boolean;
         methods: { method: string; total: number; count: number }[];
         week: { day: string; sales: number }[];
         yesterday: number;
@@ -100,8 +106,20 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
             }
             const named = new Set(todayRows.map((row) => row.customerCode || row.customerName).filter(Boolean));
             const startOfDay = new Date(`${day}T00:00:00+02:00`).getTime();
-            const fresh = 'ok' in people && people.ok ? people.customers.filter((row) => row.createdAt >= startOfDay).length : 0;
+            // قراءة العملاء فشلت = «مش متاح» مش صفر عميل جديد.
+            const fresh = 'ok' in people && people.ok ? people.customers.filter((row) => row.createdAt >= startOfDay).length : null;
             const sales = todayRows.reduce((sum, row) => sum + row.total, 0);
+            // الكارت والزائر من نفس صفوف السيرفر اللي المجموع منها: اللي ليه عميل
+            // على الفاتورة كارت، والباقي زائر. مش من دفتر الجهاز.
+            const card = todayRows.filter((row) => row.customerCode || row.customerName).reduce((sum, row) => sum + row.total, 0);
+            const walkIn = sales - card;
+            // أعلى فاتورة النهاردة من نفس الصفوف، مش من دفتر الجهاز (اللي بيطلع صفر
+            // لما الفواتير تكون على السيرفر بس).
+            const topRow = todayRows.reduce<{ amount: number; name: string } | null>((best, row) => {
+                const amount = Number(row.total) || 0;
+                if (!best || amount > best.amount) return { amount, name: row.customerName || row.customerCode || '' };
+                return best;
+            }, null);
             const week = days.map((key) => ({
                 day: key,
                 sales: rows.filter((row) => cairoDay(row.issuedAt) === key).reduce((sum, row) => sum + row.total, 0),
@@ -113,6 +131,10 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 average: todayRows.length > 0 ? Math.round(sales / todayRows.length) : 0,
                 customers: named.size,
                 newCustomers: fresh,
+                card,
+                walkIn,
+                top: topRow,
+                capped: bills.invoices.length >= 500,
                 methods: Array.from(methods, ([method, value]) => ({ method, total: value.total, count: value.count })).sort((a, b) => b.total - a.total),
                 week,
                 yesterday: week[week.length - 2] ? week[week.length - 2].sales : 0,
@@ -273,21 +295,40 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
     const todayRevenue = serverDay ? serverDay.sales : summary.revenue;
     const yesterdayRevenue = serverDay ? serverDay.yesterday : summary.yesterdayRevenue;
     const change = yesterdayRevenue > 0 ? Math.round(((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100) : null;
-    const top = summary.top ? summary.top.amount : 0;
+    // أعلى فاتورة: من صفوف السيرفر لما الشاشة على السيرفر، ومن دفتر الجهاز لما
+    // الدفتر هو المصدر. لو السيرفر مردّش صفوف، بنقول «—» مش صفر.
+    const topAmount = serverDay ? (serverDay.top ? serverDay.top.amount : null) : summary.top ? summary.top.amount : 0;
+    const topName = serverDay ? (serverDay.top ? serverDay.top.name.split(' ')[0] : '—') : summary.top ? summary.top.name.split(' ')[0] : '—';
+    const topText = topAmount === null ? '—' : money(topAmount);
     const verdict =
         (serverDay ? serverDay.invoices : summary.visits) === 0
             ? t('dash.verdict.no_visits', 'مفيش زيارة مسجلة النهاردة لسه.')
             : change === null
-              ? t('dash.verdict.no_yesterday', `مفيش مبيعات مسجلة إمبارح، فمفيش مقارنة. أعلى فاتورة النهاردة ${money(top)} لـ${summary.top ? summary.top.name.split(' ')[0] : '—'}.`, { top: money(top) })
+              ? t('dash.verdict.no_yesterday', `مفيش مبيعات مسجلة إمبارح، فمفيش مقارنة. أعلى فاتورة النهاردة ${topText} لـ${topName}.`, { top: topText })
               : change === 0
-                ? t('dash.verdict.same', `زي إمبارح بالظبط. أعلى فاتورة ${money(top)}.`, { top: money(top) })
+                ? t('dash.verdict.same', `زي إمبارح بالظبط. أعلى فاتورة ${topText}.`, { top: topText })
                 : change > 0
-                  ? t('dash.verdict.up', `أعلى من إمبارح بـ${num(change)}٪. أعلى فاتورة ${money(top)}.`, { change: num(change), top: money(top) })
-                  : t('dash.verdict.down', `أقل من إمبارح بـ${num(Math.abs(change))}٪. أعلى فاتورة ${money(top)}.`, { change: num(Math.abs(change)), top: money(top) });
+                  ? t('dash.verdict.up', `أعلى من إمبارح بـ${num(change)}٪. أعلى فاتورة ${topText}.`, { change: num(change), top: topText })
+                  : t('dash.verdict.down', `أقل من إمبارح بـ${num(Math.abs(change))}٪. أعلى فاتورة ${topText}.`, { change: num(Math.abs(change)), top: topText });
 
     return (
         <>
-            <ReportBar doc={dayDoc(store, todayKey())} note={t('dash.reportbar', 'تقرير النهاردة، ملف Excel أو ورقة للطباعة.')} />
+            {/* الملف والورقة من نفس أرقام الشاشة: لو الشاشة على السيرفر، الورقة من
+                فواتير السيرفر؛ ولو قراءة السيرفر فشلت، الشاشة نفسها على دفتر الجهاز
+                والتقرير بيقول كده في سطره. */}
+            <ReportBar
+                doc={serverDay ? serverDayDoc(store, serverDay) : dayDoc(store, todayKey())}
+                note={
+                    serverDay
+                        ? t('dash.reportbar_server', 'تقرير النهاردة من فواتير السيرفر — نفس أرقام الشاشة.')
+                        : t('dash.reportbar_device', 'أرقام السيرفر مش متاحة دلوقتي، فالتقرير من دفتر الجهاز زي ما الشاشة بتقول.')
+                }
+                blocked={
+                    serverDay && serverDay.capped
+                        ? t('dash.reportbar_capped', 'الملف والورقة مقفولين: النهاردة فيها أكتر من {cap} فاتورة، فاللي على الشاشة عينة مش إجمالي.', { cap: num(500) })
+                        : undefined
+                }
+            />
             <div className="nq-kpis">
                 <Kpi
                     value={num(serverCards ? serverCards.customers : customers.length)}
@@ -352,13 +393,20 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     <li><span>{t('dash.line.owed_suppliers', 'مستحق للموردين')}</span><b>{money(totalOwed(store.ops.partners))}</b></li>
                     <li><span>{t('dash.line.low_items', 'أصناف تحت الحد الأدنى')}</span><b>{num(lowStock(store.ops.stock).length)} / {num(store.ops.stock.items.length)}</b></li>
                     <li><span>{t('dash.line.present_today', 'حضروا النهاردة')}</span><b>{num(hereToday)} / {num(store.ops.people.staff.length)}</b></li>
-                    <li><span>{t('dash.line.month_net', 'صافي الشهر')}</span><b className={opsMonth.net < 0 ? 'is-out' : ''}>{money(opsMonth.net)}</b></li>
+                    <li>
+                        <span>{t('dash.line.month_net', 'صافي الشهر')}{serverDay ? ` · ${t('dash.line.from_device', 'من الجهاز')}` : ''}</span>
+                        <b className={opsMonth.net < 0 ? 'is-out' : ''}>{money(opsMonth.net)}</b>
+                    </li>
                 </ul>
             </Panel>
 
             <Panel
                 title={t('dash.today.title', 'ملخص النهاردة')}
-                sub={t('dash.today.sub', `كل رقم هنا محسوب من دفتر الحركات، ومقفول على يوم ${dayText(new Date(`${today}T12:00:00Z`).getTime())}.`, { day: dayText(new Date(`${today}T12:00:00Z`).getTime()) })}
+                sub={
+                    serverDay
+                        ? t('dash.today.sub_server', 'الأرقام من فواتير السيرفر على يوم {day}. اللي مكتوب — معناه القراءة مش متاحة دلوقتي، مش صفر.', { day: dayText(new Date(`${serverDay.day}T12:00:00Z`).getTime()) })
+                        : t('dash.today.sub', `كل رقم هنا محسوب من دفتر الحركات، ومقفول على يوم ${dayText(new Date(`${today}T12:00:00Z`).getTime())}.`, { day: dayText(new Date(`${today}T12:00:00Z`).getTime()) })
+                }
             >
                 <div className="nq-summary">
                     <div className="nq-summary-main">
@@ -368,7 +416,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     <div className="nq-summary-grid">
                         <div><b>{num(serverDay ? serverDay.invoices : summary.visits)}</b><span>{t('dash.today.visits', 'زيارة')}</span></div>
                         <div><b>{num(serverDay ? serverDay.customers : summary.customers)}</b><span>{t('dash.today.customers', 'عميل مختلف')}</span></div>
-                        <div><b>{num(serverDay ? serverDay.newCustomers : summary.newCustomers)}</b><span>{t('dash.today.new_customers', 'عميل جديد')}</span></div>
+                        <div><b>{serverDay ? (serverDay.newCustomers === null ? '—' : num(serverDay.newCustomers)) : num(summary.newCustomers)}</b><span>{t('dash.today.new_customers', 'عميل جديد')}</span></div>
                         <div>
                             <b>{num(summary.rewards)}</b>
                             <span>{serverDay ? t('dash.today.rewards_device', 'مكافأة اتستبدلت · من الجهاز') : t('dash.today.rewards', 'مكافأة اتستبدلت')}</span>
@@ -376,11 +424,14 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     </div>
                 </div>
                 <p className="nq-calc">{verdict}</p>
+                {serverDay && serverDay.capped ? (
+                    <p className="nq-note is-err">{t('dash.today.capped', 'النهاردة فيها أكتر من {cap} فاتورة: الأرقام هنا من أول {cap} فاتورة بس، مش إجمالي اليوم.', { cap: num(500) })}</p>
+                ) : null}
                 <ul className="nq-list">
                     <li><span>{t('dash.today.invoices', 'فواتير النهاردة')}</span><b>{num(serverDay ? serverDay.invoices : day.invoices)}</b></li>
                     <li><span>{t('dash.today.average', 'متوسط الفاتورة')}</span><b>{money(serverDay ? serverDay.average : summary.average)}</b></li>
-                    <li><span>{t('dash.today.card_sales', 'مبيعات كارت العميل')}</span><b>{money(day.loyaltySales)}</b></li>
-                    <li><span>{t('dash.today.walkin_sales', 'مبيعات زوار من غير كارت')}</span><b>{money(day.walkInSales)}</b></li>
+                    <li><span>{t('dash.today.card_sales', 'مبيعات كارت العميل')}</span><b>{money(serverDay ? serverDay.card : day.loyaltySales)}</b></li>
+                    <li><span>{t('dash.today.walkin_sales', 'مبيعات زوار من غير كارت')}</span><b>{money(serverDay ? serverDay.walkIn : day.walkInSales)}</b></li>
                     {(serverDay ? serverDay.methods : day.methods)
                         .filter((row) => row.total > 0)
                         .map((row) => (
@@ -396,14 +447,17 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                         ))}
                 </ul>
                 <p className="nq-fine">
-                    {t('dash.today.fine', `نقاط اتصرفت النهاردة: ${num(summary.pointsIssued)} · أختام: ${num(summary.stampsIssued)} · إمبارح: ${money(summary.yesterdayRevenue)}.`, {
+                    {t('dash.today.fine', `نقاط اتصرفت النهاردة: ${num(summary.pointsIssued)} · أختام: ${num(summary.stampsIssued)} · إمبارح: ${money(serverDay ? serverDay.yesterday : summary.yesterdayRevenue)}.`, {
                         points: num(summary.pointsIssued),
                         stamps: num(summary.stampsIssued),
                         yesterday: money(summary.yesterdayRevenue),
                     })}
                 </p>
                 <div className="nq-act nq-act-row">
-                    <CopyButton text={summaryText(summary, shop)} label={t('dash.today.copy', 'انسخ ملخص اليوم')} />
+                    <CopyButton
+                        text={serverDay ? serverSummaryText(serverDay, shop) : summaryText(summary, shop)}
+                        label={t('dash.today.copy', 'انسخ ملخص اليوم')}
+                    />
                 </div>
                 <p className="nq-fine">{t('dash.today.note', 'الملخص بيتحسب من الحركات، مش من أرقام بتتكتب بإيد، فمش بيختلف مع أرصدة العملاء.')}</p>
             </Panel>

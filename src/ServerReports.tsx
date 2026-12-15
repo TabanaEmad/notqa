@@ -38,7 +38,10 @@ export function ServerReports({ store }: { store: Store }) {
     const [scope, setScope] = useState<Scope>('today');
     const [invoices, setInvoices] = useState<InvoiceRow[] | null>(null);
     const [cash, setCash] = useState<CashEntryRow[] | null>(null);
-    const [problem, setProblem] = useState('');
+    // كل مصدر وله حالته: فشل قراءة الخزينة مش معناه إن الفواتير صفر، وفشل
+    // الفواتير مش معناه إن الخزينة صفر. اللي فشل بيتعرض «—»، مش ٠.
+    const [billsProblem, setBillsProblem] = useState('');
+    const [cashProblem, setCashProblem] = useState('');
 
     useEffect(() => {
         let alive = true;
@@ -64,15 +67,20 @@ export function ServerReports({ store }: { store: Store }) {
                 listCashEntries(session, shopId, { from, limit: 1000 }),
             ]);
             if (!alive) return;
-            if ('error' in bills || 'error' in entries) {
-                setProblem('error' in bills ? bills.error : (entries as { error: string }).error);
-                setInvoices([]);
-                setCash([]);
-                return;
+            if ('error' in bills) {
+                setBillsProblem(bills.error);
+                setInvoices(null);
+            } else {
+                setBillsProblem('');
+                setInvoices(bills.invoices);
             }
-            setProblem('');
-            setInvoices(bills.invoices);
-            setCash(entries.entries);
+            if ('error' in entries) {
+                setCashProblem(entries.error);
+                setCash(null);
+            } else {
+                setCashProblem('');
+                setCash(entries.entries);
+            }
         })();
         return () => {
             alive = false;
@@ -87,16 +95,37 @@ export function ServerReports({ store }: { store: Store }) {
         );
     }
 
+    // سقف الجلب: لو الرد وصل الحد، اللي معانا عينة مش إجمالي فترة. الإجمالي بيتقري
+    // «ناقص» ومش بيتصدّر، بدل ما يطلع رقم من عينة ويبان كأنه الفترة كلها.
+    const BILLS_CAP = 500;
+    const CASH_CAP = 1000;
     const bills = invoices || [];
+    const billsOk = invoices !== null && !billsProblem;
+    const cashOk = cash !== null && !cashProblem;
+    const billsCapped = billsOk && bills.length >= BILLS_CAP;
+    const cashCapped = cashOk && (cash || []).length >= CASH_CAP;
     const isReversed = (status: string) => ['reversed', 'void'].includes(String(status || '').toLowerCase());
     const liveBills = bills.filter((row) => !isReversed(row.status));
     const reversed = bills.filter((row) => isReversed(row.status));
-    const sales = liveBills.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
-    const reversedTotal = reversed.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
-    const pieces = liveBills.reduce((sum, row) => sum + row.lines.reduce((n, line) => n + (Number(line.qty) || 0), 0), 0);
+    const sales: number | null = billsOk ? liveBills.reduce((sum, row) => sum + (Number(row.total) || 0), 0) : null;
+    const reversedTotal: number | null = billsOk ? reversed.reduce((sum, row) => sum + (Number(row.total) || 0), 0) : null;
+    const pieces: number | null = billsOk ? liveBills.reduce((sum, row) => sum + row.lines.reduce((n, line) => n + (Number(line.qty) || 0), 0), 0) : null;
     const entries = cash || [];
-    const cashIn = entries.filter((row) => (Number(row.amount) || 0) > 0).reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
-    const cashOut = entries.filter((row) => (Number(row.amount) || 0) < 0).reduce((sum, row) => sum + Math.abs(Number(row.amount) || 0), 0);
+    const cashIn: number | null = cashOk ? entries.filter((row) => (Number(row.amount) || 0) > 0).reduce((sum, row) => sum + (Number(row.amount) || 0), 0) : null;
+    const cashOut: number | null = cashOk ? entries.filter((row) => (Number(row.amount) || 0) < 0).reduce((sum, row) => sum + Math.abs(Number(row.amount) || 0), 0) : null;
+    // «—» لكل رقم مصدره مش مقروء، و«عينة» لكل رقم وصل سقف الجلب.
+    const cell = (value: number | null, capped = false, asMoney = true) => {
+        if (value === null) return w('reports.server.unavailable_cell', '—');
+        const text = asMoney ? money(value) : num(value);
+        return capped ? `${text} · ${w('reports.server.sample_only', 'عينة')}` : text;
+    };
+    const blockedReason = billsProblem || cashProblem
+        ? w('reports.server.blocked_read', 'الملف والورقة مقفولين: {source} ماقراش، فالإجمالي ناقص. جرّب تاني لما القراءة تنجح.', {
+            source: billsProblem ? w('reports.server.blocked_bills', 'فواتير الفترة') : w('reports.server.blocked_cash', 'حركة الخزينة'),
+        })
+        : billsCapped || cashCapped
+          ? w('reports.server.blocked_cap', 'الملف والورقة مقفولين: الفترة فيها أكتر من {cap} صف، فاللي على الشاشة عينة مش إجمالي. ضيّق الفترة الأول.', { cap: num(billsCapped ? BILLS_CAP : CASH_CAP) })
+          : undefined;
 
     // الملف والورقة من نفس صفوف الشاشة: مفيش رقم بيتحسب هنا تاني.
     // الكودات اللي جاية من السيرفر بتتكتب عربي قبل ما تدخل الملف أو الورقة.
@@ -124,11 +153,11 @@ export function ServerReports({ store }: { store: Store }) {
         title: w('reports.server.title', 'التقارير من السيرفر'),
         meta: [periodWord, new Date().toLocaleString('ar-EG')],
         summary: [
-            { label: w('reports.server.count', 'فواتير'), value: liveBills.length },
-            { label: w('reports.server.sales', 'المبيعات'), value: sales },
-            { label: w('reports.server.reversed', 'مرتجعات'), value: reversedTotal },
-            { label: w('reports.server.cash_in', 'داخل الخزينة'), value: cashIn },
-            { label: w('reports.server.cash_out', 'خارج الخزينة'), value: cashOut },
+            { label: w('reports.server.count', 'فواتير'), value: billsOk ? liveBills.length : w('reports.server.unavailable_cell', '—') },
+            { label: w('reports.server.sales', 'المبيعات'), value: sales === null ? w('reports.server.unavailable_cell', '—') : sales },
+            { label: w('reports.server.reversed', 'مرتجعات'), value: reversedTotal === null ? w('reports.server.unavailable_cell', '—') : reversedTotal },
+            { label: w('reports.server.cash_in', 'داخل الخزينة'), value: cashIn === null ? w('reports.server.unavailable_cell', '—') : cashIn },
+            { label: w('reports.server.cash_out', 'خارج الخزينة'), value: cashOut === null ? w('reports.server.unavailable_cell', '—') : cashOut },
         ],
         tables: [
             {
@@ -170,16 +199,17 @@ export function ServerReports({ store }: { store: Store }) {
                     </button>
                 ))}
             </div>
-            {problem ? <p className="nq-note is-err">{problem}</p> : null}
+            {billsProblem ? <p className="nq-note is-err">{billsProblem}</p> : null}
+            {cashProblem ? <p className="nq-note is-err">{cashProblem}</p> : null}
             <ul className="nq-list">
-                <li><span>{w('reports.server.count', 'فواتير')}</span><b>{num(liveBills.length)}</b></li>
-                <li><span>{w('reports.server.sales', 'المبيعات')}</span><b>{money(sales)}</b></li>
-                <li><span>{w('reports.server.pieces', 'قطع')}</span><b>{num(pieces)}</b></li>
-                <li><span>{w('reports.server.reversed', 'مرتجعات')}</span><b>{num(reversed.length)}{reversedTotal > 0 ? ` · ${money(reversedTotal)}` : ''}</b></li>
-                <li><span>{w('reports.server.cash_in', 'داخل الخزينة')}</span><b>{money(cashIn)}</b></li>
-                <li><span>{w('reports.server.cash_out', 'خارج الخزينة')}</span><b>{money(cashOut)}</b></li>
+                <li><span>{w('reports.server.count', 'فواتير')}</span><b>{cell(billsOk ? liveBills.length : null, billsCapped, false)}</b></li>
+                <li><span>{w('reports.server.sales', 'المبيعات')}</span><b>{cell(sales, billsCapped)}</b></li>
+                <li><span>{w('reports.server.pieces', 'قطع')}</span><b>{cell(pieces, billsCapped, false)}</b></li>
+                <li><span>{w('reports.server.reversed', 'مرتجعات')}</span><b>{cell(billsOk ? reversed.length : null, billsCapped, false)}{reversedTotal !== null && reversedTotal > 0 ? ` · ${money(reversedTotal)}` : ''}</b></li>
+                <li><span>{w('reports.server.cash_in', 'داخل الخزينة')}</span><b>{cell(cashIn, cashCapped)}</b></li>
+                <li><span>{w('reports.server.cash_out', 'خارج الخزينة')}</span><b>{cell(cashOut, cashCapped)}</b></li>
             </ul>
-            <ReportBar doc={serverDoc} note={w('reports.server.export_note', 'الملف والورقة من نفس أرقام الشاشة، ومن السيرفر.')} />
+            <ReportBar doc={serverDoc} note={w('reports.server.export_note', 'الملف والورقة من نفس أرقام الشاشة، ومن السيرفر.')} blocked={blockedReason} />
             <p className="nq-fine">{w('reports.server.note', 'القسم ده من السيرفر. الحضور والرواتب والورديات القديمة تحت في قسم منفصل، لأنها مش على السيرفر.')}</p>
 
             <LocalSection store={store} />
