@@ -7,6 +7,7 @@ import { storeWord } from './i18n/store';
 import { PAY_KINDS, PAY_LABEL, egp, openShift, shiftTotals, signedAmount } from './lib/ops';
 import { ServerShifts } from './ServerShifts';
 import { liveSession } from './lib/supabase';
+import { linkedShop } from './lib/sync';
 import { NoteLines } from './Notes';
 import type { Shift } from './lib/ops';
 import type { Store } from './store';
@@ -40,7 +41,8 @@ export function Shifts({ store }: { store: Store }) {
             const session = await liveSession();
             // محل على السيرفر = شاشة السيرفر دايمًا: الرقم من `shift_expected`،
             // مش حساب تاني في المتصفح يطلع رقم مختلف عن اللي السيرفر بيسجله.
-            if (alive) setServerMode(Boolean(session));
+            // نفس القاعدة: محل مربوط بيفضل على شاشة السيرفر بعد انتهاء الجلسة.
+            if (alive) setServerMode(Boolean(session || linkedShop()));
         })();
         return () => {
             alive = false;

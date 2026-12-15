@@ -177,7 +177,7 @@ export function serverSummaryText(figures: ServerDayFigures, shop: Shop): string
         `${tr('doc.server_day.new_customers', 'عملاء جداد')}: ${figures.newCustomers === null ? noValue : formatNumber(lang(), figures.newCustomers)}`,
         `${tr('doc.server_day.top', 'أعلى فاتورة')}: ${figures.top ? formatNumber(lang(), figures.top.amount) : noValue}`,
         ...(figures.capped
-            ? [tr('doc.server_day.capped', 'الأرقام دي عينة: اليوم فيه أكتر من {cap} فاتورة، فمش إجمالي اليوم.', { cap: formatNumber(lang(), 500) })]
+            ? [tr('doc.server_day.capped', 'الأرقام دي عينة: آخر ٧ أيام فيهم أكتر من {cap} فاتورة، فمش إجمالي الأسبوع.', { cap: formatNumber(lang(), 500) })]
             : []),
     ].join('\n');
 }

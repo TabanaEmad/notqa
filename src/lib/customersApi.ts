@@ -61,7 +61,7 @@ export async function listCustomers(
     session: ServerSession,
     shopId: string,
     opts?: { search?: string; limit?: number; includeArchived?: boolean },
-): Promise<{ ok: true, customers: CustomerRow[] } | CustomerError> {
+): Promise<{ ok: true; customers: CustomerRow[]; loyaltyOk: boolean } | CustomerError> {
     if (!shopId) return { ok: false, error: say('cust.err.no_shop', 'مفيش محل مربوط بالسيرفر.') };
     const limit = Math.min(Math.max(Math.round(opts?.limit ?? 300), 1), 1000);
     const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, Accept: 'application/json' };
@@ -83,10 +83,10 @@ export async function listCustomers(
         const people = (peopleText ? JSON.parse(peopleText) : []) as ServerCustomer[];
 
         const loyaltyText = await loyaltyRes.text();
-        // سجل الولاء جزء من الرقم مش زينة: لو ماقراش، الرصيد مش صفر — الرصيد مش
-        // معروف. بنرجّع فشل بدل ما نصدر «صفر نقاط» على عميل عنده نقاط.
-        if (!loyaltyRes.ok) return failure(loyaltyText, loyaltyRes.status);
-        const loyalty = (loyaltyText ? JSON.parse(loyaltyText) : []) as ServerLoyalty[];
+        // القايمة وسجل الولاء قراءتين منفصلتين: فشل واحدة مش معناه إن التانية
+        // فشلت. القايمة بترجع زي ما هي، والرصيد بيتعلّم «مش معروف» (`loyaltyOk`)
+        // بدل ما يطلع صفر على عميل عنده نقاط.
+        const loyalty = loyaltyRes.ok ? ((loyaltyText ? JSON.parse(loyaltyText) : []) as ServerLoyalty[]) : [];
 
         // One pass over the book: points add up, and the stamp window restarts at a
         // real reward (a negative stamp count that is not an undo).
@@ -142,7 +142,7 @@ export async function listCustomers(
                   customer.phone.includes(needle))
             : customers;
 
-        return { ok: true, customers: filtered };
+        return { ok: true, customers: filtered, loyaltyOk: loyaltyRes.ok };
     } catch {
         return { ok: false, error: say('lib.err.no_net', 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.') };
     }

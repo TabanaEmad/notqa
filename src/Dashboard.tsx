@@ -77,7 +77,9 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         week: { day: string; sales: number }[];
         yesterday: number;
     } | null>(null);
-    const [serverCards, setServerCards] = useState<{ customers: number; points: number; stamps: number } | null>(null);
+    const [serverCards, setServerCards] = useState<{ customers: number; points: number | null; stamps: number | null } | null>(null);
+    // التحميل مش فشل: الشاشة بتقول «بيتجاب» ولا بتقول «مش متاح» إلا لما القراءة تفشل.
+    const [peopleState, setPeopleState] = useState<'loading' | 'ok' | 'failed'>('loading');
     useEffect(() => {
         let alive = true;
         const cairoDay = (ms: number) =>
@@ -91,8 +93,13 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
             setServerLinked(Boolean(shop));
             if (!live || !shop) return;
             const today = await shopToday(live, shop);
-            // يوم المحل من السيرفر؛ لو مجابش، بنستعمل يوم الجهاز زي ما التقارير بتعمل.
-            const day = !('error' in today) && today.day ? today.day : todayKey();
+            // يوم المحل من السيرفر. لو مجابش، مفيش يوم: مش بنستعمل تاريخ الجهاز،
+            // لأن بعد منتصف الليل في القاهرة تاريخ UTC بيبقى إمبارح.
+            const day = !('error' in today) && today.day ? today.day : '';
+            if (!day) {
+                setServerDay(null);
+                return;
+            }
             const days = [-6, -5, -4, -3, -2, -1, 0].map((by) => shift(day, by));
             const [bills, people] = await Promise.all([
                 listInvoices(live, shop, { from: days[0], to: day, limit: 500 }),
@@ -149,11 +156,17 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
             });
             if ('ok' in people && people.ok) {
                 const open = people.customers.filter((row) => !row.archivedAt);
+                // القايمة رجعت، لكن سجل الولاء ممكن يكون فشل: العدد بيتعرض، والرصيد
+                // بيتعلّم null («مش معروف») بدل ما يطلع صفر.
+                setPeopleState('ok');
                 setServerCards({
                     customers: open.length,
-                    points: open.reduce((sum, row) => sum + (Number(row.points) || 0), 0),
-                    stamps: open.reduce((sum, row) => sum + (Number(row.stamps) || 0), 0),
+                    points: people.loyaltyOk ? open.reduce((sum, row) => sum + (Number(row.points) || 0), 0) : null,
+                    stamps: people.loyaltyOk ? open.reduce((sum, row) => sum + (Number(row.stamps) || 0), 0) : null,
                 });
+            } else {
+                setPeopleState('failed');
+                setServerCards(null);
             }
         };
 
@@ -313,8 +326,12 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
     const topAmount = serverDay ? (serverDay.top ? serverDay.top.amount : null) : summary.top ? summary.top.amount : 0;
     const topName = serverDay ? (serverDay.top ? serverDay.top.name.split(' ')[0] : '—') : summary.top ? summary.top.name.split(' ')[0] : '—';
     const topText = topAmount === null ? '—' : money(topAmount);
-    const verdict =
-        (serverDay ? serverDay.invoices : summary.visits) === 0
+    // محل مربوط وأرقامه مش متاحة: الأرقام اللي مصدرها السيرفر بتتقري «—» بدل ما
+    // تتحول لدفتر الجهاز تحت نفس العنوان.
+    const serverGap = serverLinked && !serverDay;
+    const verdict = serverGap
+        ? t('dash.verdict.unavailable', 'أرقام النهاردة مش متاحة دلوقتي — قراءة فواتير السيرفر فشلت.')
+        : (serverDay ? serverDay.invoices : summary.visits) === 0
             ? t('dash.verdict.no_visits', 'مفيش زيارة مسجلة النهاردة لسه.')
             : change === null
               ? t('dash.verdict.no_yesterday', `مفيش مبيعات مسجلة إمبارح، فمفيش مقارنة. أعلى فاتورة النهاردة ${topText} لـ${topName}.`, { top: topText })
@@ -356,34 +373,49 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     label={serverDay ? t('dash.kpi.visits_today', 'زيارة النهاردة') : t('dash.kpi.visits_today_device', 'زيارة النهاردة · من الجهاز')}
                 />
                 <Kpi
-                    value={serverLinked && !serverCards ? '—' : num(serverCards ? serverCards.points : numbers.points)}
-                    label={serverCards ? t('dash.kpi.open_points', 'نقاط مفتوحة') : t('dash.kpi.open_points_device', 'نقاط مفتوحة · من الجهاز')}
+                    value={serverCards && serverCards.points !== null ? num(serverCards.points) : serverLinked ? '—' : num(numbers.points)}
+                    label={serverCards && serverCards.points !== null ? t('dash.kpi.open_points', 'نقاط مفتوحة') : serverLinked ? t('dash.kpi.open_points_unknown', 'نقاط مفتوحة · مش متاحة دلوقتي') : t('dash.kpi.open_points_device', 'نقاط مفتوحة · من الجهاز')}
                 />
                 <Kpi
-                    value={serverLinked && !serverCards ? '—' : num(serverCards ? serverCards.stamps : numbers.stamps)}
-                    label={serverCards ? t('dash.kpi.open_stamps', 'أختام مفتوحة') : t('dash.kpi.open_stamps_device', 'أختام مفتوحة · من الجهاز')}
+                    value={serverCards && serverCards.stamps !== null ? num(serverCards.stamps) : serverLinked ? '—' : num(numbers.stamps)}
+                    label={serverCards && serverCards.stamps !== null ? t('dash.kpi.open_stamps', 'أختام مفتوحة') : serverLinked ? t('dash.kpi.open_stamps_unknown', 'أختام مفتوحة · مش متاحة دلوقتي') : t('dash.kpi.open_stamps_device', 'أختام مفتوحة · من الجهاز')}
                 />
             </div>
 
+            {serverGap ? (
+                <p className="nq-note is-err">{t('dash.chart.unavailable', 'رسم مبيعات الأسبوع وطرق الدفع: مش متاحين دلوقتي — أرقام السيرفر ماقرتش، ومش بنعرض أرقام دفتر الجهاز مكانهم.')}</p>
+            ) : null}
             <div className="nq-charts">
-                <SalesLine
-                    title={t('dash.chart.sales_title', `مبيعات آخر ${num(7)} أيام`)}
-                    caption={t('dash.chart.sales_caption', `${num(Math.round(week.total))} ج.م في الأسبوع`, { total: num(Math.round(week.total)) })}
-                    points={week.days.map((row) => ({ day: row.day, label: dayLabel(row.day, lang), value: row.sales }))}
-                />
-                <MethodBars
-                    title={t('dash.chart.methods_title', 'الدفع النهاردة (طرق دفع الفواتير)')}
-                    rows={(serverDay ? serverDay.methods : day.methods).map((row) => ({ label: t(`labels.pay.${row.method}`, PAY_LABEL[row.method]), value: row.total, count: row.count }))}
-                />
-                {serverLinked && !serverCards ? (
-                    // قراءة الولاء فشلت: «—» مش صفر. صفر هنا معناه «مفيش أختام»،
-                    // وده كلام مختلف تمامًا عن «مش عارف».
-                    <p className="nq-fine">{t('dash.chart.stamps_unavailable', 'أختام العملاء: مش متاحة دلوقتي — قراءة سجل الولاء من السيرفر فشلت.')}</p>
+                {/* محل مربوط وأرقامه مش متاحة: الرسم والدفع مابيتعرضوش خالص بدل ما
+                    يتحولوا لأرقام دفتر الجهاز تحت نفس العنوان. */}
+                {serverGap ? null : (
+                    <SalesLine
+                        title={t('dash.chart.sales_title', `مبيعات آخر ${num(7)} أيام`)}
+                        caption={t('dash.chart.sales_caption', `${num(Math.round(week.total))} ج.م في الأسبوع`, { total: num(Math.round(week.total)) })}
+                        points={week.days.map((row) => ({ day: row.day, label: dayLabel(row.day, lang), value: row.sales }))}
+                    />
+                )}
+                {serverGap ? null : (
+                    <MethodBars
+                        title={t('dash.chart.methods_title', 'الدفع النهاردة (طرق دفع الفواتير)')}
+                        rows={(serverDay ? serverDay.methods : day.methods).map((row) => ({ label: t(`labels.pay.${row.method}`, PAY_LABEL[row.method]), value: row.total, count: row.count }))}
+                    />
+                )}
+                {serverLinked && (!serverCards || serverCards.stamps === null) ? (
+                    // «مش متاح» مش صفر، والسبب بيتقال صح: تحميل ≠ فشل قراءة العملاء ≠
+                    // فشل قراءة سجل الولاء.
+                    <p className="nq-fine">
+                        {peopleState === 'loading'
+                            ? t('dash.chart.stamps_loading', 'أختام العملاء: بتتجاب من السيرفر…')
+                            : peopleState === 'failed'
+                              ? t('dash.chart.stamps_unavailable_customers', 'أختام العملاء: مش متاحة دلوقتي — قراءة العملاء من السيرفر فشلت.')
+                              : t('dash.chart.stamps_unavailable_loyalty', 'أختام العملاء: مش متاحة دلوقتي — قراءة سجل الولاء من السيرفر فشلت.')}
+                    </p>
                 ) : (
                     <StampsRing
                         title={t('dash.chart.stamps_title', 'أختام قربت من المكافأة')}
-                        caption={t('dash.chart.stamps_caption', `${num(serverCards ? serverCards.stamps : numbers.stamps)} ختم مفتوح`, { count: num(serverCards ? serverCards.stamps : numbers.stamps) })}
-                        value={serverCards ? serverCards.stamps : numbers.stamps}
+                        caption={t('dash.chart.stamps_caption', `${num(serverCards && serverCards.stamps !== null ? serverCards.stamps : numbers.stamps)} ختم مفتوح`, { count: num(serverCards && serverCards.stamps !== null ? serverCards.stamps : numbers.stamps) })}
+                        value={serverCards && serverCards.stamps !== null ? serverCards.stamps : numbers.stamps}
                         target={Math.max(1, (serverCards ? serverCards.customers : customers.length) * shop.stampsForFree)}
                     />
                 )}
@@ -391,7 +423,11 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
 
             <Panel title={t('dash.alerts.title', 'محتاج انتباهك')} sub={t('dash.alerts.sub', 'الحاجات اللي لو سبتها بتتحول لخسارة: مخزون ناقص، ديون متأخرة، وردية مفتوحة، وناس غايبة.')}>
                 {alerts.length === 0 ? (
-                    <p className="nq-sub">{t('dash.alerts.all_clear', 'كل حاجة في مكانها النهاردة: مفيش صنف تحت الحد، ولا دين متأخر، والوردية مفتوحة، ومفيش غايب محتاج متابعة.')}</p>
+                    <p className="nq-sub">
+                        {shiftOpen === true
+                            ? t('dash.alerts.all_clear', 'كل حاجة في مكانها النهاردة: مفيش صنف تحت الحد، ولا دين متأخر، والوردية مفتوحة، ومفيش غايب محتاج متابعة.')
+                            : t('dash.alerts.all_clear_shift_unknown', 'مفيش صنف تحت الحد ولا دين متأخر ولا غايب محتاج متابعة. حالة الوردية لسه مش معروفة.')}
+                    </p>
                 ) : (
                     <ul className="nq-alerts">
                         {alerts.map((alert) => (
@@ -417,7 +453,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     <li><span>{t('dash.line.low_items', 'أصناف تحت الحد الأدنى')}</span><b>{num(lowStock(store.ops.stock).length)} / {num(store.ops.stock.items.length)}</b></li>
                     <li><span>{t('dash.line.present_today', 'حضروا النهاردة')}</span><b>{num(hereToday)} / {num(store.ops.people.staff.length)}</b></li>
                     <li>
-                        <span>{t('dash.line.month_net', 'صافي الشهر')}{serverDay ? ` · ${t('dash.line.from_device', 'من الجهاز')}` : ''}</span>
+                        <span>{t('dash.line.month_net', 'صافي الشهر')}{` · ${t('dash.line.from_device', 'من الجهاز')}`}</span>
                         <b className={opsMonth.net < 0 ? 'is-out' : ''}>{money(opsMonth.net)}</b>
                     </li>
                 </ul>
@@ -433,16 +469,16 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
             >
                 <div className="nq-summary">
                     <div className="nq-summary-main">
-                        <b>{num(serverDay ? serverDay.sales : summary.revenue)}</b>
+                        <b>{serverGap ? '—' : num(serverDay ? serverDay.sales : summary.revenue)}</b>
                         <span>{t('dash.today.revenue_label', 'جنيه مبيعات مسجلة (صافي، بدون الملغية)')}</span>
                     </div>
                     <div className="nq-summary-grid">
-                        <div><b>{num(serverDay ? serverDay.invoices : summary.visits)}</b><span>{t('dash.today.visits', 'زيارة')}</span></div>
-                        <div><b>{num(serverDay ? serverDay.customers : summary.customers)}</b><span>{t('dash.today.customers', 'عميل مختلف')}</span></div>
-                        <div><b>{serverDay ? (serverDay.newCustomers === null ? '—' : num(serverDay.newCustomers)) : num(summary.newCustomers)}</b><span>{t('dash.today.new_customers', 'عميل جديد')}</span></div>
+                        <div><b>{serverGap ? '—' : num(serverDay ? serverDay.invoices : summary.visits)}</b><span>{t('dash.today.visits', 'زيارة')}</span></div>
+                        <div><b>{serverGap ? '—' : num(serverDay ? serverDay.customers : summary.customers)}</b><span>{t('dash.today.customers', 'عميل مختلف')}</span></div>
+                        <div><b>{serverGap ? '—' : serverDay ? (serverDay.newCustomers === null ? '—' : num(serverDay.newCustomers)) : num(summary.newCustomers)}</b><span>{t('dash.today.new_customers', 'عميل جديد')}</span></div>
                         <div>
                             <b>{num(summary.rewards)}</b>
-                            <span>{serverDay ? t('dash.today.rewards_device', 'مكافأة اتستبدلت · من الجهاز') : t('dash.today.rewards', 'مكافأة اتستبدلت')}</span>
+                            <span>{t('dash.today.rewards_device', 'مكافأة اتستبدلت · من الجهاز')}</span>
                         </div>
                     </div>
                 </div>
@@ -451,11 +487,14 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     <p className="nq-note is-err">{t('dash.today.capped', 'آخر ٧ أيام فيها أكتر من {cap} فاتورة: الأرقام هنا من أول {cap} فاتورة بس، فمبيعات اليوم ناقصة.', { cap: num(500) })}</p>
                 ) : null}
                 <ul className="nq-list">
-                    <li><span>{t('dash.today.invoices', 'فواتير النهاردة')}</span><b>{num(serverDay ? serverDay.invoices : day.invoices)}</b></li>
-                    <li><span>{t('dash.today.average', 'متوسط الفاتورة')}</span><b>{money(serverDay ? serverDay.average : summary.average)}</b></li>
-                    <li><span>{t('dash.today.card_sales', 'مبيعات كارت العميل')}</span><b>{money(serverDay ? serverDay.card : day.loyaltySales)}</b></li>
-                    <li><span>{t('dash.today.walkin_sales', 'مبيعات زوار من غير كارت')}</span><b>{money(serverDay ? serverDay.walkIn : day.walkInSales)}</b></li>
-                    {(serverDay ? serverDay.methods : day.methods)
+                    <li><span>{t('dash.today.invoices', 'فواتير النهاردة')}</span><b>{serverGap ? '—' : num(serverDay ? serverDay.invoices : day.invoices)}</b></li>
+                    <li><span>{t('dash.today.average', 'متوسط الفاتورة')}</span><b>{serverGap ? '—' : money(serverDay ? serverDay.average : summary.average)}</b></li>
+                    <li><span>{t('dash.today.card_sales', 'مبيعات كارت العميل')}</span><b>{serverGap ? '—' : money(serverDay ? serverDay.card : day.loyaltySales)}</b></li>
+                    <li><span>{t('dash.today.walkin_sales', 'مبيعات زوار من غير كارت')}</span><b>{serverGap ? '—' : money(serverDay ? serverDay.walkIn : day.walkInSales)}</b></li>
+                    {serverGap ? (
+                        <li><span>{t('dash.today.methods_unavailable', 'طرق الدفع')}</span><b>{t('dash.today.unavailable', 'مش متاحة دلوقتي')}</b></li>
+                    ) : null}
+                    {(serverGap ? [] : serverDay ? serverDay.methods : day.methods)
                         .filter((row) => row.total > 0)
                         .map((row) => (
                             <li key={row.method}>
@@ -470,11 +509,13 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                         ))}
                 </ul>
                 <p className="nq-fine">
-                    {t('dash.today.fine', `نقاط اتصرفت النهاردة: ${num(summary.pointsIssued)} · أختام: ${num(summary.stampsIssued)} · إمبارح: ${money(serverDay ? serverDay.yesterday : summary.yesterdayRevenue)}.`, {
-                        points: num(summary.pointsIssued),
-                        stamps: num(summary.stampsIssued),
-                        yesterday: money(summary.yesterdayRevenue),
-                    })}
+                    {serverGap
+                        ? t('dash.today.fine_unavailable', 'نقاط وأختام النهاردة ومبيعات إمبارح: مش متاحة دلوقتي — أرقام السيرفر ماقرتش.')
+                        : t('dash.today.fine', `نقاط اتصرفت النهاردة: ${num(summary.pointsIssued)} · أختام: ${num(summary.stampsIssued)} · إمبارح: ${money(serverDay ? serverDay.yesterday : summary.yesterdayRevenue)}.`, {
+                              points: num(summary.pointsIssued),
+                              stamps: num(summary.stampsIssued),
+                              yesterday: money(serverDay ? serverDay.yesterday : summary.yesterdayRevenue),
+                          })}
                 </p>
                 <div className="nq-act nq-act-row">
                     {serverLinked && !serverDay ? (
@@ -494,7 +535,12 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 <p className="nq-fine">{t('dash.today.note', 'الملخص بيتحسب من الحركات، مش من أرقام بتتكتب بإيد، فمش بيختلف مع أرصدة العملاء.')}</p>
             </Panel>
 
-            <Panel title={t('dash.week.title', `آخر ${num(7)} أيام`)} sub={t('dash.week.sub', `إجمالي الأسبوع ${num(Math.round(week.total))} ج.م من الفواتير المسجلة.`, { total: num(Math.round(week.total)) })}>
+            <Panel title={t('dash.week.title', `آخر ${num(7)} أيام`)} sub={serverGap
+                    ? t('dash.week.sub_unavailable', 'مبيعات الأسبوع: مش متاحة دلوقتي — أرقام السيرفر ماقرتش.')
+                    : serverDay && serverDay.capped
+                      ? t('dash.week.sub_sample', 'عينة: الأسبوع فيه أكتر من {cap} فاتورة، فالرقم ده مش إجمالي الأسبوع.', { cap: num(500) })
+                      : t('dash.week.sub', `إجمالي الأسبوع ${num(Math.round(week.total))} ج.م من الفواتير المسجلة.`, { total: num(Math.round(week.total)) })}>
+                {serverGap ? null : (
                 <div className="nq-bars" role="img" aria-label={t('dash.week.aria', `مبيعات آخر ${num(7)} أيام`)}>
                     {week.days.map((row) => (
                         <div className="nq-bar-col" key={row.day}>
@@ -504,6 +550,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                         </div>
                     ))}
                 </div>
+                )}
                 <p className="nq-fine">{t('dash.week.note', 'الأعمدة من حركات الخزينة، مش من الفواتير بس: أي إيراد مسجل داخل في اليوم.')}</p>
             </Panel>
 

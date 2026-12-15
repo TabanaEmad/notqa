@@ -165,7 +165,7 @@ export function ServerShop({ store }: { store: Store }) {
                     <label className="nq-field">
                         <span>{sw('servershop.branch', 'الفرع')}</span>
                         <select value={shopId} onChange={(event) => setShopId(event.target.value)}>
-                            {members.map((row) => (
+                            {Array.from(new Map(members.map((row) => [row.shop_id, row])).values()).map((row) => (
                                 <option key={row.shop_id} value={row.shop_id}>{row.shops?.name || row.shop_id}</option>
                             ))}
                         </select>

@@ -47,7 +47,9 @@ export function Reports({ store }: { store: Store }) {
         let alive = true;
         void (async () => {
             const session = await liveSession();
-            if (alive) setServerMode(Boolean(session && linkedShop()));
+            // محل مربوط = شاشة السيرفر دايمًا، حتى لو الجلسة انتهت: الشاشة بتقول
+            // «سجّل دخول» بدل ما ترجع بصمت لتقارير دفتر الجهاز.
+            if (alive) setServerMode(Boolean(session || linkedShop()));
         })();
         return () => {
             alive = false;

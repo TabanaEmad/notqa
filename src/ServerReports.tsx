@@ -52,6 +52,8 @@ export function ServerReports({ store }: { store: Store }) {
     // الفترة اللي الصفوف اللي على الشاشة بتخصها. لما تبدّل الفترة، الصفوف
     // القديمة بتتشال فورًا: مفيش تصدير لأرقام النهاردة تحت عنوان الأسبوع.
     const [loadedScope, setLoadedScope] = useState<Scope | null>(null);
+    // فشل `shop_today` حاجة تانية خالص عن فشل قراءة الفواتير: السبب بيتقال صح.
+    const [dayProblem, setDayProblem] = useState('');
 
     useEffect(() => {
         let alive = true;
@@ -76,6 +78,7 @@ export function ServerReports({ store }: { store: Store }) {
         setCash(null);
         setBillsProblem('');
         setCashProblem('');
+        setDayProblem('');
         void (async () => {
             // الفترة بتبدأ من يوم المحل على السيرفر (`shop_today`)، مش من تاريخ UTC
             // في الجهاز: بعد منتصف الليل في القاهرة كان التاريخ ده بيعود لإمبارح،
@@ -84,7 +87,7 @@ export function ServerReports({ store }: { store: Store }) {
             if (!alive) return;
             const shopDay = !('error' in today) && today.day ? today.day : '';
             if (!shopDay) {
-                setBillsProblem(w('reports.server.no_day', 'مش قادر أجيب يوم المحل من السيرفر، فمش هحسب فترة على تاريخ الجهاز. جرّب تاني.'));
+                setDayProblem(w('reports.server.no_day', 'مش قادر أجيب يوم المحل من السيرفر، فمش هحسب فترة على تاريخ الجهاز. جرّب تاني.'));
                 setLoadedScope(scope);
                 return;
             }
@@ -149,7 +152,9 @@ export function ServerReports({ store }: { store: Store }) {
         return capped ? `${text} · ${w('reports.server.sample_only', 'عينة')}` : text;
     };
     const scopePending = loadedScope !== scope;
-    const blockedReason = scopePending
+    const blockedReason = dayProblem
+        ? w('reports.server.blocked_day', 'الملف والورقة مقفولين: يوم المحل مش متاح من السيرفر، فمش هصدّر فترة على تاريخ الجهاز.')
+        : scopePending
         ? w('reports.server.blocked_loading', 'الملف والورقة مقفولين: بيانات الفترة دي لسه بتتجاب. استنى ثانية وجرّب تاني.')
         : billsProblem || cashProblem
         ? w('reports.server.blocked_read', 'الملف والورقة مقفولين: {source} ماقراش، فالإجمالي ناقص. جرّب تاني لما القراءة تنجح.', {
@@ -231,6 +236,7 @@ export function ServerReports({ store }: { store: Store }) {
                     </button>
                 ))}
             </div>
+            {dayProblem ? <p className="nq-note is-err">{dayProblem}</p> : null}
             {billsProblem ? <p className="nq-note is-err">{billsProblem}</p> : null}
             {cashProblem ? <p className="nq-note is-err">{cashProblem}</p> : null}
             <ul className="nq-list">
