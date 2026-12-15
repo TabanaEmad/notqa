@@ -352,9 +352,17 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
     const dayLoading = serverMissing && dayState.kind === 'loading';
     const serverGap = serverMissing && dayState.kind === 'failed';
     const gapReason = dayState.kind === 'failed' ? dayState.reason : null;
-    const verdict = serverGap
-        ? t('dash.verdict.unavailable', 'أرقام النهاردة مش متاحة دلوقتي — قراءة فواتير السيرفر فشلت.')
-        : (serverDay ? serverDay.invoices : summary.visits) === 0
+    // جملة الحكم تحت الأرقام: نفس حالة الشاشة، ومفيش فرع بيوصف دفتر الجهاز على
+    // محل مربوط — لا أثناء التحميل ولا في أي فشل.
+    const verdict = dayLoading
+        ? t('dash.verdict.loading', 'أرقام النهاردة بتتجاب من السيرفر…')
+        : serverMissing
+          ? gapReason === 'day'
+              ? t('dash.verdict.no_day', 'أرقام النهاردة مش متاحة دلوقتي — يوم المحل مش متاح من السيرفر.')
+              : gapReason === 'session'
+                ? t('dash.verdict.no_session', 'أرقام النهاردة مش متاحة دلوقتي — مفيش جلسة سيرفر على الجهاز ده.')
+                : t('dash.verdict.unavailable', 'أرقام النهاردة مش متاحة دلوقتي — قراءة فواتير السيرفر فشلت.')
+          : (serverDay ? serverDay.invoices : summary.visits) === 0
             ? t('dash.verdict.no_visits', 'مفيش زيارة مسجلة النهاردة لسه.')
             : change === null
               ? t('dash.verdict.no_yesterday', `مفيش مبيعات مسجلة إمبارح، فمفيش مقارنة. أعلى فاتورة النهاردة ${topText} لـ${topName}.`, { top: topText })
