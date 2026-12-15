@@ -7,6 +7,7 @@ import type { Result } from './ui';
 import { dayKey, formatDay } from './lib/model';
 import { INVOICE_CAP, PAY_LABEL, dayLabel, invoiceLabel, invoiceText, openShift } from './lib/ops';
 import { useServerShift } from './serverShift';
+import { shopToday } from './lib/deliveryApi';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { NoteLines } from './Notes';
@@ -103,7 +104,19 @@ export function Invoices({ store }: { store: Store }) {
                 if (alive) setServerRows([]);
                 return;
             }
-            const answer = await listInvoices(session, shopId, { limit: 500 });
+            // الفترة المختارة هي اللي بتتقرا من السيرفر. قبل كده كان بيقرا آخر ٥٠٠
+            // فاتورة من غير تاريخ، فالكروت كانت إجمالي كل الفترات تحت أي عنوان.
+            const today = await shopToday(session, shopId);
+            if (!alive) return;
+            const shopDay = !('error' in today) && today.day ? today.day : '';
+            if (!shopDay) {
+                setServerProblem(w('invoices.server.no_day', 'مش قادر أجيب يوم المحل من السيرفر، فمش هحسب فترة على تاريخ الجهاز.'));
+                setServerRows([]);
+                return;
+            }
+            const shiftDay = (day: string, by: number) => new Date(new Date(`${day}T12:00:00Z`).getTime() + by * 86400000).toISOString().slice(0, 10);
+            const from = scope === 'today' ? shopDay : scope === 'week' ? shiftDay(shopDay, -6) : shiftDay(shopDay, -29);
+            const answer = await listInvoices(session, shopId, { from, to: shopDay, limit: 500 });
             if (!alive) return;
             if ('error' in answer) {
                 // جملة السيرفر العربي بتتعرض زي ما هي، والدفتر المحلي بيفضل ظاهر.
@@ -117,7 +130,7 @@ export function Invoices({ store }: { store: Store }) {
         return () => {
             alive = false;
         };
-    }, [round]);
+    }, [round, scope]);
 
     const all = store.ops.front.invoices;
     const onServer = serverRows !== null && serverRows.length > 0;
@@ -147,6 +160,8 @@ export function Invoices({ store }: { store: Store }) {
     const average = live.length ? Math.round((total / live.length) * 100) / 100 : 0;
     const pieces = live.reduce((sum, invoice) => sum + invoice.lines.reduce((count, line) => count + line.qty, 0), 0);
     // الكروت فوق: نفس مصدر اللستة بالظبط.
+    // سقف الجلب: لو الرد وصل الحد، اللي معانا عينة مش إجمالي الفترة.
+    const serverCapped = serverRows !== null && serverRows.length >= 500;
     const kpi = (() => {
         if (serverRows && serverRows.length > 0) {
             const rows = serverRows.filter((row) => !isReversedStatus(row.status));
@@ -157,6 +172,10 @@ export function Invoices({ store }: { store: Store }) {
         }
         return { count: live.length, total, average, pieces };
     })();
+    // المعلّق (لسه مارفعش) بيتعدّ لوحده، ومش بيتضاف على رقم السيرفر.
+    const pendingRows = onServer ? localList : [];
+    const pendingTotal = Math.round(pendingRows.filter((row) => !row.voidedAt).reduce((sum, row) => sum + row.total, 0) * 100) / 100;
+    const scopeWord = scope === 'today' ? t('invoices.scope.today', 'النهاردة') : scope === 'week' ? t('invoices.scope.week', 'آخر ٧ أيام') : t('invoices.scope.all', 'كل الفترات');
 
     const invoice = all.find((row) => row.id === openId) || null;
 
@@ -445,6 +464,18 @@ export function Invoices({ store }: { store: Store }) {
                 <Kpi value={num(kpi.average)} label={t('invoices.kpi.average', 'متوسط الفاتورة')} />
                 <Kpi value={num(kpi.pieces)} label={t('invoices.kpi.pieces_sold', 'قطعة اتباعت')} />
             </div>
+            {onServer ? (
+                <p className="nq-fine">
+                    {serverCapped
+                        ? t('invoices.kpi.source_capped', 'الأرقام دي من فواتير السيرفر ({scope}) — عينة: الفترة فيها أكتر من {cap} فاتورة، فمش إجماليها.', { scope: scopeWord, cap: num(500) })
+                        : t('invoices.kpi.source_server', 'الأرقام دي من فواتير السيرفر ({scope}). الفواتير اللي اتسجلت على الجهاز قبل الربط مش على السيرفر.', { scope: scopeWord })}
+                </p>
+            ) : null}
+            {onServer && pendingRows.length > 0 ? (
+                <p className="nq-fine">
+                    {t('invoices.kpi.pending', 'ومعلّق لسه مارفعش من الجهاز: {count} فاتورة · {total} ج.م — مش داخل في رقم السيرفر فوق.', { count: num(pendingRows.length), total: num(pendingTotal) })}
+                </p>
+            ) : null}
 
             <Panel title={t('invoices.list.title', 'الفواتير')} sub={serverRows && serverRows.length > 0 ? w('invoices.list.sub_server', 'فواتير السيرفر فوق، وتحتها اللي لسه مارفعش من الجهاز. اضغط على أي فاتورة محلية تشوفها.') : t('invoices.list.sub', 'كل فاتورة بتتكتب مرة واحدة بتفاصيل أصنافها وطريقة دفعها. اضغط عليها تشوفها وتطبعها أو تلغيها.')}>
                 {serverProblem ? <p className="nq-note is-err">{serverProblem}</p> : null}
@@ -738,7 +769,7 @@ export function Invoices({ store }: { store: Store }) {
                 title={t('invoices.period.title', 'ملخص المدة')}
                 sub={
                     serverRows && serverRows.length > 0
-                        ? t('invoices.period.sub_server', 'أرقام الفواتير من السيرفر، نفس اللي في القايمة.')
+                        ? t('invoices.period.sub_server', 'أرقام الفواتير من السيرفر للفترة المختارة، نفس اللي في القايمة.')
                         : t('invoices.period.sub', 'نفس الأرقام من الفواتير المحفوظة على الجهاز.')
                 }
             >

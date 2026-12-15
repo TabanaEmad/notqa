@@ -73,7 +73,9 @@ export function ServerTreasury() {
                 setBalance(drawer.balance);
                 setEntries(rows.entries);
             }
-            setQueued(queuedCash());
+            // الطابور على الجهاز ممكن يحمل حركات محل تاني (الجهاز اتنقل بين محلات):
+            // العدّ بيتفلتر بالمحل المفتوح، وإلا الرقم بيوعد بحركات مش بتاعته.
+            setQueued(queuedCash().filter((row) => row.shopId === shopId));
         })();
         return () => {
             alive = false;

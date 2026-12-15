@@ -158,23 +158,20 @@ export function DayMoney() {
                     <span>{t('day.drawer', 'الدرج النهاردة')}</span>
                     <b>{drawer === null ? '—' : money(drawer)}</b>
                 </li>
-                {drawer !== null && installmentsToday !== null && installmentsToday > 0 ? (
-                    <>
-                        <li className="is-sub">
-                            <span>{t('day.drawer.sales', 'منها مبيعات كاش')}</span>
-                            <b>{money(Math.round((drawer - installmentsToday - (reversedToday || 0)) * 100) / 100)}</b>
-                        </li>
-                        {reversedToday && reversedToday > 0 ? (
-                            <li className="is-sub">
-                                <span>{t('day.drawer.reversed', 'منها مرتجع')}</span>
-                                <b>{money(reversedToday)}</b>
-                            </li>
-                        ) : null}
-                        <li className="is-sub">
-                            <span>{t('day.drawer.installments', 'منها أقساط')}</span>
-                            <b>{money(installmentsToday)}</b>
-                        </li>
-                    </>
+                {/* الأقساط والمرتجع بيتعرضوا كل واحد لوحده من حركات السيرفر.
+                    مفيش سطر «مبيعات» محسوب بالطرح من الدرج: الطرح ده كان بيسمّي
+                    الباقي مبيعات ويخفي المرتجع لما الأقساط تكون صفر. */}
+                {reversedToday !== null && reversedToday > 0 ? (
+                    <li className="is-sub">
+                        <span>{t('day.drawer.reversed', 'منها مرتجع (حركات السيرفر)')}</span>
+                        <b>{money(reversedToday)}</b>
+                    </li>
+                ) : null}
+                {installmentsToday !== null && installmentsToday > 0 ? (
+                    <li className="is-sub">
+                        <span>{t('day.drawer.installments', 'منها أقساط (خطط السيرفر)')}</span>
+                        <b>{money(installmentsToday)}</b>
+                    </li>
                 ) : null}
                 <li>
                     <span>{t('day.account', 'حساب / تحويل (النهاردة)')}</span>
@@ -182,7 +179,7 @@ export function DayMoney() {
                 </li>
                 {held === null || held > 0 ? (
                     <li>
-                        <span>{t('day.held', 'عهدة مع مندوبين')}</span>
+                        <span>{t('day.held', 'عهدة مع مندوبين (النهاردة)')}</span>
                         <b>{held === null ? '—' : money(held)}</b>
                     </li>
                 ) : null}
@@ -194,16 +191,12 @@ export function DayMoney() {
                 ))}
             </ul>
 
-            {held !== null && held > 0 && Math.round((held - custody.reduce((sum, row) => sum + (Number(row.held) || 0), 0)) * 100) / 100 > 0 ? (
-                <p className="nq-fine">
-                    {t('day.held.unassigned', 'غير منسوب لمندوب: {amount}', {
-                        amount: money(Math.round((held - custody.reduce((sum, row) => sum + (Number(row.held) || 0), 0)) * 100) / 100),
-                    })}
-                </p>
-            ) : null}
+            {/* مفيش طرح بين رقمين من فترتين: عهدة النهاردة من `day_report_cash`،
+                واللي مع كل مندوب رصيد قائم من `courier_custody` — رقمين مختلفين
+                الفترة، وكل واحد بيتعرض بفترته. */}
             {custody.length > 0 ? (
                 <div className="nq-daymoney-each">
-                    <p className="nq-label">{t('day.each', 'مع كل مندوب')}</p>
+                    <p className="nq-label">{t('day.each', 'الرصيد القائم مع كل مندوب (مش بتاع النهاردة)')}</p>
                     <ul>
                         {custody.map((row, i) => (
                             <li key={`${row.staff_id || i}`}>
