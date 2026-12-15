@@ -424,6 +424,29 @@ export function TrackPage({ shopId, token, code }: { shopId: string; token: stri
                         <p className="nq-play-score">
                             الحالة: <b>{statusWord(order.status)}</b>
                         </p>
+                        {/* نفس شكل مسار الطلب اللي في كارت «طلباتي»: نفس الخطوات،
+                            ونفس الحالة اللي السيرفر بعتها، ونفس كلاسات الشكل. مفيش
+                            حالة جديدة ولا شرط جديد — الشكل بس. */}
+                        {(() => {
+                            const route = routeOf(order.status);
+                            if (route.off) {
+                                return (
+                                    <p className="nq-myorders-route is-off">
+                                        المسار: <b>{route.label}</b>
+                                    </p>
+                                );
+                            }
+                            return (
+                                <ol className="nq-myorders-steps">
+                                    {STEPS.map((step, index) => (
+                                        <li key={step.id} className={index < route.step ? 'is-done' : index === route.step ? 'is-here' : ''}>
+                                            <i aria-hidden="true">{index < route.step ? '✓' : index === route.step ? '●' : '○'}</i>
+                                            <span>{step.label}</span>
+                                        </li>
+                                    ))}
+                                </ol>
+                            );
+                        })()}
                         <p className="nq-play-note-line">الإجمالي {money(order.total)}</p>
                         {order.delivery_fee > 0 ? <p className="nq-play-note-line">منها توصيل {money(order.delivery_fee)}</p> : null}
                         {order.cod_amount > 0 ? <p className="nq-play-note-line">تدفع عند الاستلام {money(order.cod_amount)}</p> : null}
