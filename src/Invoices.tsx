@@ -235,7 +235,7 @@ export function Invoices({ store }: { store: Store }) {
                 <div className="nq-bar">
                     <div>
                         <p className="nq-name">
-                            {invoiceLabel(invoice)} {invoice.voidedAt ? t('invoices.voided_tag', '· ملغية') : reversed[invoice.id] ? w('invoices.reversed_tag', '· مرتجعة') : queued.has(invoice.id) ? w('invoices.unsynced_tag', '· لسه مارفعتش للسيرفر') : ''}
+                            {invoiceLabel(invoice)} {invoice.voidedAt ? t('invoices.voided_tag', '· ملغية') : reversed[invoice.id] ? w('invoices.reversed_tag', '· مرتجعة') : queued.has(invoice.id) ? t('invoices.unsynced_tag', '· لسه مارفعتش للسيرفر') : ''}
                         </p>
                         <p className="nq-sub">
                             {day(invoice.at)} · {time(invoice.at)} · {invoice.customerName || guest}
@@ -320,7 +320,7 @@ export function Invoices({ store }: { store: Store }) {
                                     </div>
                                     <p className="nq-fine">
                                         {queued.has(invoice.id) || !serverInvoiceId(invoice.id)
-                                            ? w('invoices.reverse.unsynced', 'الفاتورة دي لسه مارفعتش للسيرفر، مش هينفع ترجعها دلوقتي.')
+                                            ? t('invoices.reverse.unsynced', 'الفاتورة دي لسه مارفعتش للسيرفر، مش هينفع ترجعها دلوقتي.')
                                             : w('invoices.reverse.note', 'هترجّع الفاتورة والفلوس والنقط. متأكد؟')}
                                     </p>
                                 </div>
@@ -381,19 +381,19 @@ export function Invoices({ store }: { store: Store }) {
     // والشاشة عربية.
     const payWordOf = (value: string): string => {
         const key = String(value || '').trim().toLowerCase();
-        if (key === 'cash') return w('invoices.pay.cash', 'كاش');
-        if (key === 'instapay') return w('invoices.pay.instapay', 'إنستا باي');
-        if (key === 'wallet') return w('invoices.pay.wallet', 'محفظة موبايل');
-        if (key === 'cod') return w('invoices.pay.cod', 'كاش عند الاستلام');
+        if (key === 'cash') return t('invoices.pay.cash', 'كاش');
+        if (key === 'instapay') return t('invoices.pay.instapay', 'إنستا باي');
+        if (key === 'wallet') return t('invoices.pay.wallet', 'محفظة موبايل');
+        if (key === 'cod') return t('invoices.pay.cod', 'كاش عند الاستلام');
         if (!key) return '—';
         return value;
     };
     const statusWordOf = (value: string): string => {
         const key = String(value || '').trim().toLowerCase();
-        if (key === 'paid') return w('invoices.status.paid', 'مدفوعة');
-        if (key === 'void') return w('invoices.status.void', 'ملغية');
-        if (key === 'reversed') return w('invoices.status.reversed', 'مرتجعة');
-        if (key === 'unpaid') return w('invoices.status.unpaid', 'متسددش');
+        if (key === 'paid') return t('invoices.status.paid', 'مدفوعة');
+        if (key === 'void') return t('invoices.status.void', 'ملغية');
+        if (key === 'reversed') return t('invoices.status.reversed', 'مرتجعة');
+        if (key === 'unpaid') return t('invoices.status.unpaid', 'متسددش');
         if (!key) return '—';
         return value;
     };
@@ -428,12 +428,12 @@ export function Invoices({ store }: { store: Store }) {
         // فاتورة لسه في الطابور: مالهاش صف على السيرفر، فالإرجاع مايتحاولش أصلاً
         // بدل ما السيرفر يرد «مش موجودة» وهي قدام عين صاحب المحل.
         if (queued.has(invoiceId)) {
-            setResult({ ok: false, text: w('invoices.reverse.unsynced', 'الفاتورة دي لسه مارفعتش للسيرفر، مش هينفع ترجعها دلوقتي.') });
+            setResult({ ok: false, text: t('invoices.reverse.unsynced', 'الفاتورة دي لسه مارفعتش للسيرفر، مش هينفع ترجعها دلوقتي.') });
             return;
         }
         const serverId = serverInvoiceId(invoiceId);
         if (!serverId) {
-            setResult({ ok: false, text: w('invoices.reverse.unsynced', 'الفاتورة دي لسه مارفعتش للسيرفر، مش هينفع ترجعها دلوقتي.') });
+            setResult({ ok: false, text: t('invoices.reverse.unsynced', 'الفاتورة دي لسه مارفعتش للسيرفر، مش هينفع ترجعها دلوقتي.') });
             return;
         }
         setReverseBusy(true);
@@ -483,7 +483,7 @@ export function Invoices({ store }: { store: Store }) {
                         billsGap
                             ? gapWord
                             : onServer
-                              ? w('invoices.list.reportbar_server', 'السجل ده من فواتير السيرفر، واللي لسه مارفعش بيتكتب معاها ومعلّم.')
+                              ? t('invoices.list.reportbar_server', 'السجل ده من فواتير السيرفر، واللي لسه مارفعش بيتكتب معاها ومعلّم.')
                               : t('invoices.list.reportbar', 'سجل الفواتير كله في ملف Excel أو ورقة للطباعة.')
                     }
                 />
@@ -534,7 +534,7 @@ export function Invoices({ store }: { store: Store }) {
                             ? w('invoices.list.sub_loading', 'فواتير السيرفر بتتجاب دلوقتي. اللي لسه مارفعش من الجهاز معروض تحت.')
                             : w('invoices.list.sub_gap', 'المعلّق اللي لسه مارفعش بس هو اللي معروض. فواتير السيرفر مش متاحة دلوقتي، ومفيش بديل من دفتر الجهاز.')
                         : onServer
-                          ? w('invoices.list.sub_server', 'فواتير السيرفر فوق، وتحتها اللي لسه مارفعش من الجهاز. اضغط على أي فاتورة محلية تشوفها.')
+                          ? t('invoices.list.sub_server', 'فواتير السيرفر فوق، وتحتها اللي لسه مارفعش من الجهاز. اضغط على أي فاتورة محلية تشوفها.')
                           : t('invoices.list.sub', 'كل فاتورة بتتكتب مرة واحدة بتفاصيل أصنافها وطريقة دفعها. اضغط عليها تشوفها وتطبعها أو تلغيها.')
                 }
             >
@@ -554,27 +554,27 @@ export function Invoices({ store }: { store: Store }) {
                                     await flushQueue(live);
                                     setUploading(false);
                                     setRound((value) => value + 1);
-                                    setResult({ ok: true, text: queued.size > 0 ? w('invoices.uploaded', 'اترفعت.') : w('invoices.upload_none', 'مفيش حاجة مستنية تترفع.') });
+                                    setResult({ ok: true, text: queued.size > 0 ? t('invoices.uploaded', 'اترفعت.') : t('invoices.upload_none', 'مفيش حاجة مستنية تترفع.') });
                                 })();
                             }}
                             disabled={uploading}
                         >
-                            {uploading ? w('invoices.uploading', 'بيرفع…') : w('invoices.upload', 'ارفع للسيرفر')}
+                            {uploading ? t('invoices.uploading', 'بيرفع…') : t('invoices.upload', 'ارفع للسيرفر')}
                         </Btn>
-                        <p className="nq-fine">{w('invoices.upload_pending', 'في {count} فاتورة لسه مارفعتش للسيرفر.', { count: num(queued.size) })}</p>
+                        <p className="nq-fine">{t('invoices.upload_pending', 'في {count} فاتورة لسه مارفعتش للسيرفر.', { count: num(queued.size) })}</p>
                     </div>
                 ) : null}
                 {onServer && serverRows && serverRows.length > 0 ? (
                     <div className="nq-order-block">
                         <p className="nq-label">
-                            {w('invoices.server.title', 'فواتير السيرفر')} · {num(serverRows.length)} · {w('invoices.server.total', 'إجمالي')} {money(serverTotal)}
+                            {t('invoices.server.title', 'فواتير السيرفر')} · {num(serverRows.length)} · {t('invoices.server.total', 'إجمالي')} {money(serverTotal)}
                         </p>
                         <ul className="nq-list">
                             {serverRows.slice(0, 25).map((row) => (
                                 <li key={row.id}>
                                     <button type="button" className="nq-pick-row" onClick={() => { setOpenServer(row); setServerNote(null); setServerReverse(''); }}>
                                         <span>
-                                            {row.number} · {row.customerName || w('invoices.server.guest', 'زائر')} · {day(row.issuedAt)}
+                                            {row.number} · {row.customerName || t('invoices.server.guest', 'زائر')} · {day(row.issuedAt)}
                                             {isReversedStatus(row.status) ? ` · ${w('invoices.reversed_tag', '· مرتجعة')}` : ''}
                                         </span>
                                         <b>{money(row.total)}</b>
@@ -582,13 +582,13 @@ export function Invoices({ store }: { store: Store }) {
                                 </li>
                             ))}
                         </ul>
-                        {serverRows.length > 25 ? <p className="nq-fine">{w('invoices.server.more', 'أحدث ٢٥ فاتورة من {count}.', { count: num(serverRows.length) })}</p> : null}
+                        {serverRows.length > 25 ? <p className="nq-fine">{t('invoices.server.more', 'أحدث ٢٥ فاتورة من {count}.', { count: num(serverRows.length) })}</p> : null}
                     </div>
                 ) : null}
                 {openServer ? (
                     <Panel
-                        title={w('invoices.server.open_title', 'فاتورة {number}', { number: openServer.number })}
-                        sub={`${openServer.customerName || w('invoices.server.guest', 'زائر')} · ${day(openServer.issuedAt)} ${time(openServer.issuedAt)}`}
+                        title={t('invoices.server.open_title', 'فاتورة {number}', { number: openServer.number })}
+                        sub={`${openServer.customerName || t('invoices.server.guest', 'زائر')} · ${day(openServer.issuedAt)} ${time(openServer.issuedAt)}`}
                     >
                         <ul className="nq-list">
                             {openServer.lines.map((line, i) => (
@@ -599,7 +599,7 @@ export function Invoices({ store }: { store: Store }) {
                             ))}
                             <li><span>{t('cashier.sum.total', 'الإجمالي')}</span><b>{money(openServer.total)}</b></li>
                             <li><span>{t('invoices.kpi.method', 'طريقة الدفع')}</span><b>{payWordOf(openServer.paymentMethod)}</b></li>
-                            <li><span>{w('invoices.server.status', 'الحالة')}</span><b>{statusWordOf(openServer.status)}</b></li>
+                            <li><span>{t('invoices.server.status', 'الحالة')}</span><b>{statusWordOf(openServer.status)}</b></li>
                         </ul>
                         {isReversedStatus(openServer.status) ? (
                             <Callout title={w('invoices.reversed_title', 'الفاتورة دي مرتجعة')} tone="warning">
@@ -645,7 +645,7 @@ export function Invoices({ store }: { store: Store }) {
                                                 let localNote = '';
                                                 if (local && !local.voidedAt) {
                                                     const done = store.voidInvoice(local.id, serverReverse.trim(), { force: true });
-                                                    if (!done.ok) localNote = ` ${w('invoices.reverse.local_refused', 'الدفتر المحلي مااتغيرش: {reason}', { reason: done.text })}`;
+                                                    if (!done.ok) localNote = ` ${t('invoices.reverse.local_refused', 'الدفتر المحلي مااتغيرش: {reason}', { reason: done.text })}`;
                                                 }
                                                 setServerNote({ ok: true, text: w('invoices.reverse.done', 'الفاتورة اترجعت: الفلوس والنقط والبضاعة رجعوا.') + localNote });
                                                 setServerReverse('');
@@ -681,7 +681,7 @@ export function Invoices({ store }: { store: Store }) {
                             <button type="button" className="nq-pick-row" onClick={() => { setOpenId(row.id); setShowSheet(false); setShowVoid(false); setShowReverse(false); setVoidReason(''); setReverseReason(''); setResult(null); }}>
                                 <span>
                                     <b>
-                                        {invoiceLabel(row)} {row.voidedAt ? t('invoices.voided_tag', '· ملغية') : reversed[row.id] ? w('invoices.reversed_tag', '· مرتجعة') : queued.has(row.id) ? w('invoices.unsynced_tag', '· لسه مارفعتش للسيرفر') : ''}
+                                        {invoiceLabel(row)} {row.voidedAt ? t('invoices.voided_tag', '· ملغية') : reversed[row.id] ? w('invoices.reversed_tag', '· مرتجعة') : queued.has(row.id) ? t('invoices.unsynced_tag', '· لسه مارفعتش للسيرفر') : ''}
                                     </b>
                                     <i>
                                         {time(row.at)} · {row.customerName || w('invoices.guest_short', 'زائر')} ·{' '}
@@ -712,19 +712,19 @@ export function Invoices({ store }: { store: Store }) {
                                                 const left = pendingSales().find((sale) => sale.localInvoiceId === row.id);
                                                 setResult(
                                                     left
-                                                        ? { ok: false, text: left.lastError ? w('invoices.upload_refused', 'مرفوضة: {reason}', { reason: cleanReason(left.lastError) }) : w('invoices.upload_still', 'لسه مارفعتش. جرّب تاني.') }
-                                                        : { ok: true, text: w('invoices.uploaded', 'اترفعت.') },
+                                                        ? { ok: false, text: left.lastError ? t('invoices.upload_refused', 'مرفوضة: {reason}', { reason: cleanReason(left.lastError) }) : t('invoices.upload_still', 'لسه مارفعتش. جرّب تاني.') }
+                                                        : { ok: true, text: t('invoices.uploaded', 'اترفعت.') },
                                                 );
                                             })();
                                         }}
                                         disabled={uploading}
                                     >
-                                        {uploading ? w('invoices.uploading', 'بيرفع…') : w('invoices.upload', 'ارفع للسيرفر')}
+                                        {uploading ? t('invoices.uploading', 'بيرفع…') : t('invoices.upload', 'ارفع للسيرفر')}
                                     </Btn>
                                     {pendingSales().find((sale) => sale.localInvoiceId === row.id)?.lastError ? (
                                         <>
                                             <p className="nq-fine">
-                                                {w('invoices.upload_refused', 'مرفوضة: {reason}', {
+                                                {t('invoices.upload_refused', 'مرفوضة: {reason}', {
                                                     reason: cleanReason(pendingSales().find((sale) => sale.localInvoiceId === row.id)?.lastError || ''),
                                                 })}
                                             </p>
@@ -741,7 +741,7 @@ export function Invoices({ store }: { store: Store }) {
                                                                 if (!live) return;
                                                                 const customerId = await serverCustomerFor(row.id);
                                                                 if (!customerId) {
-                                                                    setResult({ ok: false, text: w('invoices.revive.no_customer', 'مش لاقي العميل ده على السيرفر، فمفيش كارت نرجّعه.') });
+                                                                    setResult({ ok: false, text: t('invoices.revive.no_customer', 'مش لاقي العميل ده على السيرفر، فمفيش كارت نرجّعه.') });
                                                                     return;
                                                                 }
                                                                 setUploading(true);
@@ -754,12 +754,12 @@ export function Invoices({ store }: { store: Store }) {
                                                                 await flushQueue(live);
                                                                 setUploading(false);
                                                                 setRound((value) => value + 1);
-                                                                setResult({ ok: true, text: w('invoices.revive.done', 'الكارت رجع من الأرشيف، والفاتورة اترفعت.') });
+                                                                setResult({ ok: true, text: t('invoices.revive.done', 'الكارت رجع من الأرشيف، والفاتورة اترفعت.') });
                                                             })();
                                                         }}
                                                         disabled={uploading}
                                                     >
-                                                        {w('invoices.revive.action', 'رجّع الكارت من الأرشيف')}
+                                                        {t('invoices.revive.action', 'رجّع الكارت من الأرشيف')}
                                                     </Btn>
                                                     <Btn
                                                         small
@@ -770,14 +770,14 @@ export function Invoices({ store }: { store: Store }) {
                                                         }}
                                                         disabled={uploading}
                                                     >
-                                                        {w('invoices.reissue.action', 'اطبع كود جديد')}
+                                                        {t('invoices.reissue.action', 'اطبع كود جديد')}
                                                     </Btn>
                                                 </div>
                                             ) : null}
                                             {newCodeFor === row.id ? (
                                                 <div className="nq-quick">
                                                     <Field
-                                                        label={w('invoices.reissue.label', 'الكود الجديد (٤ حروف أو أرقام)')}
+                                                        label={t('invoices.reissue.label', 'الكود الجديد (٤ حروف أو أرقام)')}
                                                         value={newCode}
                                                         onChange={(value) => setNewCode(value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 4))}
                                                         placeholder="NV99"
@@ -790,7 +790,7 @@ export function Invoices({ store }: { store: Store }) {
                                                                     if (!live) return;
                                                                     const customerId = await serverCustomerFor(row.id);
                                                                     if (!customerId) {
-                                                                        setResult({ ok: false, text: w('invoices.revive.no_customer', 'مش لاقي العميل ده على السيرفر، فمفيش كارت نرجّعه.') });
+                                                                        setResult({ ok: false, text: t('invoices.revive.no_customer', 'مش لاقي العميل ده على السيرفر، فمفيش كارت نرجّعه.') });
                                                                         return;
                                                                     }
                                                                     setUploading(true);
@@ -805,12 +805,12 @@ export function Invoices({ store }: { store: Store }) {
                                                                     setNewCodeFor('');
                                                                     setNewCode('');
                                                                     setRound((value) => value + 1);
-                                                                    setResult({ ok: true, text: w('invoices.reissue.done', 'الكود اتغير، والفاتورة اترفعت.') });
+                                                                    setResult({ ok: true, text: t('invoices.reissue.done', 'الكود اتغير، والفاتورة اترفعت.') });
                                                                 })();
                                                             }}
                                                             disabled={uploading || newCode.length !== 4}
                                                         >
-                                                            {uploading ? w('invoices.uploading', 'بيرفع…') : w('invoices.reissue.confirm', 'غيّر الكود وارفع')}
+                                                            {uploading ? t('invoices.uploading', 'بيرفع…') : t('invoices.reissue.confirm', 'غيّر الكود وارفع')}
                                                         </Btn>
                                                     </div>
                                                 </div>
