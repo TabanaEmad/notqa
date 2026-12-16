@@ -189,7 +189,7 @@ async function rpcWrite<T>(name: string, args: Record<string, unknown>, session:
             // A 5xx, a timeout or an expired session is worth another try; a 4xx
             // carrying the database's own Arabic sentence is a refusal, and sending
             // the same thing again changes nothing.
-            const retry = response.status >= 500 || response.status === 401 || response.status === 429;
+            const retry = response.status >= 500 || [401, 404, 408, 425, 429].includes(response.status);
             if (message && /[\u0600-\u06FF]/.test(message)) return { ok: false, error: message, code: code || undefined, retry };
             if (code === '22P02') {
                 return { ok: false, error: say('cash.err.bad_input', 'البيانات اللي اتبعتت مش مظبوطة.'), code, retry: false };
@@ -287,8 +287,7 @@ export async function drawerBalance(session: ServerSession, shopId: string): Pro
 
 // ---------- the queue, for a movement recorded without a connection ----------
 
-const CASH_QUEUE_KEY = 'notqa.cash.queue.v1';
-
+// Shape of saved cash rows from before the unified work queue.
 export type QueuedCash = NewCashEntry & {
     localId: string;
     at: number;
@@ -296,85 +295,3 @@ export type QueuedCash = NewCashEntry & {
     state: 'pending' | 'refused';
     lastError: string;
 };
-
-function newKey(): string {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-    return `cash-${Date.now()}-${Math.round(Math.random() * 1e6)}`;
-}
-
-function readQueue(): QueuedCash[] {
-    try {
-        const raw = window.localStorage.getItem(CASH_QUEUE_KEY);
-        const parsed = raw ? (JSON.parse(raw) as QueuedCash[]) : [];
-        return Array.isArray(parsed) ? parsed : [];
-    } catch {
-        return [];
-    }
-}
-
-function writeQueue(rows: QueuedCash[]) {
-    try {
-        window.localStorage.setItem(CASH_QUEUE_KEY, JSON.stringify(rows));
-    } catch {
-        // storage blocked: the queue lives for this visit only
-    }
-}
-
-export function queuedCash(): QueuedCash[] {
-    return readQueue();
-}
-
-// Written here first, with its own key, before anything is sent. The key never
-// changes on a retry — that is the whole reason a second attempt cannot become a
-// second movement.
-export function queueCashEntry(input: NewCashEntry): QueuedCash {
-    const localId = input.localId || newKey();
-    const row: QueuedCash = { ...input, localId, at: Date.now(), tries: 0, state: 'pending', lastError: '' };
-    writeQueue([...readQueue().filter((item) => item.localId !== localId), row]);
-    return row;
-}
-
-// A row the server refused stays on the screen until the person fixes or drops
-// it: money does not disappear because a request was rejected.
-export function forgetQueuedCash(localId: string): void {
-    writeQueue(readQueue().filter((item) => item.localId !== localId));
-}
-
-export type CashFlushResult = { sent: number; left: number; refused: number; lastError: string };
-
-export async function flushCash(session: ServerSession): Promise<CashFlushResult> {
-    const queue = readQueue();
-    if (queue.length === 0) return { sent: 0, left: 0, refused: 0, lastError: '' };
-
-    const left: QueuedCash[] = [];
-    let sent = 0;
-    let refused = 0;
-    let lastError = '';
-
-    for (const row of queue) {
-        // A refusal was already explained to the person; it waits for them, not for
-        // the next connection.
-        if (row.state === 'refused') {
-            left.push(row);
-            refused += 1;
-            continue;
-        }
-        const answer = await pushCashEntry(session, row);
-        if ('error' in answer) {
-            lastError = answer.error;
-            if (answer.retry) {
-                left.push({ ...row, tries: row.tries + 1, state: 'pending', lastError: answer.error });
-            } else {
-                refused += 1;
-                left.push({ ...row, tries: row.tries + 1, state: 'refused', lastError: answer.error });
-            }
-            continue;
-        }
-        sent += 1;
-    }
-
-    // One write at the end, the same as flushQueue: a crash mid-flush leaves the
-    // rows in place, and they go again with the same keys.
-    writeQueue(left);
-    return { sent, left: left.length, refused, lastError };
-}

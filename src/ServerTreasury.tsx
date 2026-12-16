@@ -3,12 +3,12 @@ import { Btn, Field, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
-import { liveSession } from './lib/supabase';
-import type { ServerSession } from './lib/supabase';
-import {ensureLinkedShop, linkedShop} from './lib/sync';
-import { resolveShopId } from './serverShop';
-import { drawerBalance, flushCash, listCashEntries, queueCashEntry, queuedCash } from './lib/cashApi';
-import type { CashEntryRow, CashKind, DrawerBalance, QueuedCash } from './lib/cashApi';
+import { liveSession, storedSession } from './lib/supabase';
+import { flushQueue, linkedShop, newSaleId } from './lib/sync';
+import { drawerBalance, listCashEntries } from './lib/cashApi';
+import { allWork, belongsToWork, enqueueWork } from './lib/workQueue';
+import { useWorkChanges, WorkQueueNotice } from './WorkQueueNotice';
+import type { CashEntryRow, CashKind, DrawerBalance } from './lib/cashApi';
 
 // الخزينة من السيرفر.
 //
@@ -28,59 +28,40 @@ const KIND_WORD: Record<string, string> = {
 };
 
 export function ServerTreasury() {
-    const { lang, num, money, day, time } = useLang();
+    const { t, lang, money, day, time } = useLang();
     const w = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
 
-    const [session, setSession] = useState<ServerSession | null>(null);
-    const [shopId, setShopId] = useState('');
-    const [balance, setBalance] = useState<DrawerBalance | null>(null);
-    const [entries, setEntries] = useState<CashEntryRow[] | null>(null);
-    const [queued, setQueued] = useState<QueuedCash[]>([]);
-    const [problem, setProblem] = useState('');
+    const changes = useWorkChanges();
+    const shopId = linkedShop() || '';
+    const userId = storedSession()?.user.id;
+    const queued = allWork().filter((row) => row.kind === 'cash' && row.state === 'pending' && belongsToWork(row, shopId, userId));
+    const scope = `${shopId}:${userId}`;
+    const [read, setRead] = useState<{ scope: string; balance: DrawerBalance | null; entries: CashEntryRow[] | null; problem: string } | null>(null);
+    const visibleRead = read?.scope === scope ? read : null;
+    const balance = visibleRead?.balance || null;
+    const entries = visibleRead?.entries || null;
+    const problem = visibleRead?.problem || '';
     const [kind, setKind] = useState<CashKind>('expense');
     const [amount, setAmount] = useState('');
     const [note, setNote] = useState('');
     const [result, setResult] = useState<Result | null>(null);
-    const [busy, setBusy] = useState(false);
-    const [round, setRound] = useState(0);
 
     useEffect(() => {
+        if (!userId || !shopId) return;
         let alive = true;
         void (async () => {
-            const live = await liveSession();
-            const linked = (live ? await resolveShopId(live) : null) || linkedShop() || '';
+            const session = await liveSession();
             if (!alive) return;
-            setSession(live);
-            setShopId(linked);
-        })();
-        return () => {
-            alive = false;
-        };
-    }, []);
-
-    useEffect(() => {
-        if (!session || !shopId) return;
-        let alive = true;
-        void (async () => {
-            // الحركات اللي في الطابور بتتبعت أول، وبعدين بنقرا الأرقام.
-            await flushCash(session);
+            if (!session) {
+                setRead({ scope, problem: t('work.read_unavailable', 'قراءة السيرفر مش متاحة دلوقتي.'), entries: null, balance: null });
+                return;
+            }
             const [drawer, rows] = await Promise.all([drawerBalance(session, shopId), listCashEntries(session, shopId, { limit: 100 })]);
             if (!alive) return;
-            if ('error' in drawer || 'error' in rows) {
-                setProblem('error' in drawer ? drawer.error : (rows as { error: string }).error);
-            } else {
-                setProblem('');
-                setBalance(drawer.balance);
-                setEntries(rows.entries);
-            }
-            // الطابور على الجهاز ممكن يحمل حركات محل تاني (الجهاز اتنقل بين محلات):
-            // العدّ بيتفلتر بالمحل المفتوح، وإلا الرقم بيوعد بحركات مش بتاعته.
-            setQueued(queuedCash().filter((row) => row.shopId === shopId));
+            setRead({ scope, problem: 'error' in drawer ? drawer.error : 'error' in rows ? rows.error : '', balance: drawer.ok ? drawer.balance : null, entries: rows.ok ? rows.entries : null });
         })();
-        return () => {
-            alive = false;
-        };
-    }, [session, shopId, round]);
+        return () => { alive = false; };
+    }, [userId, shopId, scope, changes]);
 
     const lines = useMemo(() => {
         if (!balance) return [];
@@ -96,8 +77,8 @@ export function ServerTreasury() {
     }, [balance, lang]);
 
     async function save() {
-        const value = Math.abs(Number(amount.replace(/[^\d.]/g, '')) || 0);
-        if (value <= 0) {
+        const value = Number(amount.replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))).replace('٫', '.').trim());
+        if (!Number.isFinite(value) || value <= 0) {
             setResult({ ok: false, text: w('cash.needAmount', 'اكتب المبلغ.') });
             return;
         }
@@ -107,20 +88,22 @@ export function ServerTreasury() {
         }
         // المصروف بيتكتب بالسالب. المستخدم بيكتب المبلغ اللي خرج زي ما هو.
         const signed = kind === 'income' ? value : -value;
-        setBusy(true);
-        queueCashEntry({ shopId, kind, amount: signed, note: note.trim() || undefined });
-        if (session) await flushCash(session);
-        setBusy(false);
+        const id = newSaleId();
+        const cash = { id, shopId, kind, amount: signed, note: note.trim() || undefined };
+        if (!userId || !enqueueWork({ kind: 'cash', cash }, id, shopId, userId)) {
+            setResult({ ok: false, text: t('work.err.storage', 'الجهاز ماقدرش يحفظ العملية. فضّي مساحة وجرّب تاني.') });
+            return;
+        }
         setAmount('');
         setNote('');
-        setQueued(queuedCash());
-        setRound((value) => value + 1);
-        setResult({ ok: true, text: w('cash.queued', 'الحركة اتسجلت، وهتظهر في القايمة.') });
+        setResult({ ok: true, text: t('work.saved', 'العملية اتحفظت على الجهاز للطابور. مش محسوبة في أرقام السيرفر لحد ما توصل.') });
+        void liveSession().then((session) => session && flushQueue(session));
     }
 
-    if (!session || !shopId) {
+    if (!userId || !shopId) {
         return (
             <Panel title={w('cash.title', 'الخزينة')} sub={w('cash.needsServer', 'الشاشة دي بتقرا من السيرفر. سجّل دخول من تاب السيرفر الأول.')}>
+                <WorkQueueNotice />
                 <p className="nq-fine">{w('cash.needsServerNote', 'من غير حساب المحل مفيش أرقام بتتعرض.')}</p>
             </Panel>
         );
@@ -128,6 +111,7 @@ export function ServerTreasury() {
 
     return (
         <Panel title={w('cash.title', 'الخزينة')} sub={w('cash.sub', 'الأرقام من السيرفر: رصيد كل مكان من أول يوم، والحركة من سجل الخزينة.')}>
+            <WorkQueueNotice />
             {problem ? <p className="nq-note is-err">{problem}</p> : null}
 
             <ul className="nq-list">
@@ -145,7 +129,14 @@ export function ServerTreasury() {
                 ) : null}
             </ul>
 
-            {queued.length > 0 ? <p className="nq-fine">{w('cash.pending', 'في {count} حركة لسه مارفعتش للسيرفر.', { count: num(queued.length) })}</p> : null}
+            {queued.some((row) => !entries?.some((entry) => entry.id === row.id)) ? (
+                <details>
+                    <summary>{t('work.cash_not_counted', 'حركات محلية معلّقة. مش مضافة لرصيد السيرفر.')}</summary>
+                    <ul>{queued.map((row) => row.kind === 'cash' && !entries?.some((entry) => entry.id === row.id) ? (
+                        <li key={row.id}>{KIND_WORD[row.cash.kind]} · {row.cash.note ? `${row.cash.note} · ` : ''}{day(row.at)} {time(row.at)} · <bdi>{money(row.cash.amount)}</bdi></li>
+                    ) : null)}</ul>
+                </details>
+            ) : null}
 
             <div className="nq-quick">
                 <Field label={w('cash.kind', 'نوع الحركة')} value={kind === 'expense' ? w('cash.kind.expense', 'مصروف') : kind === 'income' ? w('cash.kind.income', 'إيراد تاني') : w('cash.kind.draw', 'سحب شخصي')} onChange={() => {}} />
@@ -159,12 +150,12 @@ export function ServerTreasury() {
                 <Field label={w('cash.amount', 'المبلغ (ج.م)')} value={amount} onChange={setAmount} inputMode="decimal" placeholder="50" />
                 <Field label={w('cash.note', 'ملاحظة')} value={note} onChange={setNote} placeholder={w('cash.note_placeholder', 'كهربا، مواصلات، إلخ')} />
                 <div className="nq-act">
-                    <Btn onClick={() => void save()} disabled={busy}>{busy ? w('cash.saving', 'بيسجل…') : w('cash.save', 'سجّل الحركة')}</Btn>
+                    <Btn onClick={() => void save()}>{w('cash.save', 'سجّل الحركة')}</Btn>
                 </div>
             </div>
             <Note result={result} />
 
-            {entries === null ? <p className="nq-sub">{w('cash.loading', 'بجيب الحركة…')}</p> : null}
+            {entries === null && !problem ? <p className="nq-sub">{w('cash.loading', 'بجيب الحركة…')}</p> : null}
             {entries && entries.length === 0 ? <p className="nq-sub">{w('cash.empty', 'مفيش حركة على السيرفر لسه.')}</p> : null}
             {entries && entries.length > 0 ? (
                 <ul className="nq-list">

@@ -35,7 +35,7 @@ import {
 } from './lib/ops';
 import { NOTE_CAP } from './lib/ops';
 import { archiveCustomerInBackground, flushQueue, linkedShop, mapCustomer, queueSale, syncCustomerInBackground } from './lib/sync';
-import { liveSession } from './lib/supabase';
+import { liveSession, storedSession } from './lib/supabase';
 import { rememberServerInvoice } from './serverInvoices';
 import type { CashEntry, CashKind, Invoice, InvoiceLine, Item, MessageLog, Move, Note, NoteTarget, Ops, PayMethod, Punch, Shift, Staff, StaffDoc, Supplier, SupplierDoc } from './lib/ops';
 import { dayKey } from './lib/model';
@@ -253,20 +253,11 @@ export function makeStore(args: StoreArgs): Store {
             stock = fitStock({ ...ops.stock, items, moves: [...moves, ...ops.stock.moves] });
         }
 
-        if (entry) saveData({ ...data, ledger: [entry, ...data.ledger] });
-        saveOps({
-            cash: fitCash({ ...ops.cash, entries: [cashRow, ...ops.cash.entries] }),
-            stock,
-            front: fitFront({ ...ops.front, invoices: [invoice, ...ops.front.invoices] }),
-        });
-
-        // The server's copy of this sale, when this device is linked to a shop on
-        // the server. The receipt is already written here, so nothing waits on the
-        // network: the request goes into a queue first (with its own id, so a retry
-        // cannot make a second sale) and is sent in the background. A failure
-        // leaves it waiting, visible on the server screen, never lost.
+        // Persist the upload before reporting success. The server call is still
+        // in the background, so a sale works with no connection.
         const linked = linkedShop();
         if (linked) {
+            if (!storedSession()) return { ok: false, text: say('work.err.sign_in', 'سجّل دخول بحساب السيرفر عشان العملية تتحفظ للمحل ده.') };
             // The device's own ids are not the server's ids: a local customer is
             // 'c1', a server customer is a uuid. Until the two are linked, a sale
             // carries the customer's name in the note and goes to the server
@@ -302,12 +293,20 @@ export function makeStore(args: StoreArgs): Store {
             // بنحط الفاتورة في الطابور هنا بدل ما نسيب دالة الإرسال تعمله، عشان
             // نعرف المعرّف اللي بيتبعت للسيرفر ونحفظه مع الفاتورة المحلية.
             const queued = queueSale(sale);
+            if (!queued) return { ok: false, text: say('work.err.storage', 'الجهاز ماقدرش يحفظ العملية. فضّي مساحة وجرّب تاني.') };
             rememberServerInvoice(invoice.id, queued.id);
             void (async () => {
                 const session = await liveSession();
                 if (session) void flushQueue(session);
             })();
         }
+
+        if (entry) saveData({ ...data, ledger: [entry, ...data.ledger] });
+        saveOps({
+            cash: fitCash({ ...ops.cash, entries: [cashRow, ...ops.cash.entries] }),
+            stock,
+            front: fitFront({ ...ops.front, invoices: [invoice, ...ops.front.invoices] }),
+        });
 
         const receipt = say('store.sale.receipt', 'فاتورة {invoice} بـ {total} ({method}).', { invoice: invoiceLabel(invoice), total: moneyText(totals.total), method: payWord(input.method) });
         if (!entry || !customer) return { ok: true, ref: invoice.id, text: say('store.sale.guest', '{receipt} زائر من غير كارت، فمفيش نقاط، والفاتورة اتسجلت في الخزينة.', { receipt }) };

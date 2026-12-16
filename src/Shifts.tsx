@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { activeLang, num, translate } from './lib/i18n';
 import { Callout } from './kit';
 import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
@@ -6,7 +6,6 @@ import type { Result } from './ui';
 import { storeWord } from './i18n/store';
 import { PAY_KINDS, PAY_LABEL, egp, openShift, shiftTotals, signedAmount } from './lib/ops';
 import { ServerShifts } from './ServerShifts';
-import { liveSession } from './lib/supabase';
 import { linkedShop } from './lib/sync';
 import { NoteLines } from './Notes';
 import type { Shift } from './lib/ops';
@@ -34,21 +33,7 @@ function diffOf(shift: Shift): number | null {
 
 export function Shifts({ store }: { store: Store }) {
     // المحل اللي على سيرفر بيشوف الورديات من السيرفر بس.
-    const [serverMode, setServerMode] = useState(false);
-    useEffect(() => {
-        let alive = true;
-        void (async () => {
-            const session = await liveSession();
-            // محل على السيرفر = شاشة السيرفر دايمًا: الرقم من `shift_expected`،
-            // مش حساب تاني في المتصفح يطلع رقم مختلف عن اللي السيرفر بيسجله.
-            // نفس القاعدة: محل مربوط بيفضل على شاشة السيرفر بعد انتهاء الجلسة.
-            void session;
-            if (alive) setServerMode(Boolean(linkedShop()));
-        })();
-        return () => {
-            alive = false;
-        };
-    }, []);
+    const serverMode = Boolean(linkedShop());
 
     const front = store.ops.front;
     const current = openShift(front);

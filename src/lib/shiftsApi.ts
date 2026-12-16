@@ -242,3 +242,15 @@ export async function closeShift(
         },
     };
 }
+
+export async function replayShift(session: ServerSession, row: Extract<import('./workQueue').Work, { kind: 'open' | 'close' }>) {
+    return rpc<string>('replay_shift_operation', {
+        p_id: row.id,
+        p_shop: row.shopId,
+        p_action: row.kind,
+        p_value: row.kind === 'open' ? row.float : row.counted,
+        p_shift: row.kind === 'close' ? row.shiftId : null,
+        p_local_open: row.kind === 'close' && row.localOpen,
+        p_note: row.kind === 'close' ? row.note : null,
+    }, session);
+}

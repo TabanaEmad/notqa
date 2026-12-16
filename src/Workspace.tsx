@@ -1,9 +1,9 @@
+import { WorkQueueNotice } from './WorkQueueNotice';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Btn, Panel } from './ui';
 import { liveSession } from './lib/supabase';
 import {ensureLinkedShop, flushQueue, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
-import { flushCash } from './lib/cashApi';
 import { shopPublic } from './lib/offers';
 import { listCustomers } from './lib/customersApi';
 import { GroupNav } from './Nav';
@@ -239,17 +239,18 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             if (!session || !alive) return;
             try {
                 await flushQueue(session);
-                await flushCash(session);
             } catch (error) {
                 console.warn('flush', error);
             }
         };
         void push();
         const timer = window.setInterval(() => { void push(); }, 60000);
-        window.addEventListener('online', () => { void push(); });
+        const reconnect = () => { void push(); };
+        window.addEventListener('online', reconnect);
         return () => {
             alive = false;
             window.clearInterval(timer);
+            window.removeEventListener('online', reconnect);
         };
     }, []);
 
@@ -360,7 +361,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             ) : null}
 
             {active.id === 'dashboard' && isOwner ? <Dashboard store={store} onOpen={(target, which) => { setGroup(target); setSub((current) => ({ ...current, [target]: which })); }} /> : null}
-            {active.id === 'sales' && activeSub === 'cashier' ? <Cashier key={focusId || 'none'} store={store} initialId={focusId} onDraft={setDraft} /> : null}
+            {active.id === 'sales' && activeSub === 'cashier' ? <><WorkQueueNotice /><Cashier key={focusId || 'none'} store={store} initialId={focusId} onDraft={setDraft} /></> : null}
             {active.id === 'sales' && activeSub === 'invoices' ? <Invoices store={store} /> : null}
             {active.id === 'sales' && activeSub === 'customers' ? (
                 <Customers

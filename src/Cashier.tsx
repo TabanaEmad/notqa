@@ -8,7 +8,7 @@ import { PAY_KINDS, PAY_LABEL, egp, invoiceLabel, invoiceText, invoiceTotals } f
 import type { PayMethod } from './lib/ops';
 import type { Store } from './store';
 import { SUPABASE_KEY, SUPABASE_URL, liveSession } from './lib/supabase';
-import {ensureLinkedShop, flushQueue, linkedShop, pendingSales, resolveCustomer} from './lib/sync';
+import {ensureLinkedShop, flushQueue, linkedShop, pendingSales, resolveCustomer, saleUploadProblem} from './lib/sync';
 import { resolveShopId } from './serverShop';
 import { itemQty, listItems } from './lib/inventoryApi';
 import { findCustomerByPhone, listCustomers } from './lib/customersApi';
@@ -353,9 +353,10 @@ export function Cashier({ store, initialId, onDraft }: { store: Store; initialId
                 });
             } else {
                 await flushQueue(live);
+                const rejected = outcome.ref ? saleUploadProblem(outcome.ref) : undefined;
                 const waiting = pendingSales().some((row) => row.localInvoiceId === outcome.ref);
                 setRedeemResult(
-                    waiting
+                    rejected ? { ok: false, text: rejected } : waiting
                         ? {
                               ok: false,
                               text: t('cashier.redeem.not_yet', 'الفاتورة لسه ماوصلتش للسيرفر، فالمكافأة لسه مااتخصمتش. هتترفع لوحدها، وبص على طابور السيرفر لو التأخير طال.'),

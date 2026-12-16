@@ -12,13 +12,15 @@
 // Nothing here deletes the device's own record: the server copy is added next to
 // it, and the two are compared on the server screen.
 
-import { SUPABASE_KEY, SUPABASE_URL, liveSession, loadProfile } from './supabase';
+import { SUPABASE_KEY, SUPABASE_URL, liveSession, loadProfile, storedSession } from './supabase';
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
 import { duplicateMessage, isDuplicate } from './dup';
 import { rememberInvoiceNumber } from './invoiceNumbers';
 
-const QUEUE_KEY = 'notqa.supa.queue.v1';
+import { allWork, belongsToWork, enqueueWork, removeWork, updateWork } from './workQueue';
+import { pushCashEntry } from './cashApi';
+import { replayShift } from './shiftsApi';
 const LINK_KEY = 'notqa.supa.shop.v1';
 const CUSTOMER_MAP_KEY = 'notqa.supa.customers.v1';
 const ARCHIVE_KEY = 'notqa.supa.archive.v1';
@@ -146,12 +148,15 @@ export function linkShop(shopId: string | null) {
 }
 
 export function pendingSales(): QueuedSale[] {
-    const rows = read<QueuedSale[]>(QUEUE_KEY, []);
-    return Array.isArray(rows) ? rows : [];
+    const shop = linkedShop();
+    const user = storedSession()?.user.id;
+    return allWork().flatMap((row) => row.kind === 'sale' && row.state === 'pending' && shop && belongsToWork(row, shop, user) ? [{ ...row.sale, lastError: row.error }] : []);
 }
 
-function saveQueue(rows: QueuedSale[]) {
-    write(QUEUE_KEY, rows);
+export function saleUploadProblem(localInvoiceId: string): string | undefined {
+    const shop = linkedShop();
+    const user = storedSession()?.user.id;
+    return shop ? allWork().find((row) => row.kind === 'sale' && row.sale.localInvoiceId === localInvoiceId && row.state === 'refused' && belongsToWork(row, shop, user))?.error : undefined;
 }
 
 // local customer id -> server customer uuid, kept on the device so the lookup
@@ -176,10 +181,9 @@ export function newSaleId(): string {
     });
 }
 
-export function queueSale(sale: Omit<QueuedSale, 'id' | 'queuedAt'> & { id?: string }): QueuedSale {
+export function queueSale(sale: Omit<QueuedSale, 'id' | 'queuedAt'> & { id?: string }): QueuedSale | null {
     const row: QueuedSale = { ...sale, id: sale.id || newSaleId(), queuedAt: Date.now() };
-    saveQueue([...pendingSales(), row]);
-    return row;
+    return enqueueWork({ kind: 'sale', sale: row }, row.id, row.shopId, storedSession()?.user.id, row.queuedAt) ? row : null;
 }
 
 // Put this phone's code on an existing server row. A code already taken by
@@ -230,7 +234,7 @@ export async function resolveCustomer(
     session: ServerSession,
     shopId: string,
     local: { id: string; name: string; phone: string; code: string },
-): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; id: string } | { ok: false; error: string; retry?: boolean }> {
     // The card code is the answer, asked fresh every time. The device's own map of
     // "local id -> server uuid" is a cache, and a cache goes stale the moment a
     // customer is deleted: the old uuid still looks real, and a write sent to it
@@ -257,6 +261,7 @@ export async function resolveCustomer(
                 if (!samePerson(byCode[0], local)) {
                     return {
                         ok: false,
+                        retry: false,
                         error: say('lib.err.code_other', 'الكود {code} مستخدم لعميل تاني في المحل ({name}). اطبع كارت بكود تاني.', {
                             code: wanted,
                             name: (byCode[0].name || '').trim() || say('lib.err.someone', 'عميل تاني'),
@@ -280,6 +285,7 @@ export async function resolveCustomer(
             if (stopped[0]) {
                 return {
                     ok: false,
+                    retry: false,
                     error: say('lib.err.code_stopped', 'الكود {code} على كارت متوقف ({name}). رجّع الكارت من الأرشيف، أو اطبع كارت بكود جديد.', {
                         code: wanted,
                         name: (stopped[0].name || '').trim() || say('lib.err.someone', 'عميل تاني'),
@@ -310,7 +316,7 @@ export async function resolveCustomer(
         });
         if (!created.ok) {
             const text = await created.text();
-            if (isDuplicate(created.status, text)) return { ok: false, error: duplicateMessage(text) };
+            if (isDuplicate(created.status, text)) return { ok: false, error: duplicateMessage(text), retry: false };
             let message = say('lib.err.code', 'كود {code}', { code: num(created.status) });
             try {
                 const body = JSON.parse(text) as { message?: string };
@@ -320,7 +326,7 @@ export async function resolveCustomer(
             } catch {
                 // keep the code
             }
-            return { ok: false, error: message };
+            return { ok: false, error: message, retry: retryStatus(created.status) };
         }
         const rows = (await created.json()) as { id: string }[];
         if (!rows[0]) return { ok: false, error: say('lib.err.new_customer', 'السيرفر مرجّعش العميل الجديد.') };
@@ -362,7 +368,7 @@ async function pushInvoice(
     session: ServerSession,
     row: QueuedSale,
     customerId: string | null,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true } | { ok: false; error: string; retry: boolean }> {
     const headers = {
         apikey: SUPABASE_KEY,
         Authorization: `Bearer ${session.accessToken}`,
@@ -395,7 +401,7 @@ async function pushInvoice(
         if (row.reward) {
             // فاتورة بمكافأة من غير دالة الخصم: مابنحفظهاش من غير الخصم. الصف
             // بيفضل في الطابور وبيترفع لوحده أول ما الدالة تنزل.
-            return { ok: false, error: say('lib.err.redeem_missing', 'الاستبدال محتاج تحديث صغير على السيرفر. الفاتورة محفوظة على الجهاز وهتترفع لوحدها أول ما ينزل.') };
+            return { ok: false, retry: true, error: say('lib.err.redeem_missing', 'الاستبدال محتاج تحديث صغير على السيرفر. الفاتورة محفوظة على الجهاز وهتترفع لوحدها أول ما ينزل.') };
         }
         response = await call('create_invoice');
         text = await response.text();
@@ -412,7 +418,7 @@ async function pushInvoice(
                 // keep the status code
             }
         }
-        return { ok: false, error: message };
+        return { ok: false, error: message, retry: retryStatus(response.status) };
     }
     const number = invoiceNumberIn(text);
     if (number) rememberInvoiceNumber(row.localInvoiceId, number);
@@ -421,56 +427,66 @@ async function pushInvoice(
 
 export type FlushResult = { sent: number; failed: number; lastError?: string };
 
-// Try every waiting sale once. A sale leaves the queue only when the server
-// answers with its id.
-export async function flushQueue(session: ServerSession): Promise<FlushResult> {
-    // A deletion that was waiting for a connection goes first: it is one small
-    // request, and it stops a deleted customer coming back with the next sync.
-    const shopId = linkedShop();
-    if (shopId) {
-        // Both queues are about customers, and both are one small request each:
-        // a new customer whose card has to exist on the server, and a deleted one
-        // whose row has to be put away.
-        await flushPendingCustomers(session, shopId);
-        await flushCustomerArchives(session, shopId);
-    }
-    const rows = pendingSales();
-    if (rows.length === 0) return { sent: 0, failed: 0 };
-    let sent = 0;
-    let failed = 0;
-    let lastError: string | undefined;
-    const remaining: QueuedSale[] = [];
-    for (const row of rows) {
-        // The customer has to exist on the server before the sale goes: a sale
-        // that arrives without its customer earns no points and belongs to nobody.
-        let customerId = row.customerId;
-        if (row.localCustomer) {
-            const resolved = await resolveCustomer(session, row.shopId, row.localCustomer);
-            if ('error' in resolved) {
-                failed += 1;
-                lastError = say('lib.err.customer_not_synced', 'العميل لسه مااتعملش على السيرفر: {error}', { error: resolved.error });
-                remaining.push({ ...row, lastError });
-                continue;
-            }
-            customerId = resolved.id;
+function retryStatus(status: number) {
+    return status >= 500 || [401, 404, 408, 425, 429].includes(status);
+}
+
+let draining: Promise<FlushResult> | null = null;
+
+async function drainWork(session: ServerSession, shop: string): Promise<FlushResult> {
+    const report: FlushResult = { sent: 0, failed: 0 };
+    if (linkedShop() !== shop || storedSession()?.user.id !== session.user.id) return report;
+    await flushPendingCustomers(session, shop);
+    await flushCustomerArchives(session, shop);
+    while (linkedShop() === shop && storedSession()?.user.id === session.user.id) {
+        const scoped = allWork().filter((row) => row.shopId === shop);
+        const row = scoped.find((item) => item.state === 'pending');
+        if (!row) break;
+        if (!belongsToWork(row, shop, session.user.id)) {
+            report.lastError = say('work.other_account', 'في عملية أقدم مستنية الحساب اللي سجلها على الجهاز ده. ادخل بالحساب ده الأول.');
+            report.failed++;
+            break;
         }
+        let answer: { ok: true } | { ok: false; error: string; retry?: boolean; code?: string };
         try {
-            const answer = await pushInvoice(session, row, customerId);
-            if (!('error' in answer)) {
-                sent += 1;
-                continue;
+            if (row.kind === 'sale') {
+                const sale = row.sale;
+                const customer = sale.localCustomer ? await resolveCustomer(session, shop, sale.localCustomer) : { ok: true as const, id: sale.customerId };
+                answer = 'error' in customer
+                    ? { ok: false, retry: customer.retry !== false, error: say('lib.err.customer_not_synced', 'العميل لسه مااتعملش على السيرفر: {error}', { error: customer.error }) }
+                    : await pushInvoice(session, sale, customer.id);
+            } else if (row.kind === 'cash') {
+                answer = await pushCashEntry(session, { ...row.cash, localId: row.id });
+            } else if (row.kind === 'close' && scoped.some((item) => item.state === 'refused' && item.kind !== 'close' && (item.id === row.shiftId || row.dependencies?.includes(item.id)))) {
+                answer = { ok: false, retry: false, error: say('work.err.close_dependency', 'القفل ماترفعش لأن فيه حركة قبله اترفضت. راجع سجل العمليات المرفوضة قبل قفل الوردية.') };
+            } else {
+                answer = await replayShift(session, row);
             }
-            failed += 1;
-            lastError = answer.error;
-            remaining.push({ ...row, lastError: answer.error });
         } catch {
-            failed += 1;
-            lastError = say('lib.err.no_net_short', 'مش قادر أوصل للسيرفر');
-            remaining.push({ ...row, lastError: lastError });
+            answer = { ok: false, retry: true, error: say('lib.err.no_net_short', 'مش قادر أوصل للسيرفر') };
         }
+        if (!('error' in answer)) {
+            removeWork(row);
+            report.sent++;
+            continue;
+        }
+        report.failed++;
+        report.lastError = answer.error;
+        const retry = answer.retry || ['404', 'PGRST202', '408', '425'].includes(answer.code || '');
+        if (!retry || row.error !== answer.error) updateWork({ ...row, state: retry ? 'pending' : 'refused', error: answer.error });
+        if (retry) break;
     }
-    saveQueue(remaining);
-    return { sent, failed, lastError };
+    return report;
+}
+
+// Every caller shares this drain. Web Locks also serializes browser tabs.
+export function flushQueue(session: ServerSession): Promise<FlushResult> {
+    const shop = linkedShop();
+    if (draining) return draining;
+    if (!shop || (typeof navigator !== 'undefined' && navigator.onLine === false)) return Promise.resolve({ sent: 0, failed: 0 });
+    const run = () => drainWork(session, shop);
+    draining = Promise.resolve(navigator.locks ? navigator.locks.request('notqa:ordered-work', run) : run()).finally(() => { draining = null; });
+    return draining;
 }
 
 // ---------- a customer who is added on the phone ----------

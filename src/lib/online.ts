@@ -1,10 +1,7 @@
 // Whether there is a connection, in one place.
 //
-// The shop decided the server is the only truth, so a write that cannot reach it
-// is not a write. This file answers one question — «في نت دلوقتي؟» — and gives
-// the one sentence the screens say when the answer is no. Nothing is queued, and
-// nothing is written and sent later: a write either happens now or it does not
-// happen at all, and the shopkeeper is told which.
+// This tracks connection state for screens. Sales, cash and shifts use the
+// persistent work queue; other actions can still require a live response.
 //
 // Two signals, and the weaker one wins: the browser's own online flag (cheap, but
 // it only knows about the network cable, not about the server), and the result of
@@ -58,9 +55,7 @@ export function useOnline(): boolean {
 // the one place that listens: the browser saying it is back, and the first moment
 // the app is open and connected.
 //
-// Both queues are drained here (sales and till movements), and both are safe to
-// repeat: a sale carries the id it will have, and a cash movement carries its
-// own key, so a second attempt returns the row that is already there.
+// All money and shift operations go through the same ordered drain.
 let draining = false;
 
 export async function drainQueues(): Promise<void> {
@@ -68,15 +63,13 @@ export async function drainQueues(): Promise<void> {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     draining = true;
     try {
-        const [{ liveSession }, sync, cash] = await Promise.all([
+        const [{ liveSession }, sync] = await Promise.all([
             import('./supabase'),
             import('./sync'),
-            import('./cashApi'),
         ]);
         const session = await liveSession();
         if (!session) return;
         await sync.flushQueue(session);
-        await cash.flushCash(session);
     } catch {
         // a queue that cannot drain now stays where it is; the next signal tries again
     } finally {

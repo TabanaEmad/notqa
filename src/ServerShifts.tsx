@@ -1,16 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Btn, Field, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
-import { liveSession } from './lib/supabase';
-import type { ServerSession } from './lib/supabase';
-import {ensureLinkedShop, linkedShop} from './lib/sync';
-import { resolveShopId } from './serverShop';
-import { closeShift, listShifts, openShift, shiftExpected, SHIFT_LIST_LIMIT } from './lib/shiftsApi';
+import { liveSession, storedSession } from './lib/supabase';
+import { flushQueue, linkedShop, newSaleId } from './lib/sync';
+import { listShifts, shiftExpected, SHIFT_LIST_LIMIT } from './lib/shiftsApi';
+import { allWork, belongsToWork, enqueueWork } from './lib/workQueue';
+import { useWorkChanges, WorkQueueNotice } from './WorkQueueNotice';
 import { NoteLines } from './Notes';
 import type { Store } from './store';
-import type { ClosedShift, ShiftRow } from './lib/shiftsApi';
+import type { ShiftRow } from './lib/shiftsApi';
 
 // الورديات من السيرفر.
 //
@@ -21,135 +21,126 @@ import type { ClosedShift, ShiftRow } from './lib/shiftsApi';
 const CLOSED_STEP = 20;
 
 export function ServerShifts({ store }: { store: Store }) {
-    const { lang, num, money, day, time } = useLang();
+    const { t, lang, num, money, day, time } = useLang();
     const w = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
 
-    const [session, setSession] = useState<ServerSession | null>(null);
-    const [shopId, setShopId] = useState('');
-    const [shifts, setShifts] = useState<ShiftRow[] | null>(null);
+    const changes = useWorkChanges();
+    const shopId = linkedShop() || '';
+    const userId = storedSession()?.user.id;
+    const scope = `notqa.shift-cache.v1.${shopId}.${userId}`;
+    const [snapshot, setSnapshot] = useState<{ scope: string; rows: ShiftRow[] } | null>(null);
+    const shifts = snapshot?.scope === scope ? snapshot.rows : null;
     const [problem, setProblem] = useState('');
     const [float, setFloat] = useState('');
     const [counted, setCounted] = useState('');
     const [closeNote, setCloseNote] = useState('');
-    const [closed, setClosed] = useState<ClosedShift | null>(null);
     const [result, setResult] = useState<Result | null>(null);
     const [busy, setBusy] = useState(false);
+    const checkingClose = useRef(false);
     // صف مقفول مفتوح للتفاصيل: الملاحظة مكانها هناك، مش في سطر مضغوط.
     const [openClosed, setOpenClosed] = useState<string | null>(null);
     const [closedShown, setClosedShown] = useState(CLOSED_STEP);
-    const [round, setRound] = useState(0);
 
     useEffect(() => {
+        if (!userId || !shopId) return;
         let alive = true;
+        try {
+            const cached: unknown = JSON.parse(window.localStorage.getItem(scope) || 'null');
+            if (Array.isArray(cached)) setSnapshot({ scope, rows: cached });
+        } catch { /* no cached shifts */ }
         void (async () => {
-            const live = await liveSession();
-            const linked = (live ? await resolveShopId(live) : null) || linkedShop() || '';
+            const session = await liveSession();
             if (!alive) return;
-            setSession(live);
-            setShopId(linked);
-        })();
-        return () => {
-            alive = false;
-        };
-    }, []);
-
-    useEffect(() => {
-        if (!session || !shopId) return;
-        let alive = true;
-        void (async () => {
-            const answer = await listShifts(session, shopId, { limit: SHIFT_LIST_LIMIT });
+            const answer = session ? await listShifts(session, shopId, { limit: SHIFT_LIST_LIMIT }) : null;
             if (!alive) return;
-            if ('error' in answer) {
-                // قراءة فشلت مش «مفيش وردية»: القايمة بتبقى null عشان الشاشة تقول
-                // «الورديات مش متاحة» بدل ما تفتح صندوق «افتح وردية» على العمياني.
-                setProblem(answer.error);
-                setShifts(null);
+            if (!answer || 'error' in answer) {
+                setProblem((answer && 'error' in answer ? answer.error : '') || t('work.read_unavailable', 'قراءة السيرفر مش متاحة دلوقتي.'));
                 return;
             }
             setProblem('');
-            setShifts(answer.shifts);
+            setSnapshot({ scope, rows: answer.shifts });
+            try { window.localStorage.setItem(scope, JSON.stringify(answer.shifts)); } catch { /* queue remains separate */ }
         })();
-        return () => {
-            alive = false;
-        };
-    }, [session, shopId, round]);
+        return () => { alive = false; };
+    }, [userId, shopId, scope, changes]);
 
-    const open = (shifts || []).filter((row) => row.status === 'open');
+    const pending = allWork().filter((row) => row.state === 'pending' && belongsToWork(row, shopId, userId));
+    const opening = pending.find((row) => row.kind === 'open');
+    const closing = pending.filter((row) => row.kind === 'close');
+    const visibleServer = (shifts || []).filter((row) => row.status === 'open' && !closing.some((operation) => operation.kind === 'close' && operation.shiftId === row.id));
+    const open = opening?.kind === 'open' && !closing.some((operation) => operation.kind === 'close' && operation.shiftId === opening.id)
+        ? [{ id: opening.id, openedAt: opening.at, openingFloat: opening.float, local: true }]
+        : closing.length > 0 || opening ? [] : visibleServer.map((row) => ({ ...row, local: false }));
     const closedRows = (shifts || []).filter((row) => row.status === 'closed');
     // القايمة بتتقري بنفس حد تاب الملاحظات (SHIFT_LIST_LIMIT)، فاللي يتختار هناك
     // هو اللي ينفتح هنا. العرض بيبدأ بـ٢٠ و«اعرض المزيد» بيفتح الباقي، مش بيخفيه.
     const closedVisible = closedRows.slice(0, closedShown);
     const openClosedRow = closedRows.find((row) => row.id === openClosed) || null;
 
-    async function doOpen() {
-        if (!session || !shopId || busy) return;
-        const value = Math.abs(Number(float.replace(/[^\d.]/g, '')) || 0);
-        setBusy(true);
-        const answer = await openShift(session, shopId, value);
-        setBusy(false);
-        if ('error' in answer) {
-            setResult({ ok: false, text: answer.error });
+    function startUpload() { void liveSession().then((session) => session && flushQueue(session)); }
+
+    function doOpen() {
+        if (!userId || !shopId || busy || open.length || closing.length || opening) return;
+        const value = Number(float.replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))).replace('٫', '.').trim() || '0');
+        if (!Number.isFinite(value) || value < 0) {
+            setResult({ ok: false, text: w('shift.err.float', 'الفكة الافتتاحية مش بالسالب.') });
+            return;
+        }
+        const row = enqueueWork({ kind: 'open', float: value }, newSaleId(), shopId, userId);
+        if (!row) {
+            setResult({ ok: false, text: t('work.err.storage', 'الجهاز ماقدرش يحفظ العملية. فضّي مساحة وجرّب تاني.') });
             return;
         }
         setFloat('');
-        setResult({ ok: true, text: w('shift.opened', 'الوردية اتفتحت.') });
-        setRound((value) => value + 1);
+        setResult({ ok: true, text: t('work.shift.pending_open', 'فتح الوردية اتحفظ على الجهاز ومستني تأكيد السيرفر.') });
+        startUpload();
     }
 
-    async function doClose(shift: ShiftRow) {
-        if (!session || busy) return;
-        const value = Math.abs(Number(counted.replace(/[^\d.]/g, '')) || 0);
-        if (!Number.isFinite(value) || value < 0) {
+    async function doClose(shift: { id: string; local: boolean; openedAt: number }) {
+        if (!userId || !shopId || checkingClose.current || closing.length) return;
+        const typed = counted.replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))).replace('٫', '.').trim();
+        const value = Number(typed);
+        if (!typed || !Number.isFinite(value) || value < 0) {
             setResult({ ok: false, text: w('shift.needCounted', 'اكتب المبلغ اللي عدّيته.') });
             return;
         }
-        // الفرق لازم يبقى له سبب مكتوب قبل ما الوردية تقفل: الدرج اللي فيه ٥٣٥
-        // ومعدود ٠ مش رقم بيتقفل في صمت.
-        setBusy(true);
-        // نفس رقم القفل بالظبط: من `shift_expected`، مش من `drawer_balance`.
-        const answer0 = await shiftExpected(session, shift.id);
-        // لو المتوقع مجاش، مش بنقفل على العمياني: القفل من غير الرقم ده معناه
-        // وردية بفرق بتتقفل من غير سبب.
-        if (!answer0.ok) {
-            const missing = 'missing' in answer0 ? answer0.missing === true : false;
+        const note = closeNote.trim();
+        if (!note) {
+            const refused = allWork().some((row) => row.shopId === shopId && row.state === 'refused' && row.kind !== 'close' && row.at >= shift.openedAt);
+            if (refused) {
+                setResult({ ok: false, text: t('work.shift.review_refused', 'في عمليات اترفضت. راجعها واكتب ملاحظة توضح التصفية قبل ما تقفل الوردية.') });
+                return;
+            }
+            checkingClose.current = true;
+            setBusy(true);
+            const session = !shift.local && pending.length === 0 ? await liveSession() : null;
+            const answer = session ? await shiftExpected(session, shift.id) : null;
+            checkingClose.current = false;
             setBusy(false);
-            setResult({
-                ok: false,
-                text: missing
-                    ? w('shift.noExpected', 'السيرفر مش بيرجّع المتوقع دلوقتي، فمش هقفل الوردية من غير ما أعرف الفرق. جرّب تاني.')
-                    : w('shift.noExpectedNet', 'مش قادر أجيب المتوقع من السيرفر. مش هقفل الوردية من غير ما أعرف الفرق. جرّب تاني.'),
-            });
+            if (!answer?.ok) {
+                setResult({ ok: false, text: t('work.shift.reason_offline', 'المتوقع لسه مش متاح من السيرفر. اكتب ملاحظة بالقفل وسبب أي فرق قبل الحفظ.') });
+                return;
+            }
+            const diff = Math.round((value - answer.expected) * 100) / 100;
+            if (Math.abs(diff) >= 0.01) {
+                setResult({ ok: false, text: w('shift.needReason', 'المعدود {counted} والمتوقع {expected}. الفرق {diff}. اكتب سبب الفرق في الملاحظة قبل ما تقفل الوردية.', { counted: money(value), expected: money(answer.expected), diff: money(diff) }) });
+                return;
+            }
+        }
+        if (linkedShop() !== shopId || storedSession()?.user.id !== userId) return;
+        const dependencies = allWork().filter((row) => row.shopId === shopId && row.state === 'pending' && row.kind !== 'close').map((row) => row.id);
+        const row = enqueueWork({ kind: 'close', shiftId: shift.id, localOpen: shift.local, openedAt: shift.openedAt, dependencies, counted: value, note }, newSaleId(), shopId, userId);
+        if (!row) {
+            setResult({ ok: false, text: t('work.err.storage', 'الجهاز ماقدرش يحفظ العملية. فضّي مساحة وجرّب تاني.') });
             return;
         }
-        const expected = answer0.expected;
-        const diff = Math.round((value - expected) * 100) / 100;
-        if (Math.abs(diff) >= 0.01 && !closeNote.trim()) {
-            setBusy(false);
-            setResult({
-                ok: false,
-                text: w('shift.needReason', 'المعدود {counted} والمتوقع {expected} — فرق {diff}. اكتب سبب الفرق في الملاحظة قبل ما تقفل الوردية.', {
-                    counted: money(value),
-                    expected: money(expected),
-                    diff: money(diff),
-                }),
-            });
-            return;
-        }
-        const answer = await closeShift(session, shift.id, value, closeNote.trim() || undefined);
-        setBusy(false);
-        if ('error' in answer) {
-            setResult({ ok: false, text: answer.error });
-            return;
-        }
-        // المتوقع والفرق من السيرفر زي ما هما.
-        setClosed(answer.closed);
         setCounted('');
         setCloseNote('');
-        setResult({ ok: true, text: w('shift.closed', 'الوردية اتقفلت.') });
-        setRound((value) => value + 1);
+        setResult({ ok: true, text: t('work.shift.pending_close', 'قفل الوردية اتحفظ على الجهاز وهيترفع بعد الحركات اللي قبله.') });
+        startUpload();
     }
 
-    if (!session || !shopId) {
+    if (!userId || !shopId) {
         return (
             <Panel title={w('shift.title', 'الورديات')} sub={w('shift.needsServer', 'الشاشة دي بتقرا من السيرفر. سجّل دخول من تاب السيرفر الأول.')}>
                 <p className="nq-fine">{w('shift.needsServerNote', 'من غير حساب المحل مفيش ورديات.')}</p>
@@ -159,18 +150,14 @@ export function ServerShifts({ store }: { store: Store }) {
 
     return (
         <Panel title={w('shift.title', 'الورديات')} sub={w('shift.sub', 'الفتح والقفل على السيرفر: الفكة بتتكتب هناك، والمتوقع والفرق من رد السيرفر.')}>
+            <WorkQueueNotice />
+            {problem && shifts ? <p className="nq-note">{t('work.shift.cached', 'دي آخر ورديات اتقرت من السيرفر، وممكن تكون مش محدثة.')}</p> : null}
             {problem ? <p className="nq-note is-err">{problem}</p> : null}
 
-            {shifts === null && !problem ? (
+            {closing.length > 0 && open.length === 0 ? (
+                <p className="nq-note">{t('work.shift.pending_close', 'قفل الوردية اتحفظ على الجهاز وهيترفع بعد الحركات اللي قبله.')}</p>
+            ) : shifts === null && !problem && !opening ? (
                 <p className="nq-sub">{w('shift.loading', 'بجيب الورديات…')}</p>
-            ) : problem && shifts === null ? (
-                <div className="nq-quick">
-                    <p className="nq-label">{w('shift.unavailable', 'الورديات مش متاحة دلوقتي.')}</p>
-                    <p className="nq-fine">{w('shift.unavailable_note', 'السيرفر ماردّش على قراءة الورديات، فمش عارفين فيه وردية مفتوحة ولا لأ. مش بنعرض «افتح وردية» عشان ما تفتحش وردية تانية بالغلط. جرّب تاني.')}</p>
-                    <div className="nq-act nq-act-row">
-                        <Btn onClick={() => setRound((value) => value + 1)} disabled={busy}>{w('shift.retry', 'جرّب تاني')}</Btn>
-                    </div>
-                </div>
             ) : open.length === 0 ? (
                 <div className="nq-quick">
                     <Field label={w('shift.float', 'فكة أول الوردية (ج.م)')} value={float} onChange={setFloat} inputMode="decimal" placeholder="0" />
@@ -183,30 +170,20 @@ export function ServerShifts({ store }: { store: Store }) {
                 open.map((shift) => (
                     <div key={shift.id} className="nq-quick">
                         <p className="nq-label">
-                            {w('shift.open_since', 'وردية مفتوحة من {day} {time}', { day: day(shift.openedAt), time: time(shift.openedAt) })}
-                            {' · '}
-                            {w('shift.float_short', 'الفكة {value}', { value: money(shift.openingFloat) })}
+                            {shift.local ? t('work.shift.pending_open', 'فتح الوردية اتحفظ على الجهاز ومستني تأكيد السيرفر.') : w('shift.open_since', 'وردية مفتوحة من {day} {time}', { day: day(shift.openedAt), time: time(shift.openedAt) })}
+                            {!shift.local ? ` · ${w('shift.float_short', 'الفكة {value}', { value: money(shift.openingFloat) })}` : null}
                         </p>
                         <Field label={w('shift.counted', 'المعدود في الدرج (ج.م)')} value={counted} onChange={setCounted} inputMode="decimal" placeholder="0" />
-                        <Field label={w('shift.note', 'ملاحظة (اختياري)')} value={closeNote} onChange={setCloseNote} placeholder={w('shift.note_placeholder', 'فرق، سبب، إلخ')} />
+                        <Field label={shift.local || pending.length || problem ? t('work.shift.reason_label', 'ملاحظة القفل (مطلوبة لحد ما المتوقع يتأكد)') : w('shift.note', 'ملاحظة (اختياري)')} value={closeNote} onChange={setCloseNote} placeholder={w('shift.note_placeholder', 'فرق، سبب، إلخ')} />
                         <div className="nq-act">
                             <Btn onClick={() => void doClose(shift)} disabled={busy}>{busy ? w('shift.closing', 'بيقفل…') : w('shift.close', 'اقفل الوردية')}</Btn>
                         </div>
-                        <NoteLines store={store} target="shift" ref={shift.id} name={`${day(shift.openedAt)} ${time(shift.openedAt)}`} />
+                        {shift.local ? null : <NoteLines store={store} target="shift" ref={shift.id} name={`${day(shift.openedAt)} ${time(shift.openedAt)}`} />}
                     </div>
                 ))
             )}
-            <Note result={result} />
+            <Note result={(opening || closing.length > 0) && result?.ok ? null : result} />
 
-            {closed ? (
-                <ul className="nq-list">
-                    <li><span>{w('shift.expected', 'المتوقع')}</span><b>{money(closed.expected)}</b></li>
-                    <li><span>{w('shift.counted_was', 'المعدود')}</span><b>{money(closed.counted)}</b></li>
-                    <li><span>{w('shift.difference', 'الفرق')}</span><b>{money(closed.difference)}</b></li>
-                </ul>
-            ) : null}
-
-            {shifts === null ? <p className="nq-sub">{w('shift.loading', 'بجيب الورديات…')}</p> : null}
             {closedRows.length > 0 ? (
                 <>
                     <p className="nq-label">{w('shift.closed_list', 'ورديات مقفولة')}</p>

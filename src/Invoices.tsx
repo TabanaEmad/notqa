@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useWorkChanges, WorkQueueNotice } from './WorkQueueNotice';
 import { useLang } from './lib/lang';
 import { storeWord } from './i18n/store';
 import { Callout, CopyButton } from './kit';
@@ -17,7 +18,7 @@ import type { ServerSession } from './lib/supabase';
 import { reverseInvoice } from './lib/deliveryApi';
 import { cleanReason, markReversed, reversedAt, serverInvoiceId } from './serverInvoices';
 import { listCustomers, reissueCode, reviveCard } from './lib/customersApi';
-import {customerMap, ensureLinkedShop, flushQueue, linkedShop, pendingSales} from './lib/sync';
+import {customerMap, ensureLinkedShop, flushQueue, linkedShop, pendingSales, saleUploadProblem} from './lib/sync';
 import { resolveShopId } from './serverShop';
 import { listInvoices } from './lib/invoicesApi';
 import type { InvoiceRow } from './lib/invoicesApi';
@@ -62,12 +63,17 @@ export function Invoices({ store }: { store: Store }) {
         return () => window.clearInterval(timer);
     }, []);
     void tick;
-    const queued = new Set(pendingSales().map((sale) => sale.localInvoiceId));
+    const workRound = useWorkChanges();
+    // الفواتير من السيرفر هي الأساس لما المحل مربوط بحساب. دفتر الجهاز بيفضل
+    // بيوري اللي لسه مارفعش بس، وعليه علامة، عشان ما يبقاش في رقمين لدفترين.
+    const [serverRows, setServerRows] = useState<InvoiceRow[] | null>(null);
+    const waitingForServer = pendingSales().filter((sale) => !serverRows?.some((row) => row.id === sale.id));
+    const queued = new Set(waitingForServer.map((sale) => sale.localInvoiceId));
     // اللي لسه في طابور الرفع: بيتكتب في الورقة مع فواتير السيرفر وعليه مصدره،
     // وأرقامه من الفاتورة المحلية نفسها مش محسوبة هنا.
     const pendingDocs = useMemo(
         () =>
-            pendingSales().map((sale) => {
+            waitingForServer.map((sale) => {
                 const local = store.ops.front.invoices.find((invoice) => invoice.id === sale.localInvoiceId);
                 return {
                     id: sale.localInvoiceId,
@@ -78,11 +84,8 @@ export function Invoices({ store }: { store: Store }) {
                     lines: sale.lines.map((line) => ({ description: line.description, qty: line.qty })),
                 };
             }),
-        [store.ops.front.invoices],
+        [store.ops.front.invoices, serverRows, workRound],
     );
-    // الفواتير من السيرفر هي الأساس لما المحل مربوط بحساب. دفتر الجهاز بيفضل
-    // بيوري اللي لسه مارفعش بس، وعليه علامة، عشان ما يبقاش في رقمين لدفترين.
-    const [serverRows, setServerRows] = useState<InvoiceRow[] | null>(null);
     const [serverProblem, setServerProblem] = useState('');
     // نفس نمط `dayState` بتاع اللوحة: «بيتجاب» و«فشل» و«فشل ليه» حالات مختلفة.
     // محل مربوط + فشل قراءة ≠ محل على الجهاز، والكروت مايصحّش ترجع للدفتر في الحالة دي.
@@ -539,6 +542,7 @@ export function Invoices({ store }: { store: Store }) {
                 }
             >
                 {serverProblem ? <p className="nq-note is-err">{serverProblem}</p> : null}
+                {shopLinked ? <WorkQueueNotice /> : null}
                 {queued.size > 0 ? (
                     <div className="nq-act nq-act-row">
                         <Btn
@@ -551,10 +555,10 @@ export function Invoices({ store }: { store: Store }) {
                                         return;
                                     }
                                     setUploading(true);
-                                    await flushQueue(live);
+                                    const upload = await flushQueue(live);
                                     setUploading(false);
                                     setRound((value) => value + 1);
-                                    setResult({ ok: true, text: queued.size > 0 ? t('invoices.uploaded', 'اترفعت.') : t('invoices.upload_none', 'مفيش حاجة مستنية تترفع.') });
+                                    setResult(upload.failed ? { ok: false, text: upload.lastError || t('invoices.upload_still', 'لسه مارفعتش. جرّب تاني.') } : { ok: true, text: queued.size > 0 ? t('invoices.uploaded', 'اترفعت.') : t('invoices.upload_none', 'مفيش حاجة مستنية تترفع.') });
                                 })();
                             }}
                             disabled={uploading}
@@ -710,8 +714,9 @@ export function Invoices({ store }: { store: Store }) {
                                                 setUploading(false);
                                                 setRound((value) => value + 1);
                                                 const left = pendingSales().find((sale) => sale.localInvoiceId === row.id);
+                                                const rejection = saleUploadProblem(row.id);
                                                 setResult(
-                                                    left
+                                                    rejection ? { ok: false, text: rejection } : left
                                                         ? { ok: false, text: left.lastError ? t('invoices.upload_refused', 'مرفوضة: {reason}', { reason: cleanReason(left.lastError) }) : t('invoices.upload_still', 'لسه مارفعتش. جرّب تاني.') }
                                                         : { ok: true, text: t('invoices.uploaded', 'اترفعت.') },
                                                 );
