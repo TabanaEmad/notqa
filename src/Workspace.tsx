@@ -1,5 +1,6 @@
+import { importDeviceBooks, useShopBooks } from './lib/shopBooks';
 import { WorkQueueNotice } from './WorkQueueNotice';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Btn, Panel } from './ui';
 import { liveSession } from './lib/supabase';
 import {ensureLinkedShop, flushQueue, linkedShop} from './lib/sync';
@@ -217,18 +218,32 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
         }
     }, [focusCode, data.customers]);
 
-    const store = useMemo(
-        () => makeStore({ me: asMe, data, accounts, selfTest, storage: { ready: true, message: storageMessage }, ops, saveData: onSave, saveOps: onSaveOps, addAccountRow, onLogout, onDeleteShop }),
-        [asMe, data, accounts, selfTest, storageMessage, ops, onSave, onSaveOps, addAccountRow, onLogout, onDeleteShop],
-    );
+    const books = useShopBooks(effectiveRole);
+    const baseArgs = useMemo(() => ({ me: asMe, data, accounts, selfTest, storage: { ready: true, message: storageMessage }, ops, saveData: onSave, saveOps: onSaveOps, addAccountRow, onLogout, onDeleteShop }),
+        [asMe, data, accounts, selfTest, storageMessage, ops, onSave, onSaveOps, addAccountRow, onLogout, onDeleteShop]);
+    const deviceStore = useMemo(() => makeStore(baseArgs), [baseArgs]);
+    const store = useMemo(() => books.linked ? makeStore({ ...baseArgs, books: books.data, booksStale: Boolean(books.error) }) : deviceStore,
+        [baseArgs, deviceStore, books.linked, books.data, books.error]);
+    const [importNote, setImportNote] = useState('');
+    const imported = useRef('');
+    useEffect(() => {
+        if (!books.linked || !books.data || books.error || effectiveRole !== 'owner') return;
+        const marker = `${linkedShop()}:${data.shop.id}:${seat.session?.user.id}`;
+        if (imported.current === marker) return;
+        imported.current = marker;
+        setImportNote(importDeviceBooks(deviceStore).text);
+    }, [books.linked, books.data, books.error, effectiveRole, deviceStore, data.shop.id, seat.session?.user.id]);
 
     const active = groups.find((item) => item.id === group) || groups[0];
 
     // الملاحظات بتتقرا من السيرفر أول ما الشاشة تفتح وكل دقيقة: ملاحظة صاحب المحل
     // بتوصل لجهاز الكاشير من غير ما حد يعمل حاجة. من غير جلسة سيرفر بتفضل على
     // الجهاز زي ما كانت، والشاشة بتقول كده.
-    const notesSync = useNotesSync(store);
+    const notesSync = useNotesSync(deviceStore);
     const activeSub = active.subs.length ? sub[active.id] || active.subs[0].id : '';
+    const isBookScreen = (active.id === 'money' && activeSub === 'suppliers') || active.id === 'people' || active.id === 'marketing' || (active.id === 'admin' && activeSub === 'shop');
+    const bookBlocked = Boolean(books.linked && !books.data);
+
 
     // الرفع التلقائي: أول ما التطبيق يفتح، أول ما النت يرجع، وكل دقيقة. الفاتورة
     // اللي اتسجلت وانت أوفلاين لازم تلحق ترفع لوحدها من غير ما حد يفتكر.
@@ -377,17 +392,25 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             ) : null}
             {active.id === 'money' && activeSub === 'treasury' ? <Treasury store={store} /> : null}
             {active.id === 'money' && activeSub === 'shifts' ? <Shifts store={store} /> : null}
-            {active.id === 'money' && activeSub === 'suppliers' ? <Suppliers store={store} /> : null}
+            {isBookScreen && books.linked ? (
+                <>
+                    <WorkQueueNotice />
+                    {bookBlocked ? <p className="nq-note" role="status">{books.error || t('books.loading', 'سجلات المحل بتتجاب من السيرفر…')}</p> : null}
+                    {books.error && !bookBlocked ? <p className="nq-note" role="status">{t('books.stale', 'دي آخر سجلات اتقرت من السيرفر، وقد تكون قديمة.')}</p> : null}
+                    {importNote && isOwner ? <p className="nq-note">{importNote}</p> : null}
+                </>
+            ) : null}
+            {!bookBlocked && active.id === 'money' && activeSub === 'suppliers' ? <Suppliers store={store} /> : null}
             {active.id === 'money' && activeSub === 'installments' ? <Installments store={store} /> : null}
             {active.id === 'people' && activeSub === 'staff' ? (
                 <>
                     <MembersPanel />
-                    <StaffPanel store={store} />
+                    {!bookBlocked ? <StaffPanel store={store} /> : null}
                 </>
             ) : null}
-            {active.id === 'people' && activeSub === 'attendance' ? <Attendance store={store} /> : null}
+            {!bookBlocked && active.id === 'people' && activeSub === 'attendance' ? <Attendance store={store} /> : null}
             {active.id === 'stock' ? <Inventory store={store} /> : null}
-            {active.id === 'marketing' ? <Messages store={store} /> : null}
+            {!bookBlocked && active.id === 'marketing' ? <Messages store={store} /> : null}
             {active.id === 'offers' ? <Offers store={store} /> : null}
             {active.id === 'ads' ? <Ads store={store} /> : null}
             {active.id === 'posts' ? <Posts store={store} /> : null}
@@ -454,7 +477,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
                 )
             ) : null}
             {active.id === 'admin' && activeSub === 'perms' ? <Permissions store={store} /> : null}
-            {active.id === 'admin' && activeSub === 'shop' ? <ShopPanel store={store} /> : null}
+            {!bookBlocked && active.id === 'admin' && activeSub === 'shop' ? <ShopPanel store={store} /> : null}
             {active.id === 'admin' && activeSub === 'security' ? <Security store={store} /> : null}
             {active.id === 'admin' && activeSub === 'backup' ? <Backup store={store} /> : null}
 

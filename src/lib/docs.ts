@@ -478,7 +478,7 @@ export function suppliersDoc(store: Store): ReportDoc {
         summary: [
             { label: tr('doc.suppliers.count', 'موردين'), value: m(store.ops.partners.suppliers.length) },
             { label: tr('doc.suppliers.owed', 'إجمالي المستحق'), value: m(totalOwed(store.ops.partners)) },
-            { label: tr('doc.suppliers.cash', 'رصيد الخزينة'), value: m(cashBalance(store.ops.cash)) },
+            ...(!store.books ? [{ label: tr('doc.suppliers.cash', 'رصيد الخزينة'), value: m(cashBalance(store.ops.cash)) }] : []),
         ],
         tables: [
             {

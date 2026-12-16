@@ -262,7 +262,7 @@ function LocalSection({ store }: { store: Store }) {
     const { lang, num, money, day, time } = useLang();
     const w = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
 
-    const punches = store.ops.people.punches || [];
+    const punches = store.books ? [] : store.ops.people.punches || [];
     const today = dayKey(Date.now());
     const todayPunches = punches.filter((row) => String(row.d || '').slice(0, 10) === today || String(row.s || '').slice(0, 10) === today);
     const staff = (store.ops.people.staff || []).filter((member) => member.active);

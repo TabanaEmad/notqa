@@ -39,8 +39,10 @@ const hoursText = (minutes: number): string => {
 function TodayCard({ store, member, onResult }: { store: Store; member: Staff; onResult: (result: Result) => void }) {
     const today = dayKey(Date.now());
     const punch = punchOf(store.ops.people, member.id, today);
+    const pending = store.pendingPunch(member.id, today);
+    const actionPunch = pending || punch;
     const start = member.shiftStart;
-    const late = punch ? Math.max(0, punch.i - (Number(start.split(':')[0]) * 60 + Number(start.split(':')[1]))) : 0;
+    const late = punch && start ? Math.max(0, punch.i - (Number(start.split(':')[0]) * 60 + Number(start.split(':')[1]))) : 0;
 
     return (
         <div className="nq-attend">
@@ -49,7 +51,7 @@ function TodayCard({ store, member, onResult }: { store: Store; member: Staff; o
                     <p className="nq-name">{num(member.name)}</p>
                     <p className="nq-sub">{member.job} · {sw('attendance.shift', 'شيفت')} {clockText(member.shiftStart)}–{clockText(member.shiftEnd)}</p>
                 </div>
-                <span className={punch && punch.o !== null ? 'nq-flag is-done' : punch ? 'nq-flag is-in' : 'nq-flag'}>{punch ? (punch.o !== null ? tr('attendance.flag.done', 'خلص يومه') : tr('attendance.flag.in', 'حاضر')) : tr('attendance.flag.absent', 'لسه مجاش')}</span>
+                <span className={punch && punch.o !== null ? 'nq-flag is-done' : punch ? 'nq-flag is-in' : 'nq-flag'}>{pending ? tr('books.attendance_short_pending', 'مستني الرفع') : punch ? (punch.o !== null ? tr('attendance.flag.done', 'خلص يومه') : tr('attendance.flag.in', 'حاضر')) : tr('attendance.flag.absent', 'لسه مجاش')}</span>
             </div>
             <ul className="nq-list">
                 <li>
@@ -62,13 +64,14 @@ function TodayCard({ store, member, onResult }: { store: Store; member: Staff; o
                 </li>
                 <li>
                     <span>{tr('attendance.row.late', 'تأخير')}</span>
-                    <b>{punch ? hoursText(late) : '—'}</b>
+                    <b>{punch && start ? hoursText(late) : '—'}</b>
                 </li>
             </ul>
+            {pending ? <p className="nq-fine">{tr('books.attendance_pending', 'في تسجيل مستني الرفع، مش محسوب في الكشف لحد ما السيرفر يؤكده.')}</p> : null}
             <div className="nq-act nq-act-row">
-                {!punch ? (
+                {!actionPunch ? (
                     <Btn small onClick={() => onResult(store.punchIn(member.id))}>{tr('attendance.punch.in', 'سجّل حضور دلوقتي')}</Btn>
-                ) : punch.o === null ? (
+                ) : actionPunch.o === null ? (
                     <Btn small kind="teal" onClick={() => onResult(store.punchOut(member.id))}>{tr('attendance.punch.out', 'سجّل انصراف دلوقتي')}</Btn>
                 ) : (
                     <span className="nq-fine">{tr('attendance.day_closed', 'اليوم مقفول. التعديل من صاحب المحل بس.')}</span>
@@ -92,7 +95,7 @@ export function Attendance({ store }: { store: Store }) {
     const [editResult, setEditResult] = useState<Result | null>(null);
 
     const isOwner = store.can('attendance.all');
-    const mine = people.staff.find((member) => member.phone === store.me.phone) || null;
+    const mine = people.staff.find((member) => store.books ? member.id === store.books.mineStaffId : member.phone === store.me.phone) || null;
     const visible = isOwner ? people.staff : mine ? [mine] : [];
     const todayPunches = people.punches.filter((punch) => punch.d === today);
     const lateToday = todayPunches.reduce((sum, punch) => {
@@ -113,7 +116,8 @@ export function Attendance({ store }: { store: Store }) {
             </div>
 
             <Panel title={tr('attendance.today.title', `حضور ${dayText(Date.now())}`, { date: dayText(Date.now()) })} sub={tr('attendance.today.sub', 'التسجيل بالوقت الحقيقي للجهاز. التأخير محسوب على بداية الشيفت، والإضافي على نهايته.')}>
-                {visible.length === 0 ? <p className="nq-sub">{tr('attendance.today.no_staff', 'مفيش موظف مربوط بالحساب ده. صاحب المحل بيضيف الموظفين من «الناس ← الموظفين».')}</p> : null}
+                {visible.length === 0 && store.books ? <p className="nq-sub">{tr('books.attendance_no_link', 'مفيش موظف مربوط بالحساب ده على السيرفر. صاحب المحل يراجع الربط.')}</p> : null}
+                {visible.length === 0 && !store.books ? <p className="nq-sub">{tr('attendance.today.no_staff', 'مفيش موظف مربوط بالحساب ده. صاحب المحل بيضيف الموظفين من «الناس ← الموظفين».')}</p> : null}
                 {visible.map((member) => (
                     <TodayCard key={member.id} store={store} member={member} onResult={setResult} />
                 ))}
@@ -175,7 +179,7 @@ export function Attendance({ store }: { store: Store }) {
                             </div>
                         );
                     })}
-                    <p className="nq-sheet-foot">{tr('attendance.sheet.foot', 'الكشف من تسجيلات الحضور والانصراف على جهاز المحل. الأيام اللي ملهاش تسجيل مش مكتوبة، ومش محسوبة غياب.')}</p>
+                    <p className="nq-sheet-foot">{store.books ? tr('books.attendance_sheet', 'الكشف من تسجيلات الحضور على السيرفر. الأيام اللي ملهاش تسجيل مش محسوبة غياب.') : tr('attendance.sheet.foot', 'الكشف من تسجيلات الحضور والانصراف على جهاز المحل. الأيام اللي ملهاش تسجيل مش مكتوبة، ومش محسوبة غياب.')}</p>
                 </Sheet>
             ) : null}
 

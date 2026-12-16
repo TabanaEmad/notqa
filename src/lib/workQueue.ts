@@ -1,3 +1,4 @@
+import type { ShopBookOperation } from './shopBooksApi';
 import type { NewCashEntry, QueuedCash } from './cashApi';
 import type { QueuedSale } from './sync';
 
@@ -9,6 +10,7 @@ const LEGACY_CASH = 'notqa.cash.queue.v1';
 type WorkData =
     | { kind: 'sale'; sale: QueuedSale }
     | { kind: 'cash'; cash: NewCashEntry }
+    | { kind: 'book'; book: ShopBookOperation }
     | { kind: 'open'; float: number }
     | { kind: 'close'; shiftId: string; localOpen: boolean; dependencies?: string[]; openedAt: number; counted: number; note: string };
 export type Work = WorkData & {
@@ -82,4 +84,13 @@ export function removeWork(row: Work) {
     }
     window.localStorage.removeItem(key(row));
     signalWork();
+}
+
+// Only operations that can affect the drawer are dependencies of a close.
+export function affectsDrawer(row: Work): boolean {
+    if (row.kind === 'sale' || row.kind === 'cash' || row.kind === 'open') return true;
+    if (row.kind !== 'book' || row.book.migration) return false;
+    const action = row.book.action;
+    return (action.type === 'supplier_doc' && action.row.kind === 'payment')
+        || (action.type === 'staff_doc' && action.row.kind !== 'deduction');
 }

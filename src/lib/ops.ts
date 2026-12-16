@@ -346,6 +346,7 @@ export type Staff = {
     phone: string;
     job: string;
     salary: number;
+    salaryKnown?: boolean;
     shiftStart: string;
     shiftEnd: string;
     open: number;

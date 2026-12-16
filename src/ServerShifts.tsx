@@ -6,7 +6,7 @@ import { storeWord } from './i18n/store';
 import { liveSession, storedSession } from './lib/supabase';
 import { flushQueue, linkedShop, newSaleId } from './lib/sync';
 import { listShifts, shiftExpected, SHIFT_LIST_LIMIT } from './lib/shiftsApi';
-import { allWork, belongsToWork, enqueueWork } from './lib/workQueue';
+import { affectsDrawer, allWork, belongsToWork, enqueueWork } from './lib/workQueue';
 import { useWorkChanges, WorkQueueNotice } from './WorkQueueNotice';
 import { NoteLines } from './Notes';
 import type { Store } from './store';
@@ -106,7 +106,7 @@ export function ServerShifts({ store }: { store: Store }) {
         }
         const note = closeNote.trim();
         if (!note) {
-            const refused = allWork().some((row) => row.shopId === shopId && row.state === 'refused' && row.kind !== 'close' && row.at >= shift.openedAt);
+            const refused = allWork().some((row) => row.shopId === shopId && row.state === 'refused' && affectsDrawer(row) && row.at >= shift.openedAt);
             if (refused) {
                 setResult({ ok: false, text: t('work.shift.review_refused', 'في عمليات اترفضت. راجعها واكتب ملاحظة توضح التصفية قبل ما تقفل الوردية.') });
                 return;
@@ -128,7 +128,7 @@ export function ServerShifts({ store }: { store: Store }) {
             }
         }
         if (linkedShop() !== shopId || storedSession()?.user.id !== userId) return;
-        const dependencies = allWork().filter((row) => row.shopId === shopId && row.state === 'pending' && row.kind !== 'close').map((row) => row.id);
+        const dependencies = allWork().filter((row) => row.shopId === shopId && row.state === 'pending' && affectsDrawer(row)).map((row) => row.id);
         const row = enqueueWork({ kind: 'close', shiftId: shift.id, localOpen: shift.local, openedAt: shift.openedAt, dependencies, counted: value, note }, newSaleId(), shopId, userId);
         if (!row) {
             setResult({ ok: false, text: t('work.err.storage', 'الجهاز ماقدرش يحفظ العملية. فضّي مساحة وجرّب تاني.') });

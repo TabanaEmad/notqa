@@ -1,3 +1,6 @@
+import { bookSettings, queueBook } from './lib/shopBooks';
+import { allWork } from './lib/workQueue';
+import type { BooksSnapshot } from './lib/shopBooksApi';
 import type { SelfTest } from './lib/hash';
 import { PBKDF2_ITERATIONS, hashPassword, randomSaltB64 } from './lib/hash';
 import type { Account, Balance, Customer, Entry, Role, Shop, ShopData } from './lib/model';
@@ -58,6 +61,8 @@ export type Store = {
     selfTest: SelfTest | null;
     storage: { ready: boolean; message?: string };
     ops: Ops;
+    books?: { ready: boolean; stale: boolean; mineStaffId: string | null };
+    pendingPunch: (staffId: string, day: string) => Punch | undefined;
     can: (action: Action) => boolean;
 
     balance: (customerId: string) => Balance;
@@ -134,6 +139,8 @@ export type StoreArgs = {
     selfTest: SelfTest | null;
     storage: { ready: boolean; message?: string };
     ops: Ops;
+    books?: BooksSnapshot | null;
+    booksStale?: boolean;
     saveData: (next: ShopData) => void;
     saveOps: (patch: Partial<Ops>) => void;
     addAccountRow: (account: Account) => void;
@@ -145,7 +152,33 @@ const money = (value: number): number => Math.round(value * 100) / 100;
 
 export function makeStore(args: StoreArgs): Store {
     const { me, data, accounts, selfTest, storage, ops, saveData, saveOps, onLogout, onDeleteShop } = args;
-    const shop = data.shop;
+    const cloudBooks = args.books !== undefined;
+    const book = args.books;
+    const bookUnavailable = (): Result => ({ ok: false, text: say('work.read_unavailable', 'قراءة السيرفر مش متاحة دلوقتي.') });
+    const shop = book ? { ...data.shop, ...book.settings } : data.shop;
+    const partners = cloudBooks ? book?.partners || { suppliers: [], docs: [] } : ops.partners;
+    function matchingLocalStaff(person: BooksSnapshot['staff'][number]) {
+        const exact = ops.people.staff.find((row) => row.id === person.id);
+        const phone = normalizePhone(person.phone);
+        const matches = phone ? ops.people.staff.filter((row) => normalizePhone(row.phone) === phone) : [];
+        return exact || (matches.length === 1 ? matches[0] : undefined);
+    }
+    const people = cloudBooks ? {
+        docs: book?.docs || [],
+        punches: book?.punches || [],
+        staff: (book?.staff || []).map((person): Staff => {
+            const local = matchingLocalStaff(person);
+            return { ...person, open: local?.open ?? 0, salary: local?.salary ?? 0, salaryKnown: Boolean(local), createdAt: local?.createdAt ?? 0,
+                shiftStart: person.shiftStart || local?.shiftStart || '', shiftEnd: person.shiftEnd || local?.shiftEnd || '' };
+        }),
+    } : ops.people;
+    function pendingPunch(staffId: string, day: string): Punch | undefined {
+        if (!cloudBooks) return undefined;
+        const user = storedSession()?.user.id;
+        return allWork().flatMap((work) => work.shopId === linkedShop() && work.userId === user && work.kind === 'book' && work.state === 'pending' && work.book.action.type === 'punch' && work.book.action.row.s === staffId && work.book.action.row.d === day ? [work.book.action.row] : []).at(-1);
+    }
+    const staffKey = (staff: Staff) => ({ id: staff.id, phone: staff.phone });
+    const backed = (staff: Staff) => book?.staff.some((row) => row.id === staff.id);
     const role = me.role;
     const deny = (action: Action, what: string): Result => ({ ok: false, text: say('store.deny', 'مش من صلاحيتك: {what}. الحساب ده {role}.', { what, role: roleWord(role) }) });
 
@@ -384,11 +417,13 @@ export function makeStore(args: StoreArgs): Store {
     return {
         me,
         role,
-        data,
+        data: book ? { ...data, shop } : data,
         accounts,
         selfTest,
         storage,
-        ops,
+        ops: cloudBooks ? { ...ops, partners, people, front: { ...ops.front, messages: book?.messages || [] } } : ops,
+        pendingPunch,
+        books: cloudBooks ? { ready: Boolean(book), stale: Boolean(args.booksStale), mineStaffId: book?.mineStaffId || null } : undefined,
         can: (action: Action) => can(role, action),
 
         // ---------- loyalty ----------
@@ -681,6 +716,7 @@ export function makeStore(args: StoreArgs): Store {
                 cost,
                 by: me.name,
             };
+            if (cloudBooks) return book ? queueBook({ type: 'message', row: log }) : bookUnavailable();
             saveOps({ front: fitFront({ ...ops.front, messages: [log, ...ops.front.messages] }) });
             return { ok: true, text: say('store.messages.logged', 'اتسجلت في سجل الرسايل: {count} رسالة بتكلفة تقديرية {cost}. النص جاهز للنسخ.', { count: num(ids.length), cost: moneyText(cost) }) };
         },
@@ -722,6 +758,14 @@ export function makeStore(args: StoreArgs): Store {
 
         saveShop(patch: Partial<Shop>): Result {
             if (!can(role, 'loyalty.settings')) return deny('loyalty.settings', say('act.shop_settings', 'تعديل إعدادات المحل'));
+            if (cloudBooks) {
+                if (!book) return bookUnavailable();
+                const cloudPatch = bookSettings(patch);
+                const staged = queueBook({ type: 'settings', patch: cloudPatch });
+                if (!staged.ok) return staged;
+                saveData({ ...data, shop: { ...data.shop, ...patch, ...bookSettings(data.shop) } });
+                return staged;
+            }
             saveData({ ...data, shop: { ...shop, ...patch } });
             return { ok: true, text: say('store.settings.saved', 'تم الحفظ. القواعد الجديدة بتتحسب من الحركة الجاية.') };
         },
@@ -832,13 +876,14 @@ export function makeStore(args: StoreArgs): Store {
                 open: 0,
                 createdAt: Date.now(),
             };
+            if (cloudBooks) return book ? queueBook({ type: 'supplier', row: supplier }) : bookUnavailable();
             saveOps({ partners: fitPartners({ ...ops.partners, suppliers: [supplier, ...ops.partners.suppliers] }) });
             return { ok: true, ref: supplier.id, text: say('store.supplier.added', 'تم. {name} اتضاف للموردين.', { name: supplier.name }) };
         },
 
         addInvoice(supplierId: string, amount: number, note: string, dueAt?: number): Result {
             if (!can(role, 'suppliers.manage')) return deny('suppliers.manage', say('act.supplier_invoice', 'تسجيل فاتورة مورد'));
-            const supplier = ops.partners.suppliers.find((item) => item.id === supplierId);
+            const supplier = partners.suppliers.find((item) => item.id === supplierId);
             if (!supplier) return { ok: false, text: say('store.err.supplier_missing', 'المورد مش موجود.') };
             const value = money(amount);
             if (!Number.isFinite(value) || value <= 0) return { ok: false, text: say('store.err.invoice_value', 'اكتب قيمة الفاتورة.') };
@@ -852,6 +897,7 @@ export function makeStore(args: StoreArgs): Store {
                 note: note.trim() || 'فاتورة توريد',
                 by: me.name,
             };
+            if (cloudBooks) return book ? queueBook({ type: 'supplier_doc', row: doc }) : bookUnavailable();
             saveOps({ partners: fitPartners({ ...ops.partners, docs: [doc, ...ops.partners.docs] }) });
             const owed = supplierOwed({ ...ops.partners, docs: [doc, ...ops.partners.docs] }, supplierId);
             return {
@@ -867,14 +913,15 @@ export function makeStore(args: StoreArgs): Store {
 
         paySupplier(supplierId: string, amount: number, note: string): Result {
             if (!can(role, 'suppliers.manage')) return deny('suppliers.manage', say('act.supplier_payment', 'دفعة لمورد'));
-            const supplier = ops.partners.suppliers.find((item) => item.id === supplierId);
+            const supplier = partners.suppliers.find((item) => item.id === supplierId);
             if (!supplier) return { ok: false, text: say('store.err.supplier_missing', 'المورد مش موجود.') };
             const value = money(amount);
             if (!Number.isFinite(value) || value <= 0) return { ok: false, text: say('store.err.payment_amount', 'اكتب مبلغ الدفعة.') };
-            const owed = supplierOwed(ops.partners, supplierId);
+            const owed = supplierOwed(partners, supplierId);
             if (value > owed + 0.01) return { ok: false, text: say('store.err.payment_over', 'المستحق لـ{name} {owed} بس. لو دفعت أكتر، سجّل الفرق كمصروف.', { name: supplier.name, owed: moneyText(owed) }) };
             const cash: CashEntry = { id: id('cx'), at: Date.now(), kind: 'supplier', amount: value, note: `دفعة لـ${supplier.name}`, by: me.name };
             const doc: SupplierDoc = { id: id('sd'), supplierId, kind: 'payment', amount: value, at: cash.at, note: note.trim() || 'دفعة', by: me.name, cashRef: cash.id };
+            if (cloudBooks) return book ? queueBook({ type: 'supplier_doc', row: { ...doc, cashRef: undefined } }) : bookUnavailable();
             cash.ref = doc.id;
             saveOps({
                 partners: fitPartners({ ...ops.partners, docs: [doc, ...ops.partners.docs] }),
@@ -918,31 +965,35 @@ export function makeStore(args: StoreArgs): Store {
 
         payAdvance(staffId: string, amount: number, note: string): Result {
             if (!can(role, 'payroll.pay')) return deny('payroll.pay', say('act.advance', 'قبض سلفة'));
-            const staff = ops.people.staff.find((item) => item.id === staffId);
+            const staff = people.staff.find((item) => item.id === staffId);
             if (!staff) return { ok: false, text: say('store.err.staff_missing', 'الموظف مش موجود.') };
             const value = money(amount);
+            if (cloudBooks && staff.salaryKnown === false) return { ok: false, text: say('books.salary_unknown', 'المرتب الأساسي مش متسجل على الجهاز ده، فالحساب ده مش متاح.') };
             if (!Number.isFinite(value) || value <= 0) return { ok: false, text: say('store.err.advance_amount', 'اكتب مبلغ السلفة.') };
             if (value > staff.salary) return { ok: false, text: say('store.err.advance_over', 'السلفة أكبر من الراتب ({salary}).', { salary: moneyText(staff.salary) }) };
             const month = monthKey(Date.now());
             const cash: CashEntry = { id: id('cx'), at: Date.now(), kind: 'advance', amount: value, note: `سلفة ${staff.name}`, by: me.name };
             const doc: StaffDoc = { id: id('sdoc'), staffId, kind: 'advance', amount: value, at: cash.at, month, note: note.trim() || 'سلفة', by: me.name, cashRef: cash.id };
+            if (cloudBooks) return book && backed(staff) ? queueBook({ type: 'staff_doc', row: { ...doc, cashRef: undefined }, staff: staffKey(staff) }) : bookUnavailable();
             cash.ref = doc.id;
             saveOps({
                 people: fitPeople({ ...ops.people, docs: [doc, ...ops.people.docs] }),
                 cash: fitCash({ ...ops.cash, entries: [cash, ...ops.cash.entries] }),
             });
-            const people = { ...ops.people, docs: [doc, ...ops.people.docs] };
-            return { ok: true, text: say('store.staff.advance', 'تم. سلفة {value} لـ{name}. الباقي من الشهر ده {left}.', { value: moneyText(value), name: staff.name, left: moneyText(staff.salary - advancesInMonth(people, staffId, month)) }) };
+            const nextPeople = { ...ops.people, docs: [doc, ...ops.people.docs] };
+            return { ok: true, text: say('store.staff.advance', 'تم. سلفة {value} لـ{name}. الباقي من الشهر ده {left}.', { value: moneyText(value), name: staff.name, left: moneyText(staff.salary - advancesInMonth(nextPeople, staffId, month)) }) };
         },
 
         paySalary(staffId: string, month: string): Result {
             if (!can(role, 'payroll.pay')) return deny('payroll.pay', say('act.pay_salary', 'قبض راتب'));
-            const staff = ops.people.staff.find((item) => item.id === staffId);
+            const staff = people.staff.find((item) => item.id === staffId);
             if (!staff) return { ok: false, text: say('store.err.staff_missing', 'الموظف مش موجود.') };
-            const net = netSalary(ops.people, staff, month);
+            if (cloudBooks && staff.salaryKnown === false) return { ok: false, text: say('books.salary_unknown', 'المرتب الأساسي مش متسجل على الجهاز ده، فالحساب ده مش متاح.') };
+            const net = netSalary(people, staff, month);
             if (net <= 0) return { ok: false, text: say('store.err.nothing_left', 'مفيش متبقي لـ{name} في الشهر ده. الراتب {salary} والسلف والمدفوع اتخصموا.', { name: staff.name, salary: moneyText(staff.salary) }) };
             const cash: CashEntry = { id: id('cx'), at: Date.now(), kind: 'salary', amount: net, note: `راتب ${staff.name}`, by: me.name };
             const doc: StaffDoc = { id: id('sdoc'), staffId, kind: 'salary', amount: net, at: cash.at, month, note: `راتب ${month}`, by: me.name, cashRef: cash.id };
+            if (cloudBooks) return book && backed(staff) ? queueBook({ type: 'staff_doc', row: { ...doc, cashRef: undefined }, staff: staffKey(staff) }) : bookUnavailable();
             cash.ref = doc.id;
             saveOps({
                 people: fitPeople({ ...ops.people, docs: [doc, ...ops.people.docs] }),
@@ -953,12 +1004,14 @@ export function makeStore(args: StoreArgs): Store {
 
         addDeduction(staffId: string, amount: number, note: string, month: string): Result {
             if (!can(role, 'payroll.pay')) return deny('payroll.pay', say('act.deduction', 'خصم على الموظف'));
-            const staff = ops.people.staff.find((item) => item.id === staffId);
+            const staff = people.staff.find((item) => item.id === staffId);
             if (!staff) return { ok: false, text: say('store.err.staff_missing', 'الموظف مش موجود.') };
             const value = money(amount);
+            if (cloudBooks && staff.salaryKnown === false) return { ok: false, text: say('books.salary_unknown', 'المرتب الأساسي مش متسجل على الجهاز ده، فالحساب ده مش متاح.') };
             if (!Number.isFinite(value) || value <= 0) return { ok: false, text: say('store.err.deduction_amount', 'اكتب مبلغ الخصم.') };
             if (value > staff.salary) return { ok: false, text: say('store.err.deduction_over', 'الخصم أكبر من الراتب ({salary}).', { salary: moneyText(staff.salary) }) };
             const doc: StaffDoc = { id: id('sdoc'), staffId, kind: 'deduction', amount: value, at: Date.now(), month, note: note.trim() || 'خصم', by: me.name };
+            if (cloudBooks) return book && backed(staff) ? queueBook({ type: 'staff_doc', row: doc, staff: staffKey(staff) }) : bookUnavailable();
             saveOps({ people: fitPeople({ ...ops.people, docs: [doc, ...ops.people.docs] }) });
             const left = netSalary({ ...ops.people, docs: [doc, ...ops.people.docs] }, staff, month);
             return { ok: true, text: say('store.staff.deduction', 'اتسجل خصم {value} على {name}. المتبقي في الشهر {left}. الخصم مش بيطلع فلوس من الخزينة، بيقلل المتبقي بس.', { value: moneyText(value), name: staff.name, left: moneyText(left) }) };
@@ -967,14 +1020,15 @@ export function makeStore(args: StoreArgs): Store {
         // ---------- attendance ----------
 
         punchIn(staffId: string): Result {
-            const staff = ops.people.staff.find((item) => item.id === staffId);
+            const staff = people.staff.find((item) => item.id === staffId);
             if (!staff) return { ok: false, text: say('store.err.staff_missing', 'الموظف مش موجود.') };
-            if (!can(role, 'attendance.all') && staff.phone !== me.phone) return { ok: false, text: say('store.err.own_punch_in', 'إنت بتسجل حضورك إنت بس.') };
+            if (!can(role, 'attendance.all') && (cloudBooks ? book?.mineStaffId !== staff.id : staff.phone !== me.phone)) return { ok: false, text: say('store.err.own_punch_in', 'إنت بتسجل حضورك إنت بس.') };
             const day = dayKey(Date.now());
-            const existing = punchOf(ops.people, staffId, day);
+            const existing = pendingPunch(staffId, day) || punchOf(people, staffId, day);
             if (existing) return { ok: false, text: say('store.err.punch_exists', '{name} مسجل حضور النهاردة الساعة {time}.', { name: staff.name.split(' ')[0], time: clock(existing.i) }) };
             const now = minutesOfDay(Date.now());
             const punch: Punch = { id: id('pn'), s: staffId, d: day, i: now, o: null, by: me.name };
+            if (cloudBooks) return book && backed(staff) ? queueBook({ type: 'punch', row: punch, staff: staffKey(staff), mode: 'in' }) : bookUnavailable();
             saveOps({ people: fitPeople({ ...ops.people, punches: [punch, ...ops.people.punches] }) });
             const start = parseClock(staff.shiftStart);
             const late = start === null ? 0 : Math.max(0, now - start);
@@ -988,15 +1042,16 @@ export function makeStore(args: StoreArgs): Store {
         },
 
         punchOut(staffId: string): Result {
-            const staff = ops.people.staff.find((item) => item.id === staffId);
+            const staff = people.staff.find((item) => item.id === staffId);
             if (!staff) return { ok: false, text: say('store.err.staff_missing', 'الموظف مش موجود.') };
-            if (!can(role, 'attendance.all') && staff.phone !== me.phone) return { ok: false, text: say('store.err.own_punch_out', 'إنت بتسجل انصرافك إنت بس.') };
+            if (!can(role, 'attendance.all') && (cloudBooks ? book?.mineStaffId !== staff.id : staff.phone !== me.phone)) return { ok: false, text: say('store.err.own_punch_out', 'إنت بتسجل انصرافك إنت بس.') };
             const day = dayKey(Date.now());
-            const existing = punchOf(ops.people, staffId, day);
+            const existing = pendingPunch(staffId, day) || punchOf(people, staffId, day);
             if (!existing) return { ok: false, text: say('store.err.no_punch_out', '{name} مسجلش حضور النهاردة، فمفيش انصراف.', { name: staff.name.split(' ')[0] }) };
             if (existing.o !== null) return { ok: false, text: say('store.err.punch_out_exists', 'الانصراف متسجل بالفعل النهاردة.') };
             const now = minutesOfDay(Date.now());
             if (now <= existing.i) return { ok: false, text: say('store.err.punch_order', 'وقت الانصراف لازم يكون بعد الحضور. لو الشيفت بيخلص بعد نص الليل، عدّل الوقت من كشف الحضور.') };
+            if (cloudBooks) return book && backed(staff) ? queueBook({ type: 'punch', row: { ...existing, o: now, by: me.name }, staff: staffKey(staff), mode: 'out' }) : bookUnavailable();
             saveOps({ people: fitPeople({ ...ops.people, punches: ops.people.punches.map((punch) => (punch.id === existing.id ? { ...punch, o: now, by: me.name } : punch)) }) });
             const end = parseClock(staff.shiftEnd);
             const overtime = end === null ? 0 : Math.max(0, now - end);
@@ -1013,14 +1068,15 @@ export function makeStore(args: StoreArgs): Store {
 
         setPunch(staffId: string, day: string, inText: string, outText: string): Result {
             if (!can(role, 'attendance.manage')) return deny('attendance.manage', say('act.attendance_edit', 'تعديل حضور'));
-            const staff = ops.people.staff.find((item) => item.id === staffId);
+            const staff = people.staff.find((item) => item.id === staffId);
             if (!staff) return { ok: false, text: say('store.err.staff_missing', 'الموظف مش موجود.') };
             const inMin = parseClock(inText);
             const outMin = outText.trim() ? parseClock(outText) : null;
             if (inMin === null) return { ok: false, text: say('store.err.in_shape', 'وقت الحضور لازم يكون بالشكل ١٠:١٥.') };
             if (outText.trim() && outMin === null) return { ok: false, text: say('store.err.out_shape', 'وقت الانصراف لازم يكون بالشكل ١٩:٣٠.') };
             if (outMin !== null && outMin <= inMin) return { ok: false, text: say('store.err.punch_order_short', 'الانصراف لازم يكون بعد الحضور.') };
-            const existing = punchOf(ops.people, staffId, day);
+            const existing = punchOf(people, staffId, day);
+            if (cloudBooks) return book && backed(staff) ? queueBook({ type: 'punch', row: { id: existing?.id || id('pn'), s: staffId, d: day, i: inMin, o: outMin, by: me.name }, staff: staffKey(staff), mode: 'edit' }) : bookUnavailable();
             const punches = existing
                 ? ops.people.punches.map((punch) => (punch.id === existing.id ? { ...punch, i: inMin, o: outMin, by: me.name } : punch))
                 : [{ id: id('pn'), s: staffId, d: day, i: inMin, o: outMin, by: me.name }, ...ops.people.punches];

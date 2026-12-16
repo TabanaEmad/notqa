@@ -18,8 +18,9 @@ import { num, say } from './i18n';
 import { duplicateMessage, isDuplicate } from './dup';
 import { rememberInvoiceNumber } from './invoiceNumbers';
 
-import { allWork, belongsToWork, enqueueWork, removeWork, updateWork } from './workQueue';
+import { affectsDrawer, allWork, belongsToWork, enqueueWork, removeWork, updateWork } from './workQueue';
 import { pushCashEntry } from './cashApi';
+import { replayBookOperation } from './shopBooksApi';
 import { replayShift } from './shiftsApi';
 const LINK_KEY = 'notqa.supa.shop.v1';
 const CUSTOMER_MAP_KEY = 'notqa.supa.customers.v1';
@@ -457,7 +458,9 @@ async function drainWork(session: ServerSession, shop: string): Promise<FlushRes
                     : await pushInvoice(session, sale, customer.id);
             } else if (row.kind === 'cash') {
                 answer = await pushCashEntry(session, { ...row.cash, localId: row.id });
-            } else if (row.kind === 'close' && scoped.some((item) => item.state === 'refused' && item.kind !== 'close' && (item.id === row.shiftId || row.dependencies?.includes(item.id)))) {
+            } else if (row.kind === 'book') {
+                answer = await replayBookOperation(session, shop, row.id, row.book);
+            } else if (row.kind === 'close' && scoped.some((item) => item.state === 'refused' && affectsDrawer(item) && (item.id === row.shiftId || row.dependencies?.includes(item.id)))) {
                 answer = { ok: false, retry: false, error: say('work.err.close_dependency', 'القفل ماترفعش لأن فيه حركة قبله اترفضت. راجع سجل العمليات المرفوضة قبل قفل الوردية.') };
             } else {
                 answer = await replayShift(session, row);

@@ -26,7 +26,7 @@ export function WorkQueueNotice() {
     const pending = rows.filter((row) => row.state === 'pending');
     const refused = rows.filter((row) => row.state === 'refused');
     const waitingError = pending.find((row) => row.error)?.error;
-    const kind = { sale: t('work.type.sale', 'فاتورة'), cash: t('work.type.cash', 'حركة خزينة'), open: t('work.type.open', 'فتح وردية'), close: t('work.type.close', 'قفل وردية') };
+    const kind = { sale: t('work.type.sale', 'فاتورة'), book: t('work.type.book', 'عملية في سجلات المحل'), cash: t('work.type.cash', 'حركة خزينة'), open: t('work.type.open', 'فتح وردية'), close: t('work.type.close', 'قفل وردية') };
     return (
         <div className="nq-note" aria-live="polite">
             <b>{t('work.pending', '{count} عملية لسه ماوصلتش للسيرفر.', { count: num(pending.length) })}</b>

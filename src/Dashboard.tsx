@@ -310,7 +310,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         const aging = agingOf(store.ops.partners);
         const overdue = aging.reduce((sum, row) => sum + row.late + row.late30, 0);
         const overdueOld = aging.reduce((sum, row) => sum + row.late, 0);
-        if (overdue > 0.01) {
+        if (overdue > 0.01 && !store.books?.stale) {
             rows.push({
                 title: t('dash.alerts.supplier_late', `مستحق لموردين متأخر ${money(overdue)}`, { amount: money(overdue) }),
                 detail:
@@ -505,13 +505,13 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 )}
             </Panel>
 
-            <Panel title={t('dash.line.title', 'المحل في سطر')} sub={t('dash.line.sub', 'أرقام الموردين والمخزون والحضور من دفتر الجهاز، والدرج من السيرفر زي «فلوس النهاردة».')}>
+            <Panel title={t('dash.line.title', 'المحل في سطر')} sub={store.books ? t('books.dashboard_source', 'الموردين والحضور والدرج من السيرفر. المخزون في السطر ده من دفتر الجهاز.') : t('dash.line.sub', 'أرقام الموردين والمخزون والحضور من دفتر الجهاز، والدرج من السيرفر زي «فلوس النهاردة».')}>
                 <ul className="nq-list">
                     <li><span>{t('dash.line.drawer_today', 'رصيد الدرج دلوقتي (فكة + مبيعات − مصروفات)')}</span><b>{drawerToday === null ? '—' : money(drawerToday)}</b></li>
                     {waiting > 0 ? <li><span>{t('dash.line.unsynced', 'في حركات لسه مارفعتش للسيرفر')}</span><b>—</b></li> : null}
-                    <li><span>{t('dash.line.owed_suppliers', 'مستحق للموردين')}</span><b>{money(totalOwed(store.ops.partners))}</b></li>
+                    <li><span>{t('dash.line.owed_suppliers', 'مستحق للموردين')}</span><b>{store.books && (!store.books.ready || store.books.stale) ? '—' : money(totalOwed(store.ops.partners))}</b></li>
                     <li><span>{t('dash.line.low_items', 'أصناف تحت الحد الأدنى')}</span><b>{num(lowStock(store.ops.stock).length)} / {num(store.ops.stock.items.length)}</b></li>
-                    <li><span>{t('dash.line.present_today', 'حضروا النهاردة')}</span><b>{num(hereToday)} / {num(store.ops.people.staff.length)}</b></li>
+                    <li><span>{t('dash.line.present_today', 'حضروا النهاردة')}</span><b>{store.books && (!store.books.ready || store.books.stale) ? '—' : `${num(hereToday)} / ${num(store.ops.people.staff.length)}`}</b></li>
                     <li>
                         <span>
                             {t('dash.line.month_net', 'صافي الشهر')}

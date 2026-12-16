@@ -58,9 +58,11 @@ export function StaffPanel({ store }: { store: Store }) {
 
     const staff = people.staff.find((item) => item.id === openId) || null;
     const payroll = people.staff.reduce((sum, member) => sum + member.salary, 0);
+    const known = people.staff.every((member) => member.salaryKnown !== false);
     const dueNow = people.staff.reduce((sum, member) => sum + Math.max(0, netSalary(people, member, month)), 0);
 
     if (staff) {
+        const hasSalary = staff.salaryKnown !== false;
         const docs = staffDocsOf(people, staff.id);
         const advanceSum = advancesInMonth(people, staff.id, month);
         const deductionSum = deductionsInMonth(people, staff.id, month);
@@ -75,17 +77,17 @@ export function StaffPanel({ store }: { store: Store }) {
                 <div className="nq-bar">
                     <div>
                         <p className="nq-name">{num(staff.name)}</p>
-                        <p className="nq-sub">{tr('staff.detail.meta', `${staff.job} · شيفت ${clockText(staff.shiftStart)}–${clockText(staff.shiftEnd)} · مرتب ${egp(staff.salary)} ج.م`, { job: staff.job, from: clockText(staff.shiftStart), to: clockText(staff.shiftEnd), salary: egp(staff.salary) })}</p>
+                        <p className="nq-sub">{!hasSalary ? tr('books.salary_unknown', 'المرتب الأساسي مش متسجل على الجهاز ده، فالحساب ده مش متاح.') : tr('staff.detail.meta', `${staff.job} · شيفت ${clockText(staff.shiftStart)}–${clockText(staff.shiftEnd)} · مرتب ${egp(staff.salary)} ج.م`, { job: staff.job, from: clockText(staff.shiftStart), to: clockText(staff.shiftEnd), salary: egp(staff.salary) })}</p>
                     </div>
                     <Btn kind="ghost" small onClick={() => { setOpenId(null); setShowSlip(false); setAdvanceResult(null); setPayResult(null); }}>{tr('staff.detail.back', 'رجوع للقائمة')}</Btn>
                 </div>
 
                 <div className="nq-kpis">
-                    <Kpi value={egp(staff.salary)} label={tr('staff.kpi.salary', 'المرتب الشهري')} />
+                    <Kpi value={hasSalary ? egp(staff.salary) : '—'} label={tr('staff.kpi.salary', 'المرتب الشهري')} />
                     <Kpi value={egp(advanceSum)} label={tr('staff.kpi.advances', 'سلف الشهر')} />
                     <Kpi value={egp(deductionSum)} label={tr('staff.kpi.deductions', 'خصومات الشهر')} />
                     <Kpi value={egp(paidSum)} label={tr('staff.kpi.paid', 'اتقبض الشهر ده')} />
-                    <Kpi value={egp(Math.max(0, net))} label={tr('staff.kpi.left', 'الباقي')} />
+                    <Kpi value={hasSalary ? egp(Math.max(0, net)) : '—'} label={tr('staff.kpi.left', 'الباقي')} />
                 </div>
 
                 {/* ملاحظة الموظف على شاشته: نفس الجهاز، نفس الدفتر. */}
@@ -95,7 +97,7 @@ export function StaffPanel({ store }: { store: Store }) {
                     <Field label={tr('staff.advance.amount', 'مبلغ السلفة (ج.م)')} value={advance} onChange={setAdvance} inputMode="decimal" placeholder="1000" />
                     <Field label={tr('staff.advance.note', 'ملاحظة')} value={advanceNote} onChange={setAdvanceNote} placeholder={tr('staff.advance.note_placeholder', 'سلفة نصف الشهر')} onEnter={() => { setAdvanceResult(store.payAdvance(staff.id, Number(advance), advanceNote)); }} />
                     <div className="nq-act">
-                        <Btn kind="ghost" onClick={() => { const outcome = store.payAdvance(staff.id, Number(advance), advanceNote); setAdvanceResult(outcome); if (outcome.ok) { setAdvance(''); setAdvanceNote(''); } }} disabled={!advance}>
+                        <Btn kind="ghost" onClick={() => { const outcome = store.payAdvance(staff.id, Number(advance), advanceNote); setAdvanceResult(outcome); if (outcome.ok) { setAdvance(''); setAdvanceNote(''); } }} disabled={!advance || !hasSalary}>
                             {tr('staff.advance.submit', 'اقبض السلفة')}
                         </Btn>
                     </div>
@@ -116,7 +118,7 @@ export function StaffPanel({ store }: { store: Store }) {
                                     setDeductionNote('');
                                 }
                             }}
-                            disabled={!deduction}
+                            disabled={!deduction || !hasSalary}
                         >
                             {tr('staff.deduction.submit', 'سجّل الخصم')}
                         </Btn>
@@ -126,8 +128,8 @@ export function StaffPanel({ store }: { store: Store }) {
 
                 <Panel title={tr('staff.pay.title', 'قبض المرتب')} sub={tr('staff.pay.sub', `الشهر ده ${monthLabel(month)}. المتبقي ${egp(Math.max(0, net))} ج.م بعد السلف والمدفوع.`, { month: monthLabel(month), left: egp(Math.max(0, net)) })}>
                     <div className="nq-act">
-                        <Btn onClick={() => setPayResult(store.paySalary(staff.id, month))} disabled={net <= 0}>
-                            {net <= 0 ? tr('staff.pay.nothing', 'مفيش متبقي الشهر ده') : tr('staff.pay.action', `اقبض ${egp(net)} ج.م من الخزينة`, { amount: egp(net) })}
+                        <Btn onClick={() => setPayResult(store.paySalary(staff.id, month))} disabled={net <= 0 || !hasSalary}>
+                            {!hasSalary ? '—' : net <= 0 ? tr('staff.pay.nothing', 'مفيش متبقي الشهر ده') : tr('staff.pay.action', `اقبض ${egp(net)} ج.م من الخزينة`, { amount: egp(net) })}
                         </Btn>
                     </div>
                     <Note result={payResult} />
@@ -197,8 +199,8 @@ export function StaffPanel({ store }: { store: Store }) {
             <ReportBar doc={staffDoc(store, monthKey(Date.now()))} note={tr('staff.reportbar', 'كشف المرتبات والحضور للشهر، ملف أو ورقة.')} />
             <div className="nq-kpis">
                 <Kpi value={num(people.staff.length)} label={tr('staff.kpi.count', 'موظف')} />
-                <Kpi value={egp(payroll)} label={tr('staff.kpi.payroll', 'إجمالي المرتبات')} />
-                <Kpi value={egp(dueNow)} label={tr('staff.kpi.left_month', 'متبقي الشهر ده')} />
+                <Kpi value={known ? egp(payroll) : '—'} label={tr('staff.kpi.payroll', 'إجمالي المرتبات')} />
+                <Kpi value={known ? egp(dueNow) : '—'} label={tr('staff.kpi.left_month', 'متبقي الشهر ده')} />
                 <Kpi value={monthLabel(month)} label={tr('staff.kpi.month', 'الشهر')} />
             </div>
 
@@ -213,7 +215,7 @@ export function StaffPanel({ store }: { store: Store }) {
                                         <b>{num(item.name)}</b>
                                         <i>{tr('staff.list.row', `${item.job} · شيفت ${clockText(item.shiftStart)}–${clockText(item.shiftEnd)} · ${item.phone || sw('staff.list.no_phone', 'من غير رقم')}`, { job: item.job, from: clockText(item.shiftStart), to: clockText(item.shiftEnd), phone: item.phone || sw('staff.list.no_phone', 'من غير رقم') })}</i>
                                     </span>
-                                    <span className="nq-pick-bal">{net > 0 ? tr('staff.list.left', `باقي ${egp(net)}`, { amount: egp(net) }) : tr('staff.list.paid', 'اتقبض')}</span>
+                                    <span className="nq-pick-bal">{item.salaryKnown === false ? '—' : net > 0 ? tr('staff.list.left', `باقي ${egp(net)}`, { amount: egp(net) }) : tr('staff.list.paid', 'اتقبض')}</span>
                                 </button>
                             </li>
                         );
