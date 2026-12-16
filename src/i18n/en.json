@@ -270,7 +270,7 @@
   "books.import.unmatched": "{count} records saved to the queue. {unmatched} stayed on the device because the staff member is not known.",
   "books.loading": "The shop books are loading from the server…",
   "books.message_prepared_only": "The log records the message as prepared. It is not proof that it was sent or delivered.",
-  "books.message_stored_shared": "The message text is kept in the shop log on the server, and shop members can read it. Recipient names and the cost are the shop owner's only.",
+  "books.message_stored_shared": "The message text is kept in the shop log on the server, and only the shop owner can read it. Recipient names and the cost are the shop owner's only.",
   "books.salary_unknown": "The base salary is not recorded on this device, so this calculation is not available.",
   "books.stale": "These are the last books read from the server and may be out of date.",
   "break.game2048": "2048",

@@ -270,7 +270,7 @@
   "books.import.unmatched": "{count} record salvati in coda. {unmatched} sono rimasti sul dispositivo perché il dipendente non è riconosciuto.",
   "books.loading": "I registri del negozio si stanno caricando dal server…",
   "books.message_prepared_only": "Il registro annota il messaggio come preparato. Non è prova che sia stato inviato o consegnato.",
-  "books.message_stored_shared": "Il testo del messaggio resta nel registro del negozio sul server e i membri del negozio possono leggerlo. Nomi dei destinatari e costo solo per il titolare.",
+  "books.message_stored_shared": "Il testo del messaggio resta nel registro del negozio sul server e solo il titolare può leggerlo. Nomi dei destinatari e costo solo per il titolare.",
   "books.salary_unknown": "Lo stipendio base non è registrato su questo dispositivo, quindi questo calcolo non è disponibile.",
   "books.stale": "Questi sono gli ultimi registri letti dal server e potrebbero essere datati.",
   "break.game2048": "2048",

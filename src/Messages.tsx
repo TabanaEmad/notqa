@@ -228,7 +228,7 @@ export function Messages({ store }: { store: Store }) {
                     does too; it sits here so it shows even with no recipients. */}
                 <p className="nq-fine">
                     {store.books
-                        ? tr('books.message_stored_shared', 'نص الرسالة بيتحفظ في سجل المحل على السيرفر، وأعضاء المحل يقدروا يقرأوه. أسماء المستلمين والتكلفة لصاحب المحل بس.')
+                        ? tr('books.message_stored_shared', 'نص الرسالة بيتحفظ في سجل المحل على السيرفر، وصاحب المحل بس هو اللي يقراه. أسماء المستلمين والتكلفة لصاحب المحل بس.')
                         : tr('messages.log.stored_device', 'الرسالة نفسها مش بتتحفظ على أي سيرفر.')}
                 </p>
                 <p className="nq-fine">
