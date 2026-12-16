@@ -4,7 +4,7 @@ import { Btn, Field, Kpi, Note, Panel, Sheet, Table } from './ui';
 import type { Result } from './ui';
 import { advancesInMonth, dayLines, deductionsInMonth, egp, monthKey, monthLabel, monthTotals, netSalary, paidInMonth, staffDocsOf } from './lib/ops';
 import { storeWord } from './i18n/store';
-import type { Staff } from './lib/ops';
+import type { Staff, StaffDoc } from './lib/ops';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { staffDoc } from './lib/docs';
@@ -34,6 +34,14 @@ const hoursText = (minutes: number): string => {
     if (!mins) return hours;
     return tr('labels.hours.both', `${hours} و${mins}`, { hours, minutes: mins });
 };
+
+// A payroll document says which one it is: an advance, a paid salary, or a
+// deduction that lowered what the month still owes. Nothing else is guessed.
+const moveLabel = (kind: StaffDoc['kind']): string =>
+    kind === 'advance' ? tr('staff.moves.advance', 'سلفة')
+        : kind === 'deduction' ? tr('staff.moves.deduction', 'خصم')
+            : kind === 'salary' ? tr('staff.moves.salary', 'مرتب')
+                : tr('staff.moves.other', 'سند');
 
 export function StaffPanel({ store }: { store: Store }) {
     const people = store.ops.people;
@@ -136,12 +144,12 @@ export function StaffPanel({ store }: { store: Store }) {
                     <p className="nq-fine">{tr('staff.pay.note', 'القسيمة فيها الأساس والسلف والصافي، مش ضريبة كسب عمل ولا تأمينات. الحسابين دول محتاجين قواعد رسمية ومحاسب، ومتأجلين بصراحة.')}</p>
                 </Panel>
 
-                <Panel title={tr('staff.moves.title', 'حركة المرتبات')} sub={tr('staff.moves.sub', 'كل سلفة وكل قبض، بتاريخه واسم اللي قبض.')}>
+                <Panel title={tr('staff.moves.title', 'حركة المرتبات')} sub={tr('staff.moves.sub', 'كل سلفة وكل قبض وكل خصم، بتاريخه واسم اللي عمله.')}>
                     <ul className="nq-list">
                         {docs.map((doc) => (
                             <li key={doc.id}>
                                 <span>
-                                    {doc.kind === 'advance' ? tr('staff.moves.advance', 'سلفة') : tr('staff.moves.salary', 'مرتب')}: {doc.note}
+                                    {moveLabel(doc.kind)}: {doc.note}
                                     <br />
                                     <i>{dayText(doc.at)} · {monthLabel(doc.month)} · {doc.by}</i>
                                 </span>

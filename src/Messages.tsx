@@ -170,7 +170,7 @@ export function Messages({ store }: { store: Store }) {
                         {tr('messages.list.note1', 'اللينك ده بيفتح واتساب ويب على الكمبيوتر، أو تطبيق واتساب على الموبايل، والرسالة مكتوبة في الخانة. مفيش رسالة بتتبعت من الصفحة دي: إنت اللي بتدوس إرسال.')}
                     </p>
                     <p className="nq-fine">
-                        {store.books ? tr('books.message_prepared_only', 'السجل بيحفظ الرسالة كرسالة اتجهزت. مش دليل إنها اتبعتت أو وصلت.') : tr('messages.list.note2', 'لو واتساب ويب مش متفتح على الجهاز، اللينك بيطلب منك تفتحه بمسح كود من الموبايل. الرسالة نفسها مش بتتحفظ على أي سيرفر.')}
+                        {tr('messages.list.note2', 'لو واتساب ويب مش متفتح على الجهاز، اللينك بيطلب منك تفتحه بمسح كود من الموبايل. الرسالة نفسها مش بتتحفظ على أي سيرفر.')}
                     </p>
                 </Panel>
             ) : null}
@@ -224,6 +224,11 @@ export function Messages({ store }: { store: Store }) {
                 </ul>
                 {logs.length === 0 ? <Empty title={tr('messages.log.empty_title', 'مفيش رسايل مسجلة لسه')} sub={tr('messages.log.empty_sub', 'كل دفعة تجهزها وتنسخها بتتسجل هنا بتكلفتها.')} /> : null}
                 {openLog ? <div className="nq-bubble is-preview">{logs.find((row) => row.id === openLog)?.text}</div> : null}
+                {store.books ? (
+                    <p className="nq-fine">
+                        {tr('books.message_prepared_only', 'السجل بيحفظ الرسالة كرسالة اتجهزت. مش دليل إنها اتبعتت أو وصلت.')}
+                    </p>
+                ) : null}
                 <p className="nq-fine">
                     {tr('messages.log.note', `التكلفة تقديرية على ${egp(shop.messageCostEgp)} ج.م للرسالة، وبتتغير من إعدادات المحل. الفاتورة الحقيقية بتيجي من مزود الواتساب.`, { cost: egp(shop.messageCostEgp) })}
                 </p>
