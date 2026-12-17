@@ -84,17 +84,20 @@ function snapshotKey(shop: string, user: string): string {
     return `notqa.books.snapshot.v1.${shop}.${user}`;
 }
 
-function cachedBooks(shop: string, user: string): BooksSnapshot | null {
+function cachedBooks(shop: string, user: string): { data: BooksSnapshot; at: number } | null {
     try {
         const raw = window.localStorage.getItem(snapshotKey(shop, user));
         if (!raw) return null;
-        const parsed = JSON.parse(raw) as { data?: Partial<BooksSnapshot> } | null;
+        const parsed = JSON.parse(raw) as { at?: number; data?: Partial<BooksSnapshot> } | null;
         const data = parsed && parsed.data;
         if (!data) return null;
+        const at = typeof parsed?.at === 'number' ? parsed.at : 0;
         // قراءة قديمة من نسخة أقدم ممكن يكون ناقصها قايمة: الشاشة بتقرا القوايم
         // على إنها موجودة، والقايمة الناقصة كانت بتوقّع الشاشة كلها. بنكمّلها هنا.
         const rows = <T,>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
         return {
+            at,
+            data: {
             partners: { suppliers: rows(data.partners?.suppliers), docs: rows(data.partners?.docs) },
             docs: rows(data.docs),
             punches: rows(data.punches),
@@ -102,6 +105,7 @@ function cachedBooks(shop: string, user: string): BooksSnapshot | null {
             mineStaffId: data.mineStaffId ?? null,
             staff: rows(data.staff),
             settings: data.settings && typeof data.settings === 'object' ? data.settings : {},
+            },
         };
     } catch {
         return null;
@@ -123,7 +127,7 @@ export function useShopBooks(role: string) {
     const shop = linkedShop();
     const user = storedSession()?.user.id;
     const scope = `${shop}:${user}:${role}`;
-    const [snapshot, setSnapshot] = useState<{ scope: string; data: BooksSnapshot | null; error?: string } | null>(null);
+    const [snapshot, setSnapshot] = useState<{ scope: string; data: BooksSnapshot | null; at?: number; error?: string } | null>(null);
     useEffect(() => {
         if (!shop || !user) return;
         let active = true;
@@ -139,21 +143,28 @@ export function useShopBooks(role: string) {
             if (!active) return;
             if (result && !('error' in result)) {
                 rememberBooks(shop, user, result.data);
-                setSnapshot({ scope, data: result.data });
+                setSnapshot({ scope, data: result.data, at: Date.now() });
                 return;
             }
             // القراءة فشلت: آخر قراءة من السيرفر بتفضل معروضة، واللافتة بتقول إنها
             // قديمة. مفيش قراءة محفوظة خالص (أول مرة تفتح الشاشة أوفلاين) ساعتها
             // الرسالة لوحدها، لأن مفيش حاجة نعرضها.
-            setSnapshot((old) => ({
-                scope,
-                data: (old?.scope === scope ? old.data : null) || cachedBooks(shop, user),
-                error: (result && 'error' in result ? result.error : '') || say('work.read_unavailable', 'قراءة السيرفر مش متاحة دلوقتي.'),
-            }));
+            setSnapshot((old) => {
+                const cached = cachedBooks(shop, user);
+                return {
+                    scope,
+                    data: (old?.scope === scope ? old.data : null) || (cached ? cached.data : null),
+                    at: old?.scope === scope && old.at ? old.at : cached ? cached.at : undefined,
+                    error: (result && 'error' in result ? result.error : '') || say('work.read_unavailable', 'قراءة السيرفر مش متاحة دلوقتي.'),
+                };
+            });
         };
         // A batch update can notify several times; one read at the end is enough.
         const timer = window.setTimeout(() => { void read(); }, 240);
         return () => { active = false; window.clearTimeout(timer); };
     }, [shop, user, scope, round]);
-    return { linked: Boolean(shop), ...(snapshot?.scope === scope ? snapshot : { data: null, error: user || !shop ? undefined : say('work.err.sign_in', 'سجّل دخول بحساب السيرفر عشان العملية تتحفظ للمحل ده.') }) };
+    return {
+        linked: Boolean(shop),
+        ...(snapshot?.scope === scope ? snapshot : { data: null, at: undefined, error: user || !shop ? undefined : say('work.err.sign_in', 'سجّل دخول بحساب السيرفر عشان العملية تتحفظ للمحل ده.') }),
+    };
 }

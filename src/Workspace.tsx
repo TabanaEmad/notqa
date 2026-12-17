@@ -191,7 +191,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
     // الحساب الداخل. اللي مش مسموح: اسم حساب الجهاز يبان مكان شخص تاني داخل.
     const personName = seat.session ? seat.name || seat.email.split('@')[0] || '…' : me.name;
     const groups = isOwner ? OWNER_GROUPS : CASHIER_GROUPS;
-    const { t, num, lang, money } = useLang();
+    const { t, num, lang, money, time } = useLang();
     const roleText = asDeveloper ? t('app.role.developer', 'مبرمج المشروع') : isOwner ? t('app.role.owner', 'صاحب المحل') : t('app.role.cashier', 'كاشير');
     const [group, setGroup] = useState(isOwner ? 'dashboard' : 'sales');
     const [sub, setSub] = useState<Record<string, string>>({});
@@ -396,7 +396,13 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
                 <>
                     <WorkQueueNotice />
                     {bookBlocked ? <p className="nq-note" role="status">{books.error || t('books.loading', 'سجلات المحل بتتجاب من السيرفر…')}</p> : null}
-                    {books.error && !bookBlocked ? <p className="nq-note" role="status">{t('books.stale', 'دي آخر سجلات اتقرت من السيرفر، وقد تكون قديمة.')}</p> : null}
+                    {books.error && !bookBlocked ? (
+                        <p className="nq-note" role="status">
+                            {books.at
+                                ? t('books.stale_at', 'دي آخر سجلات اتقرت من السيرفر الساعة {time}، وممكن تكون قديمة.', { time: time(books.at) })
+                                : t('books.stale', 'دي آخر سجلات اتقرت من السيرفر، وقد تكون قديمة.')}
+                        </p>
+                    ) : null}
                     {importNote && isOwner ? <p className="nq-note">{importNote}</p> : null}
                 </>
             ) : null}

@@ -194,10 +194,31 @@ export function makeStore(args: StoreArgs): Store {
     };
 
     // إلغاء فاتورة: الحركة العكسية بتتم على الجهاز فورًا، والسيرفر بياخد نفس
-    // الإلغاء من الطابور. الفاتورة اللي اتلغت على السيرفر أصلاً (force) مالهاش صف.
-    const queueVoid = (invoice: Invoice, reason: string, force?: boolean): boolean => {
-        if (force || !linkedShop()) return false;
-        return queueInvoiceVoid({ localInvoiceId: invoice.id, serverInvoiceId: serverInvoiceId(invoice.id), reason, at: Date.now() });
+    // الإلغاء من الطابور.
+    //   queued    فيه فاتورة على السيرفر، والصف اتكتب.
+    //   unlinked  مفيش فاتورة على السيرفر (فاتورة قديمة أو من جهاز تاني): الصف
+    //             مايدخلش الطابور خالص — كان بيفضل مرفوض للأبد ويقفل قفل الوردية
+    //             من غير سبب — والرسالة بتقول إن الإلغاء على الجهاز بس.
+    //   failed    الطابور ماقدرش يحفظ (مساحة مثلًا).
+    //   none      مفيش سيرفر أصلًا، أو الفاتورة اتلغت هناك خلاص (force).
+    const queueVoid = (invoice: Invoice, reason: string, force?: boolean): 'queued' | 'unlinked' | 'failed' | 'none' => {
+        if (force || !linkedShop()) return 'none';
+        if (!serverInvoiceId(invoice.id)) return 'unlinked';
+        return queueInvoiceVoid({ localInvoiceId: invoice.id, serverInvoiceId: serverInvoiceId(invoice.id), reason, at: Date.now() }) ? 'queued' : 'failed';
+    };
+
+    // جملة الإلغاء بتقول بالظبط اللي حصل: اتحفظ في الطابور، أو على الجهاز بس.
+    const voidMessage = (result: Result, outcome: ReturnType<typeof queueVoid>): Result => {
+        if (!result.ok) return result;
+        if (outcome === 'queued') return { ...result, text: `${result.text} ${say('store.void.queued', 'والإلغاء اتحفظ على الجهاز، وهيتسجل على السيرفر أول ما النت يرجع.')}` };
+        if (outcome === 'unlinked') {
+            return {
+                ...result,
+                text: `${result.text} ${say('store.void.device_only', 'الفاتورة دي مالهاش فاتورة على السيرفر، فالإلغاء على الجهاز بس. اللي على السيرفر لسه شايفها قايمة.')}`,
+            };
+        }
+        if (outcome === 'failed') return { ...result, text: `${result.text} ${say('work.err.storage', 'الجهاز ماقدرش يحفظ العملية. فضّي مساحة وجرّب تاني.')}` };
+        return result;
     };
 
     const balance = (customerId: string): Balance => balanceOf(data.carry, data.ledger, customerId);
@@ -475,7 +496,7 @@ export function makeStore(args: StoreArgs): Store {
             const done = voidInvoiceRow(invoice, reason.trim());
             // نفس الإلغاء على السيرفر، في نفس ترتيب الطابور: الفاتورة على السيرفر
             // كانت هتفضل بيع قائم في دفاتر المحل.
-            return localOnly(done, queueVoid(invoice, reason.trim(), opts?.force), 'store.void.queued', 'والإلغاء اتحفظ على الجهاز، وهيتسجل على السيرفر أول ما النت يرجع.');
+            return voidMessage(done, queueVoid(invoice, reason.trim(), opts?.force));
         },
 
         redeem(customerId: string, rewardId: string): Result {
@@ -516,7 +537,7 @@ export function makeStore(args: StoreArgs): Store {
             // A sale now has a receipt behind it, so reversing it goes through the
             // receipt: points, cash and stock come back together.
             const invoice = ops.front.invoices.find((row) => row.entryId === entry.id && !row.voidedAt);
-            if (invoice) return localOnly(voidInvoiceRow(invoice, 'تراجع من الكاشير'), queueVoid(invoice, 'تراجع من الكاشير'), 'store.void.queued', 'والإلغاء اتحفظ على الجهاز، وهيتسجل على السيرفر أول ما النت يرجع.');
+            if (invoice) return voidMessage(voidInvoiceRow(invoice, 'تراجع من الكاشير'), queueVoid(invoice, 'تراجع من الكاشير'));
             const reversal: Entry = {
                 id: id('u'),
                 customerId: entry.customerId,
@@ -991,11 +1012,13 @@ export function makeStore(args: StoreArgs): Store {
             };
             saveOps({ people: fitPeople({ ...ops.people, staff: [...ops.people.staff, staff] }) });
             // الموظف على السيرفر: صف واحد بيتعمل هناك (أو بيتربط بموظف موجود
-            // بنفس الرقم) والمرتب والشيفت بيتكتبوا عليه.
+            // بنفس الرقم)، وبعدها المرتب والوظيفة والشيفت بيتكتبوا عليه كقيم.
+            // الـpatch لازم يبقى مليان: موظف موجود على السيرفر بمرتب صفر كان
+            // بيرجع «اترفع» والمرتب مايتكتبش عليه خالص.
             const queued = linkedShop()
                 ? queueStaffSave({
                       staff: { id: staff.id, name: staff.name, phone: staff.phone, job: staff.job, salary: staff.salary, shiftStart: staff.shiftStart, shiftEnd: staff.shiftEnd, active: staff.active },
-                      patch: {},
+                      patch: { job: staff.job, salary: staff.salary, shiftStart: staff.shiftStart, shiftEnd: staff.shiftEnd, active: staff.active },
                   })
                 : false;
             return localOnly(

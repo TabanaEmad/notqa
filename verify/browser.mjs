@@ -86,6 +86,18 @@ async function main() {
     await evaluate(`(() => {
         const seed = ${JSON.stringify(seed)};
         for (const [key, value] of Object.entries(seed)) localStorage.setItem(key, JSON.stringify(value));
+        // صف مرفوض قديم، عشان نتأكد إن العداد بيعرضه وفيه طريقة تمسحه
+        const refused = {
+            kind: 'invoice_void',
+            id: 'test-refused-1',
+            shopId: '11111111-1111-4111-8111-111111111111',
+            userId: 'user-1',
+            at: Date.now() - 3600000,
+            state: 'refused',
+            error: 'إرجاع الفواتير من صلاحية صاحب المحل بس.',
+            void: { localInvoiceId: 'inv-old', serverInvoiceId: '33333333-3333-4333-8333-333333333333', reason: 'قديمة', at: Date.now() - 3600000 },
+        };
+        localStorage.setItem('notqa.work.v1.invoice_void.test-refused-1', JSON.stringify(refused));
         return Object.keys(seed).length;
     })()`);
     await load();
@@ -128,6 +140,8 @@ async function main() {
         const found = screen.expect.every((word) => text.includes(word));
         check(`${screen.name}: الشاشة بتفتح بآخر قراءة`, !blocked && found, blocked ? 'لسه مقفولة' : `اللافتة: ${stale ? 'موجودة' : 'مش موجودة'}`);
         check(`${screen.name}: لافتة «ممكن تكون قديمة»`, stale);
+        const withTime = /الساعة\s*[٠-٩0-9]{1,2}[:٫][٠-٩0-9]{2}/.test(text);
+        check(`${screen.name}: اللافتة بتقول وقت آخر قراءة`, withTime, text.split('\n').find((line) => line.includes('الساعة')) || 'مفيش وقت');
     }
 
     console.log('\n=== ملاحظة جديدة والنت مقطوع ===\n');
@@ -198,6 +212,26 @@ async function main() {
     check('الصنف في الطابور على الجهاز', itemQueued.length === 1 && /ماوس/.test(JSON.stringify(itemQueued)), `${itemQueued.length} صف`);
     const deviceItems = await evaluate(`(() => { const raw = localStorage.getItem('notqa.stock.v3.shop-local'); return (raw ? JSON.parse(raw) : {}).items?.map((row) => row.name) || []; })()`);
     check('الصنف في مخزون الجهاز', deviceItems.some((name) => /ماوس/.test(name)), JSON.stringify(deviceItems.slice(0, 3)));
+
+    console.log('\n=== الصف المرفوض في عداد العمليات ===\n');
+    for (const step of ['البيع', 'الكاشير']) { await click(step); await sleep(500); }
+    await sleep(800);
+    // التفاصيل مقفولة في <details>: بنفتحها زي ما صاحب المحل بيعمل
+    await evaluate(`(() => { const box = document.querySelector('.nq-note details'); if (box) box.setAttribute('open', ''); return true; })()`);
+    await sleep(300);
+    const counter = await bodyText();
+    check('العداد بيعرض العملية المرفوضة وسببها', counter.includes('عملية مرفوضة') && counter.includes('صلاحية صاحب المحل'), counter.split('\n').find((line) => line.includes('مرفوضة')) || '');
+    const buttons = await evaluate(`JSON.stringify([...document.querySelectorAll('button')].map((node) => node.textContent.trim()).filter((text) => text === 'امسح' || text === 'جرّب تاني'))`);
+    check('الصف المرفوض فيه زرار مسح وزرار محاولة تانية', JSON.parse(buttons).length >= 2, buttons);
+    await evaluate(`(() => {
+        const button = [...document.querySelectorAll('button')].find((node) => node.textContent.trim() === 'امسح');
+        if (!button) return false;
+        button.click();
+        return true;
+    })()`);
+    await sleep(600);
+    const left = await evaluate(`Object.keys(localStorage).filter((key) => key.startsWith('notqa.work.v1.invoice_void.test-refused-1')).length`);
+    check('المسح شال الصف من الطابور', left === 0, `${left} صف فاضل`);
 
     console.log('\n=== نفس الشاشة من غير قراءة محفوظة: السلوك القديم ===\n');
     await evaluate(`(() => {

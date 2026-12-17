@@ -144,7 +144,9 @@ export function affectsDrawer(row: Work): boolean {
     // A voided receipt puts money back in the drawer, and stock bought with cash
     // takes money out of it: a shift closed before either of them lands would
     // count a drawer the server has not seen yet.
-    if (row.kind === 'invoice_void') return true;
+    // إلغاء بلا فاتورة على السيرفر مالهوش حركة هناك، فمايقفلش وردية ولا
+    // يستنى حد يكتب ملاحظة عن سبب مرفوض مش موجود.
+    if (row.kind === 'invoice_void') return Boolean(row.void.serverInvoiceId);
     if (row.kind === 'stock_move') return row.move.source === 'purchase';
     if (row.kind !== 'book' || row.book.migration) return false;
     const action = row.book.action;

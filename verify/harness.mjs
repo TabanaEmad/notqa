@@ -113,10 +113,12 @@ function respond(url, method, init) {
     return body(JSON.stringify({ message: `unexpected ${route}` }), 404);
 }
 
+const bodies = [];
 globalThis.fetch = async (input, init = {}) => {
     const url = typeof input === 'string' ? input : (input && input.url) || '';
     const method = (init && init.method) || 'GET';
     calls.push(`${method} ${url.replace('https://tgduunwipsiqzkpgiqba.supabase.co', '')}`);
+    if (init && init.body) bodies.push({ call: `${method} ${url.split('?')[0]}`, body: String(init.body) });
     if (mode === 'offline') throw new TypeError('Failed to fetch');
     return respond(url, method, init);
 };
@@ -235,6 +237,20 @@ const before = allWork();
 check('الطابور كله محفوظ على الجهاز', before.length >= 9, `${before.length} صف: ${kinds().join(',')}`);
 check('الترتيب تصاعدي بوقت الحدوث', before.every((row, i) => i === 0 || before[i - 1].at <= row.at));
 
+// فاتورة مالهاش صف على السيرفر (زي فاتورة قديمة أو جاية من جهاز تاني): الإلغاء
+// على الجهاز بس، ومايدخلش الطابور عشان مايفضلش مرفوض ويقفل الوردية.
+const second = store.sell({ customerId: null, lines: [{ name: 'بند حر', qty: 1, price: 100 }], discount: 0, method: 'cash' });
+store = build();
+const secondId = ops.front.invoices[0].id;
+const linkMap = JSON.parse(localStorage.getItem('notqa.server.invoices.v1') || '{}');
+delete linkMap[secondId];
+localStorage.setItem('notqa.server.invoices.v1', JSON.stringify(linkMap));
+const orphanVoid = store.voidInvoice(secondId, 'العميل غيّر رأيه');
+store = build();
+check('4ب إلغاء بلا فاتورة سيرفر: الرسالة بتقول على الجهاز بس', orphanVoid.ok && /على الجهاز بس/.test(orphanVoid.text) && !/هيتسجل على السيرفر/.test(orphanVoid.text), orphanVoid.text);
+check('4ب إلغاء بلا فاتورة سيرفر: مفيش صف دخل الطابور', !allWork().some((row) => row.kind === 'invoice_void' && row.void.localInvoiceId === secondId));
+check('4ب الفاتورة اتلغت على الجهاز برضه', Boolean(ops.front.invoices.find((row) => row.id === secondId)?.voidedAt));
+
 console.log('\n=== صف قديم من نسخة قبل التعديل: لازم يترفع زي ما هو ===\n');
 // عميل قديم ساب صف بيع في مفتاح النسخة القديمة
 localStorage.setItem('notqa.cash.queue.v1', JSON.stringify([{ shopId: SHOP, kind: 'income', amount: 50, note: 'قديم', localId: 'legacy-cash-1', at: Date.now() - 60000, state: 'pending' }]));
@@ -268,6 +284,17 @@ check('تعديل العميل اترفع بـPATCH على customers', calls.som
 check('تعديل الصنف اترفع بـPATCH على inventory_items', calls.some((call) => call.startsWith('PATCH /rest/v1/inventory_items')));
 check('الموظف اترفع (staff)', calls.some((call) => /^(GET|POST|PATCH) \/rest\/v1\/staff/.test(call)));
 check('مفيش طلب مش متوقع (404 من السيرفر البديل)', !calls.some((call) => /unexpected/.test(call)));
+
+// ٦ب: موظف موجود على السيرفر بمرتب صفر — القيم لازم تتبعت كـPATCH مش تفضل على الجهاز
+const staffPatch = bodies.filter((row) => row.call === 'PATCH https://tgduunwipsiqzkqigba.supabase.co/rest/v1/staff' || row.call.endsWith('/rest/v1/staff')).map((row) => JSON.parse(row.body));
+check('6ب موظف موجود: اتبعتله PATCH بالمرتب والوظيفة والشيفت', staffPatch.length > 0 && staffPatch.every((body) => body.salary !== undefined), JSON.stringify(staffPatch));
+const firstStaff = staffPatch[0] || {};
+const lastStaff = staffPatch[staffPatch.length - 1] || {};
+// الموظف اللي اتعمل: المرتب والوظيفة والشيفت كلهم في نفس الصف. تعديل المرتب بعده
+// بيبعت المرتب بس، وده صح.
+check('6ب الموظف الجديد: PATCH شايل المرتب والوظيفة والشيفت', firstStaff.salary === 6000 && firstStaff.shift_start === '10:00' && firstStaff.shift_end === '18:00' && Boolean(firstStaff.job), JSON.stringify(firstStaff));
+check('6ب تعديل المرتب: PATCH بالمرتب الجديد', lastStaff.salary === 7000, JSON.stringify(lastStaff));
+check('6ب الإلغاء بلا فاتورة سيرفر مانادى reverse_invoice', calls.filter((call) => call.includes('reverse_invoice')).length === 1, `${calls.filter((call) => call.includes('reverse_invoice')).length} نداء`);
 
 // التكرار: نفس الصف لو اترفع تاني مايعملش حاجة (الترتيب والـidempotency)
 console.log('\n=== إعادة نفس الإلغاء: مفيش إلغاء تاني ===\n');
