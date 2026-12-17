@@ -27,6 +27,11 @@ export const STORE_EN: Record<string, string> = {
     'store.products': 'Products',
     'store.reservations': 'Reservations',
 
+    // الخزينة لما النت يقطع: آخر قراءة من السيرفر بوقتها.
+    'cash.last_read': 'Last reading',
+    'cash.last_read_at': 'The numbers below are the last reading from the server: {when}. They are not the balance right now.',
+    'cash.last_read_none': 'No reading is saved on this device yet, so the balance is not known right now.',
+
     'products.title': 'Products for sale on the web',
     'products.sub': 'What you publish here is the shop window: a customer sees it on their card and reserves it. This is not the shelf count in Inventory — that one is the stock you actually hold.',
     'products.noServer': 'Products live on the server, and this device is not signed in to a server account.',
@@ -801,6 +806,11 @@ export const STORE_IT: Record<string, string> = {
     'store.group': 'Negozio',
     'store.products': 'Prodotti',
     'store.reservations': 'Prenotazioni',
+
+    // الخزينة لما النت يقطع: آخر قراءة من السيرفر بوقتها.
+    'cash.last_read': 'Ultima lettura',
+    'cash.last_read_at': 'I numeri qui sotto sono l\'ultima lettura dal server: {when}. Non sono il saldo di adesso.',
+    'cash.last_read_none': 'Non c\'è ancora una lettura salvata su questo dispositivo, quindi il saldo non è noto adesso.',
 
     'products.title': 'Prodotti in vendita sul web',
     'products.sub': 'Quello che pubblichi qui è la vetrina: il cliente lo vede sulla sua tessera e lo prenota. Non è la giacenza del Magazzino — quella è la merce che hai davvero.',

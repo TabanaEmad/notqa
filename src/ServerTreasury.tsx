@@ -16,6 +16,33 @@ import type { CashEntryRow, CashKind, DrawerBalance } from './lib/cashApi';
 // (الحركة). مفيش جمع على الجهاز، والحركة اللي لسه في الطابور بتظهر كسطر من غير
 // رقم ومش بتتضاف للمجموع.
 
+// آخر قراءة من السيرفر بتتحفظ على الجهاز: لما النت يقطع، الشاشة بتعرض آخر
+// رصيد معروف ومكتوب جنبه وقت قراءته — مش بتفضّي الرصيد كأن الخزينة بقت صفر.
+// المفتاح بالمحل والحساب، فمحل تاني على نفس الجهاز مش بياخد رقم المحل ده.
+const LAST_KEY = (scope: string) => `notqa.cash.lastread.v1.${scope}`;
+
+type LastRead = { at: number; balance: DrawerBalance; entries: CashEntryRow[] };
+
+function readLast(scope: string): LastRead | null {
+    try {
+        const raw = window.localStorage.getItem(LAST_KEY(scope));
+        if (!raw) return null;
+        const value = JSON.parse(raw) as LastRead;
+        if (!value || !value.balance || !Number.isFinite(value.at)) return null;
+        return { at: Number(value.at), balance: value.balance, entries: Array.isArray(value.entries) ? value.entries : [] };
+    } catch {
+        return null;
+    }
+}
+
+function writeLast(scope: string, value: LastRead) {
+    try {
+        window.localStorage.setItem(LAST_KEY(scope), JSON.stringify(value));
+    } catch {
+        // مساحة مقفولة: الشاشة بتشتغل من غير قراءة محفوظة
+    }
+}
+
 const KIND_WORD: Record<string, string> = {
     expense: 'مصروف',
     income: 'إيراد تاني',
@@ -36,7 +63,7 @@ export function ServerTreasury() {
     const userId = storedSession()?.user.id;
     const queued = allWork().filter((row) => row.kind === 'cash' && row.state === 'pending' && belongsToWork(row, shopId, userId));
     const scope = `${shopId}:${userId}`;
-    const [read, setRead] = useState<{ scope: string; balance: DrawerBalance | null; entries: CashEntryRow[] | null; problem: string } | null>(null);
+    const [read, setRead] = useState<{ scope: string; balance: DrawerBalance | null; entries: CashEntryRow[] | null; problem: string; at: number; stale: boolean } | null>(null);
     const visibleRead = read?.scope === scope ? read : null;
     const balance = visibleRead?.balance || null;
     const entries = visibleRead?.entries || null;
@@ -52,13 +79,36 @@ export function ServerTreasury() {
         void (async () => {
             const session = await liveSession();
             if (!alive) return;
+            const last = readLast(scope);
             if (!session) {
-                setRead({ scope, problem: t('work.read_unavailable', 'قراءة السيرفر مش متاحة دلوقتي.'), entries: null, balance: null });
+                setRead({
+                    scope,
+                    problem: t('work.read_unavailable', 'قراءة السيرفر مش متاحة دلوقتي.'),
+                    balance: last?.balance || null,
+                    entries: last?.entries || null,
+                    at: last?.at || 0,
+                    stale: Boolean(last),
+                });
                 return;
             }
             const [drawer, rows] = await Promise.all([drawerBalance(session, shopId), listCashEntries(session, shopId, { limit: 100 })]);
             if (!alive) return;
-            setRead({ scope, problem: 'error' in drawer ? drawer.error : 'error' in rows ? rows.error : '', balance: drawer.ok ? drawer.balance : null, entries: rows.ok ? rows.entries : null });
+            const problem = 'error' in drawer ? drawer.error : 'error' in rows ? rows.error : '';
+            if (drawer.ok && rows.ok) {
+                const at = Date.now();
+                writeLast(scope, { at, balance: drawer.balance, entries: rows.entries });
+                setRead({ scope, problem: '', balance: drawer.balance, entries: rows.entries, at, stale: false });
+                return;
+            }
+            // قراءة فشلت: اللي اتقرا آخر مرة بيفضل على الشاشة بوقته، بدل ما الرصيد يفضى.
+            setRead({
+                scope,
+                problem,
+                balance: drawer.ok ? drawer.balance : last?.balance || null,
+                entries: rows.ok ? rows.entries : last?.entries || null,
+                at: last?.at || 0,
+                stale: true,
+            });
         })();
         return () => { alive = false; };
     }, [userId, shopId, scope, changes]);
@@ -89,8 +139,11 @@ export function ServerTreasury() {
         // المصروف بيتكتب بالسالب. المستخدم بيكتب المبلغ اللي خرج زي ما هو.
         const signed = kind === 'income' ? value : -value;
         const id = newSaleId();
-        const cash = { id, shopId, kind, amount: signed, note: note.trim() || undefined };
-        if (!userId || !enqueueWork({ kind: 'cash', cash }, id, shopId, userId)) {
+        // وقت الحركة هو وقت ما المستخدم داس «سجّل»، مش وقت ما الطابور رفعها
+        // للسيرفر. الحركة اللي اتسجلت والنت مفصول بتوصل بتاريخها الصح.
+        const at = Date.now();
+        const cash = { id, shopId, kind, amount: signed, note: note.trim() || undefined, occurredAt: at };
+        if (!userId || !enqueueWork({ kind: 'cash', cash }, id, shopId, userId, at)) {
             setResult({ ok: false, text: t('work.err.storage', 'الجهاز ماقدرش يحفظ العملية. فضّي مساحة وجرّب تاني.') });
             return;
         }
@@ -113,6 +166,18 @@ export function ServerTreasury() {
         <Panel title={w('cash.title', 'الخزينة')} sub={w('cash.sub', 'الأرقام من السيرفر: رصيد كل مكان من أول يوم، والحركة من سجل الخزينة.')}>
             <WorkQueueNotice />
             {problem ? <p className="nq-note is-err">{problem}</p> : null}
+            {visibleRead?.stale && visibleRead.at ? (
+                <p className="nq-note" role="status">
+                    <b>{w('cash.last_read', 'آخر قراءة')}</b>
+                    {' · '}
+                    {w('cash.last_read_at', 'الأرقام اللي تحت دي آخر قراءة من السيرفر: {when}. مش رصيد دلوقتي.', {
+                        when: `${day(visibleRead.at)} ${time(visibleRead.at)}`,
+                    })}
+                </p>
+            ) : null}
+            {visibleRead?.stale && !visibleRead.at ? (
+                <p className="nq-fine">{w('cash.last_read_none', 'مفيش قراءة محفوظة على الجهاز لسه، فالرصيد مش معروف دلوقتي.')}</p>
+            ) : null}
 
             <ul className="nq-list">
                 {lines.map((row) => (

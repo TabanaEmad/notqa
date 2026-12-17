@@ -6,7 +6,7 @@ import { balanceOf, customersLabel, dayKey, daysSince, entryText, formatDay, for
 import { PAY_LABEL, agingOf, dayLabel, dayReport, egp, lowStock, monthKey, monthReport, openShift, totalOwed } from './lib/ops';
 import { SESSION_EVENT, liveSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop, pendingSales} from './lib/sync';
-import { dayReportCash, shopMonthReport, shopToday } from './lib/deliveryApi';
+import { dayReportCash, shopLoyaltyTotals, shopMonthReport, shopToday } from './lib/deliveryApi';
 import { listInvoices } from './lib/invoicesApi';
 import { listCustomers } from './lib/customersApi';
 import { useLoyaltyOpening } from './lib/loyaltyOpening';
@@ -83,7 +83,10 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         week: { day: string; sales: number }[];
         yesterday: number;
     } | null>(null);
-    const [serverCards, setServerCards] = useState<{ customers: number; points: number | null; stamps: number | null } | null>(null);
+    const [serverCards, setServerCards] = useState<{ customers: number; points: number; stamps: number } | null>(null);
+    // الدالة اللي بتعدّ العملاء لسه مش مطبَّقة على القاعدة: الشاشة بتقول «محتاجة
+    // تحديث صغير على السيرفر» بدل ما تجمع صفوف مسقوفة على الجهاز وتسمّيها رقم السيرفر.
+    const [cardsMissing, setCardsMissing] = useState(false);
     // التحميل مش فشل: الشاشة بتقول «بيتجاب» ولا بتقول «مش متاح» إلا لما القراءة تفشل.
     const [peopleState, setPeopleState] = useState<'loading' | 'ok' | 'failed'>('loading');
     // صافي الشهر: من السيرفر لما الدالة تكون مطبَّقة، ودفتر الجهاز (معلَّم «من
@@ -132,24 +135,29 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 return;
             }
             const days = [-6, -5, -4, -3, -2, -1, 0].map((by) => shift(day, by));
-            const [bills, people] = await Promise.all([
+            const [bills, people, totals] = await Promise.all([
                 listInvoices(live, shop, { from: days[0], to: day, limit: 500 }),
                 listCustomers(live, shop),
+                shopLoyaltyTotals(live, shop),
             ]);
             if (!alive) return;
-            // قراءة العملاء مستقلة عن الفواتير: بتتحسب الأول، عشان فشل الفواتير
-            // مايسيبش حلقة الأختام على «بتتجاب» للأبد.
-            const peopleOk = 'ok' in people && people.ok;
-            if (peopleOk) {
-                const open = people.customers.filter((row) => !row.archivedAt);
+            // أرقام العملاء من الدالة اللي بتعدّهم على القاعدة، مش جمع على الجهاز:
+            // قراءة العملاء وسجل الولاء على الجهاز مسقوفتين، فالمجموع كان بيطلع
+            // ناقص من غير ما يقول. قراءة العملاء مستقلة عن الفواتير وبتتحسب الأول،
+            // عشان فشل الفواتير مايسيبش حلقة الأختام على «بتتجاب» للأبد.
+            if ('ok' in totals && totals.ok) {
                 setPeopleState('ok');
-                setServerCards({
-                    customers: open.length,
-                    points: people.loyaltyOk ? open.reduce((sum, row) => sum + (Number(row.points) || 0), 0) : null,
-                    stamps: people.loyaltyOk ? open.reduce((sum, row) => sum + (Number(row.stamps) || 0), 0) : null,
-                });
+                setCardsMissing(false);
+                setServerCards({ customers: totals.totals.customers, points: totals.totals.points, stamps: totals.totals.stamps });
+            } else if ('missing' in totals && totals.missing) {
+                // الدالة لسه مش موجودة على القاعدة: مفيش بديل من الجهاز هنا،
+                // والشاشة بتقول إن السيرفر محتاج تحديث بدل ما تكتب رقم ناقص.
+                setPeopleState('failed');
+                setCardsMissing(true);
+                setServerCards(null);
             } else {
                 setPeopleState('failed');
+                setCardsMissing(false);
                 setServerCards(null);
             }
             // قراءة فشلت مش صفر: بنسيب اللي على الشاشة زي ما هو بدل ما نكتب رقم غلط.
@@ -429,14 +437,20 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     label={serverDay ? t('dash.kpi.visits_today', 'زيارة النهاردة') : serverLinked ? (dayLoading ? t('dash.kpi.loading_visits', 'زيارة النهاردة · بتتجاب…') : t('dash.kpi.visits_unknown', 'زيارة النهاردة · مش متاحة دلوقتي')) : t('dash.kpi.visits_today_device', 'زيارة النهاردة · من الجهاز')}
                 />
                 <Kpi
-                    value={serverCards && serverCards.points !== null ? num(serverCards.points) : serverLinked ? '—' : num(numbers.points)}
-                    label={serverCards && serverCards.points !== null ? t('dash.kpi.open_points', 'نقاط مفتوحة') : serverLinked ? t('dash.kpi.open_points_unknown', 'نقاط مفتوحة · مش متاحة دلوقتي') : t('dash.kpi.open_points_device', 'نقاط مفتوحة · من الجهاز')}
+                    value={serverCards ? num(serverCards.points) : serverLinked ? '—' : num(numbers.points)}
+                    label={serverCards ? t('dash.kpi.open_points', 'نقاط مفتوحة') : serverLinked ? t('dash.kpi.open_points_unknown', 'نقاط مفتوحة · مش متاحة دلوقتي') : t('dash.kpi.open_points_device', 'نقاط مفتوحة · من الجهاز')}
                 />
                 <Kpi
-                    value={serverCards && serverCards.stamps !== null ? num(serverCards.stamps) : serverLinked ? '—' : num(numbers.stamps)}
-                    label={serverCards && serverCards.stamps !== null ? t('dash.kpi.open_stamps', 'أختام مفتوحة') : serverLinked ? t('dash.kpi.open_stamps_unknown', 'أختام مفتوحة · مش متاحة دلوقتي') : t('dash.kpi.open_stamps_device', 'أختام مفتوحة · من الجهاز')}
+                    value={serverCards ? num(serverCards.stamps) : serverLinked ? '—' : num(numbers.stamps)}
+                    label={serverCards ? t('dash.kpi.open_stamps', 'أختام مفتوحة') : serverLinked ? t('dash.kpi.open_stamps_unknown', 'أختام مفتوحة · مش متاحة دلوقتي') : t('dash.kpi.open_stamps_device', 'أختام مفتوحة · من الجهاز')}
                 />
             </div>
+
+            {cardsMissing ? (
+                <p className="nq-fine">
+                    {t('dash.cards.needs_update', 'أرقام العملاء (العدد والنقاط والأختام) محتاجة تحديث صغير على السيرفر. كلم الدعم ينفّذه.')}
+                </p>
+            ) : null}
 
             {serverGap ? (
                 <p className="nq-note is-err">{t('dash.chart.unavailable', 'رسم مبيعات الأسبوع وطرق الدفع: مش متاحين دلوقتي — أرقام السيرفر ماقرتش، ومش بنعرض أرقام دفتر الجهاز مكانهم.')}</p>
@@ -457,25 +471,25 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                         rows={(serverDay ? serverDay.methods : day.methods).map((row) => ({ label: t(`labels.pay.${row.method}`, PAY_LABEL[row.method]), value: row.total, count: row.count }))}
                     />
                 )}
-                {serverLinked && (!serverCards || serverCards.stamps === null) ? (
+                {serverLinked && !serverCards ? (
                     // «مش متاح» مش صفر، والسبب بيتقال صح: تحميل ≠ فشل قراءة العملاء ≠
-                    // فشل قراءة سجل الولاء.
+                    // الدالة لسه مش على القاعدة.
                     <p className="nq-fine">
-                        {dayLoading || peopleState === 'loading'
-                            ? t('dash.chart.stamps_loading', 'أختام العملاء: بتتجاب من السيرفر…')
-                            : gapReason === 'day'
-                              ? t('dash.chart.stamps_no_day', 'أختام العملاء: مش متاحة دلوقتي — يوم المحل مش متاح من السيرفر.')
-                              : gapReason === 'session'
-                                ? t('dash.chart.stamps_no_session', 'أختام العملاء: مش متاحة دلوقتي — مفيش جلسة سيرفر على الجهاز ده.')
-                                : serverCards === null
-                                  ? t('dash.chart.stamps_unavailable_customers', 'أختام العملاء: مش متاحة دلوقتي — قراءة العملاء من السيرفر ماقرتش.')
-                                  : t('dash.chart.stamps_unavailable_loyalty', 'أختام العملاء: مش متاحة دلوقتي — قراءة سجل الولاء من السيرفر فشلت.')}
+                        {cardsMissing
+                            ? t('dash.chart.stamps_needs_update', 'أختام العملاء: محتاجة تحديث صغير على السيرفر. كلم الدعم ينفّذه.')
+                            : dayLoading || peopleState === 'loading'
+                              ? t('dash.chart.stamps_loading', 'أختام العملاء: بتتجاب من السيرفر…')
+                              : gapReason === 'day'
+                                ? t('dash.chart.stamps_no_day', 'أختام العملاء: مش متاحة دلوقتي — يوم المحل مش متاح من السيرفر.')
+                                : gapReason === 'session'
+                                  ? t('dash.chart.stamps_no_session', 'أختام العملاء: مش متاحة دلوقتي — مفيش جلسة سيرفر على الجهاز ده.')
+                                  : t('dash.chart.stamps_unavailable_customers', 'أختام العملاء: مش متاحة دلوقتي — قراءة أرقام العملاء من السيرفر ماقرتش.')}
                     </p>
                 ) : (
                     <StampsRing
                         title={t('dash.chart.stamps_title', 'أختام قربت من المكافأة')}
-                        caption={t('dash.chart.stamps_caption', `${num(serverCards && serverCards.stamps !== null ? serverCards.stamps : numbers.stamps)} ختم مفتوح`, { count: num(serverCards && serverCards.stamps !== null ? serverCards.stamps : numbers.stamps) })}
-                        value={serverCards && serverCards.stamps !== null ? serverCards.stamps : numbers.stamps}
+                        caption={t('dash.chart.stamps_caption', `${num(serverCards ? serverCards.stamps : numbers.stamps)} ختم مفتوح`, { count: num(serverCards ? serverCards.stamps : numbers.stamps) })}
+                        value={serverCards ? serverCards.stamps : numbers.stamps}
                         target={Math.max(1, (serverCards ? serverCards.customers : customers.length) * shop.stampsForFree)}
                     />
                 )}

@@ -512,6 +512,76 @@ export async function shopMonthReport(
     return { ok: true, report: { days: mapped.filter((row) => row.day !== 'total'), total } };
 }
 
+// ---------- the shop's customers, in three numbers ----------
+
+export type LoyaltyTotals = { customers: number; points: number; stamps: number };
+
+// أرقام العملاء كلهم من السيرفر: عدد العملاء المفتوحين، والنقاط والأختام
+// المفتوحة. قبل كده الشاشة كانت بتجمع صفوف العملاء على الجهاز، والقراءة نفسها
+// مسقوفة (العملاء 300/500 وسجل الولاء 5000 سطر)، فالمجموع كان بيطلع ناقص من
+// غير ما يقول. الدالة بتعدّهم على القاعدة، واحد واحد، من غير سقف.
+//
+// نفس قاعدة `shop_month_report`: لو الدالة لسه مش موجودة على القاعدة، دي مش
+// «فشل قراءة» — دي «مش متاحة بعد» (`missing`)، والشاشة بتقول كده بدل ما تعرض
+// رقم ناقص.
+export async function shopLoyaltyTotals(
+    session: ServerSession,
+    shopId: string,
+): Promise<{ ok: true; totals: LoyaltyTotals } | (DeliveryError & { missing?: boolean })> {
+    const answer = await rpc<{ customers?: number | string | null; points?: number | string | null; stamps?: number | string | null }[]>(
+        'shop_loyalty_totals',
+        { p_shop: shopId },
+        session,
+    );
+    if ('error' in answer) {
+        const missing = answer.code === 'PGRST202' || answer.code === '404';
+        return { ...answer, missing };
+    }
+    const rows = Array.isArray(answer.data) ? answer.data : [];
+    const row = rows[0];
+    if (!row) return { ok: false, error: say('del.err.no_totals', 'السيرفر مرجّعش أرقام العملاء.') };
+    return {
+        ok: true,
+        totals: {
+            customers: Number(row.customers) || 0,
+            points: Number(row.points) || 0,
+            stamps: Number(row.stamps) || 0,
+        },
+    };
+}
+
+export type CustomerSpend = { customerId: string; spend: number; invoices: number; archived: boolean };
+
+// قيمة الشراء المسجلة لكل عميل، من الفواتير اللي المحل أصدرها فعلاً: الملغية
+// والمرتجعة مش محسوبة. الشاشة بتجمع اللي مش مؤرشف منهم بس، عشان الكارت بعدّ
+// العملاء المفتوحين.
+export async function shopCustomerSpend(
+    session: ServerSession,
+    shopId: string,
+): Promise<{ ok: true; rows: CustomerSpend[] } | (DeliveryError & { missing?: boolean })> {
+    const answer = await rpc<{ customer_id?: string | null; spend?: number | string | null; invoices?: number | string | null; archived?: boolean | null }[]>(
+        'shop_customer_spend',
+        { p_shop: shopId },
+        session,
+    );
+    if ('error' in answer) {
+        const missing = answer.code === 'PGRST202' || answer.code === '404';
+        return { ...answer, missing };
+    }
+    const rows = Array.isArray(answer.data) ? answer.data : [];
+    return {
+        ok: true,
+        rows: rows
+            .filter((row) => Boolean(row.customer_id))
+            .map((row) => ({
+                customerId: String(row.customer_id || ''),
+                spend: Number(row.spend) || 0,
+                invoices: Number(row.invoices) || 0,
+                archived: row.archived === true,
+            })),
+    };
+}
+
 // ---------- the day, in money ----------
 
 export type CashPlaceRow = { place: string; cash_in: number; cash_out: number; net: number; moved: number };

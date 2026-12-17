@@ -4,6 +4,8 @@ import { liveSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
 import { findCustomerByPhone, listCustomers } from './lib/customersApi';
+import { shopCustomerSpend, shopLoyaltyTotals } from './lib/deliveryApi';
+import type { LoyaltyTotals } from './lib/deliveryApi';
 import { useServerPoints } from './serverPoints';
 import { ReportBar } from './ReportBar';
 import { customersDoc } from './lib/docs';
@@ -156,8 +158,24 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                 if (alive) setServerRows([]);
                 return;
             }
-            const answer = await listCustomers(session, shopId, { limit: 500 });
+            const [answer, totals, spend] = await Promise.all([
+                listCustomers(session, shopId, { limit: 500 }),
+                shopLoyaltyTotals(session, shopId),
+                shopCustomerSpend(session, shopId),
+            ]);
             if (!alive) return;
+            // أرقام الكروت من الدالتين على القاعدة، مش جمع على الجهاز: العدد
+            // والنقاط من `shop_loyalty_totals`، وقيمة الشراء من
+            // `shop_customer_spend` (العملاء اللي مش مؤرشفين بس).
+            setServerTotals('ok' in totals && totals.ok ? totals.totals : null);
+            setServerSpend(
+                'ok' in spend && spend.ok
+                    ? Math.round(spend.rows.filter((row) => !row.archived).reduce((sum, row) => sum + row.spend, 0) * 100) / 100
+                    : null,
+            );
+            setCardsMissing(
+                ('missing' in totals && totals.missing === true) || ('missing' in spend && spend.missing === true),
+            );
             if ('error' in answer) {
                 setServerProblem(answer.error);
                 setServerRows([]);
@@ -171,6 +189,12 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
         };
     }, []);
     const [query, setQuery] = useState('');
+    // أرقام الكروت من السيرفر: العدد والنقاط من دالة واحدة، وقيمة الشراء من
+    // دالة تانية. `null` معناها «الدالة مش متاحة على القاعدة»، والشاشة بترجع
+    // لسلوكها القديم ومكتوب جنبه إن السيرفر محتاج تحديث صغير.
+    const [serverTotals, setServerTotals] = useState<LoyaltyTotals | null>(null);
+    const [serverSpend, setServerSpend] = useState<number | null>(null);
+    const [cardsMissing, setCardsMissing] = useState(false);
     // What the list actually filters on: the query, 120ms after the last key, so
     // a fast typist is not filtering on every letter.
     const [live, setLive] = useState('');
@@ -339,13 +363,25 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
             <ReportBar doc={customersReport} note={serverRows && serverRows.length > 0 ? t('customers.report.note_server', 'من السيرفر') : t('customers.report.note_device', 'من دفتر الجهاز')} />
 
             <div className="nq-kpis">
-                {/* كروت العملاء من نفس مصدر القايمة. اللي السيرفر مابيرجّعهوش (قيمة
-                    الشراء، أعياد الميلاد) بيتكتب من الدفتر ومكتوب جنبه «من الجهاز» —
+                {/* كروت العملاء من الدالتين على السيرفر. اللي السيرفر مابيرجّعهوش
+                    (أعياد الميلاد) بيتكتب من الدفتر ومكتوب جنبه «من الجهاز» —
                     «—» للحظة التحميل بس، مش حالة دايمة. */}
-                <Kpi value={num(serverRows && serverRows.length > 0 ? serverRows.length : customers.length)} label={t('customers.kpi.customers', 'عميل مسجل')} />
-                <Kpi value={num(spendTotal)} label={serverRows && serverRows.length > 0 ? t('customers.kpi.spend_device', 'قيمة الشراء المسجلة (ج.م) · من الجهاز') : t('customers.kpi.spend', 'قيمة الشراء المسجلة (ج.م)')} />
                 <Kpi
-                    value={num(serverRows && serverRows.length > 0 ? serverRows.reduce((sum, row) => sum + (Number(row.points) || 0), 0) : openPoints)}
+                    value={num(serverTotals ? serverTotals.customers : serverRows && serverRows.length > 0 ? serverRows.length : customers.length)}
+                    label={t('customers.kpi.customers', 'عميل مسجل')}
+                />
+                <Kpi
+                    value={num(serverSpend !== null ? serverSpend : spendTotal)}
+                    label={
+                        serverSpend !== null
+                            ? t('customers.kpi.spend', 'قيمة الشراء المسجلة (ج.م)')
+                            : serverRows && serverRows.length > 0
+                              ? t('customers.kpi.spend_device', 'قيمة الشراء المسجلة (ج.م) · من الجهاز')
+                              : t('customers.kpi.spend', 'قيمة الشراء المسجلة (ج.م)')
+                    }
+                />
+                <Kpi
+                    value={num(serverTotals ? serverTotals.points : serverRows && serverRows.length > 0 ? serverRows.reduce((sum, row) => sum + (Number(row.points) || 0), 0) : openPoints)}
                     label={t('customers.kpi.points', 'نقاط مفتوحة')}
                 />
                 <Kpi
@@ -353,6 +389,10 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                     label={serverRows && serverRows.length > 0 ? t('customers.kpi.birthday_device', 'عيد ميلاد قريب · من الجهاز') : t('customers.kpi.birthday', 'عيد ميلاد قريب')}
                 />
             </div>
+
+            {cardsMissing ? (
+                <p className="nq-fine">{t('customers.cards.needs_update', 'أرقام العملاء محتاجة تحديث صغير على السيرفر. كلم الدعم ينفّذه.')}</p>
+            ) : null}
 
             <Panel
                 title={t('customers.title', 'العملاء')}
