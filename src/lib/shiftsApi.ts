@@ -243,8 +243,14 @@ export async function closeShift(
     };
 }
 
+// The shift operation is written once: `p_id` is the device's own key, and the
+// server keeps a receipt for it. The time is the device's too — an operation
+// queued while the connection was down keeps the moment it was written, not the
+// moment it was uploaded. The server guards that timestamp (no future, nothing
+// older than the window it accepts); a shift whose time is refused comes back as
+// a sentence, not a silent retry.
 export async function replayShift(session: ServerSession, row: Extract<import('./workQueue').Work, { kind: 'open' | 'close' }>) {
-    return rpc<string>('replay_shift_operation', {
+    const args: Record<string, unknown> = {
         p_id: row.id,
         p_shop: row.shopId,
         p_action: row.kind,
@@ -252,5 +258,11 @@ export async function replayShift(session: ServerSession, row: Extract<import('.
         p_shift: row.kind === 'close' ? row.shiftId : null,
         p_local_open: row.kind === 'close' && row.localOpen,
         p_note: row.kind === 'close' ? row.note : null,
-    }, session);
+    };
+    const answer = await rpc<string>('replay_shift_operation_v2', { ...args, p_occurred_at: new Date(row.at).toISOString() }, session);
+    if (!('error' in answer)) return answer;
+    // الدالة اللي بتاخد وقت العملية لسه مش على القاعدة: الوردية بتترفع بالقديمة
+    // بدل ما تقف، ووقتها بيبقى وقت الرفع زي الأول.
+    if (answer.code === '404' || answer.code === 'PGRST202') return rpc<string>('replay_shift_operation', args, session);
+    return answer;
 }

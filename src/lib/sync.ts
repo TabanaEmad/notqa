@@ -375,7 +375,7 @@ async function pushInvoice(
         Authorization: `Bearer ${session.accessToken}`,
         'Content-Type': 'application/json',
     };
-    const body = JSON.stringify({
+    const args: Record<string, unknown> = {
         p_id: row.id,
         p_shop: row.shopId,
         p_customer: customerId,
@@ -385,20 +385,30 @@ async function pushInvoice(
         p_notes: row.notes || null,
         p_lines: row.lines,
         p_paid: row.paid,
-    });
+    };
     const call = (fn: string, extra?: Record<string, unknown>) =>
         fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
             method: 'POST',
             headers,
-            body: extra ? JSON.stringify({ ...JSON.parse(body), ...extra }) : body,
+            body: JSON.stringify(extra ? { ...args, ...extra } : args),
         });
+    // وقت البيع هو وقت ما اتسجل على الجهاز، مش وقت ما الطابور وصله للسيرفر.
+    const callAt = (fn: string, extra?: Record<string, unknown>) =>
+        call(fn, { p_occurred_at: new Date(row.queuedAt).toISOString(), ...extra });
+    // الدالة مش موجودة على القاعدة (نسخة قديمة من السيرفر): مش فشل بيع.
+    const absent = (response: Response, text: string) => response.status === 404 || /PGRST202|does not exist/i.test(text);
+    const reward = row.reward ? { p_reward: row.reward } : undefined;
+    // الأول: الدالة اللي بتاخد وقت البيع من الجهاز. لو لسه ما نزلتش، بنكمل
+    // باللي موجودة والفاتورة بتترفع بوقت الرفع زي الأول — أحسن من إن البيع يقف.
+    let response = row.reward ? await callAt('create_invoice_redeem_v2', reward) : await callAt('create_invoice_v3');
+    let text = await response.text();
+    if (!response.ok && absent(response, text)) {
+        response = await call(row.reward ? 'create_invoice_redeem' : 'create_invoice_v2', reward);
+        text = await response.text();
+    }
     // مكافأة؟ الخصم بيتكتب مع الفاتورة في نفس المعاملة على السيرفر. غير كده
     // الفاتورة العادية.
-    let response = await call(row.reward ? 'create_invoice_redeem' : 'create_invoice_v2', row.reward ? { p_reward: row.reward } : undefined);
-    let text = await response.text();
-    // الدالة الجديدة لسه ما نزلتش على القاعدة: بنكمل بالقديمة، والرقم بيفضل
-    // «معلّق» لحد ما تتنشر — أحسن من إن البيع يقف.
-    if (!response.ok && (response.status === 404 || /PGRST202|does not exist/i.test(text))) {
+    if (!response.ok && absent(response, text)) {
         if (row.reward) {
             // فاتورة بمكافأة من غير دالة الخصم: مابنحفظهاش من غير الخصم. الصف
             // بيفضل في الطابور وبيترفع لوحده أول ما الدالة تنزل.
