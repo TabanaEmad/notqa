@@ -73,6 +73,51 @@ export function importDeviceBooks(store: Store): Result {
         : { ok: true, text: say('books.import.queued', 'اتحفظ {count} سجل في الطابور. تأكيد الرفع من عداد العمليات.', { count: num(queued) }) };
 }
 
+// آخر قراءة ناجحة من السيرفر بتفضل على الجهاز.
+//
+// الخمس شاشات اللي بتقرا من سجلات المحل (الموردين، الناس، الحضور، الرسايل،
+// إعدادات المحل) كانت بتتقفل بالكامل أول ما القراءة تفشل: bookBlocked =
+// books.linked && !books.data، فالنت المقطوع معناه «مش قادر أوصل للسيرفر» ومفيش
+// أي شاشة تفتح. القراءة الأخيرة مع لافتة «ممكن تكون قديمة» أنفع من شاشة فاضية،
+// وهي نفس اللي بيتعمل في Workspace.tsx لما القراءة تنجح وبتقدم.
+function snapshotKey(shop: string, user: string): string {
+    return `notqa.books.snapshot.v1.${shop}.${user}`;
+}
+
+function cachedBooks(shop: string, user: string): BooksSnapshot | null {
+    try {
+        const raw = window.localStorage.getItem(snapshotKey(shop, user));
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as { data?: Partial<BooksSnapshot> } | null;
+        const data = parsed && parsed.data;
+        if (!data) return null;
+        // قراءة قديمة من نسخة أقدم ممكن يكون ناقصها قايمة: الشاشة بتقرا القوايم
+        // على إنها موجودة، والقايمة الناقصة كانت بتوقّع الشاشة كلها. بنكمّلها هنا.
+        const rows = <T,>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
+        return {
+            partners: { suppliers: rows(data.partners?.suppliers), docs: rows(data.partners?.docs) },
+            docs: rows(data.docs),
+            punches: rows(data.punches),
+            messages: rows<BooksSnapshot['messages'][number]>(data.messages).map((row) => ({ ...row, names: rows<string>(row.names) })),
+            mineStaffId: data.mineStaffId ?? null,
+            staff: rows(data.staff),
+            settings: data.settings && typeof data.settings === 'object' ? data.settings : {},
+        };
+    } catch {
+        return null;
+    }
+}
+
+function rememberBooks(shop: string, user: string, data: BooksSnapshot) {
+    try {
+        // الرسايل أطول قايمة، وآخر ٢٠٠ منها كفاية لشاشة بتقول «دي آخر قراءة».
+        const trimmed: BooksSnapshot = { ...data, messages: data.messages.slice(0, 200), docs: data.docs.slice(0, 500), punches: data.punches.slice(0, 1000) };
+        window.localStorage.setItem(snapshotKey(shop, user), JSON.stringify({ at: Date.now(), data: trimmed }));
+    } catch {
+        // التخزين مليان أو مقفول: الشاشة هتقرا من السيرفر في المرة الجاية
+    }
+}
+
 export function useShopBooks(role: string) {
     const round = useWorkChanges();
     const shop = linkedShop();
@@ -84,10 +129,27 @@ export function useShopBooks(role: string) {
         let active = true;
         const read = async () => {
             const session = await liveSession();
-            const result = session ? await readShopBooks(session, shop) : null;
+            let result: Awaited<ReturnType<typeof readShopBooks>> | null = null;
+            try {
+                result = session ? await readShopBooks(session, shop) : null;
+            } catch {
+                // الشبكة قطعت في نص القراءة: نفس مسار الفشل تحت
+                result = { ok: false, error: say('work.read_unavailable', 'قراءة السيرفر مش متاحة دلوقتي.'), retry: true };
+            }
             if (!active) return;
-            if (result && !('error' in result)) setSnapshot({ scope, data: result.data });
-            else setSnapshot((old) => ({ scope, data: old?.scope === scope ? old.data : null, error: (result && 'error' in result ? result.error : '') || say('work.read_unavailable', 'قراءة السيرفر مش متاحة دلوقتي.') }));
+            if (result && !('error' in result)) {
+                rememberBooks(shop, user, result.data);
+                setSnapshot({ scope, data: result.data });
+                return;
+            }
+            // القراءة فشلت: آخر قراءة من السيرفر بتفضل معروضة، واللافتة بتقول إنها
+            // قديمة. مفيش قراءة محفوظة خالص (أول مرة تفتح الشاشة أوفلاين) ساعتها
+            // الرسالة لوحدها، لأن مفيش حاجة نعرضها.
+            setSnapshot((old) => ({
+                scope,
+                data: (old?.scope === scope ? old.data : null) || cachedBooks(shop, user),
+                error: (result && 'error' in result ? result.error : '') || say('work.read_unavailable', 'قراءة السيرفر مش متاحة دلوقتي.'),
+            }));
         };
         // A batch update can notify several times; one read at the end is enough.
         const timer = window.setTimeout(() => { void read(); }, 240);

@@ -1,5 +1,8 @@
 import type { ShopBookOperation } from './shopBooksApi';
 import type { NewCashEntry, QueuedCash } from './cashApi';
+import type { LocalItem, MoveSource } from './inventoryApi';
+import type { NoteTarget } from './ops';
+import type { LocalStaff } from './staffSync';
 import type { QueuedSale } from './sync';
 
 export const WORK_EVENT = 'notqa:work-queue';
@@ -7,12 +10,61 @@ const PREFIX = 'notqa.work.v1.';
 const LEGACY_SALES = 'notqa.supa.queue.v1';
 const LEGACY_CASH = 'notqa.cash.queue.v1';
 
+// ---------- what the other screens write with no connection ----------
+//
+// The sale, the cash entry, the shift and the book row are the counter's own
+// four. These are the rest of the shop's writing, each with the payload the
+// replay needs and nothing more.
+
+export type QueuedVoid = { localInvoiceId: string; serverInvoiceId: string | null; reason: string; at: number };
+
+export type QueuedNote = {
+    localId: string;
+    text: string;
+    target: NoteTarget;
+    ref?: string;
+    refName?: string;
+    due?: number;
+    visibility: 'owner' | 'cashier';
+    by: string;
+};
+
+export type QueuedItemCreate = { localId: string; serverId: string; name: string; price: number; qty: number; sku?: string; minQty: number };
+export type QueuedItemPatch = { local: LocalItem; patch: { name?: string; price?: number; minQty?: number } };
+export type QueuedCustomerPatch = {
+    local: { id: string; name: string; phone: string; code: string };
+    // the name and phone before the edit, so the row on the server can be told
+    // apart from somebody else's card
+    previous: { name: string; phone: string };
+    patch: { name?: string; phone?: string };
+};
+export type QueuedStockMove = {
+    local: LocalItem;
+    // the count before this movement, so an item that never reached the server
+    // is created at the right number instead of counting the movement twice
+    beforeQty: number;
+    delta: number;
+    source: MoveSource;
+    reason?: string;
+    occurredAt: number;
+    // the uuid to use if the item has to be made on the server
+    itemId: string;
+};
+export type QueuedStaffSave = { staff: LocalStaff; patch: { salary?: number; job?: string; shiftStart?: string; shiftEnd?: string; active?: boolean } };
+
 type WorkData =
     | { kind: 'sale'; sale: QueuedSale }
     | { kind: 'cash'; cash: NewCashEntry }
     | { kind: 'book'; book: ShopBookOperation }
     | { kind: 'open'; float: number }
-    | { kind: 'close'; shiftId: string; localOpen: boolean; dependencies?: string[]; openedAt: number; counted: number; note: string };
+    | { kind: 'close'; shiftId: string; localOpen: boolean; dependencies?: string[]; openedAt: number; counted: number; note: string }
+    | { kind: 'invoice_void'; void: QueuedVoid }
+    | { kind: 'note_create'; note: QueuedNote }
+    | { kind: 'item_create'; item: QueuedItemCreate }
+    | { kind: 'item_patch'; item: QueuedItemPatch }
+    | { kind: 'customer_patch'; customer: QueuedCustomerPatch }
+    | { kind: 'stock_move'; move: QueuedStockMove }
+    | { kind: 'staff_save'; staff: QueuedStaffSave };
 export type Work = WorkData & {
     id: string; shopId: string; userId?: string; at: number; state: 'pending' | 'refused'; error?: string;
 };
@@ -89,6 +141,11 @@ export function removeWork(row: Work) {
 // Only operations that can affect the drawer are dependencies of a close.
 export function affectsDrawer(row: Work): boolean {
     if (row.kind === 'sale' || row.kind === 'cash' || row.kind === 'open') return true;
+    // A voided receipt puts money back in the drawer, and stock bought with cash
+    // takes money out of it: a shift closed before either of them lands would
+    // count a drawer the server has not seen yet.
+    if (row.kind === 'invoice_void') return true;
+    if (row.kind === 'stock_move') return row.move.source === 'purchase';
     if (row.kind !== 'book' || row.book.migration) return false;
     const action = row.book.action;
     return (action.type === 'supplier_doc' && action.row.kind === 'payment')

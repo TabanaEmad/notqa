@@ -26,7 +26,20 @@ export function WorkQueueNotice() {
     const pending = rows.filter((row) => row.state === 'pending');
     const refused = rows.filter((row) => row.state === 'refused');
     const waitingError = pending.find((row) => row.error)?.error;
-    const kind = { sale: t('work.type.sale', 'فاتورة'), book: t('work.type.book', 'عملية في سجلات المحل'), cash: t('work.type.cash', 'حركة خزينة'), open: t('work.type.open', 'فتح وردية'), close: t('work.type.close', 'قفل وردية') };
+    const kind = {
+        sale: t('work.type.sale', 'فاتورة'),
+        book: t('work.type.book', 'عملية في سجلات المحل'),
+        cash: t('work.type.cash', 'حركة خزينة'),
+        open: t('work.type.open', 'فتح وردية'),
+        close: t('work.type.close', 'قفل وردية'),
+        invoice_void: t('work.type.invoice_void', 'إلغاء فاتورة'),
+        note_create: t('work.type.note', 'ملاحظة'),
+        item_create: t('work.type.item', 'صنف جديد'),
+        item_patch: t('work.type.item_edit', 'تعديل صنف'),
+        customer_patch: t('work.type.customer', 'تعديل بيانات عميل'),
+        stock_move: t('work.type.stock', 'حركة مخزون'),
+        staff_save: t('work.type.staff', 'موظف'),
+    };
     return (
         <div className="nq-note" aria-live="polite">
             <b>{t('work.pending', '{count} عملية لسه ماوصلتش للسيرفر.', { count: num(pending.length) })}</b>

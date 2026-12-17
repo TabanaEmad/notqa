@@ -63,30 +63,31 @@ function headers(session: ServerSession): Record<string, string> {
 
 const NO_NET = () => say('lib.err.no_net_short', 'مش قادر أوصل للسيرفر');
 
-function failure(text: string, status: number): { ok: false; error: string } {
-    if (isDuplicate(status, text)) return { ok: false, error: duplicateMessage(text) };
+function failure(text: string, status: number): { ok: false; error: string; retry?: boolean } {
+    const retry = status >= 500 || [401, 404, 408, 425, 429].includes(status);
+    if (isDuplicate(status, text)) return { ok: false, error: duplicateMessage(text), retry: false };
     let message = '';
     try {
         const body = JSON.parse(text) as { message?: string; code?: string };
         if (body.code === '42501' || status === 401 || status === 403) {
-            return { ok: false, error: say('staff.err.denied', 'الحساب اللي داخل بيه مش مسموح له يضيف موظفين.') };
+            return { ok: false, error: say('staff.err.denied', 'الحساب اللي داخل بيه مش مسموح له يضيف موظفين.'), retry: false };
         }
         // The staff table refuses a salary of zero today (staff_salary_check), and
         // a courier paid per delivery has no monthly salary. Until that check is
         // relaxed, say so in a sentence instead of a constraint name.
         if (/staff_salary_check/.test(body.message || '')) {
-            return { ok: false, error: say('staff.err.salary', 'السيرفر مش بيقبل موظف من غير راتب. سجّل راتب الموظف من شاشة الناس، أو كلم الدعم يشيل الشرط ده.') };
+            return { ok: false, error: say('staff.err.salary', 'السيرفر مش بيقبل موظف من غير راتب. سجّل راتب الموظف من شاشة الناس، أو كلم الدعم يشيل الشرط ده.'), retry: false };
         }
         message = body.message || '';
     } catch {
         message = '';
     }
-    if (message && /[\u0600-\u06FF]/.test(message)) return { ok: false, error: message };
-    return { ok: false, error: say('staff.err.save', 'الموظف ماتسجلش على السيرفر (كود {code}).', { code: num(status) }) };
+    if (message && /[\u0600-\u06FF]/.test(message)) return { ok: false, error: message, retry };
+    return { ok: false, error: say('staff.err.save', 'الموظف ماتسجلش على السيرفر (كود {code}).', { code: num(status) }), retry };
 }
 
 // The server's own staff list, with the uuids the orders need.
-export async function serverStaff(session: ServerSession, shopId: string): Promise<{ ok: true; staff: ServerStaff[] } | { ok: false; error: string }> {
+export async function serverStaff(session: ServerSession, shopId: string): Promise<{ ok: true; staff: ServerStaff[] } | { ok: false; error: string; retry?: boolean }> {
     try {
         const response = await fetch(
             `${SUPABASE_URL}/rest/v1/staff?select=id,name,phone,job,active&shop_id=eq.${shopId}&active=is.true&order=name.asc&limit=200`,
@@ -97,7 +98,7 @@ export async function serverStaff(session: ServerSession, shopId: string): Promi
         const rows = (text ? JSON.parse(text) : []) as ServerStaff[];
         return { ok: true, staff: Array.isArray(rows) ? rows : [] };
     } catch {
-        return { ok: false, error: NO_NET() };
+        return { ok: false, error: NO_NET(), retry: true };
     }
 }
 
@@ -108,7 +109,7 @@ export async function resolveStaffId(
     session: ServerSession,
     shopId: string,
     local: LocalStaff,
-): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; id: string } | { ok: false; error: string; retry?: boolean }> {
     const name = (local.name || '').trim();
     if (name.length < 2) return { ok: false, error: say('staff.err.name', 'اسم الموظف ناقص.') };
     const phone = (local.phone || '').trim();
@@ -167,6 +168,6 @@ export async function resolveStaffId(
         mapStaff(local.id, rows[0].id);
         return { ok: true, id: rows[0].id };
     } catch {
-        return { ok: false, error: NO_NET() };
+        return { ok: false, error: NO_NET(), retry: true };
     }
 }

@@ -44,7 +44,7 @@ export type LocalItem = {
     minQty?: number;
 };
 
-export type InventoryError = { ok: false; error: string; code?: string };
+export type InventoryError = { ok: false; error: string; code?: string; retry?: boolean };
 
 export type NewItem = {
     name: string;
@@ -73,7 +73,10 @@ function headers(session: ServerSession): Record<string, string> {
 const NO_NET = () => say('lib.err.no_net', 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.');
 
 function failure(text: string, status: number): InventoryError {
-    if (isDuplicate(status, text)) return { ok: false, error: duplicateMessage(text), code: '23505' };
+    // هل الرفع ده يستاهل محاولة تانية؟ الرفض المقصود (صلاحية، صنف مش موجود،
+    // بيانات غلط) مايتحاولش، واللي جاي من السيرفر نفسه أو من الشبكة بيتحاول.
+    const retry = status >= 500 || [401, 404, 408, 425, 429].includes(status);
+    if (isDuplicate(status, text)) return { ok: false, error: duplicateMessage(text), code: '23505', retry: false };
     let message = '';
     let code = '';
     try {
@@ -84,17 +87,17 @@ function failure(text: string, status: number): InventoryError {
         message = '';
     }
     // The database's own sentences are Arabic and already say what to do.
-    if (message && /[\u0600-\u06FF]/.test(message)) return { ok: false, error: message, code: code || undefined };
+    if (message && /[\u0600-\u06FF]/.test(message)) return { ok: false, error: message, code: code || undefined, retry };
     if (code === '42501' || status === 401 || status === 403) {
-        return { ok: false, error: say('inv.err.denied', 'الحساب اللي داخل بيه مش مسموح له يعدّل المخزون.'), code: code || '42501' };
+        return { ok: false, error: say('inv.err.denied', 'الحساب اللي داخل بيه مش مسموح له يعدّل المخزون.'), code: code || '42501', retry: false };
     }
     if (code === 'PGRST202' || status === 404) {
-        return { ok: false, error: say('inv.err.deploy', 'المخزون محتاج تحديث صغير على السيرفر. كلم الدعم ينفّذه.'), code: code || '404' };
+        return { ok: false, error: say('inv.err.deploy', 'المخزون محتاج تحديث صغير على السيرفر. كلم الدعم ينفّذه.'), code: code || '404', retry };
     }
     if (code === '22P02') {
-        return { ok: false, error: say('inv.err.not_found', 'الصنف ده مش موجود.'), code };
+        return { ok: false, error: say('inv.err.not_found', 'الصنف ده مش موجود.'), code, retry: false };
     }
-    return { ok: false, error: say('lib.err.code', 'كود {code}', { code: num(status) }), code: code || undefined };
+    return { ok: false, error: say('lib.err.code', 'كود {code}', { code: num(status) }), code: code || undefined, retry };
 }
 
 async function rpc<T>(name: string, args: Record<string, unknown>, session: ServerSession): Promise<{ ok: true; data: T } | InventoryError> {
@@ -108,7 +111,7 @@ async function rpc<T>(name: string, args: Record<string, unknown>, session: Serv
         if (!response.ok) return failure(text, response.status);
         return { ok: true, data: (text ? JSON.parse(text) : null) as T };
     } catch {
-        return { ok: false, error: NO_NET() };
+        return { ok: false, error: NO_NET(), retry: true };
     }
 }
 
@@ -365,6 +368,10 @@ export async function addStockMove(
     qtyDelta: number,
     source: MoveSource,
     reason?: string,
+    // When the movement happened, in ms. The counter sends nothing and the server
+    // stamps "now"; a row replayed from the queue sends the minute the shop wrote
+    // it, so the shelf's history keeps its order and a retry is recognisable.
+    occurredAt?: number,
 ): Promise<{ ok: true; id: string } | InventoryError> {
     if (!shopId) return { ok: false, error: say('inv.err.no_shop', 'مفيش محل مربوط بالسيرفر.') };
     if (!itemId) return { ok: false, error: say('inv.err.not_found', 'الصنف ده مش موجود.') };
@@ -384,7 +391,7 @@ export async function addStockMove(
                 qty_delta: delta,
                 source,
                 reason: (reason || '').trim() || null,
-                occurred_at: new Date().toISOString(),
+                occurred_at: new Date(occurredAt || Date.now()).toISOString(),
             }),
         });
         const text = await response.text();

@@ -21,6 +21,7 @@ import { rememberInvoiceNumber } from './invoiceNumbers';
 import { affectsDrawer, allWork, belongsToWork, enqueueWork, removeWork, updateWork } from './workQueue';
 import { pushCashEntry } from './cashApi';
 import { replayBookOperation } from './shopBooksApi';
+import { replayOfflineWork } from './offlineWrites';
 import { replayShift } from './shiftsApi';
 const LINK_KEY = 'notqa.supa.shop.v1';
 const CUSTOMER_MAP_KEY = 'notqa.supa.customers.v1';
@@ -462,8 +463,17 @@ async function drainWork(session: ServerSession, shop: string): Promise<FlushRes
                 answer = await replayBookOperation(session, shop, row.id, row.book);
             } else if (row.kind === 'close' && scoped.some((item) => item.state === 'refused' && affectsDrawer(item) && (item.id === row.shiftId || row.dependencies?.includes(item.id)))) {
                 answer = { ok: false, retry: false, error: say('work.err.close_dependency', 'القفل ماترفعش لأن فيه حركة قبله اترفضت. راجع سجل العمليات المرفوضة قبل قفل الوردية.') };
-            } else {
+            } else if (row.kind === 'open' || row.kind === 'close') {
                 answer = await replayShift(session, row);
+            } else {
+                // الملاحظة والصنف وحركة المخزون وتعديل العميل والموظف وإلغاء
+                // الفاتورة: كلهم في نفس الطابور ونفس الترتيب، ورفعهم في ملف
+                // واحد عشان الـdrain هنا يفضل قايمة واحدة مرتبة.
+                answer = (await replayOfflineWork(session, shop, row)) || {
+                    ok: false,
+                    retry: false,
+                    error: say('work.err.unknown_row', 'العملية دي مش معروفة للجهاز ده. راجع عداد العمليات.'),
+                };
             }
         } catch {
             answer = { ok: false, retry: true, error: say('lib.err.no_net_short', 'مش قادر أوصل للسيرفر') };

@@ -16,12 +16,14 @@
 // (shop_id, local_id) makes a second attempt a no-op instead of a copy.
 
 import { useEffect, useRef, useState } from 'react';
-import { liveSession } from './supabase';
+import { liveSession, storedSession } from './supabase';
 import { resolveShopId } from '../serverShop';
 import { createNote, listNotes, markNoteDoneAsMember, removeNote as removeNoteOnServer, setNoteDone as setDoneOnServer, setNoteSnooze } from './notesApi';
 import { NOTE_CAP } from './ops';
 import type { Note, NoteTarget } from './ops';
 import { num, say } from './i18n';
+import { queueNoteUpload, uploadedNotes } from './offlineWrites';
+import { linkedShop } from './sync';
 import type { Result } from '../ui';
 import type { Store } from '../store';
 
@@ -39,11 +41,22 @@ export type SaveNoteInput = {
     visibility: 'owner' | 'cashier';
 };
 
+// الجلسة والمحل، من غير ما ترمي استثناء.
+//
+// resolveShopId بيروح للسيرفر يسأل عن محلات الحساب، ولما الشبكة تكون مقطوعة
+// الطلب بيرمي «Failed to fetch» من جوّه. الاستثناء ده كان بيطلع من زرار حفظ
+// الملاحظة ويفقد النص اللي اتكتب: أسوأ حاجة ممكن تحصل لصاحب محل بيشتغل بلا نت.
+// فالسؤال هنا بيتغلّف: لو مفيش إجابة بنكمل باللي الجهاز عارفه (الجلسة المحفوظة
+// والمحل المربوط)، والكتابة بعد كده بتفشل بجملة عادية مش باستثناء.
 async function server(): Promise<{ session: Awaited<ReturnType<typeof liveSession>>; shopId: string }> {
-    const session = await liveSession();
-    if (!session) return { session: null, shopId: '' };
-    const shopId = (await resolveShopId(session)) || '';
-    return { session, shopId };
+    try {
+        const session = await liveSession();
+        if (!session) return { session: null, shopId: '' };
+        const shopId = (await resolveShopId(session)) || linkedShop() || '';
+        return { session, shopId };
+    } catch {
+        return { session: storedSession(), shopId: linkedShop() || '' };
+    }
 }
 
 // ---------- the counter's closes, when there is no connection ----------
@@ -122,7 +135,10 @@ export async function pullNotes(getStore: () => Store): Promise<NotesSyncState> 
     // Notes that only exist on this device: written before the server had a
     // table for them. They go up once. A cashier's device does not upload — the
     // counter does not write, and the database would refuse it anyway.
-    const strays = start.role === 'owner' ? startedWith.filter((note) => !known.has(note.id)) : [];
+    // ملاحظة الطابور رفعتها خلاص بمعرّف الجهاز: صف السيرفر بقى في القايمة تحت
+    // بمعرّف تاني، فمش بنرفعها تاني (كانت هتظهر مرتين على الشاشة).
+    const uploaded = uploadedNotes();
+    const strays = start.role === 'owner' ? startedWith.filter((note) => !known.has(note.id) && !uploaded[note.id]) : [];
     const pushed: Note[] = [];
     // A note the server refused stays on the screen: it is still the owner's
     // note, and it is the only copy of it. It goes up again on the next read.
@@ -216,12 +232,32 @@ function failed(text: string): Result {
 // Saving a note. With a server the row is written there first and the device's
 // copy follows, so the counter's screen has it on its next read; without one the
 // note stays on the device exactly as it did before.
+// الملاحظة على الجهاز، وصف في الطابور بنفس المعرّف يرفعها لوحده أول ما النت
+// يرجع. النص اللي اتكتب مايضيعش أبدًا، والرسالة بتقول إنها على الجهاز بس.
+function saveOnDevice(store: Store, input: SaveNoteInput, text: string): Result {
+    const local = store.addNote({ ...input, text });
+    if (!local.ok) return local;
+    if (local.ref) {
+        queueNoteUpload({
+            localId: local.ref,
+            text,
+            target: input.target,
+            ref: input.ref,
+            refName: input.refName,
+            due: input.due,
+            visibility: input.visibility,
+            by: store.me.name,
+        });
+    }
+    return { ok: true, text: say('store.note.queued', 'الملاحظة اتحفظت على الجهاز، وهتترفع للسيرفر أول ما النت يرجع.') };
+}
+
 export async function saveNote(store: Store, input: SaveNoteInput): Promise<Result> {
     const text = input.text.trim();
     if (text.length < 2) return failed(say('store.err.note_empty', 'اكتب الملاحظة الأول.'));
 
     const { session, shopId } = await server();
-    if (!session || !shopId) return store.addNote({ ...input, text });
+    if (!session || !shopId) return saveOnDevice(store, input, text);
 
     const pushed = await createNote(session, {
         shopId,
@@ -233,7 +269,12 @@ export async function saveNote(store: Store, input: SaveNoteInput): Promise<Resu
         visibility: input.visibility,
         by: store.me.name,
     });
-    if ('error' in pushed) return failed(pushed.error);
+    if ('error' in pushed) {
+        // الشبكة قطعت في نص الطلب: النص بيتحفظ على الجهاز ويدخل الطابور.
+        // رفض مقصود من السيرفر (صلاحية، حد الملاحظات) بيتقال زي ما هو.
+        if (pushed.retry) return saveOnDevice(store, input, text);
+        return failed(pushed.error);
+    }
 
     const notes = (store.ops.front.notes || []).filter((note) => note.id !== pushed.note.id);
     store.syncNotes([pushed.note, ...notes]);

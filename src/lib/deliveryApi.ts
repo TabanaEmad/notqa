@@ -19,7 +19,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
 
-export type DeliveryError = { ok: false; error: string; code?: string };
+export type DeliveryError = { ok: false; error: string; code?: string; retry?: boolean };
 
 type ErrorBody = { message?: string; error?: string; code?: string; details?: string; hint?: string };
 
@@ -32,6 +32,9 @@ function headers(session: ServerSession | null): Record<string, string> {
 const NO_NET = () => say('lib.err.no_net', 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.');
 
 function failure(text: string, status: number): DeliveryError {
+    // The same rule as the rest of the app: a refusal is final, a bad minute on
+    // the server is not.
+    const retry = status >= 500 || [401, 404, 408, 425, 429].includes(status);
     let message = '';
     let code = '';
     try {
@@ -42,14 +45,14 @@ function failure(text: string, status: number): DeliveryError {
         message = text.slice(0, 160);
     }
     // The database's own sentences are Arabic and already say what to do.
-    if (message && /[\u0600-\u06FF]/.test(message)) return { ok: false, error: message, code: code || undefined };
+    if (message && /[\u0600-\u06FF]/.test(message)) return { ok: false, error: message, code: code || undefined, retry };
     if (code === 'PGRST202' || status === 404) {
-        return { ok: false, error: say('del.err.deploy', 'الحاجة دي محتاجة تحديث صغير على السيرفر. كلم الدعم ينفّذه.'), code: code || '404' };
+        return { ok: false, error: say('del.err.deploy', 'الحاجة دي محتاجة تحديث صغير على السيرفر. كلم الدعم ينفّذه.'), code: code || '404', retry };
     }
     if (code === '42501' || status === 401 || status === 403) {
-        return { ok: false, error: say('del.err.denied', 'الحساب اللي داخل بيه مش مسموح له بالحاجة دي.'), code };
+        return { ok: false, error: say('del.err.denied', 'الحساب اللي داخل بيه مش مسموح له بالحاجة دي.'), code, retry: false };
     }
-    return { ok: false, error: message || say('lib.err.code', 'كود {code}', { code: num(status) }), code: code || undefined };
+    return { ok: false, error: message || say('lib.err.code', 'كود {code}', { code: num(status) }), code: code || undefined, retry };
 }
 
 async function rpc<T>(name: string, args: Record<string, unknown>, session: ServerSession | null): Promise<{ ok: true; data: T } | DeliveryError> {
@@ -63,7 +66,7 @@ async function rpc<T>(name: string, args: Record<string, unknown>, session: Serv
         if (!response.ok) return failure(text, response.status);
         return { ok: true, data: (text ? JSON.parse(text) : null) as T };
     } catch {
-        return { ok: false, error: NO_NET() };
+        return { ok: false, error: NO_NET(), retry: true };
     }
 }
 
@@ -82,7 +85,7 @@ async function table<T>(
         if (!response.ok) return failure(text, response.status);
         return { ok: true, data: (text ? JSON.parse(text) : null) as T };
     } catch {
-        return { ok: false, error: NO_NET() };
+        return { ok: false, error: NO_NET(), retry: true };
     }
 }
 

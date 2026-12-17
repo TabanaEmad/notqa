@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { liveSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
-import { createItem, getItemDetail, listItems } from './lib/inventoryApi';
+import { getItemDetail, listItems } from './lib/inventoryApi';
 import type { ItemDetail, ServerItem } from './lib/inventoryApi';
 import { activeLang, num, translate } from './lib/i18n';
 import { Callout } from './kit';
@@ -483,24 +483,11 @@ export function Inventory({ store }: { store: Store }) {
                                     setAddResult({ ok: false, text: tr('stock.new.need_price', 'اكتب سعر بيع أكبر من صفر.') });
                                     return;
                                 }
-                                // محل على سيرفر: الصنف بيتعمل بـcreateItem عشان الحركة
-                                // الافتتاحية تتكتب هناك معاه (qty = مجموع الحركات).
+                                // الصنف بيتحفظ على الجهاز الأول، والطابور بياخده للسيرفر
+                                // (createItem هناك بيكتب الصنف وحركته الافتتاحية مع بعض).
+                                // من غير كده الزرار كان بيرمي «Failed to fetch» من غير
+                                // ما يقول أي حاجة، والنص اللي اتكتب يضيع.
                                 void (async () => {
-                                    const session = await liveSession();
-                                    const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
-                                    if (session && shopId) {
-                                        const created = await createItem(session, shopId, {
-                                            name,
-                                            price: Number(newPrice),
-                                            qty: Number(newQty || 0),
-                                            sku,
-                                            minQty: Number(minQty || 0),
-                                        });
-                                        if ('error' in created) {
-                                            setAddResult({ ok: false, text: created.error });
-                                            return;
-                                        }
-                                    }
                                     const outcome = store.addItem({
                                         name,
                                         sku,

@@ -13,7 +13,15 @@ import type { ServerSession } from './lib/supabase';
 // لو السيرفر مجاوبش (شبكة، توكن)، بنسيب اللي الجهاز عارفه بدل ما نفضّي الشاشة.
 export async function resolveShopId(session: ServerSession | null): Promise<string | null> {
     if (!session) return null;
-    const profile = await loadProfile(session);
+    let profile: Awaited<ReturnType<typeof loadProfile>>;
+    try {
+        profile = await loadProfile(session);
+    } catch {
+        // الشبكة مقطوعة: loadProfile بترمي «Failed to fetch» من غير ما ترجّع
+        // نتيجة، والاستثناء كان بيطلع من زرار الحفظ ويفقد اللي اتكتب. الجهاز
+        // بيكمل باللي عارفه، والكتابة بعد كده بترجع جملة عادية.
+        return linkedShop();
+    }
     if ('error' in profile) return linkedShop();
     const ids = profile.shops.map((shop) => shop.id).filter(Boolean);
     if (ids.length === 0) return null;

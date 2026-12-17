@@ -37,9 +37,10 @@ import {
     supplierOwed,
 } from './lib/ops';
 import { NOTE_CAP } from './lib/ops';
-import { archiveCustomerInBackground, flushQueue, linkedShop, mapCustomer, queueSale, syncCustomerInBackground } from './lib/sync';
+import { archiveCustomerInBackground, flushQueue, linkedShop, mapCustomer, newSaleId, queueSale, syncCustomerInBackground } from './lib/sync';
+import { queueCashRow, queueCustomerPatch, queueInvoiceVoid, queueItemCreate, queueItemPatch, queueStaffSave, queueStockMove } from './lib/offlineWrites';
 import { liveSession, storedSession } from './lib/supabase';
-import { rememberServerInvoice } from './serverInvoices';
+import { rememberServerInvoice, serverInvoiceId } from './serverInvoices';
 import type { CashEntry, CashKind, Invoice, InvoiceLine, Item, MessageLog, Move, Note, NoteTarget, Ops, PayMethod, Punch, Shift, Staff, StaffDoc, Supplier, SupplierDoc } from './lib/ops';
 import { dayKey } from './lib/model';
 import type { Result } from './ui';
@@ -181,6 +182,23 @@ export function makeStore(args: StoreArgs): Store {
     const backed = (staff: Staff) => book?.staff.some((row) => row.id === staff.id);
     const role = me.role;
     const deny = (action: Action, what: string): Result => ({ ok: false, text: say('store.deny', 'مش من صلاحيتك: {what}. الحساب ده {role}.', { what, role: roleWord(role) }) });
+
+    // الجهاز حفظ العملية، والطابور بياخد نسخة ترفع للسيرفر أول ما النت يرجع.
+    // الرسالة لازم تقول إنها على الجهاز بس لحد ما توصل: مفيش «اتحفظ على
+    // السيرفر» قبل ما السيرفر يقبلها فعلاً.
+    const localOnly = (result: Result, queued: boolean, key: string, text: string): Result => {
+        if (!result.ok) return result;
+        if (queued) return { ...result, text: `${result.text} ${say(key, text)}` };
+        if (linkedShop()) return { ...result, text: `${result.text} ${say('work.err.storage', 'الجهاز ماقدرش يحفظ العملية. فضّي مساحة وجرّب تاني.')}` };
+        return result;
+    };
+
+    // إلغاء فاتورة: الحركة العكسية بتتم على الجهاز فورًا، والسيرفر بياخد نفس
+    // الإلغاء من الطابور. الفاتورة اللي اتلغت على السيرفر أصلاً (force) مالهاش صف.
+    const queueVoid = (invoice: Invoice, reason: string, force?: boolean): boolean => {
+        if (force || !linkedShop()) return false;
+        return queueInvoiceVoid({ localInvoiceId: invoice.id, serverInvoiceId: serverInvoiceId(invoice.id), reason, at: Date.now() });
+    };
 
     const balance = (customerId: string): Balance => balanceOf(data.carry, data.ledger, customerId);
 
@@ -454,7 +472,10 @@ export function makeStore(args: StoreArgs): Store {
                 return { ok: false, text: say('store.err.void_window', 'فات أكتر من ربع ساعة على الفاتورة، وإلغاء فواتير اليوم كله من صلاحية صاحب المحل بس.') };
             }
             if (!reason.trim()) return { ok: false, text: say('store.err.void_reason', 'اكتب سبب الإلغاء، عشان يفضل مكتوب في الفاتورة.') };
-            return voidInvoiceRow(invoice, reason.trim());
+            const done = voidInvoiceRow(invoice, reason.trim());
+            // نفس الإلغاء على السيرفر، في نفس ترتيب الطابور: الفاتورة على السيرفر
+            // كانت هتفضل بيع قائم في دفاتر المحل.
+            return localOnly(done, queueVoid(invoice, reason.trim(), opts?.force), 'store.void.queued', 'والإلغاء اتحفظ على الجهاز، وهيتسجل على السيرفر أول ما النت يرجع.');
         },
 
         redeem(customerId: string, rewardId: string): Result {
@@ -495,7 +516,7 @@ export function makeStore(args: StoreArgs): Store {
             // A sale now has a receipt behind it, so reversing it goes through the
             // receipt: points, cash and stock come back together.
             const invoice = ops.front.invoices.find((row) => row.entryId === entry.id && !row.voidedAt);
-            if (invoice) return voidInvoiceRow(invoice, 'تراجع من الكاشير');
+            if (invoice) return localOnly(voidInvoiceRow(invoice, 'تراجع من الكاشير'), queueVoid(invoice, 'تراجع من الكاشير'), 'store.void.queued', 'والإلغاء اتحفظ على الجهاز، وهيتسجل على السيرفر أول ما النت يرجع.');
             const reversal: Entry = {
                 id: id('u'),
                 customerId: entry.customerId,
@@ -531,7 +552,9 @@ export function makeStore(args: StoreArgs): Store {
                 visibility: input.visibility,
             };
             saveOps({ front: fitFront({ ...ops.front, notes: [note, ...notes] }) });
-            return { ok: true, text: say('store.note.saved', 'الملاحظة اتحفظت.') };
+            // المعرّف بيرجع مع النتيجة عشان الملاحظة اللي بتتحفظ على الجهاز
+            // تقدر تترفع بنفس المعرّف (local_id) وما تتكررش.
+            return { ok: true, ref: note.id, text: say('store.note.saved', 'الملاحظة اتحفظت.') };
         },
         setNoteDone(noteId: string, done: boolean): Result {
             const notes = (ops.front.notes || []).map((note) => (note.id === noteId ? { ...note, done: done ? Date.now() : undefined, snoozeUntil: undefined } : note));
@@ -665,7 +688,22 @@ export function makeStore(args: StoreArgs): Store {
             if (patch.address !== undefined) next.address = patch.address.trim() || undefined;
             if (patch.tags !== undefined) next.tags = patch.tags.map((tag) => tag.trim()).filter((tag) => tag.length > 0);
             saveData({ ...data, customers: data.customers.map((row) => (row.id === customerId ? next : row)) });
-            return { ok: true, text: say('store.customer.saved', 'اتحفظت بيانات العميل.') };
+            // الاسم والرقم هما اللي على السيرفر (الباقي على الجهاز بس)، فالتعديل
+            // عليهم بيتحط في الطابور؛ قايمة العملاء بتقرا صفوف السيرفر، ومن غير
+            // كده التعديل بيرجع لأصله قدام عين صاحب المحل.
+            const nameChanged = next.name !== customer.name;
+            const phoneChanged = next.phone !== customer.phone;
+            const queued = nameChanged || phoneChanged
+                ? queueCustomerPatch({
+                      local: { id: next.id, name: next.name, phone: next.phone, code: next.code },
+                      previous: { name: customer.name, phone: customer.phone },
+                      patch: { ...(nameChanged ? { name: next.name } : {}), ...(phoneChanged ? { phone: next.phone } : {}) },
+                  })
+                : false;
+            const saved = { ok: true as const, text: say('store.customer.saved', 'اتحفظت بيانات العميل.') };
+            return nameChanged || phoneChanged
+                ? localOnly(saved, queued, 'store.customer.queued', 'الاسم والرقم اتحفظوا على الجهاز، وهيتحدّثوا على السيرفر أول ما النت يرجع.')
+                : saved;
         },
 
         // ---------- the counter ----------
@@ -952,15 +990,35 @@ export function makeStore(args: StoreArgs): Store {
                 active: true,
             };
             saveOps({ people: fitPeople({ ...ops.people, staff: [...ops.people.staff, staff] }) });
-            return { ok: true, ref: staff.id, text: say('store.staff.added', 'تم. {name} اتضاف بمرتب {salary} وشيفت {from}–{to}.', { name: staff.name, salary: moneyText(salary), from: staff.shiftStart, to: staff.shiftEnd }) };
+            // الموظف على السيرفر: صف واحد بيتعمل هناك (أو بيتربط بموظف موجود
+            // بنفس الرقم) والمرتب والشيفت بيتكتبوا عليه.
+            const queued = linkedShop()
+                ? queueStaffSave({
+                      staff: { id: staff.id, name: staff.name, phone: staff.phone, job: staff.job, salary: staff.salary, shiftStart: staff.shiftStart, shiftEnd: staff.shiftEnd, active: staff.active },
+                      patch: {},
+                  })
+                : false;
+            return localOnly(
+                { ok: true, ref: staff.id, text: say('store.staff.added', 'تم. {name} اتضاف بمرتب {salary} وشيفت {from}–{to}.', { name: staff.name, salary: moneyText(salary), from: staff.shiftStart, to: staff.shiftEnd }) },
+                queued,
+                'store.staff.queued',
+                'الموظف اتحفظ على الجهاز، وهيتسجل على السيرفر أول ما النت يرجع.',
+            );
         },
 
         setSalary(staffId: string, salary: number): Result {
             if (!can(role, 'staff.manage')) return deny('staff.manage', say('act.salary', 'تعديل الراتب'));
             const value = money(salary);
             if (!Number.isFinite(value) || value <= 0) return { ok: false, text: say('store.err.salary', 'اكتب الراتب.') };
+            const person = people.staff.find((item) => item.id === staffId);
             saveOps({ people: { ...ops.people, staff: ops.people.staff.map((item) => (item.id === staffId ? { ...item, salary: value } : item)) } });
-            return { ok: true, text: say('store.staff.salary_set', 'الراتب بقى {value}.', { value: moneyText(value) }) };
+            const queued = person && linkedShop()
+                ? queueStaffSave({
+                      staff: { id: person.id, name: person.name, phone: person.phone, job: person.job, shiftStart: person.shiftStart, shiftEnd: person.shiftEnd, active: person.active },
+                      patch: { salary: value },
+                  })
+                : false;
+            return localOnly({ ok: true, text: say('store.staff.salary_set', 'الراتب بقى {value}.', { value: moneyText(value) }) }, queued, 'store.staff.salary_queued', 'المرتب اتحفظ على الجهاز، وهيتكتب على السيرفر أول ما النت يرجع.');
         },
 
         payAdvance(staffId: string, amount: number, note: string): Result {
@@ -1110,7 +1168,17 @@ export function makeStore(args: StoreArgs): Store {
             };
             const moves = qty > 0 ? [{ id: id('mv'), it: item.id, at: Date.now(), q: qty, r: 'رصيد افتتاحي', by: me.name } as Move] : [];
             saveOps({ stock: fitStock({ ...ops.stock, items: [item, ...ops.stock.items], moves: [...moves, ...ops.stock.moves] }) });
-            return { ok: true, ref: item.id, text: say('store.item.added', 'تم. {name} اتضاف بكمية {qty} وتكلفة {cost}.', { name: item.name, qty: num(qty), cost: moneyText(cost) }) };
+            // الصنف على السيرفر من نفس الطابور: معرّف الصنف بيتولد هنا وبيتبعت
+            // كـp_id، فإعادة الرفع بترجّع نفس الصنف مش صنف تاني.
+            const queued = linkedShop()
+                ? queueItemCreate({ localId: item.id, serverId: newSaleId(), name: item.name, price, qty, sku: item.sku, minQty: item.minQty })
+                : false;
+            return localOnly(
+                { ok: true, ref: item.id, text: say('store.item.added', 'تم. {name} اتضاف بكمية {qty} وتكلفة {cost}.', { name: item.name, qty: num(qty), cost: moneyText(cost) }) },
+                queued,
+                'store.item.queued',
+                'الصنف اتحفظ على الجهاز، وهيتضاف للسيرفر أول ما النت يرجع.',
+            );
         },
 
         buyStock(itemId: string, qty: number, cost: number, note: string): Result {
@@ -1128,7 +1196,26 @@ export function makeStore(args: StoreArgs): Store {
                 stock: fitStock({ ...ops.stock, items: ops.stock.items.map((row) => (row.id === itemId ? { ...row, qty: row.qty + count, cost: unit } : row)), moves: [move, ...ops.stock.moves] }),
                 cash: fitCash({ ...ops.cash, entries: [cash, ...ops.cash.entries] }),
             });
-            return { ok: true, text: say('store.item.bought', 'تم. {count} × {name} اتضافوا للمخزون، و{total} خرجوا من الخزينة. الكمية بقت {left}.', { count: num(count), name: item.name, total: moneyText(total), left: num(item.qty + count) }) };
+            // الشراء بيدخل الطابور مرتين: حركة المخزون، وفلوس خرجت من الخزينة.
+            // الخزينة الأول عشان الفلوس تتسجل حتى لو الحركة اترفضت.
+            const queued = linkedShop()
+                ? queueCashRow({ shopId: linkedShop() || '', kind: 'purchase', amount: -total, note: cash.note, localId: cash.id, at: cash.at }) &&
+                  queueStockMove({
+                      local: { id: item.id, name: item.name, sku: item.sku, price: item.price, minQty: item.minQty },
+                      beforeQty: item.qty,
+                      delta: count,
+                      source: 'purchase',
+                      reason: note.trim() || undefined,
+                      occurredAt: move.at,
+                      itemId: newSaleId(),
+                  })
+                : false;
+            return localOnly(
+                { ok: true, text: say('store.item.bought', 'تم. {count} × {name} اتضافوا للمخزون، و{total} خرجوا من الخزينة. الكمية بقت {left}.', { count: num(count), name: item.name, total: moneyText(total), left: num(item.qty + count) }) },
+                queued,
+                'store.item.bought_queued',
+                'الحركة والفلوس اتحفظوا على الجهاز، وهيتسجلوا على السيرفر أول ما النت يرجع.',
+            );
         },
 
         takeStock(itemId: string, qty: number, reason: string): Result {
@@ -1140,13 +1227,39 @@ export function makeStore(args: StoreArgs): Store {
             if (count > item.qty) return { ok: false, text: say('store.err.qty_short', 'المتاح {qty} بس.', { qty: num(item.qty) }) };
             const move: Move = { id: id('mv'), it: itemId, at: Date.now(), q: -count, r: reason.trim() || 'صرف', by: me.name };
             saveOps({ stock: fitStock({ ...ops.stock, items: ops.stock.items.map((row) => (row.id === itemId ? { ...row, qty: row.qty - count } : row)), moves: [move, ...ops.stock.moves] }) });
-            return { ok: true, text: say('store.item.taken', 'تم. {count} من {name} خرجوا من المخزون ({reason}). الباقي {left}.', { count: num(count), name: item.name, reason: move.r, left: num(item.qty - count) }) };
+            const queued = linkedShop()
+                ? queueStockMove({
+                      local: { id: item.id, name: item.name, sku: item.sku, price: item.price, minQty: item.minQty },
+                      beforeQty: item.qty,
+                      delta: -count,
+                      source: 'adjust',
+                      reason: move.r,
+                      occurredAt: move.at,
+                      itemId: newSaleId(),
+                  })
+                : false;
+            return localOnly(
+                { ok: true, text: say('store.item.taken', 'تم. {count} من {name} خرجوا من المخزون ({reason}). الباقي {left}.', { count: num(count), name: item.name, reason: move.r, left: num(item.qty - count) }) },
+                queued,
+                'store.item.taken_queued',
+                'الحركة اتحفظت على الجهاز، وهتتسجل على السيرفر أول ما النت يرجع.',
+            );
         },
 
         setItem(itemId: string, patch: Partial<Item>): Result {
             if (!can(role, 'stock.manage')) return deny('stock.manage', say('act.edit_item', 'تعديل صنف'));
+            const before = ops.stock.items.find((row) => row.id === itemId);
             saveOps({ stock: { ...ops.stock, items: ops.stock.items.map((row) => (row.id === itemId ? { ...row, ...patch } : row)) } });
-            return { ok: true, text: say('store.item.edited', 'تم تعديل الصنف.') };
+            // اللي على السيرفر من الصنف: الاسم والسعر وحد التنبيه. الباقي (الرف،
+            // المورد، التكلفة) على الجهاز بس.
+            const serverPatch: { name?: string; price?: number; minQty?: number } = {};
+            if (patch.name !== undefined) serverPatch.name = patch.name;
+            if (patch.price !== undefined) serverPatch.price = money(patch.price);
+            if (patch.minQty !== undefined) serverPatch.minQty = Math.max(0, Math.round(patch.minQty));
+            const queued = before && linkedShop() && Object.keys(serverPatch).length > 0
+                ? queueItemPatch({ local: { id: before.id, name: before.name, sku: before.sku, price: before.price, qty: before.qty, minQty: before.minQty }, patch: serverPatch })
+                : false;
+            return localOnly({ ok: true, text: say('store.item.edited', 'تم تعديل الصنف.') }, queued, 'store.item.edited_queued', 'التعديل اتحفظ على الجهاز، وهيتكتب على السيرفر أول ما النت يرجع.');
         },
     };
 }
