@@ -195,7 +195,7 @@ async function replayVoid(session: ServerSession, shop: string, row: QueuedVoid)
             markReversed(row.localInvoiceId);
             return { ok: true };
         }
-        const answer = await reverseInvoice(session, serverId, row.reason);
+        const answer = await reverseInvoice(session, serverId, row.reason, row.at);
         if ('error' in answer) {
             // Already reversed on the server: the shop's books are where they
             // should be, so the row has done its job.

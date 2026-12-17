@@ -444,7 +444,7 @@ export function makeStore(args: StoreArgs): Store {
             stock: moves.length ? fitStock({ ...ops.stock, items, moves: [...moves, ...ops.stock.moves] }) : ops.stock,
             front: fitFront({
                 ...ops.front,
-                invoices: ops.front.invoices.map((row) => (row.id === invoice.id ? { ...row, voidedAt: at, voidedBy: me.name, voidReason: reason } : row)),
+                invoices: ops.front.invoices.map((row) => (row.id === invoice.id ? { ...row, voidedAt: at, voidedBy: me.name, voidedRole: role, voidReason: reason } : row)),
             }),
         });
         return {
@@ -489,8 +489,11 @@ export function makeStore(args: StoreArgs): Store {
             if (invoice.voidedAt) return { ok: false, text: say('store.err.invoice_voided', 'الفاتورة دي ملغية أصلاً.') };
             const young = Date.now() - invoice.at < 900000;
             const sameDay = dayKey(invoice.at) === dayKey(Date.now());
-            if (!(opts && opts.force) && !young && !(sameDay && can(role, 'cash.undo'))) {
-                return { ok: false, text: say('store.err.void_window', 'فات أكتر من ربع ساعة على الفاتورة، وإلغاء فواتير اليوم كله من صلاحية صاحب المحل بس.') };
+            // الإرجاع صلاحية لوحده (invoice.reverse): صاحب المحل والكاشير. اللي
+            // بيتغيّر مش الشاشة بس — الإرجاع بيتكتب باسم اللي عمله وسببه على
+            // الفاتورة، وده اللي بيخلي صاحب المحل شايفه.
+            if (!(opts && opts.force) && !young && !(sameDay && can(role, 'invoice.reverse'))) {
+                return { ok: false, text: say('store.err.void_window', 'فات أكتر من ربع ساعة على الفاتورة، وإرجاع فواتير الأيام اللي فاتت من صلاحية صاحب المحل بس.') };
             }
             if (!reason.trim()) return { ok: false, text: say('store.err.void_reason', 'اكتب سبب الإلغاء، عشان يفضل مكتوب في الفاتورة.') };
             const done = voidInvoiceRow(invoice, reason.trim());

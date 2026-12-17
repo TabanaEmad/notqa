@@ -551,6 +551,8 @@ export type Invoice = {
     note?: string;
     voidedAt?: number;
     voidedBy?: string;
+    // دور اللي رجّع وقت الإرجاع، عشان الشاشة تترجمه للغة اللي فاتحة.
+    voidedRole?: string;
     voidReason?: string;
 };
 
