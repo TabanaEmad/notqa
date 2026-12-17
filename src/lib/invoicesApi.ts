@@ -39,6 +39,13 @@ export type InvoiceRow = {
     customerName: string;
     customerCode: string;
     notes: string;
+    // الأثر اللي على الفاتورة نفسها (migration 61): مين رجّعها، وامتى، وليه.
+    // null في reversedAt معناه إما إن الفاتورة مش مرتجعة، أو إن الأعمدة لسه مش
+    // على القاعدة — والحالة (status) هي اللي بتقول الفرق.
+    reversedAt: number | null;
+    reversedByName: string;
+    reversedByRole: string;
+    reversalNote: string;
     lines: InvoiceLine[];
 };
 
@@ -54,11 +61,24 @@ type ServerInvoice = {
     status: string | null;
     payment_method: string | null;
     notes: string | null;
+    reversed_at: string | null;
+    reversed_by: string | null;
+    reversal_by_name: string | null;
+    reversal_by_role: string | null;
+    reversal_note: string | null;
     customers: { name: string | null; code: string | null } | null;
     invoice_items: { description: string | null; qty: number | string | null; unit_price: number | string | null; line_total: number | string | null; position: number | string | null }[] | null;
 };
 
 const SELECT = 'id,number,issued_at,created_at,total,paid,status,payment_method,notes,customers(name,code),invoice_items(description,qty,unit_price,line_total,position)';
+// الأعمدة اللي migration-61 بضيفها. لو لسه مش على القاعدة، القراءة بترجع للقائمة
+// القديمة بدل ما شاشة الفواتير كلها تفشل بسبب عمود مش موجود.
+const REVERSAL = 'reversed_at,reversed_by,reversal_by_name,reversal_by_role,reversal_note';
+
+// العمود مش موجود على القاعدة (النسخة القديمة من السيرفر) — مش فشل قراءة.
+function columnMissing(status: number, text: string): boolean {
+    return status === 400 && /42703|PGRST204|column .* does not exist/i.test(text);
+}
 
 function failure(text: string, status: number): InvoiceError {
     let message = '';
@@ -96,17 +116,26 @@ export async function listInvoices(
     if (opts?.from) filters.push(`issued_at=gte.${encodeURIComponent(dayStart(opts.from))}`);
     if (opts?.to) filters.push(`issued_at=lte.${encodeURIComponent(dayEnd(opts.to))}`);
     if (opts?.customerId) filters.push(`customer_id=eq.${opts.customerId}`);
-    const url = `${SUPABASE_URL}/rest/v1/invoices?select=${SELECT}&${filters.join('&')}&order=issued_at.desc&limit=${limit}`;
+    const build = (columns: string) =>
+        `${SUPABASE_URL}/rest/v1/invoices?select=${columns}&${filters.join('&')}&order=issued_at.desc&limit=${limit}`;
 
     try {
-        const response = await fetch(url, {
-            headers: {
-                apikey: SUPABASE_KEY,
-                Authorization: `Bearer ${session.accessToken}`,
-                Accept: 'application/json',
-            },
-        });
-        const text = await response.text();
+        const read = async (columns: string) =>
+            fetch(build(columns), {
+                headers: {
+                    apikey: SUPABASE_KEY,
+                    Authorization: `Bearer ${session.accessToken}`,
+                    Accept: 'application/json',
+                },
+            });
+        let response = await read(`${SELECT},${REVERSAL}`);
+        let text = await response.text();
+        // السيرفر لسه على النسخة اللي قبل migration-61: بنقرا من غير أعمدة
+        // الأثر، والفاتورة المرتجعة بتفضل معروفة من حالتها.
+        if (!response.ok && columnMissing(response.status, text)) {
+            response = await read(SELECT);
+            text = await response.text();
+        }
         if (!response.ok) return failure(text, response.status);
         const rows = (text ? JSON.parse(text) : []) as ServerInvoice[];
         return {
@@ -123,6 +152,10 @@ export async function listInvoices(
                 customerName: row.customers?.name || '',
                 customerCode: row.customers?.code || '',
                 notes: row.notes || '',
+                reversedAt: row.reversed_at ? new Date(row.reversed_at).getTime() : null,
+                reversedByName: row.reversal_by_name || '',
+                reversedByRole: row.reversal_by_role || '',
+                reversalNote: row.reversal_note || '',
                 lines: (row.invoice_items || [])
                     .map((line) => ({
                         description: line.description || '',
@@ -132,6 +165,66 @@ export async function listInvoices(
                         position: Number(line.position) || 0,
                     }))
                     .sort((a, b) => a.position - b.position),
+            })),
+        };
+    } catch {
+        return { ok: false, error: say('lib.err.no_net', 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.') };
+    }
+}
+
+// عدّاد صاحب المحل: فواتير اتجرت النهاردة، بغض النظر عن تاريخ إصدارها. القراءة
+// بالفواتير اللي issued_at بتاعها في الفترة مش هتلاقي فاتورة قديمة اترجعت
+// النهاردة، فالعدّاد ليه قراءة بتاريخ الإرجاع.
+export type ReversalRow = {
+    id: string;
+    number: string;
+    total: number;
+    reversedAt: number;
+    reversedByName: string;
+    reversedByRole: string;
+    reversalNote: string;
+    customerName: string;
+};
+
+export async function listReversals(
+    session: ServerSession,
+    shopId: string,
+    opts: { from: string; to: string; limit?: number },
+): Promise<{ ok: true; rows: ReversalRow[] } | { ok: false; error: string; missing?: boolean }> {
+    if (!shopId) return { ok: false, error: say('inv.err.no_shop', 'مفيش محل مربوط بالسيرفر.') };
+    const limit = Math.min(Math.max(Math.round(opts.limit ?? 50), 1), 200);
+    const filters = [
+        `shop_id=eq.${shopId}`,
+        `reversed_at=gte.${encodeURIComponent(dayStart(opts.from))}`,
+        `reversed_at=lte.${encodeURIComponent(dayEnd(opts.to))}`,
+    ];
+    const url = `${SUPABASE_URL}/rest/v1/invoices?select=id,number,total,reversed_at,reversal_by_name,reversal_by_role,reversal_note,customers(name)&${filters.join('&')}&order=reversed_at.desc&limit=${limit}`;
+    try {
+        const response = await fetch(url, {
+            headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.accessToken}`, Accept: 'application/json' },
+        });
+        const text = await response.text();
+        if (!response.ok) {
+            if (columnMissing(response.status, text)) {
+                return { ok: false, missing: true, error: say('inv.rev.missing', 'عدّاد المرتجعات محتاج تحديث صغير على السيرفر.') };
+            }
+            return { ok: false, error: failure(text, response.status).error };
+        }
+        const rows = (text ? JSON.parse(text) : []) as {
+            id: string; number: string | null; total: number | string | null; reversed_at: string | null;
+            reversal_by_name: string | null; reversal_by_role: string | null; reversal_note: string | null; customers: { name: string | null } | null;
+        }[];
+        return {
+            ok: true,
+            rows: (Array.isArray(rows) ? rows : []).map((row) => ({
+                id: row.id,
+                number: row.number || '',
+                total: Number(row.total) || 0,
+                reversedAt: row.reversed_at ? new Date(row.reversed_at).getTime() : 0,
+                reversedByName: row.reversal_by_name || '',
+                reversedByRole: row.reversal_by_role || '',
+                reversalNote: row.reversal_note || '',
+                customerName: row.customers?.name || '',
             })),
         };
     } catch {

@@ -490,7 +490,14 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {/* The same rule as the login screen: a dictionary key is translated,
                 anything else is shown as it arrived. */}
             {storageSaved ? <p className="nq-fine">{t('app.saved', 'اتحفظ')}</p> : storageMessage ? <p className="nq-fine">{storageMessage}</p> : null}
-            {!isOwner ? <p className="nq-fine">إنت داخل كاشير: عندك البيع والفواتير والعملاء وحضورك ومخزون الأصناف. الخزينة والموردين والرواتب والرسايل والتقارير والصلاحيات لصاحب المحل بس.</p> : null}
+            {!isOwner ? (
+                <p className="nq-fine">
+                    {t(
+                        'app.cashier_scope',
+                        'إنت داخل كاشير: عندك البيع والفواتير والعملاء وحضورك ومخزون الأصناف. الخزينة والموردين والرواتب والرسايل والتقارير والصلاحيات لصاحب المحل بس.',
+                    )}
+                </p>
+            ) : null}
         </>
     );
 }

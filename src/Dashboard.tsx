@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CopyButton } from './kit';
+import { Callout, CopyButton } from './kit';
 import { Btn, Kpi, Note, Panel } from './ui';
 import type { Result } from './ui';
 import { balanceOf, customersLabel, dayKey, daysSince, entryText, formatDay, formatTime, pointsLabel, stampsLabel, summaryOf, summaryText, todayKey } from './lib/model';
-import { PAY_LABEL, agingOf, dayLabel, dayReport, egp, lowStock, monthKey, monthReport, openShift, totalOwed } from './lib/ops';
+import { PAY_LABEL, agingOf, dayLabel, dayReport, egp, invoiceLabel, lowStock, monthKey, monthReport, openShift, totalOwed } from './lib/ops';
 import { SESSION_EVENT, liveSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop, pendingSales} from './lib/sync';
 import { dayReportCash, shopLoyaltyTotals, shopMonthReport, shopToday } from './lib/deliveryApi';
-import { listInvoices } from './lib/invoicesApi';
+import { listInvoices, listReversals } from './lib/invoicesApi';
+import type { ReversalRow } from './lib/invoicesApi';
 import { listCustomers } from './lib/customersApi';
 import { useLoyaltyOpening } from './lib/loyaltyOpening';
 import { drawerBalance } from './lib/cashApi';
@@ -135,11 +136,20 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 return;
             }
             const days = [-6, -5, -4, -3, -2, -1, 0].map((by) => shift(day, by));
-            const [bills, people, totals] = await Promise.all([
+            const [bills, people, totals, reversedToday] = await Promise.all([
                 listInvoices(live, shop, { from: days[0], to: day, limit: 500 }),
                 listCustomers(live, shop),
                 shopLoyaltyTotals(live, shop),
+                listReversals(live, shop, { from: day, to: day }),
             ]);
+            if (!alive) return;
+            // عدّاد المرتجعات مستقل عن قراءة الفواتير: فشل أحدهما ما بيسيبش
+            // التاني على «—» من غير سبب.
+            if ('ok' in reversedToday && reversedToday.ok) {
+                setReversals({ count: reversedToday.rows.length, last: reversedToday.rows[0] || null });
+            } else {
+                setReversals({ count: 0, last: null, missing: Boolean('missing' in reversedToday && reversedToday.missing) });
+            }
             if (!alive) return;
             // أرقام العملاء من الدالة اللي بتعدّهم على القاعدة، مش جمع على الجهاز:
             // قراءة العملاء وسجل الولاء على الجهاز مسقوفتين، فالمجموع كان بيطلع
@@ -237,6 +247,9 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         };
     }, []);
 
+    // المرتجعات: عدّاد النهاردة وآخر واحدة، من صف الفواتير نفسه (مين وامتى وليه).
+    // في محل على الجهاز (مفيش سيرفر) بيتحسب من فواتير دفتر الجهاز.
+    const [reversals, setReversals] = useState<{ count: number; last: ReversalRow | null; missing?: boolean } | null>(null);
     const [undoNote, setUndoNote] = useState<Result | null>(null);
     // The screen's words go through the dictionary; the numbers, dates and money
     // follow the same language, so a row never mixes «٢٠٢٦» with «EGP».
@@ -367,6 +380,41 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
         // them: without t here the alerts kept the language they were built in.
     }, [lapsed.length, shiftOpen, store.ops.people.punches, store.ops.partners, store.ops.stock, today, t, num, money]);
 
+    // الدور والوقت بلغة الشاشة: الاسم بيانات، والدور والوقت بيتنسّقوا زي باقي
+    // الشاشة (إنجليزي ٥:٠٥ م، إيطالي ٢٤ ساعة).
+    const roleWord = (value: string): string => {
+        const key = String(value || '').trim().toLowerCase();
+        if (key === 'owner') return t('app.role.owner', 'صاحب المحل');
+        if (key === 'developer') return t('app.role.developer', 'مبرمج المشروع');
+        if (key === 'cashier') return t('app.role.cashier', 'كاشير');
+        return '';
+    };
+    const whenText = (ms: number): string => {
+        if (lang === 'ar') return `${dayText(ms)} ${timeText(ms)}`;
+        const date = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'short' }).format(new Date(ms));
+        const clock = lang === 'en' ? new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(ms)) : timeText(ms);
+        return `${date} ${clock}`;
+    };
+
+    // المرتجعات على اللوحة: عدّاد النهاردة وآخر واحدة باسمها ووقتها وسببها.
+    // محل مربوط: من صف الفواتير على السيرفر. محل على الجهاز: من دفتر الجهاز.
+    const deviceReversedToday = store.ops.front.invoices.filter((row) => row.voidedAt && dayKey(row.voidedAt) === today);
+    const reversalCount = serverLinked ? (reversals ? reversals.count : null) : deviceReversedToday.length;
+    const lastReversal: ReversalRow | null = serverLinked
+        ? reversals?.last || null
+        : deviceReversedToday[0]
+          ? {
+                id: deviceReversedToday[0].id,
+                number: invoiceLabel(deviceReversedToday[0]),
+                total: deviceReversedToday[0].total,
+                reversedAt: deviceReversedToday[0].voidedAt || 0,
+                reversedByName: deviceReversedToday[0].voidedBy || '',
+                reversedByRole: deviceReversedToday[0].voidedRole || '',
+                reversalNote: deviceReversedToday[0].voidReason || '',
+                customerName: deviceReversedToday[0].customerName || '',
+            }
+          : null;
+
     const todayRevenue = serverDay ? serverDay.sales : summary.revenue;
     const yesterdayRevenue = serverDay ? serverDay.yesterday : summary.yesterdayRevenue;
     const change = yesterdayRevenue > 0 ? Math.round(((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100) : null;
@@ -445,6 +493,33 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                     label={serverCards ? t('dash.kpi.open_stamps', 'أختام مفتوحة') : serverLinked ? t('dash.kpi.open_stamps_unknown', 'أختام مفتوحة · مش متاحة دلوقتي') : t('dash.kpi.open_stamps_device', 'أختام مفتوحة · من الجهاز')}
                 />
             </div>
+
+            {reversalCount !== null && reversalCount > 0 ? (
+                <Callout title={t(reversalCount === 1 ? 'dash.reversals.title_one' : 'dash.reversals.title', '{count} فاتورة مرتجعة النهاردة', { count: num(reversalCount) })} tone="warning">
+                    {lastReversal ? (
+                        <p className="nq-callout-p">
+                            {t('dash.reversals.last', 'آخر واحدة: {number} · {amount} · رجّعها {name} · {role} · {when} — {reason}', {
+                                number: lastReversal.number || '—',
+                                amount: money(lastReversal.total),
+                                name: lastReversal.reversedByName || t('dash.reversals.unknown', 'مش مسجّل'),
+                                role: roleWord(lastReversal.reversedByRole) || t('dash.reversals.role_unknown', 'الدور مش مسجّل'),
+                                when: lastReversal.reversedAt ? whenText(lastReversal.reversedAt) : '—',
+                                reason: lastReversal.reversalNote || t('dash.reversals.no_reason', 'من غير سبب مسجّل'),
+                            })}
+                        </p>
+                    ) : null}
+                    <p className="nq-callout-p">{t('dash.reversals.note', 'الفاتورة المرتجعة باقية في سجل الفواتير بعلامة «مرتجع»، ومش محسوبة في مبيعات النهاردة.')}</p>
+                    <div className="nq-act nq-act-row">
+                        <Btn kind="ghost" small onClick={() => onOpen('sales', 'invoices')}>
+                            {t('dash.reversals.open', 'افتح الفواتير')}
+                        </Btn>
+                    </div>
+                </Callout>
+            ) : null}
+
+            {reversals?.missing ? (
+                <p className="nq-fine">{t('dash.reversals.missing', 'عدّاد المرتجعات محتاج تحديث صغير على السيرفر. كلم الدعم ينفّذه.')}</p>
+            ) : null}
 
             {cardsMissing ? (
                 <p className="nq-fine">

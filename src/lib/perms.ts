@@ -16,6 +16,7 @@ export type Action =
     | 'cash.view'
     | 'cash.add'
     | 'cash.undo'
+    | 'invoice.reverse'
     | 'suppliers.view'
     | 'suppliers.manage'
     | 'staff.view'
@@ -42,6 +43,7 @@ const OWNER: Action[] = [
     'cash.view',
     'cash.add',
     'cash.undo',
+    'invoice.reverse',
     'suppliers.view',
     'suppliers.manage',
     'staff.view',
@@ -58,7 +60,7 @@ const OWNER: Action[] = [
     'shop.delete',
 ];
 
-const CASHIER: Action[] = ['loyalty.cashier', 'loyalty.customers', 'attendance.self', 'stock.view'];
+const CASHIER: Action[] = ['loyalty.cashier', 'loyalty.customers', 'invoice.reverse', 'attendance.self', 'stock.view'];
 
 // The developer is the project owner: he keeps every owner right inside a
 // branch he is supporting, plus the three that only exist outside a shop.
@@ -87,6 +89,7 @@ export const PERMISSION_ROWS: { group: string; rows: PermissionRow[] }[] = [
         rows: [
             { label: 'تسجيل فاتورة ومنح نقاط وأختام', action: 'loyalty.cashier', why: 'الكاشير بيقف على الكاشير، وده شغله' },
             { label: 'استبدال مكافأة', action: 'loyalty.cashier', why: 'بيتم عند الدفع زي الخصم' },
+            { label: 'يرجّع فاتورة بسبب مكتوب', action: 'invoice.reverse', why: 'الكاشير بيرجّع، والإرجاع بيبان لصاحب المحل باسمه ووقته وسببه' },
             { label: 'العملاء وبياناتهم', action: 'loyalty.customers', why: 'محتاج يدوّر على العميل ويسجله' },
             { label: 'قواعد النقاط والمكافآت', action: 'loyalty.settings', why: 'قرار صاحب المحل، بيغيّر حساب كل رصيد' },
             { label: 'فريق العمل وكلمات السر', action: 'loyalty.team', why: 'إضافة حساب كاشير قرار صاحب المحل' },

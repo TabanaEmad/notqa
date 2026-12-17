@@ -308,14 +308,27 @@ export async function myOrders(shopId: string, code: string, phoneLast4: string)
 // refused by the server itself.
 export type ReversalResult = { cash: number; loyalty: number; stock: number; status: string };
 
-export async function reverseInvoice(session: ServerSession, invoiceId: string, note: string): Promise<{ ok: true; reversal: ReversalResult } | DeliveryError> {
+// at: وقت الإرجاع اللي اتسجل على الجهاز. الإرجاع اللي بيتعمل والنت مقطوع بيترفع
+// بعدين، ولازم يتكتب بوقته هو مش بوقت الرفع (نفس قاعدة migration 59). الدالة
+// اللي بتاخد الوقت (reverse_invoice_v2) لسه ممكن ما تكونش على القاعدة، فبنرجع
+// للقديمة بدل ما الإرجاع يقف.
+export async function reverseInvoice(
+    session: ServerSession,
+    invoiceId: string,
+    note: string,
+    at?: number,
+): Promise<{ ok: true; reversal: ReversalResult } | DeliveryError> {
     const reason = note.trim();
     if (reason.length < 2) return { ok: false, error: say('del.err.reverse_note', 'اكتب سبب الإرجاع.') };
-    const answer = await rpc<{ ok: boolean; cash?: number; loyalty?: number; stock?: number; status?: string }>(
-        'reverse_invoice',
-        { p_invoice: invoiceId, p_note: reason },
+    type Body = { ok: boolean; cash?: number; loyalty?: number; stock?: number; status?: string };
+    let answer = await rpc<Body>(
+        'reverse_invoice_v2',
+        { p_invoice: invoiceId, p_note: reason, p_occurred_at: at ? new Date(at).toISOString() : null },
         session,
     );
+    if ('error' in answer && (answer.code === 'PGRST202' || answer.code === '404')) {
+        answer = await rpc<Body>('reverse_invoice', { p_invoice: invoiceId, p_note: reason }, session);
+    }
     if ('error' in answer) return answer;
     const body = answer.data;
     return {
