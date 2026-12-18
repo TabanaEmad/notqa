@@ -24,7 +24,8 @@ export function SalesLine({ points, title, caption }: { points: DayPoint[]; titl
     const width = 320;
     const height = 120;
     const pad = { top: 12, right: 8, bottom: 22, left: 8 };
-    const max = Math.max(1, ...points.map((point) => point.value));
+    const peak = points.length ? Math.max(...points.map((point) => point.value)) : 0;
+    const max = Math.max(1, peak);
 
     const geometry = useMemo(() => {
         const innerW = width - pad.left - pad.right;
@@ -107,7 +108,9 @@ export function SalesLine({ points, title, caption }: { points: DayPoint[]; titl
             <p className={current ? 'nq-chart-read is-on' : 'nq-chart-read'}>
                 {current
                     ? t('chart.point', `${current.label}: ${money(Math.round(current.value))}`, { label: current.label, value: money(Math.round(current.value)) })
-                    : t('chart.peak', `أعلى يوم ${money(Math.round(max))}`, { value: money(Math.round(max)) })}
+                    : peak > 0
+                      ? t('chart.peak', `أعلى يوم ${money(Math.round(peak))}`, { value: money(Math.round(peak)) })
+                      : '—'}
             </p>
         </figure>
     );
