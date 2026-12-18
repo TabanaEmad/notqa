@@ -57,6 +57,12 @@ const KIND_WORD: Record<string, string> = {
 export function ServerTreasury() {
     const { t, lang, money, day, time } = useLang();
     const w = (key: string, arabic: string, values?: Record<string, string | number>) => storeWord(lang, key, arabic, values);
+    const kindWord = (kind: string): string => {
+        if (kind === 'installment') return w('cash.kind.installment', KIND_WORD[kind]);
+        if (kind === 'transfer') return w('cash.kind.transfer', KIND_WORD[kind]);
+        if (kind === 'opening') return w('cash.kind.opening', KIND_WORD[kind]);
+        return t(`labels.cash.${kind}`, KIND_WORD[kind] || kind);
+    };
 
     const changes = useWorkChanges();
     const shopId = linkedShop() || '';
@@ -198,7 +204,7 @@ export function ServerTreasury() {
                 <details>
                     <summary>{t('work.cash_not_counted', 'حركات محلية معلّقة. مش مضافة لرصيد السيرفر.')}</summary>
                     <ul>{queued.map((row) => row.kind === 'cash' && !entries?.some((entry) => entry.id === row.id) ? (
-                        <li key={row.id}>{KIND_WORD[row.cash.kind]} · {row.cash.note ? `${row.cash.note} · ` : ''}{day(row.at)} {time(row.at)} · <bdi>{money(row.cash.amount)}</bdi></li>
+                        <li key={row.id}>{kindWord(row.cash.kind)} · {row.cash.note ? `${row.cash.note} · ` : ''}{day(row.at)} {time(row.at)} · <bdi>{money(row.cash.amount)}</bdi></li>
                     ) : null)}</ul>
                 </details>
             ) : null}
@@ -227,7 +233,7 @@ export function ServerTreasury() {
                     {entries.slice(0, 40).map((row) => (
                         <li key={row.id}>
                             <span>
-                                {KIND_WORD[row.kind] || row.kind} · {day(row.occurredAt)} {time(row.occurredAt)}
+                                {kindWord(row.kind)} · {day(row.occurredAt)} {time(row.occurredAt)}
                                 {row.kind === 'opening' ? '' : row.note ? ` · ${row.note}` : ''}
                                 {row.invoiceNumber ? ` · ${row.invoiceNumber}` : ''}
                             </span>

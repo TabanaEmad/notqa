@@ -616,7 +616,7 @@ export function Invoices({ store }: { store: Store }) {
                                     <button type="button" className="nq-pick-row" onClick={() => { setOpenServer(row); setServerNote(null); setServerReverse(''); }}>
                                         <span>
                                             {row.number} · {row.customerName || t('invoices.server.guest', 'زائر')} · {day(row.issuedAt)}
-                                            {isReversedStatus(row.status) ? ` · ${w('invoices.reversed_tag', 'مرتجع')}` : ''}
+                                            {isReversedStatus(row.status) ? ` ${w('invoices.reversed_tag', '· مرتجع')}` : ''}
                                             {isReversedStatus(row.status) ? <><br /><i>{reversalLine(row)}</i></> : null}
                                         </span>
                                         <b className={isReversedStatus(row.status) ? 'nq-pick-bal is-low' : undefined}>{money(row.total)}</b>
