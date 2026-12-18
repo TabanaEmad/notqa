@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { readPlayRoute, readTrackRoute } from './routes';
+import { readPlayRoute, readQueueRoute, readTrackRoute } from './routes';
 import { Callout, Closing, FileCard, Header, useLocalState } from './kit';
 import { Login } from './Login';
 
@@ -36,6 +36,7 @@ const Workspace = lazy(() => import('./Workspace').then((m) => ({ default: m.Wor
 const CustomerPage = lazy(() => import('./Customer').then((m) => ({ default: m.CustomerPage })));
 const PublicGame = lazy(() => import('./PublicGame').then((m) => ({ default: m.PublicGame })));
 const TrackPage = lazy(() => import('./MyOrders').then((m) => ({ default: m.TrackPage })));
+const WaitQueue = lazy(() => import('./WaitQueue').then((m) => ({ default: m.WaitQueue })));
 // كونسول إدارة المنصة: مسار مخفي، مفيش لينك ليه من أي مكان، والفحص في السيرفر.
 const Platform = lazy(() => import('./Platform').then((m) => ({ default: m.Platform })));
 
@@ -214,6 +215,8 @@ export function App() {
     const [play, setPlay] = useState<{ shopId: string } | null>(readPlayRoute());
     // A customer's own order, opened from the link they copied from «طلباتي».
     const [track, setTrack] = useState<{ shopId: string; token: string; code: string } | null>(readTrackRoute());
+    // طابور الانتظار: #/q?s=<shop>&t=<token>. زي اللعبة، بياخد الأولوية على أي شاشة تانية على الجهاز.
+    const [queue, setQueue] = useState<{ shopId: string; token: string } | null>(readQueueRoute());
     const [platformRoute, setPlatformRoute] = useState<boolean>(readPlatformRoute());
     // The developer door: open the page with ?dev=1 to see the developer tab on
     // the sign-in screen. Shopkeepers never see it, so the product does not look
@@ -231,6 +234,7 @@ export function App() {
             setCard(readCardLink());
             setPlay(readPlayRoute());
             setTrack(readTrackRoute());
+            setQueue(readQueueRoute());
             setPlatformRoute(readPlatformRoute());
         };
         window.addEventListener('hashchange', onHash);
@@ -609,6 +613,16 @@ export function App() {
         return (
             <Suspense fallback={<Loading />}>
                 <TrackPage shopId={track.shopId} token={track.token} code={track.code} />
+            </Suspense>
+        );
+    }
+
+    // طابور الانتظار: العميل اللي على الباب أو اللي في بيته. مفيش دخول، ومفيش
+    // أرقام من دفتر المحل — كل حاجة من دالة الطابور.
+    if (queue) {
+        return (
+            <Suspense fallback={<Loading />}>
+                <WaitQueue shopId={queue.shopId} token={queue.token} />
             </Suspense>
         );
     }

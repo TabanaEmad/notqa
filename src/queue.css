@@ -1,0 +1,208 @@
+/* طابور الانتظار: صفحة العميل وشاشة المحل.
+   نفس لغة البرنامج: ورق أبيض، خط رفيع، كروت بحواف دائرية، وأخضر نقطة للحركة. */
+
+.nq-q {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 22px 16px 40px;
+    min-height: 100vh;
+    box-sizing: border-box;
+    background: #fbfaf9;
+    color: var(--ds-ink);
+    font-family: var(--kit-font);
+}
+.nq-q-head { margin-bottom: 16px; text-align: center; }
+.nq-q-shop { margin: 0 0 6px; font-size: 13px; color: var(--ds-ink-2); }
+.nq-q-head h1 { margin: 0 0 8px; font-size: 26px; font-weight: 700; line-height: 1.3; }
+.nq-q-sub { margin: 0; font-size: 14px; line-height: 1.7; color: var(--ds-ink-2); }
+
+.nq-q-card {
+    background: #fff;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 18px;
+    padding: 16px 14px;
+    margin-bottom: 14px;
+}
+.nq-q-card b { display: block; font-size: 17px; margin-bottom: 6px; }
+.nq-q-card p { margin: 0 0 8px; font-size: 14px; line-height: 1.7; color: var(--ds-ink-2); }
+.nq-q-card.is-err { border-color: #f0d6d3; background: #fdf3f2; }
+.nq-q-card.is-now { border-color: #cfe3d8; background: #f4fbf8; text-align: center; }
+.nq-q-note {
+    background: #fff;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 18px;
+    padding: 18px 16px;
+    margin-bottom: 14px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--ds-ink-2);
+}
+
+.nq-q-label { margin: 14px 0 6px; font-size: 13px; color: var(--ds-ink-2); }
+.nq-q-input {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 0 12px;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 12px;
+    font: inherit;
+    font-size: 16px;
+    color: var(--ds-ink);
+    background: #fff;
+}
+.nq-q-input:focus { outline: 2px solid #2f6f5e; outline-offset: 1px; }
+
+.nq-q-card .nq-q-number {
+    margin: 4px 0 6px;
+    font-size: 56px;
+    font-weight: 700;
+    line-height: 1.1;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    color: #24604f;
+}
+.nq-q-card .nq-q-now { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: #24604f; }
+.nq-q-card .nq-q-line { margin: 0 0 8px; font-size: 16px; color: var(--ds-ink); text-align: center; }
+.nq-q-card .nq-q-eta {
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f7fbf9;
+    border: 1px solid #cfe3d8;
+    font-size: 15px;
+    line-height: 1.7;
+    color: #24604f;
+    text-align: center;
+}
+.nq-q-card .nq-q-eta.is-plain { background: #fbfaf9; border-color: var(--ds-hairline); color: var(--ds-ink-2); font-size: 13px; }
+
+.nq-q-cta {
+    display: block;
+    width: 100%;
+    min-height: 50px;
+    margin-top: 14px;
+    border: 0;
+    border-radius: 14px;
+    background: #251f21;
+    color: #fff;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.nq-q-cta:disabled { opacity: 0.55; cursor: default; }
+.nq-q-cta.is-small { width: auto; padding: 0 18px; min-height: 44px; font-size: 15px; margin: 0; }
+.nq-q-link {
+    display: block;
+    margin: 12px auto 0;
+    border: 0;
+    background: transparent;
+    color: #24604f;
+    font: inherit;
+    font-size: 14px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+.nq-q-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; margin-top: 10px; }
+.nq-q-row .nq-q-link { margin: 0; }
+.nq-q-fine { margin: 10px 0 0; font-size: 12px; line-height: 1.7; color: var(--ds-ink-2); }
+.nq-q-fine.is-err { color: #a3241f; }
+
+/* ---------- شاشة المحل ---------- */
+.nq-q-staff-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.nq-q-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 13px;
+    border: 1px solid var(--ds-hairline);
+    color: var(--ds-ink-2);
+}
+.nq-q-state.is-open { border-color: #cfe3d8; background: #f4fbf8; color: #24604f; }
+.nq-q-callnext {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    margin: 4px 0 14px;
+    padding: 16px;
+    border: 1px solid #cfe3d8;
+    border-radius: 16px;
+    background: #f4fbf8;
+    color: #1d4c3f;
+    font: inherit;
+    text-align: right;
+    cursor: pointer;
+}
+.nq-q-callnext:disabled { opacity: 0.6; cursor: default; }
+.nq-q-callnext b { display: block; font-size: 18px; }
+.nq-q-callnext span { font-size: 13px; color: var(--ds-ink-2); }
+.nq-q-callnext em { font-size: 26px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.nq-q-list { list-style: none; margin: 0; padding: 0; }
+.nq-q-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--ds-hairline);
+}
+.nq-q-item:last-child { border-bottom: 0; }
+.nq-q-num {
+    flex: 0 0 auto;
+    min-width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: #f7fbf9;
+    border: 1px solid #cfe3d8;
+    color: #24604f;
+    font-weight: 700;
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+}
+.nq-q-who { flex: 1 1 140px; min-width: 0; }
+.nq-q-who b { display: block; font-size: 15px; font-weight: 600; }
+.nq-q-who span { display: block; font-size: 12px; color: var(--ds-ink-2); }
+.nq-q-item-act { display: flex; gap: 8px; flex-wrap: wrap; }
+.nq-q-mini {
+    min-height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--ds-ink);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+.nq-q-mini.is-main { border-color: #cfe3d8; background: #f4fbf8; color: #24604f; font-weight: 600; }
+.nq-q-mini:disabled { opacity: 0.5; cursor: default; }
+.nq-q-mini.is-quiet { color: var(--ds-ink-2); }
+
+.nq-q-code { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.nq-q-code svg { background: #fff; border: 1px solid var(--ds-hairline); border-radius: 12px; padding: 8px; }
+.nq-q-code-text { flex: 1 1 220px; min-width: 0; }
+.nq-q-url {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 6px 0 0;
+    padding: 10px 12px;
+    border: 1px solid var(--ds-hairline);
+    border-radius: 10px;
+    background: #fbfaf9;
+    font-size: 12px;
+    color: var(--ds-ink-2);
+    direction: ltr;
+    text-align: left;
+    word-break: break-all;
+}

@@ -40,6 +40,7 @@ import { Ads } from './Ads';
 import { Installments } from './Installments';
 import { Posts } from './Posts';
 import { ReviewsTab } from './Reviews';
+import { Queue } from './Queue';
 import { storedSession } from './lib/supabase';
 import { Permissions } from './Permissions';
 import { Invoices } from './Invoices';
@@ -92,6 +93,8 @@ const OWNER_GROUPS: Group[] = [
             { id: 'cashier', label: 'الكاشير' },
             { id: 'invoices', label: 'الفواتير' },
             { id: 'customers', label: 'العملاء' },
+            // الطابور جنب الكاشير: نفس اللي واقف على الباب، ونفس اليوم.
+            { id: 'queue', label: 'الطابور' },
         ],
     },
     {
@@ -163,6 +166,8 @@ const CASHIER_GROUPS: Group[] = [
             { id: 'cashier', label: 'الكاشير' },
             { id: 'invoices', label: 'الفواتير' },
             { id: 'customers', label: 'العملاء' },
+            // الطابور جنب الكاشير: نفس اللي واقف على الباب، ونفس اليوم.
+            { id: 'queue', label: 'الطابور' },
         ],
     },
     { id: 'people', label: 'حضوري', subs: [{ id: 'attendance', label: 'حضور وانصراف' }] },
@@ -378,6 +383,7 @@ export function Workspace({ me, data, ops, accounts, support, addAccountRow, sel
             {active.id === 'dashboard' && isOwner ? <Dashboard store={store} onOpen={(target, which) => { setGroup(target); setSub((current) => ({ ...current, [target]: which })); }} /> : null}
             {active.id === 'sales' && activeSub === 'cashier' ? <><WorkQueueNotice /><Cashier key={focusId || 'none'} store={store} initialId={focusId} onDraft={setDraft} /></> : null}
             {active.id === 'sales' && activeSub === 'invoices' ? <Invoices store={store} /> : null}
+            {active.id === 'sales' && activeSub === 'queue' ? <Queue store={store} /> : null}
             {active.id === 'sales' && activeSub === 'customers' ? (
                 <Customers
                     store={store}
