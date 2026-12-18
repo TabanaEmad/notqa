@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { liveSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
-import { getItemDetail, listItems } from './lib/inventoryApi';
+import { countItems, getItemDetail, listItems } from './lib/inventoryApi';
 import type { ItemDetail, ServerItem } from './lib/inventoryApi';
 import { activeLang, num, translate } from './lib/i18n';
 import { Callout } from './kit';
@@ -81,19 +81,26 @@ export function Inventory({ store }: { store: Store }) {
     // أصناف السيرفر: نفس اللي الكاشير بيبيع منه. أي صنف محلي لسه مارفعش بيظهر
     // تحتها بعلامة، مش يختفي.
     const [serverItems, setServerItems] = useState<ServerItem[]>([]);
+    const [serverItemCount, setServerItemCount] = useState<number | null>(null);
+    const [serverItemsLoaded, setServerItemsLoaded] = useState(false);
     useEffect(() => {
         let alive = true;
         void (async () => {
             const session = await liveSession();
             const shopId = (session ? await resolveShopId(session) : null) || linkedShop() || '';
             if (!session || !shopId) return;
-            const answer = await listItems(session, shopId);
-            if (alive && !('error' in answer)) setServerItems(answer.items);
+            const [answer, count] = await Promise.all([listItems(session, shopId), countItems(session, shopId)]);
+            if (alive && !('error' in answer)) {
+                setServerItems(answer.items);
+                setServerItemsLoaded(true);
+                setServerItemCount(count.ok ? count.count : null);
+            }
         })();
         return () => {
             alive = false;
         };
     }, []);
+    const serverItemsTruncated = serverItemsLoaded && (serverItemCount === null ? serverItems.length >= 500 : serverItemCount > serverItems.length);
     // ملف صنف السيرفر: بيتفتح بالضغط على الصنف، والبيانات كلها من الطبقة.
     const [openServerItem, setOpenServerItem] = useState<string | null>(null);
     const [detail, setDetail] = useState<ItemDetail | null>(null);
@@ -327,19 +334,19 @@ export function Inventory({ store }: { store: Store }) {
             <ReportBar doc={stockDoc(store)} note={translate(activeLang(), 'stock.reportbar', 'المخزون وقيمته واللي اتباع، ملف أو ورقة.')} />
             <div className="nq-kpis">
                 {/* الملخص من نفس مصدر القايمة: أصناف السيرفر لما تكون موجودة. */}
-                <Kpi value={num(serverItems.length > 0 ? serverItems.length : stock.items.length)} label={tr('stock.kpi.count', 'صنف')} />
+                <Kpi value={serverItemsLoaded ? (serverItemCount === null ? '—' : num(serverItemCount)) : num(stock.items.length)} label={tr('stock.kpi.count', 'صنف')} />
                 {canCost ? (
                     <Kpi
-                        value={serverItems.length > 0 ? '—' : egp(stockValue(stock))}
+                        value={serverItemsLoaded ? '—' : egp(stockValue(stock))}
                         label={tr('stock.kpi.value_cost', 'قيمة المخزون بتكلفة')}
                     />
                 ) : null}
                 <Kpi
-                    value={egp(serverItems.length > 0 ? serverItems.reduce((sum, row) => sum + (Number(row.qty) || 0) * (Number(row.price) || 0), 0) : retailValue(stock))}
+                    value={egp(serverItemsLoaded ? serverItems.reduce((sum, row) => sum + (Number(row.qty) || 0) * (Number(row.price) || 0), 0) : retailValue(stock))}
                     label={tr('stock.kpi.value_retail', 'قيمته بسعر البيع')}
                 />
                 <Kpi
-                    value={num(serverItems.length > 0 ? serverItems.filter((row) => (Number(row.qty) || 0) <= (Number(row.minQty) || 0)).length : low.length)}
+                    value={serverItemsLoaded ? (serverItemsTruncated ? '—' : num(serverItems.filter((row) => (Number(row.qty) || 0) <= (Number(row.minQty) || 0)).length)) : num(low.length)}
                     label={tr('stock.kpi.low', 'تحت الحد الأدنى')}
                 />
             </div>

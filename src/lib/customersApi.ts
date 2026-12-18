@@ -12,6 +12,7 @@
 import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
+import { exactRowCount, type ExactCountResult } from './postgrestCount';
 
 export type CustomerRow = {
     id: string;
@@ -55,6 +56,19 @@ function failure(text: string, status: number): CustomerError {
     }
     if (message && /[\u0600-\u06FF]/.test(message)) return { ok: false, error: message };
     return { ok: false, error: say('cust.err.read', 'العملاء ماقروش من السيرفر (كود {code}).', { code: num(status) }) };
+}
+
+export async function countCustomers(
+    session: ServerSession,
+    shopId: string,
+    opts?: { includeArchived?: boolean; createdFrom?: string; createdTo?: string },
+): Promise<ExactCountResult> {
+    if (!shopId) return { ok: false, error: 'Missing shop id' };
+    const filters = [`shop_id=eq.${shopId}`];
+    if (!opts?.includeArchived) filters.push('archived_at=is.null');
+    if (opts?.createdFrom) filters.push(`created_at=gte.${encodeURIComponent(opts.createdFrom)}`);
+    if (opts?.createdTo) filters.push(`created_at=lte.${encodeURIComponent(opts.createdTo)}`);
+    return exactRowCount(session, `customers?select=id&${filters.join('&')}`);
 }
 
 export async function listCustomers(

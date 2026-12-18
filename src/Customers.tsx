@@ -3,7 +3,7 @@ import { useLang } from './lib/lang';
 import { liveSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
-import { findCustomerByPhone, listCustomers } from './lib/customersApi';
+import { countCustomers, findCustomerByPhone, listCustomers } from './lib/customersApi';
 import { shopCustomerSpend, shopLoyaltyTotals } from './lib/deliveryApi';
 import type { LoyaltyTotals } from './lib/deliveryApi';
 import { useServerPoints } from './serverPoints';
@@ -118,6 +118,7 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
     // معناه الكاشير بيقول «مش موجود» وهو موجود. دفتر الجهاز بيفضل لللي لسه
     // مارفعش بس، وعليه علامة.
     const [serverRows, setServerRows] = useState<CustomerRow[] | null>(null);
+    const [serverCustomerCount, setServerCustomerCount] = useState<number | null>(null);
     // رصيد كل عميل من السيرفر. «—» لحد ما يوصل، مش صفر.
     const seatPoints = useServerPoints();
     const [serverProblem, setServerProblem] = useState('');
@@ -158,15 +159,15 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                 if (alive) setServerRows([]);
                 return;
             }
-            const [answer, totals, spend] = await Promise.all([
+            const [answer, customerCount, totals, spend] = await Promise.all([
                 listCustomers(session, shopId, { limit: 500 }),
+                countCustomers(session, shopId),
                 shopLoyaltyTotals(session, shopId),
                 shopCustomerSpend(session, shopId),
             ]);
             if (!alive) return;
-            // أرقام الكروت من الدالتين على القاعدة، مش جمع على الجهاز: العدد
-            // والنقاط من `shop_loyalty_totals`، وقيمة الشراء من
-            // `shop_customer_spend` (العملاء اللي مش مؤرشفين بس).
+            setServerCustomerCount(customerCount.ok ? customerCount.count : null);
+            // Exact customer count is separate from the bounded row list.
             setServerTotals('ok' in totals && totals.ok ? totals.totals : null);
             setServerSpend(
                 'ok' in spend && spend.ok
@@ -367,7 +368,7 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                     (أعياد الميلاد) بيتكتب من الدفتر ومكتوب جنبه «من الجهاز» —
                     «—» للحظة التحميل بس، مش حالة دايمة. */}
                 <Kpi
-                    value={num(serverTotals ? serverTotals.customers : serverRows && serverRows.length > 0 ? serverRows.length : customers.length)}
+                    value={serverRows && (serverRows.length > 0 || serverCustomerCount !== null) ? (serverCustomerCount === null ? '—' : num(serverCustomerCount)) : num(customers.length)}
                     label={t('customers.kpi.customers', 'عميل مسجل')}
                 />
                 <Kpi
@@ -381,7 +382,7 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                     }
                 />
                 <Kpi
-                    value={num(serverTotals ? serverTotals.points : serverRows && serverRows.length > 0 ? serverRows.reduce((sum, row) => sum + (Number(row.points) || 0), 0) : openPoints)}
+                    value={serverTotals ? num(serverTotals.points) : serverRows && (serverRows.length > 0 || serverCustomerCount !== null) ? '—' : num(openPoints)}
                     label={t('customers.kpi.points', 'نقاط مفتوحة')}
                 />
                 <Kpi
@@ -459,8 +460,8 @@ export function Customers({ store, openId, onOpen, onStartSale }: { store: Store
                     ))}
                 </div>
                 <p className="nq-fine">
-                    {serverRows && serverRows.length > 0
-                        ? w('customers.server.count_fine', 'السيرفر: {count} عميل.', { count: num(serverFiltered.length) })
+                    {serverRows && (serverRows.length > 0 || serverCustomerCount !== null)
+                        ? w('customers.server.count_fine', 'إجمالي العملاء على السيرفر: {count}.', { count: serverCustomerCount === null ? '—' : num(serverCustomerCount) })
                         : t('customers.segment_fine', '{rule} — {count} عميل في القايمة دي.', { rule: ruleOf(segment), count: num(list.length) })}
                 </p>
                 <ul className="nq-pick">

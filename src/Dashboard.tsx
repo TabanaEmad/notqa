@@ -7,9 +7,9 @@ import { PAY_LABEL, agingOf, dayLabel, dayReport, egp, invoiceLabel, lowStock, m
 import { SESSION_EVENT, liveSession } from './lib/supabase';
 import {ensureLinkedShop, linkedShop, pendingSales} from './lib/sync';
 import { dayReportCash, shopLoyaltyTotals, shopMonthReport, shopToday } from './lib/deliveryApi';
-import { listInvoices, listReversals } from './lib/invoicesApi';
+import { countInvoices, countReversals, listInvoices, listReversals } from './lib/invoicesApi';
 import type { ReversalRow } from './lib/invoicesApi';
-import { listCustomers } from './lib/customersApi';
+import { countCustomers } from './lib/customersApi';
 import { useLoyaltyOpening } from './lib/loyaltyOpening';
 import { drawerBalance } from './lib/cashApi';
 import type { Store } from './store';
@@ -136,19 +136,22 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 return;
             }
             const days = [-6, -5, -4, -3, -2, -1, 0].map((by) => shift(day, by));
-            const [bills, people, totals, reversedToday] = await Promise.all([
+            const [bills, peopleCount, totals, reversedToday, invoiceCount, reversedInvoiceCount, reversalCount] = await Promise.all([
                 listInvoices(live, shop, { from: days[0], to: day, limit: 500 }),
-                listCustomers(live, shop),
+                countCustomers(live, shop, { createdFrom: `${day}T00:00:00+02:00`, createdTo: `${day}T23:59:59.999+02:00` }),
                 shopLoyaltyTotals(live, shop),
                 listReversals(live, shop, { from: day, to: day }),
+                countInvoices(live, shop, { from: day, to: day }),
+                countInvoices(live, shop, { from: day, to: day, statuses: ['void'] }),
+                countReversals(live, shop, { from: day, to: day }),
             ]);
             if (!alive) return;
             // عدّاد المرتجعات مستقل عن قراءة الفواتير: فشل أحدهما ما بيسيبش
             // التاني على «—» من غير سبب.
             if ('ok' in reversedToday && reversedToday.ok) {
-                setReversals({ count: reversedToday.rows.length, last: reversedToday.rows[0] || null });
+                setReversals({ count: reversalCount.ok ? reversalCount.count : null, last: reversedToday.rows[0] || null });
             } else {
-                setReversals({ count: 0, last: null, missing: Boolean('missing' in reversedToday && reversedToday.missing) });
+                setReversals({ count: reversalCount.ok ? reversalCount.count : null, last: null, missing: Boolean('missing' in reversedToday && reversedToday.missing) });
             }
             if (!alive) return;
             // أرقام العملاء من الدالة اللي بتعدّهم على القاعدة، مش جمع على الجهاز:
@@ -171,14 +174,14 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 setServerCards(null);
             }
             // قراءة فشلت مش صفر: بنسيب اللي على الشاشة زي ما هو بدل ما نكتب رقم غلط.
-            if (!('ok' in bills) || !bills.ok) {
+            if (!('ok' in bills) || !bills.ok || !invoiceCount.ok || !reversedInvoiceCount.ok) {
                 setServerDay(null);
                 setDayState({ kind: 'failed', reason: 'bills' });
                 return;
             }
             // نفس تعريف شاشة «التقارير من السيرفر» بالحرف: فاتورة ملغية أو مرتجعة
             // مش مبيعات، والفلوس مجموع `total` للباقي.
-            const reversed = (status: string) => ['reversed', 'void'].includes(String(status || '').toLowerCase());
+            const reversed = (status: string) => ['void'].includes(String(status || '').toLowerCase());
             const rows = bills.invoices.filter((row) => !reversed(row.status));
             const todayRows = rows.filter((row) => cairoDay(row.issuedAt) === day);
             const methods = new Map<string, { total: number; count: number }>();
@@ -188,9 +191,9 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
                 methods.set(key, { total: seen.total + row.total, count: seen.count + 1 });
             }
             const named = new Set(todayRows.map((row) => row.customerCode || row.customerName).filter(Boolean));
-            const startOfDay = new Date(`${day}T00:00:00+02:00`).getTime();
-            // قراءة العملاء فشلت = «مش متاح» مش صفر عميل جديد.
-            const fresh = 'ok' in people && people.ok ? people.customers.filter((row) => row.createdAt >= startOfDay).length : null;
+            // New-customer count comes from an exact HEAD count, not the bounded
+            // customer detail rows. A failed count remains unavailable, never zero.
+            const fresh = peopleCount.ok ? peopleCount.count : null;
             const sales = todayRows.reduce((sum, row) => sum + row.total, 0);
             // الكارت والزائر من نفس صفوف السيرفر اللي المجموع منها: اللي ليه عميل
             // على الفاتورة كارت، والباقي زائر. مش من دفتر الجهاز.
@@ -211,8 +214,8 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
             setServerDay({
                 day,
                 sales,
-                invoices: todayRows.length,
-                average: todayRows.length > 0 ? Math.round(sales / todayRows.length) : 0,
+                invoices: Math.max(invoiceCount.count - reversedInvoiceCount.count, 0),
+                average: invoiceCount.count > reversedInvoiceCount.count ? Math.round(sales / (invoiceCount.count - reversedInvoiceCount.count)) : 0,
                 customers: named.size,
                 newCustomers: fresh,
                 card,
@@ -249,7 +252,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
 
     // المرتجعات: عدّاد النهاردة وآخر واحدة، من صف الفواتير نفسه (مين وامتى وليه).
     // في محل على الجهاز (مفيش سيرفر) بيتحسب من فواتير دفتر الجهاز.
-    const [reversals, setReversals] = useState<{ count: number; last: ReversalRow | null; missing?: boolean } | null>(null);
+    const [reversals, setReversals] = useState<{ count: number | null; last: ReversalRow | null; missing?: boolean } | null>(null);
     const [undoNote, setUndoNote] = useState<Result | null>(null);
     // The screen's words go through the dictionary; the numbers, dates and money
     // follow the same language, so a row never mixes «٢٠٢٦» with «EGP».
@@ -399,7 +402,7 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
     // المرتجعات على اللوحة: عدّاد النهاردة وآخر واحدة باسمها ووقتها وسببها.
     // محل مربوط: من صف الفواتير على السيرفر. محل على الجهاز: من دفتر الجهاز.
     const deviceReversedToday = store.ops.front.invoices.filter((row) => row.voidedAt && dayKey(row.voidedAt) === today);
-    const reversalCount = serverLinked ? (reversals ? reversals.count : null) : deviceReversedToday.length;
+    const reversalCount = serverLinked ? (reversals?.count ?? null) : deviceReversedToday.length;
     const lastReversal: ReversalRow | null = serverLinked
         ? reversals?.last || null
         : deviceReversedToday[0]

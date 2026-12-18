@@ -18,6 +18,7 @@
 
 import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
 import type { ServerSession } from './supabase';
+import { exactRowCount, type ExactCountResult } from './postgrestCount';
 import { num, say } from './i18n';
 import { duplicateMessage, isDuplicate } from './dup';
 
@@ -144,6 +145,11 @@ export function mappedItemId(localId: string): string | null {
 }
 
 // ---------- reading ----------
+
+export async function countItems(session: ServerSession, shopId: string): Promise<ExactCountResult> {
+    if (!shopId) return { ok: false, error: 'Missing shop id' };
+    return exactRowCount(session, `inventory_items?select=id&shop_id=eq.${shopId}&archived_at=is.null`);
+}
 
 export async function listItems(session: ServerSession, shopId: string): Promise<{ ok: true; items: ServerItem[] } | InventoryError> {
     if (!shopId) return { ok: false, error: say('inv.err.no_shop', 'مفيش محل مربوط بالسيرفر.') };

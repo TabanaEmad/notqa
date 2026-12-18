@@ -8,8 +8,9 @@ import {ensureLinkedShop, linkedShop} from './lib/sync';
 import { resolveShopId } from './serverShop';
 import { listCashEntries } from './lib/cashApi';
 import type { CashEntryRow } from './lib/cashApi';
-import { listInvoices } from './lib/invoicesApi';
-import { shopToday } from './lib/deliveryApi';
+import { countInvoices, listInvoices } from './lib/invoicesApi';
+import { shopMonthReport, shopToday } from './lib/deliveryApi';
+import type { MonthDay } from './lib/deliveryApi';
 import { ReportBar } from './ReportBar';
 import { codeWord } from './lib/report';
 import type { ReportDoc } from './lib/report';
@@ -45,6 +46,9 @@ export function ServerReports({ store }: { store: Store }) {
     const [scope, setScope] = useState<Scope>('today');
     const [invoices, setInvoices] = useState<InvoiceRow[] | null>(null);
     const [cash, setCash] = useState<CashEntryRow[] | null>(null);
+    const [invoiceCounts, setInvoiceCounts] = useState<{ total: number; live: number } | null>(null);
+    const [monthMetrics, setMonthMetrics] = useState<{ sales: number; grossSales: number; cashIn: number; cashOut: number } | null>(null);
+    const [monthProblem, setMonthProblem] = useState('');
     // كل مصدر وله حالته: فشل قراءة الخزينة مش معناه إن الفواتير صفر، وفشل
     // الفواتير مش معناه إن الخزينة صفر. اللي فشل بيتعرض «—»، مش ٠.
     const [billsProblem, setBillsProblem] = useState('');
@@ -76,6 +80,9 @@ export function ServerReports({ store }: { store: Store }) {
         setLoadedScope(null);
         setInvoices(null);
         setCash(null);
+        setInvoiceCounts(null);
+        setMonthMetrics(null);
+        setMonthProblem('');
         setBillsProblem('');
         setCashProblem('');
         setDayProblem('');
@@ -93,11 +100,36 @@ export function ServerReports({ store }: { store: Store }) {
             }
             const back = scope === 'today' ? 0 : scope === 'week' ? 6 : 29;
             const from = shiftDay(shopDay, -back);
-            const [bills, entries] = await Promise.all([
-                listInvoices(session, shopId, { from, limit: 500 }),
-                listCashEntries(session, shopId, { from, limit: 1000 }),
+            const [bills, entries, allCount, reversedCount, monthReports] = await Promise.all([
+                listInvoices(session, shopId, { from, to: shopDay, limit: 500 }),
+                listCashEntries(session, shopId, { from, to: shopDay, limit: 1000 }),
+                countInvoices(session, shopId, { from, to: shopDay }),
+                countInvoices(session, shopId, { from, to: shopDay, statuses: ['void'] }),
+                scope === 'month'
+                    ? Promise.all(Array.from(new Set([from.slice(0, 7), shopDay.slice(0, 7)])).map((month) => shopMonthReport(session, shopId, month)))
+                    : Promise.resolve(null),
             ]);
             if (!alive) return;
+            if (allCount.ok && reversedCount.ok) setInvoiceCounts({ total: allCount.count, live: Math.max(allCount.count - reversedCount.count, 0) });
+            else setInvoiceCounts(null);
+            if (scope === 'month' && monthReports) {
+                const reports = monthReports.filter((result): result is Extract<typeof result, { ok: true }> => 'ok' in result && result.ok);
+                const expectedReports = Array.from(new Set([from.slice(0, 7), shopDay.slice(0, 7)])).length;
+                if (reports.length === expectedReports) {
+                    const days = reports.flatMap((result) => result.report.days).filter((row) => row.day >= from && row.day <= shopDay);
+                    const sum = (pick: (row: MonthDay) => number) => days.reduce((total, row) => total + pick(row), 0);
+                    setMonthMetrics({
+                        sales: sum((row) => row.sales_net),
+                        grossSales: sum((row) => row.sales),
+                        cashIn: sum((row) => row.cash_in),
+                        cashOut: sum((row) => row.cash_out),
+                    });
+                    setMonthProblem('');
+                } else {
+                    setMonthMetrics(null);
+                    setMonthProblem(w('reports.server.month_summary_unavailable', 'ملخص آخر ٣٠ يوم من الدالة على السيرفر مش متاح دلوقتي. الأرقام المعروضة تفضل من صفوف السيرفر، والتصدير مقفول لحد ما القراءة تنجح.'));
+                }
+            }
             if ('error' in bills) {
                 setBillsProblem(bills.error);
                 setInvoices(null);
@@ -136,21 +168,22 @@ export function ServerReports({ store }: { store: Store }) {
     const cashOk = cash !== null && !cashProblem;
     const billsCapped = billsOk && bills.length >= BILLS_CAP;
     const cashCapped = cashOk && (cash || []).length >= CASH_CAP;
-    const isReversed = (status: string) => ['reversed', 'void'].includes(String(status || '').toLowerCase());
+    const isReversed = (status: string) => ['void'].includes(String(status || '').toLowerCase());
     const liveBills = bills.filter((row) => !isReversed(row.status));
     const reversed = bills.filter((row) => isReversed(row.status));
-    const sales: number | null = billsOk ? liveBills.reduce((sum, row) => sum + (Number(row.total) || 0), 0) : null;
-    const reversedTotal: number | null = billsOk ? reversed.reduce((sum, row) => sum + (Number(row.total) || 0), 0) : null;
+    const sales: number | null = billsOk ? (monthMetrics?.sales ?? liveBills.reduce((sum, row) => sum + (Number(row.total) || 0), 0)) : null;
+    const reversedTotal: number | null = billsOk ? (monthMetrics ? Math.max(monthMetrics.grossSales - monthMetrics.sales, 0) : reversed.reduce((sum, row) => sum + (Number(row.total) || 0), 0)) : null;
     const pieces: number | null = billsOk ? liveBills.reduce((sum, row) => sum + row.lines.reduce((n, line) => n + (Number(line.qty) || 0), 0), 0) : null;
     const entries = cash || [];
-    const cashIn: number | null = cashOk ? entries.filter((row) => (Number(row.amount) || 0) > 0).reduce((sum, row) => sum + (Number(row.amount) || 0), 0) : null;
-    const cashOut: number | null = cashOk ? entries.filter((row) => (Number(row.amount) || 0) < 0).reduce((sum, row) => sum + Math.abs(Number(row.amount) || 0), 0) : null;
+    const cashIn: number | null = cashOk ? (monthMetrics?.cashIn ?? entries.filter((row) => (Number(row.amount) || 0) > 0).reduce((sum, row) => sum + (Number(row.amount) || 0), 0)) : null;
+    const cashOut: number | null = cashOk ? (monthMetrics?.cashOut ?? entries.filter((row) => (Number(row.amount) || 0) < 0).reduce((sum, row) => sum + Math.abs(Number(row.amount) || 0), 0)) : null;
     // «—» لكل رقم مصدره مش مقروء، و«عينة» لكل رقم وصل سقف الجلب.
     const cell = (value: number | null, capped = false, asMoney = true) => {
         if (value === null) return w('reports.server.unavailable_cell', '—');
         const text = asMoney ? money(value) : num(value);
         return capped ? `${text} · ${w('reports.server.sample_only', 'عينة')}` : text;
     };
+    const reversedCount = invoiceCounts ? Math.max(invoiceCounts.total - invoiceCounts.live, 0) : null;
     const scopePending = loadedScope !== scope;
     const blockedReason = dayProblem
         ? w('reports.server.blocked_day', 'الملف والورقة مقفولين: يوم المحل مش متاح من السيرفر، فمش هصدّر فترة على تاريخ الجهاز.')
@@ -160,6 +193,10 @@ export function ServerReports({ store }: { store: Store }) {
         ? w('reports.server.blocked_read', 'الملف والورقة مقفولين: {source} ماقراش، فالإجمالي ناقص. جرّب تاني لما القراءة تنجح.', {
             source: billsProblem ? w('reports.server.blocked_bills', 'فواتير الفترة') : w('reports.server.blocked_cash', 'حركة الخزينة'),
         })
+        : scope === 'month' && !monthMetrics
+          ? monthProblem || w('reports.server.month_summary_unavailable', 'ملخص آخر ٣٠ يوم من الدالة على السيرفر مش متاح دلوقتي. الأرقام المعروضة تفضل من صفوف السيرفر، والتصدير مقفول لحد ما القراءة تنجح.')
+        : !invoiceCounts
+          ? w('reports.server.count_unavailable', 'العدد الدقيق للفواتير مش متاح دلوقتي، فالتصدير مقفول لحد ما قراءة العدد تنجح.')
         : billsCapped || cashCapped
           ? w('reports.server.blocked_cap', 'الملف والورقة مقفولين: الفترة فيها أكتر من {cap} صف، فاللي على الشاشة عينة مش إجمالي. ضيّق الفترة الأول.', { cap: num(billsCapped ? BILLS_CAP : CASH_CAP) })
           : undefined;
@@ -190,7 +227,7 @@ export function ServerReports({ store }: { store: Store }) {
         title: w('reports.server.title', 'التقارير من السيرفر'),
         meta: [periodWord, new Date().toLocaleString('ar-EG')],
         summary: [
-            { label: w('reports.server.count', 'فواتير'), value: billsOk ? liveBills.length : w('reports.server.unavailable_cell', '—') },
+            { label: w('reports.server.count', 'فواتير'), value: invoiceCounts ? invoiceCounts.live : w('reports.server.unavailable_cell', '—') },
             { label: w('reports.server.sales', 'المبيعات'), value: sales === null ? w('reports.server.unavailable_cell', '—') : sales },
             { label: w('reports.server.reversed', 'مرتجعات'), value: reversedTotal === null ? w('reports.server.unavailable_cell', '—') : reversedTotal },
             { label: w('reports.server.cash_in', 'داخل الخزينة'), value: cashIn === null ? w('reports.server.unavailable_cell', '—') : cashIn },
@@ -239,13 +276,14 @@ export function ServerReports({ store }: { store: Store }) {
             {dayProblem ? <p className="nq-note is-err">{dayProblem}</p> : null}
             {billsProblem ? <p className="nq-note is-err">{billsProblem}</p> : null}
             {cashProblem ? <p className="nq-note is-err">{cashProblem}</p> : null}
+            {monthProblem ? <p className="nq-note is-err">{monthProblem}</p> : null}
             <ul className="nq-list">
-                <li><span>{w('reports.server.count', 'فواتير')}</span><b>{cell(billsOk ? liveBills.length : null, billsCapped, false)}</b></li>
-                <li><span>{w('reports.server.sales', 'المبيعات')}</span><b>{cell(sales, billsCapped)}</b></li>
+                <li><span>{w('reports.server.count', 'فواتير')}</span><b>{cell(invoiceCounts ? invoiceCounts.live : null, false, false)}</b></li>
+                <li><span>{w('reports.server.sales', 'المبيعات')}</span><b>{cell(sales, billsCapped && !monthMetrics)}</b></li>
                 <li><span>{w('reports.server.pieces', 'قطع')}</span><b>{cell(pieces, billsCapped, false)}</b></li>
-                <li><span>{w('reports.server.reversed', 'مرتجعات')}</span><b>{cell(billsOk ? reversed.length : null, billsCapped, false)}{reversedTotal !== null && reversedTotal > 0 ? ` · ${money(reversedTotal)}` : ''}</b></li>
-                <li><span>{w('reports.server.cash_in', 'داخل الخزينة')}</span><b>{cell(cashIn, cashCapped)}</b></li>
-                <li><span>{w('reports.server.cash_out', 'خارج الخزينة')}</span><b>{cell(cashOut, cashCapped)}</b></li>
+                <li><span>{w('reports.server.reversed', 'مرتجعات')}</span><b>{cell(reversedCount, false, false)}{reversedTotal !== null && reversedTotal > 0 ? ` · ${money(reversedTotal)}` : ''}</b></li>
+                <li><span>{w('reports.server.cash_in', 'داخل الخزينة')}</span><b>{cell(cashIn, cashCapped && !monthMetrics)}</b></li>
+                <li><span>{w('reports.server.cash_out', 'خارج الخزينة')}</span><b>{cell(cashOut, cashCapped && !monthMetrics)}</b></li>
             </ul>
             <ReportBar doc={serverDoc} note={w('reports.server.export_note', 'الملف والورقة من نفس أرقام الشاشة، ومن السيرفر.')} blocked={blockedReason} />
             <p className="nq-fine">{w('reports.server.note', 'القسم ده من السيرفر. الحضور والرواتب والورديات القديمة تحت في قسم منفصل، لأنها مش على السيرفر.')}</p>

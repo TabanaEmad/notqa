@@ -8,7 +8,7 @@ import type { Result } from './ui';
 import { dayKey, formatDay } from './lib/model';
 import { INVOICE_CAP, PAY_LABEL, dayLabel, invoiceLabel, invoiceText, openShift } from './lib/ops';
 import { useServerShift } from './serverShift';
-import { shopToday } from './lib/deliveryApi';
+import { shopMonthReport, shopToday } from './lib/deliveryApi';
 import type { Store } from './store';
 import { ReportBar } from './ReportBar';
 import { NoteLines } from './Notes';
@@ -20,7 +20,7 @@ import { cleanReason, markReversed, reversedAt, serverInvoiceId } from './server
 import { listCustomers, reissueCode, reviveCard } from './lib/customersApi';
 import {customerMap, ensureLinkedShop, flushQueue, linkedShop, pendingSales, saleUploadProblem} from './lib/sync';
 import { resolveShopId } from './serverShop';
-import { listInvoices } from './lib/invoicesApi';
+import { countInvoices, listInvoices } from './lib/invoicesApi';
 import type { InvoiceRow } from './lib/invoicesApi';
 
 type Scope = 'today' | 'week' | 'all';
@@ -67,6 +67,8 @@ export function Invoices({ store }: { store: Store }) {
     // الفواتير من السيرفر هي الأساس لما المحل مربوط بحساب. دفتر الجهاز بيفضل
     // بيوري اللي لسه مارفعش بس، وعليه علامة، عشان ما يبقاش في رقمين لدفترين.
     const [serverRows, setServerRows] = useState<InvoiceRow[] | null>(null);
+    const [serverCounts, setServerCounts] = useState<{ total: number; reversed: number } | null>(null);
+    const [serverRangeTotal, setServerRangeTotal] = useState<number | null>(null);
     const waitingForServer = pendingSales().filter((sale) => !serverRows?.some((row) => row.id === sale.id));
     const queued = new Set(waitingForServer.map((sale) => sale.localInvoiceId));
     // اللي لسه في طابور الرفع: بيتكتب في الورقة مع فواتير السيرفر وعليه مصدره،
@@ -113,6 +115,7 @@ export function Invoices({ store }: { store: Store }) {
             if (!session || !shopId) {
                 if (alive) {
                     setServerRows([]);
+                    setServerCounts(null);
                     setBillsState({ kind: 'failed', reason: 'session' });
                 }
                 return;
@@ -125,23 +128,39 @@ export function Invoices({ store }: { store: Store }) {
             if (!shopDay) {
                 setServerProblem(w('invoices.server.no_day', 'مش قادر أجيب يوم المحل من السيرفر، فمش هحسب فترة على تاريخ الجهاز.'));
                 setServerRows([]);
+                setServerCounts(null);
                 setBillsState({ kind: 'failed', reason: 'day' });
                 return;
             }
             const shiftDay = (day: string, by: number) => new Date(new Date(`${day}T12:00:00Z`).getTime() + by * 86400000).toISOString().slice(0, 10);
             const from = scope === 'today' ? shopDay : scope === 'week' ? shiftDay(shopDay, -6) : shiftDay(shopDay, -29);
-            const answer = await listInvoices(session, shopId, { from, to: shopDay, limit: 500 });
+            const [answer, exactTotal, exactReversed, monthReports] = await Promise.all([
+                listInvoices(session, shopId, { from, to: shopDay, limit: 500 }),
+                countInvoices(session, shopId, { from, to: shopDay }),
+                countInvoices(session, shopId, { from, to: shopDay, statuses: ['void'] }),
+                scope === 'all'
+                    ? Promise.all(Array.from(new Set([from.slice(0, 7), shopDay.slice(0, 7)])).map((month) => shopMonthReport(session, shopId, month)))
+                    : Promise.resolve(null),
+            ]);
             if (!alive) return;
             if ('error' in answer) {
                 // جملة السيرفر العربي بتتعرض زي ما هي. والدفتر المحلي **مش** بديل هنا:
                 // محل مربوط فشلت قراءته مش محل على الجهاز.
                 setServerProblem(answer.error);
                 setServerRows([]);
+                setServerCounts(null);
                 setBillsState({ kind: 'failed', reason: 'bills' });
                 return;
             }
             setServerProblem('');
             setServerRows(answer.invoices);
+            setServerCounts(exactTotal.ok && exactReversed.ok ? { total: exactTotal.count, reversed: exactReversed.count } : null);
+            if (scope === 'all' && monthReports) {
+                const reports = monthReports.filter((result): result is Extract<typeof result, { ok: true }> => 'ok' in result && result.ok);
+                const expectedReports = Array.from(new Set([from.slice(0, 7), shopDay.slice(0, 7)])).length;
+                const days = reports.flatMap((result) => result.report.days).filter((row) => row.day >= from && row.day <= shopDay);
+                setServerRangeTotal(reports.length === expectedReports ? Math.round(days.reduce((sum, row) => sum + row.sales_net, 0) * 100) / 100 : null);
+            } else setServerRangeTotal(null);
             setBillsState({ kind: 'ok' });
         })();
         return () => {
@@ -177,23 +196,23 @@ export function Invoices({ store }: { store: Store }) {
             .sort((a, b) => b.at - a.at);
     }, [localList, scope, query]);
 
-    const isReversedStatus = (status: string) => ['reversed', 'void'].includes(String(status || '').toLowerCase());
-    const serverTotal = Math.round((serverRows || []).filter((row) => !isReversedStatus(row.status)).reduce((sum, row) => sum + (Number(row.total) || 0), 0) * 100) / 100;
+    const isReversedStatus = (status: string) => ['void'].includes(String(status || '').toLowerCase());
+    const serverTotal = serverRangeTotal ?? Math.round((serverRows || []).filter((row) => !isReversedStatus(row.status)).reduce((sum, row) => sum + (Number(row.total) || 0), 0) * 100) / 100;
     const live = list.filter((invoice) => !invoice.voidedAt && !reversed[invoice.id]);
     const total = Math.round(live.reduce((sum, invoice) => sum + invoice.total, 0) * 100) / 100;
     const average = live.length ? Math.round((total / live.length) * 100) / 100 : 0;
     const pieces = live.reduce((sum, invoice) => sum + invoice.lines.reduce((count, line) => count + line.qty, 0), 0);
     // الكروت فوق: نفس مصدر اللستة بالظبط.
     // سقف الجلب: لو الرد وصل الحد، اللي معانا عينة مش إجمالي الفترة.
-    const serverCapped = serverRows !== null && serverRows.length >= 500;
+    const serverCapped = serverRows !== null && (serverCounts ? serverCounts.total > serverRows.length : serverRows.length >= 500);
     const kpi = (() => {
         if (billsGap) return null;
         if (onServer) {
             const rows = (serverRows || []).filter((row) => !isReversedStatus(row.status));
-            const sum = Math.round(rows.reduce((acc, row) => acc + (Number(row.total) || 0), 0) * 100) / 100;
-            const count = rows.length;
+            const sum = serverRangeTotal ?? Math.round(rows.reduce((acc, row) => acc + (Number(row.total) || 0), 0) * 100) / 100;
+            const count = serverCounts ? Math.max(serverCounts.total - serverCounts.reversed, 0) : null;
             const pcs = rows.reduce((acc, row) => acc + row.lines.reduce((n, line) => n + (Number(line.qty) || 0), 0), 0);
-            return { count, total: sum, average: count ? Math.round((sum / count) * 100) / 100 : 0, pieces: pcs };
+            return count === null ? null : { count, total: sum, average: count ? Math.round((sum / count) * 100) / 100 : 0, pieces: pcs };
         }
         return deviceMode ? { count: live.length, total, average, pieces } : null;
     })();
@@ -548,7 +567,7 @@ export function Invoices({ store }: { store: Store }) {
                 تكون موجودة، وإلا دفتر الجهاز. مفيش رقمين لسجلين على شاشة واحدة. */}
             <div className="nq-kpis">
                 <Kpi value={kpi ? num(kpi.count) : '—'} label={t('invoices.kpi.count', 'فاتورة')} />
-                <Kpi value={kpi ? num(kpi.total) : '—'} label={t('invoices.kpi.sum', 'إجمالي (ج.م)')} />
+        <Kpi value={kpi ? num(kpi.total) : '—'} label={t('invoices.kpi.sum', 'إجمالي (ج.م)')} />
                 <Kpi value={kpi ? num(kpi.average) : '—'} label={t('invoices.kpi.average', 'متوسط الفاتورة')} />
                 <Kpi value={kpi ? num(kpi.pieces) : '—'} label={t('invoices.kpi.pieces_sold', 'قطعة اتباعت')} />
             </div>
@@ -608,7 +627,7 @@ export function Invoices({ store }: { store: Store }) {
                 {onServer && serverRows && serverRows.length > 0 ? (
                     <div className="nq-order-block">
                         <p className="nq-label">
-                            {t('invoices.server.title', 'فواتير السيرفر')} · {num(serverRows.length)} · {t('invoices.server.total', 'إجمالي')} {money(serverTotal)}
+                            {t('invoices.server.title', 'فواتير السيرفر')} · {serverCounts ? num(serverCounts.total) : '—'} · {t('invoices.server.total', 'إجمالي')} {money(serverTotal)}
                         </p>
                         <ul className="nq-list">
                             {serverRows.slice(0, 25).map((row) => (
@@ -624,7 +643,7 @@ export function Invoices({ store }: { store: Store }) {
                                 </li>
                             ))}
                         </ul>
-                        {serverRows.length > 25 ? <p className="nq-fine">{t('invoices.server.more', 'أحدث ٢٥ فاتورة من {count}.', { count: num(serverRows.length) })}</p> : null}
+                        {serverRows.length > 25 ? <p className="nq-fine">{t('invoices.server.more', 'أحدث ٢٥ فاتورة من {count}.', { count: serverCounts ? num(serverCounts.total) : '—' })}</p> : null}
                     </div>
                 ) : null}
                 {openServer ? (
@@ -894,7 +913,7 @@ export function Invoices({ store }: { store: Store }) {
                     <li><span>{t('invoices.period.count', 'عدد الفواتير')}</span><b>{kpi ? num(kpi.count) : '—'}</b></li>
                     <li><span>{t('invoices.period.sales', 'إجمالي المبيعات')}</span><b>{kpi ? money(kpi.total) : '—'}</b></li>
                     <li><span>{t('invoices.kpi.average', 'متوسط الفاتورة')}</span><b>{kpi ? money(kpi.average) : '—'}</b></li>
-                    <li><span>{t('invoices.period.voided', 'فواتير ملغية')}</span><b>{kpi ? num(onServer ? (serverRows || []).filter((row) => isReversedStatus(row.status)).length : list.length - live.length) : '—'}</b></li>
+                    <li><span>{t('invoices.period.voided', 'فواتير ملغية')}</span><b>{onServer ? (serverCounts ? num(serverCounts.reversed) : '—') : kpi ? num(list.length - live.length) : '—'}</b></li>
                     <li>
                         <span>{t('invoices.period.open_shift', 'الوردية المفتوحة')}</span>
                         <b>

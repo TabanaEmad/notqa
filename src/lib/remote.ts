@@ -18,6 +18,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
 import { listInvoices } from './invoicesApi';
+import { exactRowCount } from './postgrestCount';
 
 // The statuses that mean the invoice is not a sale any more. The database's
 // invoice_status has 'void' today; the rest are the words older rows and the
@@ -143,13 +144,14 @@ export type ShopSnapshot = {
     invoices: InvoiceRow[];
     cash: CashRow[];
     loyalty: LoyaltyRow[];
+    counts: { customers: number | null; items: number | null; invoices: number | null; liveInvoices: number | null };
 };
 
 // One shop's screen, in parallel. Any failed piece comes back as an error and the
 // screen shows which part could not be read instead of pretending it is empty.
 export async function readShopSnapshot(session: ServerSession, shopId: string): Promise<ShopSnapshot | RemoteError> {
     const q = `shop_id=eq.${shopId}`;
-    const [customers, items, suppliers, staff, invoices, cash, loyalty] = await Promise.all([
+    const [customers, items, suppliers, staff, invoices, cash, loyalty, customerCount, itemCount, invoiceCount, reversedInvoiceCount] = await Promise.all([
         get<CustomerRow[]>(session, `customers?select=id,name,phone,code,consent,created_at,archived_at&${q}&archived_at=is.null&order=created_at.desc&limit=500`),
         get<ItemRow[]>(session, `inventory_items?select=id,name,sku,price,qty,min_qty,archived_at&${q}&archived_at=is.null&order=name.asc&limit=500`),
         get<SupplierRow[]>(session, `suppliers?select=id,name,phone,kind,note,archived_at&${q}&archived_at=is.null&order=name.asc&limit=200`),
@@ -160,6 +162,10 @@ export async function readShopSnapshot(session: ServerSession, shopId: string): 
         ),
         get<CashRow[]>(session, `cash_entries?select=id,kind,amount,note,occurred_at,invoice_id&${q}&order=occurred_at.desc&limit=200`),
         get<LoyaltyRow[]>(session, `loyalty_entries?select=id,customer_id,kind,points,stamps,occurred_at&${q}&order=occurred_at.desc&limit=200`),
+        exactRowCount(session, `customers?select=id&${q}&archived_at=is.null`),
+        exactRowCount(session, `inventory_items?select=id&${q}&archived_at=is.null`),
+        exactRowCount(session, `invoices?select=id&${q}`),
+        exactRowCount(session, `invoices?select=id&${q}&status=eq.void`),
     ]);
     const firstError = [customers, items, suppliers, staff, invoices, cash, loyalty].find(isError);
     if (firstError && isError(firstError)) return firstError;
@@ -171,6 +177,12 @@ export async function readShopSnapshot(session: ServerSession, shopId: string): 
         invoices: invoices as InvoiceRow[],
         cash: cash as CashRow[],
         loyalty: loyalty as LoyaltyRow[],
+        counts: {
+            customers: customerCount.ok ? customerCount.count : null,
+            items: itemCount.ok ? itemCount.count : null,
+            invoices: invoiceCount.ok ? invoiceCount.count : null,
+            liveInvoices: invoiceCount.ok && reversedInvoiceCount.ok ? Math.max(invoiceCount.count - reversedInvoiceCount.count, 0) : null,
+        },
     };
 }
 

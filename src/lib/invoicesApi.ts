@@ -18,6 +18,7 @@
 import { SUPABASE_KEY, SUPABASE_URL } from './supabase';
 import type { ServerSession } from './supabase';
 import { num, say } from './i18n';
+import { exactRowCount, type ExactCountResult } from './postgrestCount';
 
 export type InvoiceLine = {
     description: string;
@@ -105,6 +106,21 @@ function dayEnd(value: string): string {
     return /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T23:59:59.999+02:00` : value;
 }
 
+export async function countInvoices(
+    session: ServerSession,
+    shopId: string,
+    opts?: { from?: string; to?: string; customerId?: string; statuses?: string[] },
+): Promise<ExactCountResult> {
+    if (!shopId) return { ok: false, error: 'Missing shop id' };
+    const filters = [`shop_id=eq.${shopId}`];
+    if (opts?.from) filters.push(`issued_at=gte.${encodeURIComponent(dayStart(opts.from))}`);
+    if (opts?.to) filters.push(`issued_at=lte.${encodeURIComponent(dayEnd(opts.to))}`);
+    if (opts?.customerId) filters.push(`customer_id=eq.${opts.customerId}`);
+    if (opts?.statuses?.length === 1) filters.push(`status=eq.${encodeURIComponent(opts.statuses[0])}`);
+    else if (opts?.statuses?.length) filters.push(`status=in.${encodeURIComponent(`(${opts.statuses.join(',')})`)}`);
+    return exactRowCount(session, `invoices?select=id&${filters.join('&')}`);
+}
+
 export async function listInvoices(
     session: ServerSession,
     shopId: string,
@@ -185,6 +201,20 @@ export type ReversalRow = {
     reversalNote: string;
     customerName: string;
 };
+
+export async function countReversals(
+    session: ServerSession,
+    shopId: string,
+    opts: { from: string; to: string },
+): Promise<ExactCountResult> {
+    if (!shopId) return { ok: false, error: 'Missing shop id' };
+    const filters = [
+        `shop_id=eq.${shopId}`,
+        `reversed_at=gte.${encodeURIComponent(dayStart(opts.from))}`,
+        `reversed_at=lte.${encodeURIComponent(dayEnd(opts.to))}`,
+    ];
+    return exactRowCount(session, `invoices?select=id&${filters.join('&')}`);
+}
 
 export async function listReversals(
     session: ServerSession,

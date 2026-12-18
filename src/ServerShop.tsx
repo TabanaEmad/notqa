@@ -9,6 +9,7 @@ import type { DayReportRow, InvoiceRow, MemberRow, ShopSnapshot } from './lib/re
 import { flushQueue, linkShop, pendingSales } from './lib/sync';
 import { WorkQueueNotice } from './WorkQueueNotice';
 import { cleanReason } from './serverInvoices';
+import { countInvoices } from './lib/invoicesApi';
 import { liveSession } from './lib/supabase';
 import { resolveShopId } from './serverShop';
 import type { ServerSession } from './lib/supabase';
@@ -55,6 +56,7 @@ export function ServerShop({ store }: { store: Store }) {
     // اليوم اللي `day_report` اتقرا بيه. صفوف «النهاردة» بتتفلتر عليه هو، مش على
     // إجمالي كل الفواتير اللي جاية في اللقطة.
     const [reportDay, setReportDay] = useState('');
+    const [todayLiveInvoiceCount, setTodayLiveInvoiceCount] = useState<number | null>(null);
     const [problem, setProblem] = useState<string>('');
     const [loading, setLoading] = useState(true);
 
@@ -98,9 +100,15 @@ export function ServerShop({ store }: { store: Store }) {
         setProblem('');
         (async () => {
             const day = today();
-            const [data, dayReport] = await Promise.all([readShopSnapshot(session, shopId), readDayReport(session, shopId, day)]);
+            const [data, dayReport, totalToday, reversedToday] = await Promise.all([
+                readShopSnapshot(session, shopId),
+                readDayReport(session, shopId, day),
+                countInvoices(session, shopId, { from: day, to: day }),
+                countInvoices(session, shopId, { from: day, to: day, statuses: ['void'] }),
+            ]);
             if (!alive) return;
             setReportDay(day);
+            setTodayLiveInvoiceCount(totalToday.ok && reversedToday.ok ? Math.max(totalToday.count - reversedToday.count, 0) : null);
             if (isError(data)) setProblem(tr('servershop.error.snapshot', `مش قادر أقرا بيانات الفرع من السيرفر: ${data.error}`, { error: data.error }));
             else setSnapshot(data);
             if (isError(dayReport)) setProblem((current) => current || tr('servershop.error.day', `مش قادر أقرا تقرير اليوم من السيرفر: ${dayReport.error}`, { error: dayReport.error }));
@@ -139,7 +147,7 @@ export function ServerShop({ store }: { store: Store }) {
     // - «صافي المبيعات» = الفواتير الحيّة (غير `reversed`/`void`) — نفس استعلام
     //   لوحة صاحب المحل بالحرف، عشان الرقمين يتطابقوا على الشاشتين.
     const serverSales = report ? Number(report.sales) : null;
-    const isReversedStatus = (status: string) => ['reversed', 'void'].includes(String(status || '').toLowerCase());
+    const isReversedStatus = (status: string) => ['void'].includes(String(status || '').toLowerCase());
     const liveBills = snapshot ? snapshot.invoices.filter((row) => !isReversedStatus(row.status)) : [];
     const liveSales = liveBills.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
     // فواتير اليوم بس. اللقطة بترجع كل الفواتير، فإجماليها بيتحط في سطره لوحده
@@ -183,16 +191,16 @@ export function ServerShop({ store }: { store: Store }) {
             {snapshot && report ? (
                 <>
                     <div className="nq-kpis">
-                        <Kpi value={snapshot.customers.length} label={tr('servershop.kpi.customers', 'عميل · من السيرفر')} />
-                        <Kpi value={snapshot.items.length} label={tr('servershop.kpi.items', 'صنف · من السيرفر')} />
-                        <Kpi value={snapshot.invoices.length} label={tr('servershop.kpi.invoices', 'فاتورة · من السيرفر')} />
+                        <Kpi value={snapshot.counts.customers === null ? '—' : num(snapshot.counts.customers)} label={tr('servershop.kpi.customers', 'عميل · من السيرفر')} />
+                        <Kpi value={snapshot.counts.items === null ? '—' : num(snapshot.counts.items)} label={tr('servershop.kpi.items', 'صنف · من السيرفر')} />
+                        <Kpi value={snapshot.counts.invoices === null ? '—' : num(snapshot.counts.invoices)} label={tr('servershop.kpi.invoices', 'فاتورة · من السيرفر')} />
                         <Kpi value={egp(Number(report.sales))} label={tr('servershop.kpi.sales', 'مبيعات الدرج قبل التسويات · من السيرفر')} />
                         <Kpi value={egp(liveSales)} label={tr('servershop.kpi.net_sales', 'صافي الفواتير الحيّة · كل الفترات · من السيرفر')} />
                     </div>
 
                     <p className="nq-fine">
                         {tr('servershop.all_periods', 'إجمالي الفواتير الحيّة على السيرفر (كل الفترات، مش النهاردة): {count} فاتورة · {total} ج.م.', {
-                            count: num(liveBills.length),
+                            count: snapshot.counts.liveInvoices === null ? '—' : num(snapshot.counts.liveInvoices),
                             total: egp(liveSales),
                         })}
                     </p>
@@ -201,7 +209,7 @@ export function ServerShop({ store }: { store: Store }) {
                             head={[tr('servershop.compare.head.source', 'المصدر'), tr('servershop.compare.head.count', 'عدد الفواتير'), tr('servershop.compare.head.total', 'الإجمالي')]}
                             rows={[
                                 [tr('servershop.compare.server_row', 'من السيرفر — مبيعات الدرج قبل التسويات'), num(report.sales_count), `${egp(Number(report.sales))} ${tr('labels.money.unit', 'ج.م')}`],
-                                [tr('servershop.compare.net_row', 'من السيرفر — صافي المبيعات النهاردة (الفواتير الحيّة)'), num(todayBills.length), `${egp(todayNet)} ${tr('labels.money.unit', 'ج.م')}`],
+                                [tr('servershop.compare.net_row', 'من السيرفر — صافي المبيعات النهاردة (الفواتير الحيّة)'), todayLiveInvoiceCount === null ? '—' : num(todayLiveInvoiceCount), `${egp(todayNet)} ${tr('labels.money.unit', 'ج.م')}`],
                                 [tr('servershop.compare.device_row', 'من كتب الجهاز ده (الفواتير المحفوظة هنا)'), num(local.count), `${egp(local.total)} ${tr('labels.money.unit', 'ج.م')}`],
                             ]}
                         />
