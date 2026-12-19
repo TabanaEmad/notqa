@@ -1,0 +1,285 @@
+/* واجهة المتجر اللي العميل بيشوفها: بار رفيع ثابت فوق، وتحته ريل بينزل.
+   الألوان من نفس هوية الصفحة (ورقي دافي + حبر غامق)، ومفيش خط ولا مكتبة جديدة. */
+
+.nq-sf {
+    margin-block: 4px 16px;
+}
+
+/* البار: خلفية غامقة، سطر واحد، أقسام بس. بيفضل ثابت وانت بتنزل. */
+.nq-sf-bar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 9px 14px;
+    background: #14161a;
+    color: #f6f2e9;
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 6px 18px rgba(20, 22, 26, 0.16);
+}
+
+.nq-sf-brand {
+    font-size: 12px;
+    font-weight: 600;
+    color: #f6f2e9;
+    opacity: 0.92;
+    white-space: nowrap;
+    max-width: 34%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.nq-sf-links {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+    flex: 1;
+}
+
+.nq-sf-links::-webkit-scrollbar {
+    display: none;
+}
+
+/* الريل مالوش سكرول بار ظاهر: السحب والنقط بيقولوا إن فيه حاجة تحت. */
+.nq-sf-reel {
+    scrollbar-width: none;
+}
+
+.nq-sf-reel::-webkit-scrollbar {
+    display: none;
+}
+
+.nq-sf-link {
+    appearance: none;
+    background: none;
+    border: 0;
+    padding: 2px 0;
+    color: #efe9dc;
+    font: inherit;
+    font-size: 11px;
+    line-height: 1.4;
+    opacity: 0.86;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.nq-sf-link:hover,
+.nq-sf-link:focus-visible {
+    opacity: 1;
+    outline: none;
+    box-shadow: inset 0 -1px 0 currentColor;
+}
+
+/* الحروف المتباعدة والـuppercase لاتيني الطبع: في العربي بنسيب الوصل طبيعي. */
+[dir='ltr'] .nq-sf-link,
+[dir='ltr'] .nq-sf-brand {
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+}
+
+/* الريل: عمودي، بيتقلّب باللمس أو بالسحب، وبيوقف مكانه. */
+.nq-sf-reel {
+    height: min(56vh, 520px);
+    overflow-y: auto;
+    scroll-snap-type: y mandatory;
+    overscroll-behavior: contain;
+    border-radius: 14px;
+    background: #f7f3ea;
+    border: 1px solid rgba(20, 22, 26, 0.08);
+}
+
+.nq-sf-slide {
+    height: 100%;
+    scroll-snap-align: start;
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+}
+
+.nq-sf-media {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background:
+        radial-gradient(120% 90% at 18% 12%, hsl(var(--sf-hue) 44% 92%) 0%, transparent 58%),
+        linear-gradient(150deg, hsl(var(--sf-hue) 38% 88%) 0%, hsl(calc(var(--sf-hue) + 26) 34% 74%) 100%);
+}
+
+.nq-sf-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* المكان المحجوز للصورة لما المنتج مالوش صورة: علامة خفيفة، مش مربع فاضي. */
+.nq-sf-mark {
+    width: 42%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.62);
+    box-shadow: inset 0 0 0 10px rgba(255, 255, 255, 0.16);
+}
+
+.nq-sf-body {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    padding: 20px 18px;
+    color: #1c1e22;
+}
+
+.nq-sf-body b {
+    font-size: 19px;
+    line-height: 1.35;
+    font-weight: 700;
+}
+
+.nq-sf-body p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: #4c4f56;
+}
+
+.nq-sf-cta {
+    align-self: flex-start;
+    margin-top: 4px;
+    background: #14161a;
+    color: #f7f3ea;
+    border: 0;
+    border-radius: 999px;
+    padding: 9px 18px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.nq-sf-cta:hover,
+.nq-sf-cta:focus-visible {
+    background: #2a2d33;
+    outline: none;
+}
+
+/* النقط: صغيرة وهادفة، بتقول إنت فين من غير ما تلفت. */
+.nq-sf-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding-block: 9px 2px;
+}
+
+.nq-sf-dot {
+    appearance: none;
+    width: 6px;
+    height: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #cbc4b3;
+    cursor: pointer;
+    transition: width 180ms ease, background 180ms ease;
+}
+
+.nq-sf-dot.is-on {
+    width: 16px;
+    border-radius: 999px;
+    background: #14161a;
+}
+
+/* القسم اللي البار بيوصله: الأقساط — سطر واحد صادق، مش شاشة مخترعة. */
+.nq-sf-note {
+    margin-block: 14px 0;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: #f7f3ea;
+    border: 1px solid rgba(20, 22, 26, 0.08);
+    color: #3c3f45;
+    font-size: 13.5px;
+    line-height: 1.7;
+}
+
+.nq-sf-note b {
+    display: block;
+    margin-block-end: 4px;
+    color: #1c1e22;
+    font-size: 14px;
+}
+
+@media (max-width: 640px) {
+    .nq-sf-bar {
+        padding: 8px 12px;
+        gap: 0;
+    }
+    /* على الموبايل البار أقسام بس: اسم المحل فوق في العنوان، ومش محتاج يتكرر هنا. */
+    .nq-sf-brand {
+        display: none;
+    }
+    .nq-sf-links {
+        gap: 14px;
+        padding-inline: 2px;
+        -webkit-mask-image: linear-gradient(to left, #000 88%, transparent 100%);
+        mask-image: linear-gradient(to left, #000 88%, transparent 100%);
+    }
+    [dir='ltr'] .nq-sf-links {
+        -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+        mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    }
+    .nq-sf-reel {
+        height: min(64vh, 460px);
+    }
+    .nq-sf-slide {
+        grid-template-columns: 1fr;
+        grid-template-rows: 58% 42%;
+    }
+    .nq-sf-body {
+        padding: 14px 16px;
+        gap: 7px;
+    }
+    .nq-sf-body b {
+        font-size: 17px;
+    }
+    .nq-sf-body p {
+        font-size: 13px;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    .nq-sf-reel,
+    .nq-sf-note {
+        background: #1b1d22;
+        border-color: rgba(255, 255, 255, 0.08);
+    }
+    .nq-sf-body,
+    .nq-sf-note {
+        color: #ece7dc;
+    }
+    .nq-sf-body p {
+        color: #b9b4a8;
+    }
+    .nq-sf-cta {
+        background: #f6f2e9;
+        color: #14161a;
+    }
+    .nq-sf-note b {
+        color: #f6f2e9;
+    }
+    .nq-sf-dot.is-on {
+        background: #f6f2e9;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nq-sf-dot {
+        transition: none;
+    }
+}

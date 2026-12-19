@@ -8,6 +8,7 @@ import { listOffers, offerImageUrl, shopPublic } from './lib/offers';
 import type { Offer, PublicShop } from './lib/offers';
 import { ChipRow, PHONE_LABEL, StepList, cardStepsFor, useDevice } from './lib/install';
 import { CustomerShop } from './CustomerShop';
+import { StorefrontTop } from './StorefrontTop';
 import { readLiveCard, savePhone4, savedPhone4 } from './cardBalance';
 import type { LiveCard } from './cardBalance';
 import { MyOrders } from './MyOrders';
@@ -203,6 +204,9 @@ export function CustomerPage({
                     intro="الكود ده بيعرّف المحل عليك. الأرقام بتتقرا من سجل المحل، والموبايل ده مش عليه سجل المحل."
                 />
                 {ownerBar}
+                {shopId ? (
+                    <StorefrontTop shopId={shopId} shopName={shop ? shop.name : undefined} area={shop ? shop.area || '' : ''} branch={shop ? shop.branch || '' : ''} />
+                ) : null}
                 <Panel title="الرصيد مش على الموبايل ده">
                     <p className="nq-sub">
                         الكود <bdi>{code}</bdi> بيعرّف المحل عليك بس، ومفيش معاه حالة الكارت. عشان تشوف نقاطك وأختامك ومكافآتك، اطلب من الكاشير يعرضلك كارتك
@@ -215,7 +219,11 @@ export function CustomerPage({
                         <Btn kind="ghost" small onClick={onShopLogin}>أنا من المحل: دخول</Btn>
                     </div>
                 </Panel>
+                <div id="notqa-offers">
+                    <div id="notqa-offers">
                 <OffersBlock offers={offers} shopName={shop ? `${shop.name}${shop.branch ? ` · ${shop.branch}` : ''}` : undefined} />
+            </div>
+                </div>
 
                 {/* اللينك اللي معاه كود بس (كارت مطبوع، أو لينك اتبعت من غير
                     الصورة) لازم يفتح المتجر و«طلباتي» برضه: المحل في اللينك،
@@ -270,6 +278,10 @@ export function CustomerPage({
             />
 
             {ownerBar}
+
+            {shopId ? (
+                <StorefrontTop shopId={shopId} shopName={snap.shop} phone={snap.shopPhone || ''} area={shop ? shop.area || '' : ''} branch={shop ? shop.branch || '' : ''} />
+            ) : null}
 
             <p className="nq-cust-badge">كارت عميل · مش شاشة المحل</p>
 
