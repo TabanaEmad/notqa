@@ -21,6 +21,8 @@ export const SUPABASE_KEY = 'sb_publishable__trNksfS7sHHooCOvpdUgw_lfAFOulO';
 export const AUTH_REDIRECT = 'https://tabanaemad.github.io/notqa/';
 
 const SESSION_KEY = 'notqa.supa.session.v1';
+// One "last seen" write per app open, not one per read: see touchMemberInBackground.
+let visitNoted = false;
 // Fired whenever the server session is written or cleared, so the page can react.
 export const SESSION_EVENT = 'notqa:server-session';
 
@@ -72,6 +74,7 @@ export function saveSession(session: ServerSession | null) {
     // The rest of the page needs to hear the door open: on a device with no shop
     // of its own, the account's shop is opened from that moment, not on the next
     // reload. A storage write tells nobody in the same tab, so this says it.
+    visitNoted = false;
     try {
         window.dispatchEvent(new Event(SESSION_EVENT));
     } catch {
@@ -350,7 +353,8 @@ export async function touchMember(session: ServerSession): Promise<number> {
 }
 
 export function touchMemberInBackground(session: ServerSession | null): void {
-    if (!session) return;
+    if (!session || visitNoted) return;
+    visitNoted = true;
     void touchMember(session).catch(() => 0);
 }
 

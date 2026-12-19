@@ -1,9 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import { SESSION_EVENT, liveSession, loadProfile, storedSession } from './lib/supabase';
+import { SESSION_EVENT, liveSession, storedSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
-import { myRoleInShop } from './lib/membersApi';
 import type { MemberRole } from './lib/membersApi';
-import { resolveShopId } from './serverShop';
+import { forgetShopProfile, pickShopId, shopProfile } from './serverShop';
 
 // مين داخل على المحل ده على السيرفر، مش مين مسجّل على الجهاز.
 //
@@ -50,30 +49,48 @@ function publish(next: ServerSeat) {
     listeners.forEach((listener) => listener());
 }
 
-async function refresh() {
+// قراءة واحدة للدور والاسم والمحل: العضوية نفسها بترجّع التلاتة، فمفيش سبب
+// تسأل السيرفر تلات مرات على نفس الصف. وقراءة واحدة في المرة: الشاشة اللي
+// بتترسم تاني بتبعت طلب، والطلب اللي جاي في نفس اللحظة بيستنى اللي شغال بدل ما
+// يبعت واحد تاني وراه.
+let refreshing: Promise<void> | null = null;
+let refreshedAt = 0;
+const MIN_GAP_MS = 4000;
+
+async function readSeat() {
     const mine = ++run;
     const live = await liveSession();
-    const shop = (await resolveShopId(live)) || '';
-    const role = live && shop ? await myRoleInShop(live, shop) : null;
-    const profile = live ? await loadProfile(live) : null;
+    const rows = live ? await shopProfile(live) : null;
     if (mine !== run) return;
-    const answered = Boolean(role && 'role' in role);
+    const shop = live ? pickShopId(rows) : null;
     // الصف بتاع العضوية اللي داخلة فعلاً، مش أول صف في القايمة: الجدول ممكن
     // يرجّع أكتر من عضو (أو كل أعضاء المحل)، وأول واحد فيهم مش بالضرورة اللي
     // واقف على الشاشة — ده اللي خلّى اسم الكاشير الجديد يبان في هيدر صاحب المحل.
     // صف المحل المفتوح للحساب الداخل. مش أول صف في القايمة، ومش صف محل تاني:
     // الحساب ممكن يكون عضو في أكتر من محل، والاسم بيتبع المحل اللي على الشاشة.
-    const rows = profile && !('error' in profile) ? profile.shops : [];
     const member =
-        rows.find((row) => row.id === shop && row.userId && live && row.userId === live.user.id) || rows.find((row) => row.id === shop) || null;
+        (rows || []).find((row) => row.id === shop && row.userId && live && row.userId === live.user.id) || (rows || []).find((row) => row.id === shop) || null;
     publish({
         session: live,
-        role: answered && role && 'role' in role ? role.role : null,
+        role: member ? (member.role === 'owner' ? 'owner' : 'cashier') : null,
         name: (member && member.member) || '',
         email: live ? live.user.email || '' : '',
-        answered,
+        // السيرفر رد على سؤال العضوية (حتى لو الرد إن مفيش عضوية). الشبكة اللي
+        // قطعت مش رد: صاحب المحل أوفلاين مايتنزلش لكاشير بسبب طلب ضاع.
+        answered: Boolean(live && rows),
         ready: true,
     });
+}
+
+function refresh(force = false): Promise<void> {
+    if (refreshing) return refreshing;
+    if (!force && Date.now() - refreshedAt < MIN_GAP_MS) return Promise.resolve();
+    const task = readSeat().finally(() => {
+        if (refreshing === task) refreshing = null;
+        refreshedAt = Date.now();
+    });
+    refreshing = task;
+    return task;
 }
 
 // الدخول والخروج وتبديل الحساب وتبويب تاني: كلهم بيعلنوا عن نفسهم.
@@ -83,8 +100,9 @@ async function refresh() {
 // من إن اسم اللي كان داخل قبله يفضل معروض.
 function sessionChanged() {
     run++;
+    forgetShopProfile();
     publish(EMPTY(storedSession()));
-    void refresh();
+    void refresh(true);
 }
 
 function start() {
@@ -92,7 +110,7 @@ function start() {
     started = true;
     window.addEventListener(SESSION_EVENT, sessionChanged);
     window.addEventListener('storage', sessionChanged);
-    void refresh();
+    void refresh(true);
 }
 
 const subscribe = (listener: () => void) => {

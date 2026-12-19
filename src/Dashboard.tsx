@@ -27,7 +27,11 @@ export function Dashboard({ store, onOpen }: { store: Store; onOpen: (group: str
     const [drawerToday, setDrawerToday] = useState<number | null>(null);
     // المحل مربوط بالسيرفر ولا لأ. لما يبقى مربوط وقراءة أرقامه تفشل، مفيش تصدير
     // من دفتر الجهاز بدل أرقام السيرفر — ده مش وضع «جهاز لوحده»، ده فشل قراءة.
-    const [serverLinked, setServerLinked] = useState(false);
+    // مربوط ولا لأ معروف من الجهاز نفسه قبل أي طلب: المحل اللي ليه لينك على
+    // السيرفر مابيبدأش الشاشة بدفتر الجهاز. الأول كان `false` لحد ما أول قراءة
+    // ترد، فالسطر الأول كان بيعرض أرقام دفتر الجهاز («من الجهاز»، ٥٠ ج الأسبوع)
+    // لحظة قبل أرقام السيرفر — نفس اللحظة اللي التستر شافها.
+    const [serverLinked, setServerLinked] = useState<boolean>(() => Boolean(linkedShop()));
     // «بيتجاب» حاجة، و«فشل» حاجة تانية، ولكل فشل سببه. الشريط والكروت والحلقة
     // بيقروا من الحالة دي بدل ما يخمّنوا من غياب الأرقام.
     const [dayState, setDayState] = useState<{ kind: 'loading' } | { kind: 'ok' } | { kind: 'failed'; reason: 'bills' | 'day' | 'session' }>({ kind: 'loading' });
