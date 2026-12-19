@@ -48,9 +48,19 @@ function readLang(shopId: string): Lang {
     return 'ar';
 }
 
+// العلامة اللي بتتكتب على الصفحة لحظة ما حد يختار لغة، وبتتشال أول ما الواجهة
+// ترسم باللغة الجديدة. لو فضلت مكانها بعد لحظة، معناها إن التغيير مالمسش الشجرة
+// (حالة React ماحصلتش، أو قاموس اللغة ماجاش) — وساعتها بنعمل reload، والاختيار
+// محفوظ في التخزين أصلاً فيقوم باللغة الصح.
+const PENDING = 'data-nq-lang-pending';
+const SWITCH_CHECK_MS = 900;
+
 export function LangProvider({ shopId, children }: { shopId: string; children: React.ReactNode }) {
     const [lang, setLangState] = useState<Lang>(() => readLang(shopId));
     const [ready, setReady] = useState(() => dictionaryReady(lang));
+    // بيتغيّر مع كل اختيار لغة، فبيخلي الشجرة تعيد الرسم من جديد حتى لو شاشة
+    // كانت شايلة نصوصها في useMemo من غير اللغة في اعتمادياتها.
+    const [round, setRound] = useState(0);
 
     useEffect(() => {
         let alive = true;
@@ -76,6 +86,7 @@ export function LangProvider({ shopId, children }: { shopId: string; children: R
         const root = document.documentElement;
         root.setAttribute('lang', lang);
         root.setAttribute('dir', dirOf(lang));
+        root.removeAttribute(PENDING);
         document.title = lang === 'ar' ? 'نقطة · سيستم محل كامل' : lang === 'en' ? 'Noqta · a whole shop system' : 'Noqta · un sistema completo per il negozio';
     }, [lang]);
 
@@ -83,12 +94,26 @@ export function LangProvider({ shopId, children }: { shopId: string; children: R
         () => ({
             lang,
             setLang: (next: Lang) => {
-                setLangState(next);
+                // الاختيار بيتكتب الأول، فالـreload — لو احتجناه — بيقوم باللغة
+                // الصح. وبعدها الحالة، والشجرة بتعيد الرسم من جديد.
                 try {
                     window.localStorage.setItem(LANG_KEY(shopId), next);
                     window.localStorage.setItem(LANG_DEVICE_KEY, next);
                 } catch {
                     // storage blocked: the choice lasts this visit
+                }
+                setLangState(next);
+                setRound((value) => value + 1);
+                try {
+                    document.documentElement.setAttribute(PENDING, next);
+                    window.setTimeout(() => {
+                        if (document.documentElement.getAttribute(PENDING) === next) {
+                            // الواجهة ماعادتش رسم باللغة الجديدة: reload مضمون.
+                            window.location.reload();
+                        }
+                    }, SWITCH_CHECK_MS);
+                } catch {
+                    // A page without a document (a test) just keeps the state.
                 }
             },
             dir: dirOf(lang),
@@ -103,10 +128,16 @@ export function LangProvider({ shopId, children }: { shopId: string; children: R
             // نقطة, and the other two write it the official way, with a Q.
             brand: lang === 'ar' ? 'نقطة' : 'Noqta',
         }),
-        [lang, ready, shopId],
+        [lang, ready, shopId, round],
     );
 
-    return <LangContext.Provider value={api}>{children}</LangContext.Provider>;
+    // المفتاح بيتغيّر مع اللغة: الشجرة كلها بتترسم من جديد بنصوص اللغة الجديدة،
+    // مش بس اللي بيقرا t وقت الرسم.
+    return (
+        <LangContext.Provider value={api}>
+            <React.Fragment key={`${lang}-${round}`}>{children}</React.Fragment>
+        </LangContext.Provider>
+    );
 }
 
 export function useLang(): LangApi {
