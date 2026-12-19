@@ -876,6 +876,17 @@ export const STORE_EN: Record<string, string> = {
     'queue.copy': 'Copy the link',
     'queue.linkFine': 'The link opens today’s queue only. Numbers start again with a new day.',
     'queue.loading': 'Reading the queue…',
+
+    'play.public.title': 'The public game (from an ad)',
+    'play.public.sub': 'This link opens the game for anyone, with no card and no sign-in. Put it in posts and ads.',
+    'play.public.copy': 'Copy the link',
+    'play.public.copied': 'Copied',
+    'play.leads.count': 'People who left their number ({count})',
+    'play.leads.count_unknown': 'People who left their number',
+    'play.leads.empty': 'Nobody has left a number from the public game yet.',
+    'play.leads.no_name': 'No name',
+    'play.leads.score': 'Score {score}',
+    'play.leads.copy_all': 'Copy all the numbers',
 };
 
 export const STORE_IT: Record<string, string> = {
@@ -1734,6 +1745,17 @@ export const STORE_IT: Record<string, string> = {
     'queue.copy': 'Copia il link',
     'queue.linkFine': 'Il link apre solo la coda di oggi. I numeri ripartono con un giorno nuovo.',
     'queue.loading': 'Leggo la coda…',
+
+    'play.public.title': 'Il gioco pubblico (da un annuncio)',
+    'play.public.sub': 'Questo link apre il gioco a chiunque, senza carta e senza accesso. Mettilo nei post e negli annunci.',
+    'play.public.copy': 'Copia il link',
+    'play.public.copied': 'Copiato',
+    'play.leads.count': 'Chi ha lasciato il numero ({count})',
+    'play.leads.count_unknown': 'Chi ha lasciato il numero',
+    'play.leads.empty': 'Nessuno ha ancora lasciato il numero dal gioco pubblico.',
+    'play.leads.no_name': 'Senza nome',
+    'play.leads.score': 'Punteggio {score}',
+    'play.leads.copy_all': 'Copia tutti i numeri',
 };
 
 // The same contract as t(): the key names the word, the Arabic is what shows
