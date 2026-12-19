@@ -58,9 +58,7 @@ const SWITCH_CHECK_MS = 900;
 export function LangProvider({ shopId, children }: { shopId: string; children: React.ReactNode }) {
     const [lang, setLangState] = useState<Lang>(() => readLang(shopId));
     const [ready, setReady] = useState(() => dictionaryReady(lang));
-    // بيتغيّر مع كل اختيار لغة، فبيخلي الشجرة تعيد الرسم من جديد حتى لو شاشة
-    // كانت شايلة نصوصها في useMemo من غير اللغة في اعتمادياتها.
-    const [round, setRound] = useState(0);
+
 
     useEffect(() => {
         let alive = true;
@@ -103,7 +101,6 @@ export function LangProvider({ shopId, children }: { shopId: string; children: R
                     // storage blocked: the choice lasts this visit
                 }
                 setLangState(next);
-                setRound((value) => value + 1);
                 try {
                     document.documentElement.setAttribute(PENDING, next);
                     window.setTimeout(() => {
@@ -128,16 +125,10 @@ export function LangProvider({ shopId, children }: { shopId: string; children: R
             // نقطة, and the other two write it the official way, with a Q.
             brand: lang === 'ar' ? 'نقطة' : 'Noqta',
         }),
-        [lang, ready, shopId, round],
+        [lang, ready, shopId],
     );
 
-    // المفتاح بيتغيّر مع اللغة: الشجرة كلها بتترسم من جديد بنصوص اللغة الجديدة،
-    // مش بس اللي بيقرا t وقت الرسم.
-    return (
-        <LangContext.Provider value={api}>
-            <React.Fragment key={`${lang}-${round}`}>{children}</React.Fragment>
-        </LangContext.Provider>
-    );
+    return <LangContext.Provider value={api}>{children}</LangContext.Provider>;
 }
 
 export function useLang(): LangApi {

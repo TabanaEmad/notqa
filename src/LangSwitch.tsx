@@ -10,7 +10,7 @@ import { useLang } from './lib/lang';
 // Staff interface only. The customer's card and the messages that reach the
 // customer stay Arabic whatever is chosen here.
 export function LangSwitch({ compact = false }: { compact?: boolean }) {
-    const { lang, setLang } = useLang();
+    const { lang, setLang, t } = useLang();
     const [open, setOpen] = useState(false);
     const box = useRef<HTMLDivElement | null>(null);
 
@@ -40,8 +40,8 @@ export function LangSwitch({ compact = false }: { compact?: boolean }) {
                 onClick={() => setOpen((current) => !current)}
                 aria-haspopup="listbox"
                 aria-expanded={open}
-                aria-label={`اللغة: ${here.native}`}
-                title="اللغة / Language / Lingua"
+                aria-label={t('lang.aria', 'اللغة: {name}', { name: here.native })}
+                title={t('lang.title', 'اللغة / Language / Lingua')}
             >
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="9" />
@@ -50,7 +50,7 @@ export function LangSwitch({ compact = false }: { compact?: boolean }) {
                 {compact ? null : <span>{here.native}</span>}
             </button>
             {open ? (
-                <ul className="nq-langmenu" role="listbox" aria-label="اللغة">
+                <ul className="nq-langmenu" role="listbox" aria-label={t('lang.menu', 'اللغة')}>
                     {LANGS.map((item) => (
                         <li key={item.id}>
                             <button
