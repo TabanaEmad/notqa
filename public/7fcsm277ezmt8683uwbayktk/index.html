@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0A2338" />
 <meta name="robots" content="noindex,nofollow,noarchive" />
-<title>لوحة الاجتماع</title>
+<title>لوحة التيم</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet" />
@@ -24,22 +24,60 @@ body{
   font-family:'Cairo','Noto Kufi Arabic','Noto Sans Arabic',system-ui,'Segoe UI',Tahoma,sans-serif;
   font-size:16px; line-height:1.6; -webkit-font-smoothing:antialiased;
 }
-.wrap{max-width:1000px; margin:0 auto; padding:14px 13px calc(34px + env(safe-area-inset-bottom))}
+.wrap{max-width:1040px; margin:0 auto; padding:14px 13px calc(34px + env(safe-area-inset-bottom))}
 button{font-family:inherit; cursor:pointer}
 h1,h2,h3{margin:0; font-weight:800; line-height:1.35}
-.top{display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:4px 2px 10px}
-.top h1{font-size:20px; letter-spacing:0}
+.top{display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:4px 2px 12px}
+.top h1{font-size:20px}
 .top h1 b{color:var(--gold); font-weight:900}
-.top .day{font-size:11.5px; color:var(--muted); text-align:left; line-height:1.5; white-space:nowrap}
-.meet-head{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:12px 0 12px}
+.stamp{font-size:11.5px; color:var(--muted); text-align:left; line-height:1.5; white-space:nowrap}
+.stamp .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--green); margin-inline-start:4px; vertical-align:middle}
+.stamp.warn .dot{background:var(--red)}
+.lock{background:transparent; border:1px solid rgba(255,255,255,.16); color:var(--muted); font-size:11.5px; border-radius:9px; padding:6px 10px}
+.tabs{display:flex; gap:6px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.07); padding:5px; border-radius:14px; position:sticky; top:8px; z-index:5; backdrop-filter:blur(8px)}
+.tabs button{flex:1; border:0; background:transparent; color:var(--muted); font-size:15px; font-weight:700; padding:10px 8px; border-radius:10px; min-height:44px}
+.tabs button[aria-selected="true"]{background:var(--gold); color:#0A2338}
+section[hidden]{display:none}
+.summary{display:flex; flex-wrap:wrap; gap:6px; margin:14px 0 12px}
+.chip{font-size:12.5px; padding:5px 10px; border-radius:999px; background:rgba(255,255,255,.06); color:var(--muted); border:1px solid rgba(255,255,255,.07)}
+.chip b{font-weight:700}
+.chip.work b{color:var(--green)} .chip.wait b{color:var(--gold)} .chip.stop b{color:var(--red)} .chip.done b{color:var(--blue)}
+.tgroup{margin:16px 0 8px; font-size:13px; color:var(--gold); font-weight:800; display:flex; align-items:center; gap:8px}
+.tgroup:after{content:""; flex:1; height:1px; background:var(--line)}
+.grid{display:grid; grid-template-columns:1fr; gap:11px}
+.card{background:linear-gradient(180deg,var(--card2),var(--card)); border:1px solid var(--line); border-radius:16px; padding:14px; box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.card-head{display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:8px}
+.role{font-size:16px; font-weight:800}
+.pill{flex:none; font-size:12px; font-weight:700; padding:4px 11px; border-radius:999px; border:1px solid transparent; white-space:nowrap}
+.pill.work{background:rgba(74,222,128,.14); color:var(--green); border-color:rgba(74,222,128,.35)}
+.pill.wait{background:var(--gold-soft); color:var(--gold); border-color:rgba(244,198,112,.4)}
+.pill.stop{background:rgba(251,113,133,.14); color:var(--red); border-color:rgba(251,113,133,.35)}
+.pill.done{background:rgba(125,211,252,.13); color:var(--blue); border-color:rgba(125,211,252,.32)}
+.task{font-size:14.5px; color:#E3ECF6; margin:0 0 10px}
+.stages{display:flex; flex-wrap:wrap; gap:5px; margin:0 0 11px}
+.stg{font-size:11px; padding:3px 8px; border-radius:7px; background:rgba(255,255,255,.05); color:var(--muted2); border:1px solid rgba(255,255,255,.07)}
+.stg.done{color:#BFE6D0; background:rgba(74,222,128,.1); border-color:rgba(74,222,128,.22)}
+.stg.now{color:#0A2338; background:var(--gold); border-color:var(--gold); font-weight:800}
+.meta{display:grid; grid-template-columns:78px 1fr; gap:8px; font-size:13px; margin-top:2px}
+.meta dt{color:var(--muted2); font-size:12px; padding-top:2px}
+.meta dd{margin:0; color:#DDE7F1}
+.nodata{font-size:12.5px; color:var(--muted2)}
+.gate{max-width:420px; margin:14vh auto 0; background:linear-gradient(180deg,var(--card2),var(--card)); border:1px solid var(--line); border-radius:20px; padding:22px 18px; text-align:center}
+.gate h2{font-size:19px; margin-bottom:6px}
+.gate p{font-size:13px; color:var(--muted); margin:0 0 16px}
+.gate input{width:100%; background:#0A2338; border:1px solid var(--line); color:var(--ink); border-radius:12px; padding:13px 14px; font-family:inherit; font-size:16px; text-align:center; letter-spacing:2px}
+.gate button{width:100%; margin-top:10px; border:0; background:var(--gold); color:#0A2338; font-weight:800; font-size:15px; border-radius:12px; padding:13px; min-height:48px}
+.err{color:var(--red); font-size:12.5px; margin-top:10px; min-height:18px}
+.gate .small{font-size:11px; color:var(--muted2); margin-top:14px}
+.meet-head{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:14px 0 12px}
 .meet-head h2{font-size:17px}
 .meet-head .sub{font-size:12.5px; color:var(--muted); margin:2px 0 0}
 .total{text-align:left; font-size:11.5px; color:var(--muted)}
 .total b{display:block; font-size:19px; color:var(--gold); font-variant-numeric:tabular-nums}
 .timer{background:linear-gradient(180deg,#153A59,#0F2C46); border:1px solid var(--line); border-radius:18px; padding:16px 14px; text-align:center; margin-bottom:14px}
-.timer .lbl{font-size:12px; color:var(--muted); letter-spacing:.4px}
+.timer .lbl{font-size:12px; color:var(--muted)}
 .timer .cur{font-size:15.5px; font-weight:800; margin-top:3px; color:#fff; min-height:24px}
-.clock{font-size:44px; font-weight:900; color:var(--gold); font-variant-numeric:tabular-nums; letter-spacing:1px; line-height:1.25; margin:2px 0 8px}
+.clock{font-size:44px; font-weight:900; color:var(--gold); font-variant-numeric:tabular-nums; margin:2px 0 8px}
 .timer-btns{display:flex; gap:8px; justify-content:center; flex-wrap:wrap}
 .btn{border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.06); color:var(--ink); border-radius:12px; padding:10px 16px; font-size:14px; font-weight:700; min-height:44px}
 .btn.primary{background:var(--gold); color:#0A2338; border-color:var(--gold)}
@@ -51,14 +89,10 @@ h1,h2,h3{margin:0; font-weight:800; line-height:1.35}
 .num{flex:none; width:26px; height:26px; border-radius:8px; background:rgba(244,198,112,.14); color:var(--gold); font-size:13px; font-weight:800; display:grid; place-items:center}
 .item-txt{flex:1; min-width:0}
 .item-txt b{font-size:15px; font-weight:800; display:block}
-.meta{font-size:12px; color:var(--muted)}
+.meta2{font-size:12px; color:var(--muted)}
 .item-actions{display:flex; gap:6px; margin-top:9px; flex-wrap:wrap}
 .mini{font-size:12.5px; padding:7px 11px; border-radius:9px; border:1px solid rgba(255,255,255,.13); background:rgba(255,255,255,.05); color:var(--ink); min-height:38px}
 .mini.gold{background:var(--gold-soft); border-color:rgba(244,198,112,.4); color:var(--gold)}
-.pill{flex:none; font-size:12px; font-weight:700; padding:4px 11px; border-radius:999px; border:1px solid transparent; white-space:nowrap}
-.pill.work{background:rgba(74,222,128,.14); color:var(--green); border-color:rgba(74,222,128,.35)}
-.pill.done{background:rgba(125,211,252,.13); color:var(--blue); border-color:rgba(125,211,252,.32)}
-.pill.neutral{background:rgba(255,255,255,.07); color:var(--muted); border-color:rgba(255,255,255,.12)}
 .decisions{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px}
 .decisions h2{font-size:16px; margin-bottom:10px}
 .dec-add{display:flex; gap:7px}
@@ -68,70 +102,103 @@ ul.decs{list-style:none; padding:0; margin:11px 0 0; display:grid; gap:7px}
 ul.decs li{display:flex; gap:9px; font-size:13.5px; background:rgba(255,255,255,.04); border-radius:10px; padding:9px 11px}
 ul.decs li time{flex:none; color:var(--gold); font-size:11.5px; font-variant-numeric:tabular-nums; padding-top:2px}
 ul.decs li span{flex:1; word-break:break-word}
-ul.decs li button{flex:none; background:transparent; border:0; color:var(--muted2); font-size:15px; padding:0 2px}
+ul.decs li button{flex:none; background:transparent; border:0; color:var(--muted2); font-size:15px}
 .empty{color:var(--muted2); font-size:13px; margin:10px 0 0}
 .hint{font-size:11.5px; color:var(--muted2); margin:10px 0 0}
 .dec-actions{display:flex; gap:8px; margin-top:11px}
-footer{text-align:center; color:var(--muted2); font-size:11px; padding:18px 0 4px}
 .toast{position:fixed; inset-inline:0; bottom:18px; margin:auto; width:max-content; max-width:88vw; background:var(--gold); color:#0A2338; font-weight:800; font-size:13.5px; padding:10px 18px; border-radius:999px; opacity:0; transform:translateY(10px); transition:.22s; pointer-events:none; z-index:50}
 .toast.show{opacity:1; transform:none}
 @media (min-width:700px){
   .wrap{padding:22px 20px 46px}
   .top h1{font-size:23px}
+  .grid{grid-template-columns:repeat(2,1fr); gap:13px}
   .clock{font-size:52px}
-  .meet-head h2{font-size:19px}
+  .gate{margin-top:16vh}
 }
+@media (min-width:1000px){ .grid{grid-template-columns:repeat(3,1fr)} }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header class="top">
-    <h1>لوحة <b>الاجتماع</b></h1>
-    <div class="day">الثلاثاء ٢٢ ديسمبر ٢٠٢٦<br />٨:٠٠ م</div>
-  </header>
 
-  <div class="meet-head">
-    <div>
-      <h2>أجندة الاجتماع</h2>
-      <p class="sub">٥ بنود · <span id="planned">45</span> دقيقة</p>
-    </div>
-    <div class="total">وقت الاجتماع<b id="totalClock">00:00</b></div>
+  <div id="gate" class="gate">
+    <h2>لوحة التيم</h2>
+    <p>ادخل الباسكود عشان تفتح اللوحة. الباسكود بيتحفظ على الجهاز ده.</p>
+    <input id="pass" type="password" inputmode="text" autocomplete="current-password" placeholder="الباسكود" aria-label="الباسكود" />
+    <button id="go">فتح</button>
+    <div class="err" id="err"></div>
+    <p class="small">المحتوى مشفّر، ومن غير الباسكود مفيش أي حاجة بتظهر.</p>
   </div>
 
-  <div class="timer">
-    <div class="lbl">البند الحالي</div>
-    <div class="cur" id="curTitle">اختار بند من الأجندة تحت</div>
-    <div class="clock" id="clock">00:00</div>
-    <div class="timer-btns">
-      <button class="btn primary" id="btnToggle">تشغيل</button>
-      <button class="btn" id="btnNext">البند اللي بعده</button>
-      <button class="btn ghost" id="btnReset">تصفير البند</button>
-    </div>
-  </div>
+  <div id="app" hidden>
+    <header class="top">
+      <h1>لوحة <b>التيم</b></h1>
+      <div style="display:flex; align-items:center; gap:8px">
+        <div class="stamp" id="stamp"><span class="dot"></span> بيتحدّث كل ٣٠ ثانية</div>
+        <button class="lock" id="lock">قفل</button>
+      </div>
+    </header>
 
-  <ol class="agenda" id="agenda"></ol>
+    <nav class="tabs" role="tablist" aria-label="أقسام اللوحة">
+      <button role="tab" id="tab-team" aria-selected="true" aria-controls="pane-team">التيم</button>
+      <button role="tab" id="tab-meeting" aria-selected="false" aria-controls="pane-meeting">الاجتماع</button>
+    </nav>
 
-  <div class="decisions">
-    <h2>القرارات</h2>
-    <div class="dec-add">
-      <input id="decInput" type="text" placeholder="اكتب القرار واضغط إضافة" aria-label="قرار جديد" />
-      <button class="btn primary" id="decBtn">أضف</button>
-    </div>
-    <ul class="decs" id="decList"></ul>
-    <p class="empty" id="decEmpty">مفيش قرارات مسجّلة لسه.</p>
-    <div class="dec-actions">
-      <button class="mini" id="decCopy">نسخ القرارات</button>
-    </div>
-    <p class="hint">القرارات بتتحفظ على الجهاز ده، انسخها في آخر الاجتماع و ابعتها في جروب الفريق.</p>
+    <main>
+      <section id="pane-team" role="tabpanel" aria-labelledby="tab-team">
+        <div class="summary" id="summary"></div>
+        <div id="cards"></div>
+      </section>
+
+      <section id="pane-meeting" role="tabpanel" aria-labelledby="tab-meeting" hidden>
+        <div class="meet-head">
+          <div>
+            <h2 id="meetTitle">الاجتماع</h2>
+            <p class="sub" id="meetSub"></p>
+          </div>
+          <div class="total">وقت الاجتماع<b id="totalClock">00:00</b></div>
+        </div>
+
+        <div class="timer">
+          <div class="lbl">البند الحالي</div>
+          <div class="cur" id="curTitle">اختار بند من الأجندة تحت</div>
+          <div class="clock" id="clock">00:00</div>
+          <div class="timer-btns">
+            <button class="btn primary" id="btnToggle">تشغيل</button>
+            <button class="btn" id="btnNext">البند اللي بعده</button>
+            <button class="btn ghost" id="btnReset">تصفير البند</button>
+          </div>
+        </div>
+
+        <ol class="agenda" id="agenda"></ol>
+
+        <div class="decisions">
+          <h2>قرارات الاجتماع</h2>
+          <div class="dec-add">
+            <input id="decInput" type="text" placeholder="اكتب القرار واضغط إضافة" aria-label="قرار جديد" />
+            <button class="btn primary" id="decBtn">أضف</button>
+          </div>
+          <ul class="decs" id="decList"></ul>
+          <p class="empty" id="decEmpty">مفيش قرارات مسجّلة لسه.</p>
+          <div class="dec-actions"><button class="mini" id="decCopy">نسخ القرارات</button></div>
+          <p class="hint">القرارات بتتحفظ على الجهاز ده، انسخها في آخر الاجتماع و ابعتها في جروب الفريق.</p>
+        </div>
+      </section>
+    </main>
   </div>
-  <footer>لوحة الاجتماع</footer>
 </div>
 <div class="toast" id="toast"></div>
 
 <script>
 (function(){
   "use strict";
-  var LS_MEET = "meeting.board.v1";
+  var LS_PASS = "team.pass.v1";
+  var LS_MEET = "team.meeting.v1";
+  var DATA_URL = "data.json";
+  var REFRESH_MS = 30000;
+
+  var pass = null, data = null, lastCt = null;
+
   function $(id){ return document.getElementById(id); }
   function esc(s){
     return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
@@ -142,63 +209,167 @@ footer{text-align:center; color:var(--muted2); font-size:11px; padding:18px 0 4p
     var t = $("toast"); t.textContent = msg; t.classList.add("show");
     clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove("show"); }, 1900);
   }
+  function b64d(s){
+    var b = atob(s), u = new Uint8Array(b.length);
+    for (var i=0;i<b.length;i++) u[i] = b.charCodeAt(i);
+    return u;
+  }
+  function relTime(iso){
+    if (!iso) return "";
+    var t = Date.parse(iso); if (isNaN(t)) return "";
+    var m = Math.floor((Date.now()-t)/60000);
+    if (m < 1) return "دلوقتي";
+    if (m < 60) return "منذ " + m + " دقيقة";
+    var h = Math.floor(m/60);
+    if (h < 24) return "منذ " + h + " ساعة";
+    return "منذ " + Math.floor(h/24) + " يوم";
+  }
   function clockFmt(sec){
     sec = Math.max(0, Math.floor(sec));
     var h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60), s = sec%60;
     var mm = (m<10?"0":"")+m, ss = (s<10?"0":"")+s;
     return h > 0 ? h + ":" + mm + ":" + ss : mm + ":" + ss;
   }
-
-  var DEFAULT_AGENDA = [
-    {id:"nokta",     title:"نقطة",              owner:"عماد", min:10},
-    {id:"excel",     title:"الإكسيل",            owner:"بوسي", min:10},
-    {id:"sharshabi", title:"الشرشابي",           owner:"عماد", min:10},
-    {id:"videos",    title:"الفيديوهات",         owner:"بهاء", min:10},
-    {id:"rowly",     title:"Rowly (اشتراك سنوي)", owner:"عماد", min:5}
-  ];
-  var meet = null;
-
-  function defaultMeet(){
-    return {
-      agenda: DEFAULT_AGENDA.map(function(a){ return {id:a.id, title:a.title, owner:a.owner, min:a.min, status:"todo"}; }),
-      activeId: DEFAULT_AGENDA[0].id,
-      elapsed: {},
-      running: false,
-      runStart: 0,
-      decisions: []
-    };
+  function normState(s){
+    var t = String(s||"").trim();
+    if (/شغال|جاري|working/.test(t)) return "work";
+    if (/مستني|منتظر|waiting/.test(t)) return "wait";
+    if (/متوقف|واقف|موقوف|stopped/.test(t)) return "stop";
+    if (/خلص|تم|منتهي|done/.test(t)) return "done";
+    return "wait";
   }
-  function loadMeet(){
+
+  function deriveKey(passphrase, salt, iter){
+    var enc = new TextEncoder();
+    return crypto.subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveKey"])
+      .then(function(base){
+        return crypto.subtle.deriveKey(
+          {name:"PBKDF2", salt:salt, iterations:iter, hash:"SHA-256"},
+          base, {name:"AES-GCM", length:256}, false, ["decrypt"]);
+      });
+  }
+  function decryptPayload(payload, passphrase){
+    var salt = b64d(payload.salt), iv = b64d(payload.iv), ct = b64d(payload.ct);
+    return deriveKey(passphrase, salt, payload.iter || 210000).then(function(key){
+      return crypto.subtle.decrypt({name:"AES-GCM", iv:iv}, key, ct);
+    }).then(function(buf){
+      return JSON.parse(new TextDecoder().decode(buf));
+    });
+  }
+
+  function showTab(name){
+    var team = name !== "meeting";
+    $("tab-team").setAttribute("aria-selected", team ? "true" : "false");
+    $("tab-meeting").setAttribute("aria-selected", team ? "false" : "true");
+    $("pane-team").hidden = !team;
+    $("pane-meeting").hidden = team;
+    if (location.hash !== (team ? "#team" : "#meeting")) history.replaceState(null, "", team ? "#team" : "#meeting");
+  }
+  $("tab-team").addEventListener("click", function(){ showTab("team"); });
+  $("tab-meeting").addEventListener("click", function(){ showTab("meeting"); });
+  window.addEventListener("hashchange", function(){ showTab(location.hash === "#meeting" ? "meeting" : "team"); });
+
+  function renderTeam(d){
+    var teams = Array.isArray(d.teams) ? d.teams : [];
+    var counts = {work:0, wait:0, stop:0, done:0};
+    var order = [], byTeam = {};
+    teams.forEach(function(t){
+      var team = t.team || "تيم";
+      if (!byTeam[team]) { byTeam[team] = []; order.push(team); }
+      byTeam[team].push(t);
+    });
+
+    var html = order.map(function(team){
+      var cards = byTeam[team].map(function(t){
+        var cls = normState(t.state);
+        var task = String(t.task || "").trim();
+        var st = t.state || "";
+        if (cls === "work" && (!task || /لسه مفيش تفاصيل/.test(task))) { cls = "wait"; st = "مستني حد"; }
+        if (counts[cls] != null) counts[cls]++;
+        var stages = Array.isArray(t.stages) ? t.stages : [];
+        var curIdx = stages.indexOf(t.stage);
+        var stgHtml = stages.map(function(s, i){
+          var c = (curIdx >= 0 && i < curIdx) ? "done" : (i === curIdx ? "now" : "");
+          return '<span class="stg '+c+'">'+esc(s)+'</span>';
+        }).join("");
+        var upd = t.updated ? (relTime(t.updated) || "") : "";
+        var updFull = t.updated ? new Date(t.updated).toLocaleString("ar-EG", {hour:"2-digit", minute:"2-digit", day:"2-digit", month:"2-digit"}) : "";
+        return '<article class="card">'+
+          '<div class="card-head"><h3 class="role">'+esc(t.role || t.id)+'</h3><span class="pill '+cls+'">'+esc(st || "مستني حد")+'</span></div>'+
+          '<p class="task">'+esc(task || "لسه مفيش تفاصيل محدّدة")+'</p>'+
+          (stgHtml ? '<div class="stages">'+stgHtml+'</div>' : '')+
+          '<dl class="meta">'+
+            '<dt>آخر تحديث</dt><dd>'+(upd ? esc(upd)+' <span class="nodata">· '+esc(updFull)+'</span>' : '<span class="nodata">مفيش تحديث لسه</span>')+'</dd>'+
+            '<dt>اللي جاي</dt><dd>'+(t.next ? esc(t.next) : '<span class="nodata">—</span>')+'</dd>'+
+          '</dl>'+
+        '</article>';
+      }).join("");
+      return '<div class="tgroup">'+esc(team)+'</div><div class="grid">'+cards+'</div>';
+    }).join("");
+
+    $("cards").innerHTML = html || '<p class="empty">مفيش تيمات في الملف.</p>';
+
+    var chips = [];
+    if (counts.work) chips.push('<span class="chip work">شغال <b>'+counts.work+'</b></span>');
+    if (counts.wait) chips.push('<span class="chip wait">مستني حد <b>'+counts.wait+'</b></span>');
+    if (counts.stop) chips.push('<span class="chip stop">متوقف <b>'+counts.stop+'</b></span>');
+    if (counts.done) chips.push('<span class="chip done">خلص <b>'+counts.done+'</b></span>');
+    $("summary").innerHTML = chips.join("");
+
+    var rel = relTime(d.updated);
+    var stamp = $("stamp");
+    stamp.classList.remove("warn");
+    stamp.innerHTML = '<span class="dot"></span> ' + (rel ? "آخر تحديث " + esc(rel) : "بيتحدّث كل ٣٠ ثانية");
+    stamp.title = d.updated || "";
+
+    if (d.meeting){
+      $("meetTitle").textContent = d.meeting.title || "الاجتماع";
+      var totalMin = (Array.isArray(d.agenda)?d.agenda:[]).reduce(function(n,a){ return n + (parseInt(a.min,10)||0); }, 0);
+      $("meetSub").textContent = (d.meeting.time ? d.meeting.time + " · " : "") + ((d.agenda||[]).length) + " بنود · " + totalMin + " دقيقة";
+    }
+    renderAgendaFrom(d);
+  }
+
+  var meet = null;
+  function agendaDefaults(d){
+    var ag = Array.isArray(d && d.agenda) ? d.agenda : [];
+    return ag.map(function(a){ return {id:a.id, title:a.title, owner:a.owner, min:a.min, status:"todo"}; });
+  }
+  function loadMeet(d){
     var m = null;
     try { m = JSON.parse(localStorage.getItem(LS_MEET) || "null"); } catch(e){}
-    if (!m || !Array.isArray(m.agenda) || !m.agenda.length) m = defaultMeet();
+    var def = agendaDefaults(d);
+    if (!m || !Array.isArray(m.agenda) || !m.agenda.length) m = {agenda:def, activeId:(def[0]||{}).id, elapsed:{}, running:false, runStart:0, decisions:[]};
+    var byId = {};
+    m.agenda.forEach(function(a){ byId[a.id] = a; });
+    m.agenda = def.map(function(a){
+      var old = byId[a.id];
+      return {id:a.id, title:a.title, owner:a.owner, min:a.min, status: old ? old.status : "todo"};
+    });
     if (!m.elapsed) m.elapsed = {};
     if (!Array.isArray(m.decisions)) m.decisions = [];
-    if (!m.agenda.some(function(a){ return a.id === m.activeId; })) m.activeId = m.agenda[0].id;
+    if (!m.agenda.some(function(a){ return a.id === m.activeId; })) m.activeId = (m.agenda[0]||{}).id;
     return m;
   }
   function saveMeet(){ try { localStorage.setItem(LS_MEET, JSON.stringify(meet)); } catch(e){} }
-
   function elapsedOf(id){
     var base = meet.elapsed[id] || 0;
-    if (meet.running && meet.activeId === id) base += (Date.now() - meet.runStart)/1000;
+    if (meet.running && meet.activeId === id) base += (Date.now()-meet.runStart)/1000;
     return base;
   }
-  function totalElapsed(){
-    return meet.agenda.reduce(function(sum,a){ return sum + elapsedOf(a.id); }, 0);
-  }
+  function totalElapsed(){ return meet.agenda.reduce(function(s,a){ return s + elapsedOf(a.id); }, 0); }
   var STATUS_LABEL = {todo:"لم يبدأ", live:"شغال", done:"خلص"};
-  var STATUS_CLASS = {todo:"neutral", live:"work", done:"done"};
+  var STATUS_CLASS = {todo:"wait", live:"work", done:"done"};
 
-  function renderAgenda(){
+  function renderAgendaFrom(d){
+    if (!meet) return;
     $("agenda").innerHTML = meet.agenda.map(function(a, i){
       var cur = a.id === meet.activeId;
-      var t = clockFmt(elapsedOf(a.id));
       return '<li class="item'+(cur?" current":"")+'" data-id="'+esc(a.id)+'">'+
         '<div class="item-main">'+
           '<span class="num">'+(i+1)+'</span>'+
           '<div class="item-txt"><b>'+esc(a.title)+'</b>'+
-            '<span class="meta">المسؤول: '+esc(a.owner || "غير محدد")+' · '+esc(a.min)+' دقيقة · <span class="it">'+t+'</span></span>'+
+            '<span class="meta2">المسؤول: '+esc(a.owner||"غير محدد")+' · '+esc(a.min)+' دقيقة · <span class="it">'+clockFmt(elapsedOf(a.id))+'</span></span>'+
           '</div>'+
           '<span class="pill '+STATUS_CLASS[a.status]+'">'+STATUS_LABEL[a.status]+'</span>'+
         '</div>'+
@@ -210,12 +381,12 @@ footer{text-align:center; color:var(--muted2); font-size:11px; padding:18px 0 4p
       '</li>';
     }).join("");
     var cur = meet.agenda.filter(function(a){ return a.id === meet.activeId; })[0];
-    var planned = meet.agenda.reduce(function(n,a){ return n + (parseInt(a.min,10)||0); }, 0);
-    $("planned").textContent = planned;
     $("curTitle").textContent = cur ? cur.title : "اختار بند من الأجندة تحت";
     $("btnToggle").textContent = meet.running ? "إيقاف مؤقت" : "تشغيل";
+    tick();
   }
   function tick(){
+    if (!meet) return;
     var cur = meet.agenda.filter(function(a){ return a.id === meet.activeId; })[0];
     $("clock").textContent = clockFmt(cur ? elapsedOf(cur.id) : 0);
     $("totalClock").textContent = clockFmt(totalElapsed());
@@ -228,22 +399,16 @@ footer{text-align:center; color:var(--muted2); font-size:11px; padding:18px 0 4p
   setInterval(tick, 1000);
 
   $("agenda").addEventListener("click", function(ev){
-    var btn = ev.target.closest("button[data-act]");
-    var li = ev.target.closest("li.item");
-    if (!li || !btn) return;
+    var btn = ev.target.closest("button[data-act]"), li = ev.target.closest("li.item");
+    if (!li || !btn || !meet) return;
     var id = li.getAttribute("data-id");
     var item = meet.agenda.filter(function(a){ return a.id === id; })[0];
     if (!item) return;
     var act = btn.getAttribute("data-act");
-
     if (act === "start"){
       if (meet.running){ meet.elapsed[meet.activeId] = elapsedOf(meet.activeId); meet.running = false; }
-      meet.activeId = id;
-      item.status = "live";
-      meet.runStart = Date.now();
-      meet.running = true;
-      saveMeet(); renderAgenda(); tick();
-      toast("بدأنا: " + item.title);
+      meet.activeId = id; item.status = "live"; meet.runStart = Date.now(); meet.running = true;
+      saveMeet(); renderAgendaFrom(data);
     } else if (act === "done"){
       if (meet.running && meet.activeId === id){ meet.elapsed[id] = elapsedOf(id); meet.running = false; }
       item.status = item.status === "done" ? "todo" : "done";
@@ -252,84 +417,143 @@ footer{text-align:center; color:var(--muted2); font-size:11px; padding:18px 0 4p
         var nxt = meet.agenda.slice(idx+1).filter(function(a){ return a.status !== "done"; })[0];
         if (nxt) meet.activeId = nxt.id;
       }
-      saveMeet(); renderAgenda(); tick();
+      saveMeet(); renderAgendaFrom(data);
     } else if (act === "edit"){
-      var owner = prompt("المسؤول عن البند:", item.owner || "");
-      if (owner === null) return;
-      var mins = prompt("المدة المخططة بالدقايق:", String(item.min));
-      if (mins === null) return;
+      var owner = prompt("المسؤول عن البند:", item.owner || ""); if (owner === null) return;
+      var mins = prompt("المدة المخططة بالدقايق:", String(item.min)); if (mins === null) return;
       item.owner = owner.trim();
-      var n = parseInt(mins, 10);
-      if (!isNaN(n) && n > 0) item.min = n;
-      saveMeet(); renderAgenda(); tick();
+      var n = parseInt(mins, 10); if (!isNaN(n) && n > 0) item.min = n;
+      saveMeet(); renderAgendaFrom(data);
     }
   });
-
   $("btnToggle").addEventListener("click", function(){
-    if (meet.running){
-      meet.elapsed[meet.activeId] = elapsedOf(meet.activeId);
-      meet.running = false;
-    } else {
-      meet.runStart = Date.now();
-      meet.running = true;
+    if (!meet) return;
+    if (meet.running){ meet.elapsed[meet.activeId] = elapsedOf(meet.activeId); meet.running = false; }
+    else {
+      meet.runStart = Date.now(); meet.running = true;
       var cur = meet.agenda.filter(function(a){ return a.id === meet.activeId; })[0];
       if (cur && cur.status !== "done") cur.status = "live";
     }
-    saveMeet(); renderAgenda(); tick();
+    saveMeet(); renderAgendaFrom(data);
   });
   $("btnNext").addEventListener("click", function(){
+    if (!meet) return;
     if (meet.running){ meet.elapsed[meet.activeId] = elapsedOf(meet.activeId); meet.running = false; }
-    var i = -1;
-    meet.agenda.forEach(function(a, k){ if (a.id === meet.activeId) i = k; });
+    var i = -1; meet.agenda.forEach(function(a,k){ if (a.id === meet.activeId) i = k; });
     var nxt = meet.agenda.slice(i+1).filter(function(a){ return a.status !== "done"; })[0];
     if (nxt){ meet.activeId = nxt.id; nxt.status = "live"; meet.runStart = Date.now(); meet.running = true; }
-    saveMeet(); renderAgenda(); tick();
+    saveMeet(); renderAgendaFrom(data);
   });
   $("btnReset").addEventListener("click", function(){
+    if (!meet) return;
     meet.elapsed[meet.activeId] = 0;
     if (meet.running) meet.runStart = Date.now();
-    saveMeet(); renderAgenda(); tick();
+    saveMeet(); renderAgendaFrom(data);
   });
 
   function renderDecisions(){
+    if (!meet) return;
     $("decList").innerHTML = meet.decisions.map(function(d, i){
       var t = new Date(d.t);
       var hh = String(t.getHours()).padStart(2,"0"), mm = String(t.getMinutes()).padStart(2,"0");
-      return '<li><time>'+hh+':'+mm+'</time><span>'+esc(d.text)+'</span>'+
-             '<button data-del="'+i+'" aria-label="حذف القرار">×</button></li>';
+      return '<li><time>'+hh+':'+mm+'</time><span>'+esc(d.text)+'</span><button data-del="'+i+'" aria-label="حذف القرار">×</button></li>';
     }).join("");
     $("decEmpty").style.display = meet.decisions.length ? "none" : "block";
   }
   function addDecision(){
-    var el = $("decInput");
-    var txt = (el.value || "").trim();
+    var el = $("decInput"), txt = (el.value||"").trim();
     if (!txt) { el.focus(); return; }
     meet.decisions.push({t: Date.now(), text: txt});
-    el.value = "";
-    saveMeet(); renderDecisions(); toast("القرار اتسجل");
+    el.value = ""; saveMeet(); renderDecisions(); toast("القرار اتسجل");
   }
   $("decBtn").addEventListener("click", addDecision);
   $("decInput").addEventListener("keydown", function(e){ if (e.key === "Enter") addDecision(); });
   $("decList").addEventListener("click", function(e){
     var b = e.target.closest("button[data-del]");
-    if (!b) return;
+    if (!b || !meet) return;
     meet.decisions.splice(parseInt(b.getAttribute("data-del"), 10), 1);
     saveMeet(); renderDecisions();
   });
   $("decCopy").addEventListener("click", function(){
-    var head = "قرارات اجتماع الثلاثاء ٢٢ ديسمبر ٢٠٢٦:\n";
-    var body = meet.decisions.map(function(d, i){ return (i+1) + ". " + d.text; }).join("\n");
+    if (!meet) return;
+    var head = "قرارات الاجتماع:\n";
+    var body = meet.decisions.map(function(d,i){ return (i+1)+". "+d.text; }).join("\n");
     var txt = head + (body || "مفيش قرارات.");
     var done = function(){ toast("القرارات اتنسخت"); };
-    if (navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(txt).then(done, function(){ window.prompt("انسخ القرارات:", txt); });
-    } else {
-      window.prompt("انسخ القرارات:", txt);
-    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function(){ window.prompt("انسخ القرارات:", txt); });
+    else window.prompt("انسخ القرارات:", txt);
   });
 
-  meet = loadMeet();
-  renderAgenda(); renderDecisions(); tick();
+  function fetchPayload(){
+    return fetch(DATA_URL + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+  function refresh(){
+    return fetchPayload().then(function(p){
+      if (p.ct === lastCt) return;
+      lastCt = p.ct;
+      return decryptPayload(p, pass).then(function(d){
+        data = d;
+        if (!meet) meet = loadMeet(d);
+        renderTeam(d);
+        renderDecisions();
+      });
+    }).catch(function(){
+      var stamp = $("stamp");
+      if (stamp){ stamp.classList.add("warn"); stamp.innerHTML = '<span class="dot"></span> مش متصل بالملف'; }
+    });
+  }
+
+  function openApp(){
+    $("gate").hidden = true;
+    $("app").hidden = false;
+    showTab(location.hash === "#meeting" ? "meeting" : "team");
+    refresh();
+    setInterval(refresh, REFRESH_MS);
+    document.addEventListener("visibilitychange", function(){ if (!document.hidden) refresh(); });
+  }
+
+  function tryUnlock(passphrase){
+    return fetchPayload().then(function(p){
+      return decryptPayload(p, passphrase).then(function(d){
+        pass = passphrase; data = d; lastCt = p.ct;
+        meet = loadMeet(d);
+        try { localStorage.setItem(LS_PASS, passphrase); } catch(e){}
+        openApp();
+        renderTeam(d); renderDecisions();
+        return true;
+      });
+    });
+  }
+
+  $("go").addEventListener("click", function(){
+    var v = ($("pass").value || "").trim();
+    if (!v) { $("err").textContent = "اكتب الباسكود الأول."; return; }
+    $("err").textContent = "";
+    $("go").disabled = true; $("go").textContent = "بيفتح...";
+    tryUnlock(v).catch(function(){
+      $("err").textContent = "الباسكود غلط.";
+      $("pass").value = "";
+    }).then(function(){ $("go").disabled = false; $("go").textContent = "فتح"; });
+  });
+  $("pass").addEventListener("keydown", function(e){ if (e.key === "Enter") $("go").click(); });
+
+  $("lock").addEventListener("click", function(){
+    try { localStorage.removeItem(LS_PASS); } catch(e){}
+    location.reload();
+  });
+
+  (function(){
+    var saved = null;
+    try { saved = localStorage.getItem(LS_PASS); } catch(e){}
+    if (!saved) return;
+    tryUnlock(saved).catch(function(){
+      try { localStorage.removeItem(LS_PASS); } catch(e){}
+      $("err").textContent = "الباسكود المحفوظ مش شغال، اكتبه تاني.";
+    });
+  })();
 })();
 </script>
 </body>
