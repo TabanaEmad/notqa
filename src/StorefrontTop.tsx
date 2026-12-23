@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { listPublicProducts, productImageUrl } from './lib/storefront';
+import { ThemeSwitch } from './ThemeSwitch';
 import type { Product } from './lib/storefront';
 
 // واجهة المتجر اللي العميل بيشوفها: بار رفيع ثابت فوق، وتحته ريل بينزل بالمنتج.
@@ -128,6 +129,7 @@ export function StorefrontTop({ shopId, shopName, phone, area, branch }: { shopI
         <div className="nq-sf">
             <nav className="nq-sf-bar" aria-label="أقسام المتجر">
                 <span className="nq-sf-brand">{shopName || 'المتجر'}</span>
+                <ThemeSwitch />
                 <div className="nq-sf-links">
                     {SECTIONS.map((section) => (
                         <button key={section.id} type="button" className="nq-sf-link" onClick={() => scrollToId(section.id)}>

@@ -283,3 +283,178 @@
         transition: none;
     }
 }
+
+/* ================= الوضع الليلي =================
+   كل حاجة هنا تحت [data-theme='dark'] بس: الوضع النهاري زي ما هو بالحرف،
+   مفيش قاعدة واحدة بتتغير لو السمة مش دارك.
+
+   الفكرة: الأول بنقلب التوكنز (--ds-* و--nq-*) في مكان واحد، وبعدين بنغطي
+   الأماكن اللي فيها لون مكتوب بالنص في الشاشات اللي العميل بيشوفها: المتجر،
+   المنتجات وصفحة المنتج، الحجز، الفروع، وكارت العميل. */
+
+[data-theme='dark'] {
+    --ds-page: #14161a;
+    --ds-ink: #f4efe6;
+    --ds-ink-2: #cfc7b8;
+    --ds-ink-3: #a49d90;
+    --ds-hairline: #2b2e34;
+    --ds-teal: #8fc4b3;
+    --ds-sand: #1c1f24;
+    --ds-red: #ff7b84;
+    --nq-ink: #f4efe6;
+    --nq-ink-2: #cfc7b8;
+    --nq-ink-3: #a49d90;
+    --nq-line: #2b2e34;
+    --nq-green: #8fc4b3;
+    --nq-green-soft: #1b2622;
+    color-scheme: dark;
+}
+
+[data-theme='dark'] body { background: var(--ds-page); color: var(--ds-ink); }
+
+/* البار: هو أصلًا غامق، في الدارك بنخليه أغمق شوية ويفصل بخط مش بظل. */
+[data-theme='dark'] .nq-sf-bar {
+    background: #1b1e24;
+    color: #f4efe6;
+    box-shadow: none;
+    border-bottom: 1px solid #2b2e34;
+}
+
+/* الريل والشرايح */
+[data-theme='dark'] .nq-sf-reel {
+    background: #191c21;
+    border-color: #2b2e34;
+}
+[data-theme='dark'] .nq-sf-slide { background: #191c21; }
+[data-theme='dark'] .nq-sf-body { background: transparent; color: #f4efe6; }
+[data-theme='dark'] .nq-sf-media {
+    background:
+        radial-gradient(120% 90% at 18% 12%, hsl(var(--sf-hue) 26% 26%) 0%, transparent 58%),
+        linear-gradient(150deg, hsl(var(--sf-hue) 24% 22%) 0%, hsl(calc(var(--sf-hue) + 26) 20% 15%) 100%);
+}
+[data-theme='dark'] .nq-sf-mark { background: rgba(244, 239, 230, 0.14); }
+[data-theme='dark'] .nq-sf-note { color: #cfc7b8; border-color: #2b2e34; background: #191c21; }
+[data-theme='dark'] .nq-sf-dot { background: rgba(244, 239, 230, 0.28); }
+[data-theme='dark'] .nq-sf-dot.is-on { background: #f4efe6; }
+
+/* سويتش الوضع */
+.nq-sf-theme {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    min-height: 28px;
+    padding: 0 10px;
+    border: 1px solid rgba(246, 242, 233, 0.28);
+    border-radius: 999px;
+    background: transparent;
+    color: #f6f2e9;
+    font: inherit;
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.nq-sf-theme:hover,
+.nq-sf-theme:focus-visible { border-color: rgba(246, 242, 233, 0.6); outline: none; }
+.nq-sf-theme-icon { display: inline-flex; }
+@media (max-width: 420px) {
+    .nq-sf-theme-word { display: none; }
+    .nq-sf-theme { padding: 0 8px; min-height: 26px; }
+}
+
+/* الأسطح البيضاء في صفحات العميل */
+[data-theme='dark'] .kit-card { background: var(--ds-page); color: var(--ds-ink); }
+[data-theme='dark'] .nq-panel { border-color: #2b2e34; background: #191c21; }
+[data-theme='dark'] .nq-btn { background: #f4efe6; border-color: #f4efe6; color: #14161a; }
+[data-theme='dark'] .nq-btn.is-ghost { background: transparent; color: #f4efe6; border-color: #3a3e46; }
+[data-theme='dark'] .nq-btn.is-teal { background: #2f6f5e; border-color: #2f6f5e; color: #f4efe6; }
+[data-theme='dark'] .nq-field input,
+[data-theme='dark'] .nq-field textarea,
+[data-theme='dark'] .nq-shop-code-line input {
+    background: #101216;
+    color: #f4efe6;
+    border-color: #343841;
+}
+[data-theme='dark'] .nq-field input::placeholder,
+[data-theme='dark'] .nq-field textarea::placeholder { color: #8d8678; }
+[data-theme='dark'] .nq-note.is-ok { color: #9ed3c0; background: #16241f; }
+[data-theme='dark'] .nq-note.is-err { color: #ffb3b8; background: #2a1619; }
+[data-theme='dark'] .nq-switch { background: #1c1f24; border-color: #2b2e34; }
+[data-theme='dark'] .nq-switch button { color: #cfc7b8; }
+[data-theme='dark'] .nq-switch button.is-on { background: #f4efe6; color: #14161a; }
+[data-theme='dark'] .nq-pick li { border-color: #2b2e34; }
+[data-theme='dark'] .nq-calc b { color: #8fc4b3; }
+
+/* المنتجات وصفحة المنتج والحجز */
+[data-theme='dark'] .nq-shop-card,
+[data-theme='dark'] .nq-shop-cart,
+[data-theme='dark'] .nq-shop-sum,
+[data-theme='dark'] .nq-shop-step,
+[data-theme='dark'] .nq-shop-zones,
+[data-theme='dark'] .nq-shop-topay {
+    background: #191c21;
+    border-color: #2b2e34;
+    color: #f4efe6;
+}
+[data-theme='dark'] .nq-shop-card-empty { background: #16181d; color: #cfc7b8; border-color: #2b2e34; }
+[data-theme='dark'] .nq-shop-choice { background: #101216; border-color: #343841; color: #f4efe6; }
+[data-theme='dark'] .nq-shop-cta { background: #f4efe6; color: #14161a; }
+[data-theme='dark'] .nq-shop-again { background: #101216; color: #f4efe6; border-color: #343841; }
+[data-theme='dark'] .nq-shop-back { color: #8fc4b3; }
+
+/* كارت العميل */
+[data-theme='dark'] .nq-cust-owners { background: #221d12; border-color: #4a3f22; }
+[data-theme='dark'] .nq-cust-owners p { color: #e6d9b4; }
+[data-theme='dark'] .nq-cust-owners button { background: #14161a; color: #e6d9b4; border-color: #4a3f22; }
+[data-theme='dark'] .nq-cust-hero { background: #191c21; border-color: #2b2e34; }
+
+/* الدفعة التانية من التغطية: أسطح وألوان مكتوبة بالنص في صفحة العميل */
+[data-theme='dark'] .kit-callout { background: #1a1d22; border-color: #2b2e34; color: #e7e1d6; }
+[data-theme='dark'] .kit-callout.is-warning { background: #221d12; border-color: #4a3f22; }
+[data-theme='dark'] .kit-callout.is-danger { background: #2a1619; border-color: #5a2a30; }
+[data-theme='dark'] .kit-link { color: var(--ds-ink); text-decoration-color: #5a5f68; }
+[data-theme='dark'] .nq-myorders-ask { background: #191c21; border-color: #2b2e34; }
+[data-theme='dark'] .nq-chip { background: #191c21; border-color: #343841; color: #e7e1d6; }
+[data-theme='dark'] .nq-chip.is-on { background: #f4efe6; border-color: #f4efe6; color: #14161a; }
+
+/* شرايح المتجر: العنوان والنص والزر */
+[data-theme='dark'] .nq-sf-body { color: #f4efe6; }
+[data-theme='dark'] .nq-sf-body p { color: #cfc7b8; }
+[data-theme='dark'] .nq-sf-note { color: #cfc7b8; }
+[data-theme='dark'] .nq-sf-note b { color: #f4efe6; }
+[data-theme='dark'] .nq-sf-cta { background: #f4efe6; color: #14161a; }
+[data-theme='dark'] .nq-sf-link { color: #efe9dc; }
+
+/* الجداول والقوايم اللي بتظهر في طلباتي */
+[data-theme='dark'] .nq-list li,
+[data-theme='dark'] .nq-myorders-row { border-color: #2b2e34; }
+
+/* الدفعة التالتة: كروت المنتجات والفورم — الأخضر الغامق والخلفيات البيضا */
+[data-theme='dark'] ul.nq-shop-grid > li.nq-shop-card { background: #191c21; border-color: #2b2e34; }
+[data-theme='dark'] .nq-shop-card img { background: #101216; }
+[data-theme='dark'] .nq-shop-card-empty { background: #101216; color: #a49d90; }
+[data-theme='dark'] .nq-shop-card p { color: #cfc7b8; }
+[data-theme='dark'] .nq-shop-card-price { color: #8fc4b3; }
+[data-theme='dark'] .nq-shop-card button { background: #16241f; border-color: #3d5f54; color: #9ed3c0; }
+[data-theme='dark'] .nq-shop-card button.is-out { background: #16181d; border-color: #2b2e34; color: #a49d90; }
+[data-theme='dark'] .nq-shop-choice button.is-on { background: #16241f; border-color: #3d5f54; color: #9ed3c0; }
+[data-theme='dark'] .nq-shop-sum-total b,
+[data-theme='dark'] .nq-shop-done > b { color: #8fc4b3; }
+[data-theme='dark'] .nq-shop-fee,
+[data-theme='dark'] .nq-shop-fine { color: #a49d90; }
+[data-theme='dark'] .nq-shop-error { color: #ffb3b8; background: #2a1619; }
+[data-theme='dark'] .nq-res-chip { background: #191c21; border-color: #2b2e34; color: #cfc7b8; }
+[data-theme='dark'] .nq-res-chip.is-ready { background: #16241f; color: #9ed3c0; }
+[data-theme='dark'] .nq-shop-code,
+[data-theme='dark'] .nq-shop-code-line { background: #101216; border-color: #343841; color: #f4efe6; }
+
+/* الدفعة الرابعة: شريط الكمية والسلة */
+[data-theme='dark'] .nq-shop-qty { background: #101216; border: 1px solid #2b2e34; color: #f4efe6; }
+[data-theme='dark'] .nq-shop-qty > span { color: #cfc7b8; }
+[data-theme='dark'] .nq-shop-qty button { background: #191c21; border-color: #343841; color: #f4efe6; }
+[data-theme='dark'] .nq-shop-qty b { color: #f4efe6; }
+[data-theme='dark'] .nq-shop-cart-lines,
+[data-theme='dark'] .nq-shop-cart-name,
+[data-theme='dark'] .nq-shop-cart { color: #f4efe6; }
+[data-theme='dark'] .nq-shop-cart-drop { background: #2a1619; border-color: #5a2a30; color: #ffb3b8; }
