@@ -484,3 +484,28 @@
 
 /* جسم الصفحة نفسها في وضع المتجر الليلي (الحواف حوالين الكارت) */
 body.nq-store-dark { background: #14161a; }
+
+/* التوكنز اللي الألوان المكتوبة بالنص بقت بتقرا منها: النهاري بياخد قيمته
+   الأصلية كـfallback، والليلي بياخد قيمة غامقة مقروءة. */
+[data-theme='dark'] {
+    --ds-card: #191c21;
+    --ds-card-2: #191c21;
+    --nq-money: #8fc4b3;
+    --nq-danger: #ffb3b8;
+}
+[data-theme='dark'] .nq-chart,
+[data-theme='dark'] .nq-chart-axis,
+[data-theme='dark'] .nq-bars,
+[data-theme='dark'] .nq-summary-main { background: #191c21; }
+[data-theme='dark'] .nq-chart text,
+[data-theme='dark'] .nq-chart-axis text { fill: #cfc7b8; }
+[data-theme='dark'] .nq-chart-read { color: #cfc7b8; }
+[data-theme='dark'] .nq-empty { background: #191c21; border-color: #2b2e34; }
+[data-theme='dark'] .nq-empty-title { color: #f4efe6; }
+[data-theme='dark'] .nq-empty-sub { color: #cfc7b8; }
+[data-theme='dark'] .nq-wa { background: #191c21; border-color: #2b2e34; }
+[data-theme='dark'] .nq-wa-head { color: #f4efe6; }
+[data-theme='dark'] .nq-bubble { background: #101216; color: #f4efe6; }
+[data-theme='dark'] .nq-name { color: #f4efe6; }
+[data-theme='dark'] .nq-bar-label { color: #cfc7b8; }
+[data-theme='dark'] .nq-bar-value { color: #f4efe6; }

@@ -85,7 +85,6 @@ export function enterStoreTheme(): () => void {
         window.removeEventListener('notqa:theme', onTheme);
         stop();
         document.body.classList.remove('nq-store-dark');
-        applyTheme('light');
     };
 }
 

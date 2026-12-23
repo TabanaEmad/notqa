@@ -106,9 +106,14 @@ export function CustomerPage({
     // وشريط فوق بيرجّعه لمحله.
     viewingFromShop?: boolean;
 }) {
-    // الوضع الليلي بيخص صفحة العميل بس: بيتشمّل وهي مفتوحة، وبيرجع نهاري وهي
-    // بتقفل، فشاشات المحل ماتتأثرش باختيار العميل.
-    useEffect(() => enterStoreTheme(), []);
+    // الوضع الليلي بيخص كل الصفحات؛ الصفحة دي بتتأكد إنه متطبق وهي مفتوحة
+    // (لو اتحوّل من تاب تاني) وبتسيب الاختيار زي ما هو لما تقفل.
+    useEffect(() => {
+        const stop = enterStoreTheme();
+        return () => {
+            stop();
+        };
+    }, []);
 
     // The customer's phone has no session, so everything here is read with the
     // public key only: the shop's own header and its running offers. Both are
