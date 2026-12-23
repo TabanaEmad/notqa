@@ -78,6 +78,11 @@ section[hidden]{display:none}
 .io-col li{font-size:12.5px; color:#DCE7F2}
 .io-k{color:var(--muted2); font-size:11.5px; margin-inline-end:5px}
 .overdue{color:var(--red); font-weight:700}
+.links{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px}
+.lnk{font-size:12.5px; padding:6px 10px; border-radius:9px; border:1px solid rgba(244,198,112,.4); background:var(--gold-soft); color:var(--gold); text-decoration:none; font-weight:700}
+.lnk.admin{border-color:rgba(255,255,255,.18); background:rgba(255,255,255,.05); color:var(--muted)}
+.lnk:active{opacity:.75}
+
 @media (min-width:700px){ .io{grid-template-columns:1fr 1fr} }
 
 .gate{max-width:420px; margin:14vh auto 0; background:linear-gradient(180deg,var(--card2),var(--card)); border:1px solid var(--line); border-radius:20px; padding:22px 18px; text-align:center}
@@ -362,6 +367,10 @@ ul.decs li button{flex:none; background:transparent; border:0; color:var(--muted
         var deliv = (t.delivers||[]).map(function(x){
           return '<li><span class="io-k">لـ '+esc(nm(x.to))+'</span>'+esc(x.item)+'</li>';
         }).join("");
+        var links = (t.links||[]).map(function(l){
+          return '<a class="lnk'+(l.admin?' admin':'')+'" href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.label)+'</a>';
+        }).join("");
+        var linksHtml = links ? '<div class="links">'+links+'</div>' : "";
         var ioHtml = (recv || deliv) ?
           '<div class="io">'+
             '<div class="io-col"><h4>بيستلم</h4><ul>'+(recv||'<li class="nodata">—</li>')+'</ul></div>'+
@@ -379,7 +388,7 @@ ul.decs li button{flex:none; background:transparent; border:0; color:var(--muted
             '<span class="pill '+cls+'">'+esc(st || "مستني حد")+'</span></div>'+
           '<p class="task">'+esc(task || "لسه مفيش تفاصيل محدّدة")+'</p>'+
           (stgHtml ? '<div class="stages">'+stgHtml+'</div>' : '')+
-          waitHtml + ioHtml +
+          waitHtml + linksHtml + ioHtml +
           '<dl class="meta">'+
             '<dt>آخر تحديث</dt><dd>'+(upd ? esc(upd)+' <span class="nodata">· '+esc(updFull)+'</span>' : '<span class="nodata">مفيش تحديث لسه</span>')+'</dd>'+
             '<dt>اللي جاي</dt><dd>'+(t.next ? esc(t.next) : '<span class="nodata">—</span>')+'</dd>'+
