@@ -62,6 +62,24 @@ section[hidden]{display:none}
 .meta dt{color:var(--muted2); font-size:12px; padding-top:2px}
 .meta dd{margin:0; color:#DDE7F1}
 .nodata{font-size:12.5px; color:var(--muted2)}
+.chain{display:flex; align-items:stretch; gap:8px; margin:14px 0 4px; flex-wrap:wrap}
+.node{flex:1 1 auto; min-width:104px; background:linear-gradient(180deg,var(--card2),var(--card)); border:1px solid var(--line); border-radius:14px; padding:9px 12px}
+.node .nlabel{display:block; font-size:11px; color:var(--muted2)}
+.node b{font-size:14px}
+.node.owner{border-color:var(--gold)}
+.arrow{display:grid; place-items:center; color:var(--gold); font-size:16px}
+.rep{font-size:11.5px; color:var(--muted2); margin-top:2px}
+.waitline{font-size:12px; background:var(--gold-soft); border:1px solid rgba(244,198,112,.35); color:#FFE7BC; border-radius:9px; padding:6px 9px; margin:0 0 9px}
+.waitline.bad{background:rgba(251,113,133,.12); border-color:rgba(251,113,133,.45); color:#FFD9DF}
+.card.problem{border-color:rgba(251,113,133,.55)}
+.io{display:grid; grid-template-columns:1fr; gap:8px; margin:0 0 10px}
+.io-col h4{margin:0 0 4px; font-size:11.5px; color:var(--gold); font-weight:800}
+.io-col ul{list-style:none; margin:0; padding:0; display:grid; gap:3px}
+.io-col li{font-size:12.5px; color:#DCE7F2}
+.io-k{color:var(--muted2); font-size:11.5px; margin-inline-end:5px}
+.overdue{color:var(--red); font-weight:700}
+@media (min-width:700px){ .io{grid-template-columns:1fr 1fr} }
+
 .gate{max-width:420px; margin:14vh auto 0; background:linear-gradient(180deg,var(--card2),var(--card)); border:1px solid var(--line); border-radius:20px; padding:22px 18px; text-align:center}
 .gate h2{font-size:19px; margin-bottom:6px}
 .gate p{font-size:13px; color:var(--muted); margin:0 0 16px}
@@ -270,16 +288,44 @@ ul.decs li button{flex:none; background:transparent; border:0; color:var(--muted
   window.addEventListener("hashchange", function(){ showTab(location.hash === "#meeting" ? "meeting" : "team"); });
 
   function renderTeam(d){
-    var teams = Array.isArray(d.teams) ? d.teams : [];
-    var counts = {work:0, wait:0, stop:0, done:0};
-    var order = [], byTeam = {};
-    teams.forEach(function(t){
-      var team = t.team || "تيم";
-      if (!byTeam[team]) { byTeam[team] = []; order.push(team); }
-      byTeam[team].push(t);
-    });
+    var roles = Array.isArray(d.teams) ? d.teams : [];
+    var owner = d.owner || {id:"owner", name:"عماد", role:"المالك"};
+    var byId = {};
+    roles.forEach(function(r){ byId[r.id] = r; });
+    function nm(id){
+      if (!id) return "—";
+      if (id === "owner") return owner.name || "عماد";
+      return (byId[id] && byId[id].role) || id;
+    }
+    function isStopped(r){ return !!r && String(r.state||"").indexOf("متوقف") === 0; }
+    function isOverdue(r){
+      if (!r || !r.due) return false;
+      if (String(r.state||"").indexOf("خلص") === 0) return false;
+      var t = Date.parse(r.due);
+      return !isNaN(t) && t < Date.now();
+    }
+    function isProblem(r){ return isStopped(r) || isOverdue(r); }
 
-    var html = order.map(function(team){
+    var counts = {work:0, wait:0, stop:0, done:0};
+    var teamsOrder = [], byTeam = {};
+    roles.slice().sort(function(a,b){ return (a.order||0)-(b.order||0); }).forEach(function(r){
+      var t = r.team || "تيم";
+      if (!byTeam[t]) { byTeam[t] = []; teamsOrder.push(t); }
+      byTeam[t].push(r);
+    });
+    teamsOrder.sort(function(a,b){ return (a === "الإدارة" ? -1 : 0) - (b === "الإدارة" ? -1 : 0); });
+
+    var coord = roles.filter(function(r){ return r.reports_to === "owner"; })[0] || null;
+    var teamCount = teamsOrder.filter(function(t){ return t !== "الإدارة"; }).length;
+    var chain = '<div class="chain">'+
+      '<div class="node owner"><span class="nlabel">المالك</span><b>'+esc(owner.name)+'</b></div>'+
+      '<div class="arrow">←</div>'+
+      '<div class="node"><span class="nlabel">تنسيق</span><b>'+esc(coord ? coord.role : "مدير المكتب")+'</b></div>'+
+      '<div class="arrow">←</div>'+
+      '<div class="node"><span class="nlabel">التيمات</span><b>'+teamCount+' تيمات · '+roles.length+' دور</b></div>'+
+    '</div>';
+
+    var html = chain + teamsOrder.map(function(team){
       var cards = byTeam[team].map(function(t){
         var cls = normState(t.state);
         var task = String(t.task || "").trim();
@@ -288,19 +334,38 @@ ul.decs li button{flex:none; background:transparent; border:0; color:var(--muted
         if (counts[cls] != null) counts[cls]++;
         var stages = Array.isArray(t.stages) ? t.stages : [];
         var curIdx = stages.indexOf(t.stage);
-        var stgHtml = stages.map(function(s, i){
+        var stgHtml = stages.map(function(sg, i){
           var c = (curIdx >= 0 && i < curIdx) ? "done" : (i === curIdx ? "now" : "");
-          return '<span class="stg '+c+'">'+esc(s)+'</span>';
+          return '<span class="stg '+c+'">'+esc(sg)+'</span>';
         }).join("");
+        var recv = (t.receives||[]).map(function(x){
+          return '<li><span class="io-k">من '+esc(nm(x.from))+'</span>'+esc(x.item)+'</li>';
+        }).join("");
+        var deliv = (t.delivers||[]).map(function(x){
+          return '<li><span class="io-k">لـ '+esc(nm(x.to))+'</span>'+esc(x.item)+'</li>';
+        }).join("");
+        var ioHtml = (recv || deliv) ?
+          '<div class="io">'+
+            '<div class="io-col"><h4>بيستلم</h4><ul>'+(recv||'<li class="nodata">—</li>')+'</ul></div>'+
+            '<div class="io-col"><h4>بيسلّم</h4><ul>'+(deliv||'<li class="nodata">—</li>')+'</ul></div>'+
+          '</div>' : "";
+        var bad = isProblem(byId[t.waiting_on]);
+        var waitHtml = t.waiting_on ?
+          '<div class="waitline'+(bad?" bad":"")+'">مستني: '+esc(nm(t.waiting_on))+(bad?" · المسار واقف عليه":"")+'</div>' : "";
         var upd = t.updated ? (relTime(t.updated) || "") : "";
         var updFull = t.updated ? new Date(t.updated).toLocaleString("ar-EG", {hour:"2-digit", minute:"2-digit", day:"2-digit", month:"2-digit"}) : "";
-        return '<article class="card">'+
-          '<div class="card-head"><h3 class="role">'+esc(t.role || t.id)+'</h3><span class="pill '+cls+'">'+esc(st || "مستني حد")+'</span></div>'+
+        var dueHtml = t.due ? '<dd class="'+(isOverdue(t)?"overdue":"")+'">'+esc(new Date(t.due).toLocaleString("ar-EG",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"}))+(isOverdue(t)?" · متأخر":"")+'</dd>' : "";
+        return '<article class="card'+(isProblem(t)?" problem":"")+'">'+
+          '<div class="card-head"><div><h3 class="role">'+esc(t.role || t.id)+'</h3>'+
+            '<div class="rep">بيشتغل لمين: '+esc(nm(t.reports_to))+'</div></div>'+
+            '<span class="pill '+cls+'">'+esc(st || "مستني حد")+'</span></div>'+
           '<p class="task">'+esc(task || "لسه مفيش تفاصيل محدّدة")+'</p>'+
           (stgHtml ? '<div class="stages">'+stgHtml+'</div>' : '')+
+          waitHtml + ioHtml +
           '<dl class="meta">'+
             '<dt>آخر تحديث</dt><dd>'+(upd ? esc(upd)+' <span class="nodata">· '+esc(updFull)+'</span>' : '<span class="nodata">مفيش تحديث لسه</span>')+'</dd>'+
             '<dt>اللي جاي</dt><dd>'+(t.next ? esc(t.next) : '<span class="nodata">—</span>')+'</dd>'+
+            (dueHtml ? '<dt>الموعد</dt>'+dueHtml : '')+
           '</dl>'+
         '</article>';
       }).join("");
