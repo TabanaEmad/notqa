@@ -10,6 +10,7 @@ import { ChipRow, PHONE_LABEL, StepList, cardStepsFor, useDevice } from './lib/i
 import { CustomerShop } from './CustomerShop';
 import { StorefrontTop } from './StorefrontTop';
 import { readLiveCard, savePhone4, savedPhone4 } from './cardBalance';
+import { enterStoreTheme } from './lib/theme';
 import type { LiveCard } from './cardBalance';
 import { MyOrders } from './MyOrders';
 import { CustomerGame } from './CustomerGame';
@@ -105,6 +106,10 @@ export function CustomerPage({
     // وشريط فوق بيرجّعه لمحله.
     viewingFromShop?: boolean;
 }) {
+    // الوضع الليلي بيخص صفحة العميل بس: بيتشمّل وهي مفتوحة، وبيرجع نهاري وهي
+    // بتقفل، فشاشات المحل ماتتأثرش باختيار العميل.
+    useEffect(() => enterStoreTheme(), []);
+
     // The customer's phone has no session, so everything here is read with the
     // public key only: the shop's own header and its running offers. Both are
     // public on purpose, and both stay Arabic whatever language the shop chose

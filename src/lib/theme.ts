@@ -66,3 +66,31 @@ export function watchDeviceTheme(onChange: (theme: Theme) => void): () => void {
     query.addEventListener('change', handler);
     return () => query.removeEventListener('change', handler);
 }
+
+// الوضع الليلي مقصور على صفحات العميل (المتجر وكارت العميل). التطبيق نفسه —
+// شاشات المحل — بيفضل نهاري دايمًا: صاحب المحل مش طالب وضع ليلي، وشاشاته فيها
+// رسومات وألوان مظبوطة على الورق الأبيض. الصفحة بتشمّل الوضع وهي مفتوحة،
+// وبترجّعه نهاري وهي بتقفل.
+export function enterStoreTheme(): () => void {
+    const theme = currentTheme();
+    applyTheme(theme);
+    document.body.classList.toggle('nq-store-dark', theme === 'dark');
+    const onTheme = (event: Event) => {
+        const detail = (event as CustomEvent<Theme>).detail;
+        if (detail === 'dark' || detail === 'light') document.body.classList.toggle('nq-store-dark', detail === 'dark');
+    };
+    window.addEventListener('notqa:theme', onTheme);
+    const stop = watchDeviceTheme((next) => document.body.classList.toggle('nq-store-dark', next === 'dark'));
+    return () => {
+        window.removeEventListener('notqa:theme', onTheme);
+        stop();
+        document.body.classList.remove('nq-store-dark');
+        applyTheme('light');
+    };
+}
+
+// الصفحة اللي المستخدم فتحها لينك كارت أو متجر: الوضع بيتحط قبل أول رسم.
+export function isStoreLink(): boolean {
+    const raw = `${window.location.search || ''}${window.location.hash || ''}`;
+    return /[?&#]c=/.test(raw) || /[?&#]s=/.test(raw);
+}

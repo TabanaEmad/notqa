@@ -472,3 +472,15 @@
 [data-theme='dark'] .nq-shop-error { background: #2a1619; border-color: #5a2a30; color: #ffb3b8; }
 [data-theme='dark'] .nq-shop-delivery,
 [data-theme='dark'] .nq-shop-transfer { background: #101216; border-color: #343841; color: #cfc7b8; }
+
+/* الدفعة السادسة: شريط التنقّل السفلي وشيت الأقسام في التطبيق (كانوا أبيض بنص فاتح) */
+[data-theme='dark'] .nq-navbar { background: rgba(20, 22, 26, 0.98); border-top-color: #2b2e34; }
+[data-theme='dark'] .nq-navbar-here { background: #191c21; border-color: #2b2e34; color: #f4efe6; }
+[data-theme='dark'] .nq-navbar-here .nq-tab-icon { color: #8fc4b3; }
+[data-theme='dark'] .nq-navbar-here svg:last-child { color: #a49d90; }
+[data-theme='dark'] .nq-navsheet { background: #14161a; }
+[data-theme='dark'] .nq-navsheet-item { background: #191c21; border-color: #2b2e34; color: #cfc7b8; }
+[data-theme='dark'] .nq-navsheet-item.is-on { background: #2f6f5e; border-color: #2f6f5e; color: #f4efe6; }
+
+/* جسم الصفحة نفسها في وضع المتجر الليلي (الحواف حوالين الكارت) */
+body.nq-store-dark { background: #14161a; }
