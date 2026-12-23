@@ -458,3 +458,17 @@
 [data-theme='dark'] .nq-shop-cart-name,
 [data-theme='dark'] .nq-shop-cart { color: #f4efe6; }
 [data-theme='dark'] .nq-shop-cart-drop { background: #23262c; border: 1px solid #3a3e46; color: #f4efe6; }
+
+/* الدفعة الخامسة: فورم الحجز (nq-shop-reserve) — كان أبيض بالكامل في الدارك */
+[data-theme='dark'] .nq-shop-reserve { background: #191c21; border-color: #2b2e34; color: #f4efe6; }
+[data-theme='dark'] .nq-shop-reserve-head img { background: #101216; }
+[data-theme='dark'] .nq-shop-reserve-head p { color: #cfc7b8; }
+[data-theme='dark'] .nq-shop-step { color: #e7e1d6; }
+[data-theme='dark'] .nq-shop-choice button { background: #101216; border-color: #343841; color: #f4efe6; }
+[data-theme='dark'] .nq-shop-choice button.is-on { background: #16241f; border-color: #3d5f54; color: #9ed3c0; }
+[data-theme='dark'] .nq-shop-cta { background: #2f6f5e; color: #f4efe6; }
+[data-theme='dark'] .nq-shop-back { background: #101216; border-color: #343841; color: #f4efe6; }
+[data-theme='dark'] .nq-shop-total { color: #8fc4b3; }
+[data-theme='dark'] .nq-shop-error { background: #2a1619; border-color: #5a2a30; color: #ffb3b8; }
+[data-theme='dark'] .nq-shop-delivery,
+[data-theme='dark'] .nq-shop-transfer { background: #101216; border-color: #343841; color: #cfc7b8; }
