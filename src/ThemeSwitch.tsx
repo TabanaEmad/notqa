@@ -5,22 +5,13 @@ import type { Theme } from './lib/theme';
 
 // سويتش الوضع الليلي في هيدر المتجر: زر واحد بحالتين، مكتوب عليه اللي هيحصل
 // مش اللي هو فيه، وبيحفظ اختيار العميل على الجهاز.
-export function ThemeSwitch({ className }: { className?: string }) {
+export function ThemeSwitch({ className, lang = 'ar' }: { className?: string; lang?: 'ar' | 'en' | 'it' }) {
     const [theme, setThemeState] = useState<Theme>(() => currentTheme());
-    // صفحة العميل بتترسم برة مزوّد اللغة (عربي دايمًا)، فبنقرا لغة الواجهة
-    // المختارة على الجهاز ونترجم بيها زرار السويتش: قارئ الشاشة والتولتيب
-    // يقروا لغة المستخدم، مش عربي جوّه واجهة إنجليزي.
-    const pageLang = (() => {
-        try {
-            const stored = window.localStorage.getItem('notqa.lang.device.v1');
-            if (stored === 'en' || stored === 'it') return stored;
-        } catch {
-            // التخزين مقفول: عربي
-        }
-        return 'ar';
-    })();
-    // القاموس بيتحمّل هنا بنفسه: صفحة العميل مش جوّه مزوّد اللغة، فمن غير
-    // التحميل ده الترجمة بترجع عربي مهما كانت لغة الواجهة.
+    // الكلام بيتبع لغة الصفحة اللي الزرار جواها، مش لغة الجهاز: صفحة العميل
+    // عربي بالتصميم، فزرارها عربي — وإنجليزي جوّه صفحة عربية بيبان مكسور.
+    // لو الصفحة اتترجمت بعدين، اللي بيرسمها بيبعت لغتها هنا وخلاص.
+    const pageLang = lang;
+    // القاموس بيتحمّل هنا بنفسه: صفحة العميل مش جوّه مزوّد اللغة.
     const [dictReady, setDictReady] = useState(pageLang === 'ar');
     useEffect(() => {
         if (pageLang === 'ar') return;

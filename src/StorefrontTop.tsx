@@ -129,7 +129,8 @@ export function StorefrontTop({ shopId, shopName, phone, area, branch }: { shopI
         <div className="nq-sf">
             <nav className="nq-sf-bar" aria-label="أقسام المتجر">
                 <span className="nq-sf-brand">{shopName || 'المتجر'}</span>
-                <ThemeSwitch />
+                {/* صفحة العميل عربي بالتصميم، فالزرار بياخد لغتها هي. */}
+                <ThemeSwitch lang="ar" />
                 <div className="nq-sf-links">
                     {SECTIONS.map((section) => (
                         <button key={section.id} type="button" className="nq-sf-link" onClick={() => scrollToId(section.id)}>
