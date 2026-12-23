@@ -298,11 +298,29 @@ ul.decs li button{flex:none; background:transparent; border:0; color:var(--muted
       return (byId[id] && byId[id].role) || id;
     }
     function isStopped(r){ return !!r && String(r.state||"").indexOf("متوقف") === 0; }
+    function dueOf(r){
+      if (!r) return null;
+      if (r.due_daily){
+        var day = new Intl.DateTimeFormat("en-CA", {timeZone:"Africa/Cairo", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
+        var t = Date.parse(day + "T" + r.due_daily + "+02:00");
+        return isNaN(t) ? null : t;
+      }
+      if (r.due){ var t2 = Date.parse(r.due); return isNaN(t2) ? null : t2; }
+      return null;
+    }
+    function dueLabel(r){
+      var t = dueOf(r);
+      if (t === null) return "";
+      var when = new Date(t).toLocaleString("ar-EG", r.due_daily
+        ? {hour:"2-digit", minute:"2-digit", timeZone:"Africa/Cairo"}
+        : {hour:"2-digit", minute:"2-digit", day:"2-digit", month:"2-digit", timeZone:"Africa/Cairo"});
+      return when + (r.due_daily ? " يوميًا" : "");
+    }
     function isOverdue(r){
-      if (!r || !r.due) return false;
+      if (!r) return false;
       if (String(r.state||"").indexOf("خلص") === 0) return false;
-      var t = Date.parse(r.due);
-      return !isNaN(t) && t < Date.now();
+      var t = dueOf(r);
+      return t !== null && t < Date.now();
     }
     function isProblem(r){ return isStopped(r) || isOverdue(r); }
 
@@ -354,7 +372,7 @@ ul.decs li button{flex:none; background:transparent; border:0; color:var(--muted
           '<div class="waitline'+(bad?" bad":"")+'">مستني: '+esc(nm(t.waiting_on))+(bad?" · المسار واقف عليه":"")+'</div>' : "";
         var upd = t.updated ? (relTime(t.updated) || "") : "";
         var updFull = t.updated ? new Date(t.updated).toLocaleString("ar-EG", {hour:"2-digit", minute:"2-digit", day:"2-digit", month:"2-digit"}) : "";
-        var dueHtml = t.due ? '<dd class="'+(isOverdue(t)?"overdue":"")+'">'+esc(new Date(t.due).toLocaleString("ar-EG",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"}))+(isOverdue(t)?" · متأخر":"")+'</dd>' : "";
+        var dueHtml = (t.due || t.due_daily) ? '<dd class="'+(isOverdue(t)?"overdue":"")+'">'+esc(dueLabel(t))+(isOverdue(t)?" · متأخر":"")+'</dd>' : "";
         return '<article class="card'+(isProblem(t)?" problem":"")+'">'+
           '<div class="card-head"><div><h3 class="role">'+esc(t.role || t.id)+'</h3>'+
             '<div class="rep">بيشتغل لمين: '+esc(nm(t.reports_to))+'</div></div>'+
