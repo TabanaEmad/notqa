@@ -30,7 +30,7 @@
 .tq-mgr__id strong{font-size:16px}
 .tq-mgr__id small{font-family:ui-monospace,monospace;font-size:10.5px;color:var(--muted)}
 .tq-mgr__line{color:var(--muted);font-size:14.5px}
-.tq-mgr__foot{font-size:12px;color:#6d788b}
+.tq-mgr__foot{font-size:12px;color:#6d788b}.tq-mgr__foot .tq-mono{white-space:nowrap}
 .tq-mgr .tq-task{border-top:0;padding-top:0}
 .tq-projs{display:grid;gap:12px}
 .tq-proj{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;min-width:0}
