@@ -3675,6 +3675,8 @@
   "text.summary.sales": "Vendite: {amount} EGP",
   "text.summary.title": "{shop} — {date}",
   "text.summary.visits": "Visite: {count}",
+  "theme.to_dark": "Modalità scura",
+  "theme.to_light": "Modalità chiara",
   "tpl.balance.label": "Il tuo saldo da noi",
   "tpl.balance.text": "Ciao {{name}}, hai {{points}} punti e {{stamps}} timbri da {{shop}}. Se passi questa settimana ricevi il tuo premio sulla prima fattura. Per informazioni, o per non ricevere più questi messaggi, rispondi con la parola: stop.",
   "tpl.balance.why": "Un messaggio breve dopo ogni visita: i punti e i timbri che ha.",

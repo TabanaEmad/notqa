@@ -3675,6 +3675,8 @@
   "text.summary.sales": "Sales: {amount} EGP",
   "text.summary.title": "{shop} — {date}",
   "text.summary.visits": "Visits: {count}",
+  "theme.to_dark": "Dark mode",
+  "theme.to_light": "Light mode",
   "tpl.balance.label": "Your balance with us",
   "tpl.balance.text": "Hello {{name}}, you have {{points}} points and {{stamps}} stamps at {{shop}}. If you come by this week you get your reward on your first invoice. For questions, or to stop these messages, reply with the word: stop.",
   "tpl.balance.why": "A short message after every visit: the points and stamps he has.",

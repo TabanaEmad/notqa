@@ -1,11 +1,38 @@
 import React, { useEffect, useState } from 'react';
 import { currentTheme, setTheme, watchDeviceTheme } from './lib/theme';
+import { loadDictionary, translate } from './lib/i18n';
 import type { Theme } from './lib/theme';
 
 // سويتش الوضع الليلي في هيدر المتجر: زر واحد بحالتين، مكتوب عليه اللي هيحصل
 // مش اللي هو فيه، وبيحفظ اختيار العميل على الجهاز.
 export function ThemeSwitch({ className }: { className?: string }) {
     const [theme, setThemeState] = useState<Theme>(() => currentTheme());
+    // صفحة العميل بتترسم برة مزوّد اللغة (عربي دايمًا)، فبنقرا لغة الواجهة
+    // المختارة على الجهاز ونترجم بيها زرار السويتش: قارئ الشاشة والتولتيب
+    // يقروا لغة المستخدم، مش عربي جوّه واجهة إنجليزي.
+    const pageLang = (() => {
+        try {
+            const stored = window.localStorage.getItem('notqa.lang.device.v1');
+            if (stored === 'en' || stored === 'it') return stored;
+        } catch {
+            // التخزين مقفول: عربي
+        }
+        return 'ar';
+    })();
+    // القاموس بيتحمّل هنا بنفسه: صفحة العميل مش جوّه مزوّد اللغة، فمن غير
+    // التحميل ده الترجمة بترجع عربي مهما كانت لغة الواجهة.
+    const [dictReady, setDictReady] = useState(pageLang === 'ar');
+    useEffect(() => {
+        if (pageLang === 'ar') return;
+        let alive = true;
+        void loadDictionary(pageLang).then(() => {
+            if (alive) setDictReady(true);
+        });
+        return () => {
+            alive = false;
+        };
+    }, [pageLang]);
+    const t = (key: string, arabic: string) => (dictReady ? translate(pageLang, key, arabic) : arabic);
 
     useEffect(() => {
         const onTheme = (event: Event) => {
@@ -22,7 +49,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
 
     const dark = theme === 'dark';
     const next: Theme = dark ? 'light' : 'dark';
-    const label = dark ? 'الوضع النهاري' : 'الوضع الليلي';
+    const label = dark ? t('theme.to_light', 'الوضع النهاري') : t('theme.to_dark', 'الوضع الليلي');
 
     return (
         <button
