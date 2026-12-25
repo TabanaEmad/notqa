@@ -79,6 +79,8 @@ section[hidden]{display:none}
 .io-col li{font-size:12.5px; color:#DCE7F2}
 .io-k{color:var(--muted2); font-size:11.5px; margin-inline-end:5px}
 .overdue{color:var(--red); font-weight:700}
+.subgroup{font-size:12px; color:var(--muted); font-weight:700; margin:12px 0 6px; display:flex; align-items:center; gap:6px}
+.subgroup:before{content:""; width:6px; height:6px; border-radius:50%; background:var(--gold); opacity:.75}
 .links{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px}
 .lnk{font-size:12.5px; padding:6px 10px; border-radius:9px; border:1px solid rgba(244,198,112,.4); background:var(--gold-soft); color:var(--gold); text-decoration:none; font-weight:700}
 .lnk.admin{border-color:rgba(255,255,255,.18); background:rgba(255,255,255,.05); color:var(--muted)}
@@ -339,6 +341,55 @@ ul.decs li button{flex:none; background:transparent; border:0; color:var(--muted
     });
     teamsOrder.sort(function(a,b){ return (a === "الإدارة" ? -1 : 0) - (b === "الإدارة" ? -1 : 0); });
 
+    function cardHtml(t){
+      var cls = normState(t.state);
+      var task = String(t.task || "").trim();
+      var st = t.state || "";
+      if (cls === "work" && (!task || /لسه مفيش تفاصيل/.test(task))) { cls = "wait"; st = "مستني حد"; }
+      if (counts[cls] != null) counts[cls]++;
+      var stages = Array.isArray(t.stages) ? t.stages : [];
+      var curIdx = stages.indexOf(t.stage);
+      var stgHtml = stages.map(function(sg, i){
+        var c = (curIdx >= 0 && i < curIdx) ? "done" : (i === curIdx ? "now" : "");
+        return '<span class="stg '+c+'">'+esc(sg)+'</span>';
+      }).join("");
+      var recv = (t.receives||[]).map(function(x){
+        return '<li><span class="io-k">من '+esc(nm(x.from))+'</span>'+esc(x.item)+'</li>';
+      }).join("");
+      var deliv = (t.delivers||[]).map(function(x){
+        return '<li><span class="io-k">لـ '+esc(nm(x.to))+'</span>'+esc(x.item)+'</li>';
+      }).join("");
+      var links = (t.links||[]).map(function(l){
+        return '<a class="lnk'+(l.admin?' admin':'')+'" href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.label)+'</a>';
+      }).join("");
+      var linksHtml = links ? '<div class="links">'+links+'</div>' : "";
+      var ioHtml = (recv || deliv) ?
+        '<div class="io">'+
+          '<div class="io-col"><h4>بيستلم</h4><ul>'+(recv||'<li class="nodata">—</li>')+'</ul></div>'+
+          '<div class="io-col"><h4>بيسلّم</h4><ul>'+(deliv||'<li class="nodata">—</li>')+'</ul></div>'+
+        '</div>' : "";
+      var bad = isProblem(byId[t.waiting_on]);
+      var waitHtml = t.waiting_on ?
+        '<div class="waitline'+(bad?" bad":"")+'">مستني: '+esc(nm(t.waiting_on))+(bad?" · المسار واقف عليه":"")+'</div>' : "";
+      var upd = t.updated ? (relTime(t.updated) || "") : "";
+      var updFull = t.updated ? new Date(t.updated).toLocaleString("ar-EG", {hour:"2-digit", minute:"2-digit", day:"2-digit", month:"2-digit"}) : "";
+      var dueHtml = (t.due || t.due_daily) ? '<dd class="'+(isOverdue(t)?"overdue":"")+'">'+esc(dueLabel(t))+(isOverdue(t)?" · متأخر":"")+'</dd>' : "";
+      return '<article class="card'+(isProblem(t)?" problem":"")+'">'+
+        '<div class="card-head"><div><h3 class="role">'+esc(t.role || t.id)+'</h3>'+
+          (t.desc ? '<div class="desc">'+esc(t.desc)+'</div>' : '')+
+          '<div class="rep">بيشتغل لمين: '+esc(nm(t.reports_to))+'</div></div>'+
+          '<span class="pill '+cls+'">'+esc(st || "مستني حد")+'</span></div>'+
+        '<p class="task">'+esc(task || "لسه مفيش تفاصيل محدّدة")+'</p>'+
+        (stgHtml ? '<div class="stages">'+stgHtml+'</div>' : '')+
+        waitHtml + linksHtml + ioHtml +
+        '<dl class="meta">'+
+          '<dt>آخر تحديث</dt><dd>'+(upd ? esc(upd)+' <span class="nodata">· '+esc(updFull)+'</span>' : '<span class="nodata">مفيش تحديث لسه</span>')+'</dd>'+
+          '<dt>اللي جاي</dt><dd>'+(t.next ? esc(t.next) : '<span class="nodata">—</span>')+'</dd>'+
+          (dueHtml ? '<dt>الموعد</dt>'+dueHtml : '')+
+        '</dl>'+
+      '</article>';
+    }
+
     var coord = roles.filter(function(r){ return r.reports_to === "owner"; })[0] || null;
     var teamCount = teamsOrder.filter(function(t){ return t !== "الإدارة"; }).length;
     var chain = '<div class="chain">'+
@@ -350,55 +401,24 @@ ul.decs li button{flex:none; background:transparent; border:0; color:var(--muted
     '</div>';
 
     var html = chain + teamsOrder.map(function(team){
-      var cards = byTeam[team].map(function(t){
-        var cls = normState(t.state);
-        var task = String(t.task || "").trim();
-        var st = t.state || "";
-        if (cls === "work" && (!task || /لسه مفيش تفاصيل/.test(task))) { cls = "wait"; st = "مستني حد"; }
-        if (counts[cls] != null) counts[cls]++;
-        var stages = Array.isArray(t.stages) ? t.stages : [];
-        var curIdx = stages.indexOf(t.stage);
-        var stgHtml = stages.map(function(sg, i){
-          var c = (curIdx >= 0 && i < curIdx) ? "done" : (i === curIdx ? "now" : "");
-          return '<span class="stg '+c+'">'+esc(sg)+'</span>';
+      var cards = byTeam[team];
+      var hasCat = cards.some(function(c){ return !!c.category; });
+      var body;
+      if (hasCat){
+        var catOrder = [], byCat = {};
+        cards.forEach(function(c){
+          var cat = c.category || "مشاريع";
+          if (!byCat[cat]) { byCat[cat] = []; catOrder.push(cat); }
+          byCat[cat].push(c);
+        });
+        body = catOrder.map(function(cat){
+          return '<div class="subgroup">'+esc(cat)+' · '+byCat[cat].length+'</div>'+
+                 '<div class="grid">'+byCat[cat].map(cardHtml).join("")+'</div>';
         }).join("");
-        var recv = (t.receives||[]).map(function(x){
-          return '<li><span class="io-k">من '+esc(nm(x.from))+'</span>'+esc(x.item)+'</li>';
-        }).join("");
-        var deliv = (t.delivers||[]).map(function(x){
-          return '<li><span class="io-k">لـ '+esc(nm(x.to))+'</span>'+esc(x.item)+'</li>';
-        }).join("");
-        var links = (t.links||[]).map(function(l){
-          return '<a class="lnk'+(l.admin?' admin':'')+'" href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.label)+'</a>';
-        }).join("");
-        var linksHtml = links ? '<div class="links">'+links+'</div>' : "";
-        var ioHtml = (recv || deliv) ?
-          '<div class="io">'+
-            '<div class="io-col"><h4>بيستلم</h4><ul>'+(recv||'<li class="nodata">—</li>')+'</ul></div>'+
-            '<div class="io-col"><h4>بيسلّم</h4><ul>'+(deliv||'<li class="nodata">—</li>')+'</ul></div>'+
-          '</div>' : "";
-        var bad = isProblem(byId[t.waiting_on]);
-        var waitHtml = t.waiting_on ?
-          '<div class="waitline'+(bad?" bad":"")+'">مستني: '+esc(nm(t.waiting_on))+(bad?" · المسار واقف عليه":"")+'</div>' : "";
-        var upd = t.updated ? (relTime(t.updated) || "") : "";
-        var updFull = t.updated ? new Date(t.updated).toLocaleString("ar-EG", {hour:"2-digit", minute:"2-digit", day:"2-digit", month:"2-digit"}) : "";
-        var dueHtml = (t.due || t.due_daily) ? '<dd class="'+(isOverdue(t)?"overdue":"")+'">'+esc(dueLabel(t))+(isOverdue(t)?" · متأخر":"")+'</dd>' : "";
-        return '<article class="card'+(isProblem(t)?" problem":"")+'">'+
-          '<div class="card-head"><div><h3 class="role">'+esc(t.role || t.id)+'</h3>'+
-            (t.desc ? '<div class="desc">'+esc(t.desc)+'</div>' : '')+
-            '<div class="rep">بيشتغل لمين: '+esc(nm(t.reports_to))+'</div></div>'+
-            '<span class="pill '+cls+'">'+esc(st || "مستني حد")+'</span></div>'+
-          '<p class="task">'+esc(task || "لسه مفيش تفاصيل محدّدة")+'</p>'+
-          (stgHtml ? '<div class="stages">'+stgHtml+'</div>' : '')+
-          waitHtml + linksHtml + ioHtml +
-          '<dl class="meta">'+
-            '<dt>آخر تحديث</dt><dd>'+(upd ? esc(upd)+' <span class="nodata">· '+esc(updFull)+'</span>' : '<span class="nodata">مفيش تحديث لسه</span>')+'</dd>'+
-            '<dt>اللي جاي</dt><dd>'+(t.next ? esc(t.next) : '<span class="nodata">—</span>')+'</dd>'+
-            (dueHtml ? '<dt>الموعد</dt>'+dueHtml : '')+
-          '</dl>'+
-        '</article>';
-      }).join("");
-      return '<div class="tgroup">'+esc(team)+'</div><div class="grid">'+cards+'</div>';
+      } else {
+        body = '<div class="grid">'+cards.map(cardHtml).join("")+'</div>';
+      }
+      return '<div class="tgroup">'+esc(team)+'</div>'+body;
     }).join("");
 
     $("cards").innerHTML = html || '<p class="empty">مفيش تيمات في الملف.</p>';
