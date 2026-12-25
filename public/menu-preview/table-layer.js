@@ -146,7 +146,7 @@
       '<button type="button" class="tbl-sheet__x" aria-label="إغلاق">✕</button></div>' +
       '<button type="button" class="tbl-opt" data-m="table"><span class="tbl-opt__ic">🪑</span>' +
       "<span><b>أنا على ترابيزة</b><small>امسح كود الترابيزة أو اختار رقمها</small></span></button>" +
-      '<button type="button" class="tbl-opt" data-m="delivery"><span class="tbl-opt__ic">🛵</span>' +
+      '<button type="button" class="tbl-opt" data-m="delivery"><span class="tbl-opt__ic">' + '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 7h5l2 8h6l3-6h2" fill="none" stroke="#7a2a1d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="17.5" r="2" fill="none" stroke="#7a2a1d" stroke-width="1.8"/><circle cx="17" cy="17.5" r="2" fill="none" stroke="#7a2a1d" stroke-width="1.8"/></svg>' + '</span>' +
       "<span><b>توصيل للمنزل</b><small>الطلب يوصلك على العنوان · رسوم التوصيل تظهر في السلة</small></span></button>" +
       '<button type="button" class="tbl-opt" data-m="pickup"><span class="tbl-opt__ic">🛍️</span>' +
       "<span><b>استلام من الفرع</b><small>تجهّزه وتستلمه من " + BRANCH + " · الدفع في الفرع</small></span></button>" +
@@ -205,7 +205,7 @@
     } else if (ml) {
       bar.setAttribute("data-state", "known");
       bar.innerHTML =
-        '<div class="tbl-bar__icon">' + (mode === "pickup" ? "🛍️" : "🛵") + "</div>" +
+        '<div class="tbl-bar__icon">' + (mode === "pickup" ? "🛍️" : '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 7h5l2 8h6l3-6h2" fill="none" stroke="#7a2a1d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="17.5" r="2" fill="none" stroke="#7a2a1d" stroke-width="1.8"/><circle cx="17" cy="17.5" r="2" fill="none" stroke="#7a2a1d" stroke-width="1.8"/></svg>') + "</div>" +
         '<div class="tbl-bar__txt"><strong>' + ml.t + "</strong><span>" + ml.s + "</span></div>" +
         '<button type="button" class="tbl-bar__btn">تغيير</button>';
     } else {
