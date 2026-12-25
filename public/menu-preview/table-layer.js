@@ -300,22 +300,24 @@
     // شاشة نجاح جوه الشيت
     var card = $(".tbl-sheet__card", sheet);
     card.innerHTML =
-      '<div class="tbl-done"><div class="tbl-done__ic">✅</div>' +
+      '<div class="tbl-done"><div class="tbl-done__ic">' +
+      '<svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#2f6b4f"/><path d="M7 12.4l3.2 3.2L17 9" fill="none" stroke="#fffdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+      "</div>" +
       "<h2>طلبك وصل المطبخ</h2>" +
       '<p class="tbl-done__id">رقم الطلب <b>' + id + "</b>" + (table ? " · ترابيزة " + table : "") + "</p>" +
       '<p class="tbl-done__note">هنأكده ونبدأ نحضّره على طول. تقدر تتابع الحالة من الشريط اللي تحت.</p>' +
+      '<button type="button" class="tbl-btn tbl-btn--go" data-close="1">تمام</button>' +
       '<a class="tbl-btn tbl-btn--wa" target="_blank" rel="noopener" href="https://wa.me/' + CFG.phone +
-      "?text=" + encodeURIComponent(text) + '">ابعته كمان على واتساب</a>' +
-      '<button type="button" class="tbl-btn tbl-btn--ghost" data-close="1">تمام</button></div>';
+      "?text=" + encodeURIComponent(text) + '">ابعته كمان على واتساب</a></div>';
     bindSheet();
   }
 
   /* ---------- متابعة الحالة ---------- */
   var STATUS_TXT = {
     new: "وصل للمطبخ — مستني تأكيد",
-    confirmed: "المطبخ أكّد طلبك ✅",
-    cooking: "طلبك بيتحضّر دلوقتي 👨‍🍳",
-    done: "طلبك جاهز — بالهنا والشفا 🎉",
+    confirmed: "المطبخ أكّد طلبك",
+    cooking: "طلبك بيتحضّر دلوقتي",
+    done: "طلبك جاهز — بالهنا والشفا",
     rejected: "المطبخ رفض الطلب — كلّمنا على واتساب"
   };
   var tracker = null;
