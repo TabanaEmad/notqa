@@ -2,8 +2,9 @@
 (function () {
   "use strict";
 
+  var T = window.TBL || {};
   var CFG = {
-    bus: "https://ntfy.hostux.net/tablia-tbl-4k7q2m9x",
+    bus: T.bus || "https://ntfy.hostux.net/tablia-tbl-4k7q2m9x",
     pollMs: 6000
   };
 

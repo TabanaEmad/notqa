@@ -291,3 +291,18 @@ body.has-tbl-track {
 .tbl-done__id b { color: var(--tbl-brick); font-size: 15px; }
 .tbl-done__note { margin: 8px 0 16px; font-size: 13px; color: var(--tbl-ink2); line-height: 1.7; }
 .tbl-done .tbl-btn { margin-top: 8px; width: 100%; }
+
+/* ===== إصلاحات ===== */
+.tbl-bar, .tbl-bar *, .tbl-picker, .tbl-picker *, .tbl-sheet, .tbl-sheet *,
+.tbl-track, .tbl-track *, .tbl-pill { box-sizing: border-box; }
+
+.tbl-pill {
+  position: fixed; inset-inline-start: 12px; bottom: 14px; z-index: 140;
+  border: 1px solid var(--tbl-line); background: var(--tbl-white); color: var(--tbl-ink);
+  border-radius: 999px; min-height: 44px; padding: 0 16px; font: inherit; font-size: 13px;
+  font-weight: 700; cursor: pointer; box-shadow: 0 6px 20px rgba(23, 17, 14, 0.18);
+  font-family: Cairo, "SF Arabic", "Geeza Pro", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif;
+  direction: rtl;
+}
+.tbl-pill:active { transform: scale(0.97); }
+@media print { .tbl-pill { display: none !important; } }

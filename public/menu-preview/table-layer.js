@@ -1,29 +1,28 @@
 /* ============================================================
-   طبقة الترابيزات — منيو الطبلية
-   - رقم الترابيزة من ?t=N
+   طبقة الترابيزات — منيو لقمة
+   - رقم الترابيزة من ?t=N بس (مفيش اعتماد على محفوظ قديم)
    - شريط «إنت قاعد على ترابيزة N»
-   - طلب داخل المحل: سلة خاصة بالترابيزة (مفيش توصيل ولا حد أدنى)
-   - الطلب بيوصل لوحة المطبخ (ntfy) والعميل بيتابع حالته
+   - طلب داخل المحل: سلة ترابيزة (مفيش توصيل ولا حد أدنى)
+   - الطلب بيوصل لوحة المطبخ والعميل بيتابع حالته
    ============================================================ */
 (function () {
   "use strict";
 
+  var T = window.TBL || {};
   var CFG = {
-    // قناة الطلبات (المنيو بيبعت عليها، ولوحة المطبخ بتقرا منها وتكتب حالات)
-    bus: "https://ntfy.hostux.net/tablia-tbl-4k7q2m9x",
-    tables: 12,
-    maxTables: 20,
-    phone: "201010564810",
-    cartKey: "tabliya.cart.v2",
-    pollMs: 10000,
-    banner: "🧪 نسخة تجريبية — منيو الطبلية (طلب تجريبي، مش محل حقيقي)"
+    tables: T.tables || 12,
+    phone: T.phone || "201093960624",
+    bus: T.bus || "https://ntfy.hostux.net/tablia-tbl-4k7q2m9x",
+    cartKey: T.cartKey || "almenu.cart.v1",
+    brand: T.brand || "لقمة",
+    pollMs: 10000
   };
 
-  var K_TABLE = "tbl.table.v1";
-  var K_ORDER = "tbl.order.v1";
+  var K_TABLE = "tbl.table.v2";
+  var K_ORDER = "tbl.order.v2";
 
   var table = null;
-  var pendingAnchor = null;
+  var tableAsked = false;   // العميل طلب «طلب في المحل» بنفسه
   var pollTimer = null;
 
   /* ---------- أدوات ---------- */
@@ -40,43 +39,45 @@
     });
   }
   function money(n) { return (Math.round(n * 100) / 100).toString(); }
-  function readStore(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
-  function writeStore(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  function isValidTable(n) { return typeof n === "number" && isFinite(n) && n >= 1 && n <= CFG.maxTables; }
+  function ssGet(k) { try { return JSON.parse(sessionStorage.getItem(k) || "null"); } catch (e) { return null; } }
+  function ssSet(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function ssDel(k) { try { sessionStorage.removeItem(k); } catch (e) {} }
 
-  function tableFromUrl() {
+  /* ---------- رقم الترابيزة من اللينك ---------- */
+  function rawTableParam() {
     try {
       var p = new URLSearchParams(location.search);
-      var raw = p.get("t") || p.get("table");
-      if (!raw) {
-        var m = /(?:^|[#&/])t(?:able)?[=/](\d{1,2})/.exec(location.hash || "");
-        if (m) raw = m[1];
-      }
-      if (!raw) return null;
-      var n = parseInt(String(raw).replace(/[^\d]/g, ""), 10);
-      return isValidTable(n) ? n : null;
+      var v = p.get("t");
+      if (v === null) v = p.get("table");
+      return v;
     } catch (e) { return null; }
+  }
+  function parseTable(v) {
+    if (v === null || v === undefined) return null;
+    v = String(v).trim();
+    if (!/^\d{1,2}$/.test(v)) return null;          // ?t=5abc مرفوض
+    var n = parseInt(v, 10);
+    if (!(n >= 1 && n <= CFG.tables)) return null;   // ?t=999 مرفوض
+    return n;
   }
 
   /* ---------- السلة (نفس مفتاح الموقع) ---------- */
   function getCart() {
-    var c = readStore(CFG.cartKey);
-    return Array.isArray(c) ? c : [];
+    try {
+      var c = JSON.parse(localStorage.getItem(CFG.cartKey) || "null");
+      return Array.isArray(c) ? c : [];
+    } catch (e) { return []; }
   }
   function setCart(c) {
-    writeStore(CFG.cartKey, c);
+    try { localStorage.setItem(CFG.cartKey, JSON.stringify(c)); } catch (e) {}
     var qty = c.reduce(function (s, it) { return s + (it.qty || 0); }, 0);
     var badge = $(".tb-nav__cart");
     if (badge) badge.textContent = "طلبك (" + qty + ")";
-    try {
-      window.dispatchEvent(new StorageEvent("storage", { key: CFG.cartKey, newValue: JSON.stringify(c) }));
-    } catch (e) {}
+    try { window.dispatchEvent(new StorageEvent("storage", { key: CFG.cartKey, newValue: JSON.stringify(c) })); } catch (e) {}
   }
-  function cartTotal(c) {
-    return c.reduce(function (s, it) { return s + (it.unit || 0) * (it.qty || 0); }, 0);
-  }
+  function cartTotal(c) { return c.reduce(function (s, it) { return s + (it.unit || 0) * (it.qty || 0); }, 0); }
 
-  /* ---------- بوابة المطبخ (قناة أحداث) ---------- */
+  /* ---------- قناة المطبخ ---------- */
   function publish(payload) {
     var body = JSON.stringify(payload);
     return fetch(CFG.bus, { method: "POST", body: body, keepalive: true, mode: "cors" })
@@ -111,14 +112,18 @@
       return new Promise(function (res) { setTimeout(res, 600); }).then(function () { return publish(payload); });
     });
   }
-
   function newOrderId() {
     return "TB-" + Date.now().toString(36).slice(-5).toUpperCase() + Math.random().toString(36).slice(2, 4).toUpperCase();
   }
 
   /* ---------- الشريط ---------- */
   var bar = null;
+  function removeBar() {
+    if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+    bar = null;
+  }
   function renderBar() {
+    if (!table && !tableAsked) { removeBar(); return; }
     if (!bar) {
       bar = el("div", "tbl-bar");
       document.body.insertBefore(bar, document.body.firstChild);
@@ -135,10 +140,25 @@
       bar.innerHTML =
         '<div class="tbl-bar__icon">🪑</div>' +
         '<div class="tbl-bar__txt"><strong>اختار ترابيزتك</strong>' +
-        "<span>عشان طلبك يوصل للمطبخ على الترابيزة الصح</span></div>" +
+        "<span>" + (rawTableParam() ? "الكود مش مقروء — اختار رقم ترابيزتك" : "عشان طلبك يوصل للمطبخ على الترابيزة الصح") + "</span></div>" +
         '<button type="button" class="tbl-bar__btn">اختار</button>';
     }
     $(".tbl-bar__btn", bar).addEventListener("click", openPicker);
+  }
+
+  /* ---------- زرار «طلب في المحل» ---------- */
+  var pill = null;
+  function renderPill() {
+    if (table) {
+      if (pill && pill.parentNode) pill.parentNode.removeChild(pill);
+      pill = null;
+      return;
+    }
+    if (pill) return;
+    pill = el("button", "tbl-pill", "🍽️ طلب في المحل");
+    pill.type = "button";
+    pill.addEventListener("click", function () { tableAsked = true; openPicker(); });
+    document.body.appendChild(pill);
   }
 
   /* ---------- اختيار الترابيزة ---------- */
@@ -147,7 +167,7 @@
     if (picker) return;
     picker = el("div", "tbl-picker");
     var nums = "";
-    for (var i = 1; i <= Math.min(CFG.tables, CFG.maxTables); i++) {
+    for (var i = 1; i <= CFG.tables; i++) {
       nums += '<button type="button" class="tbl-picker__t" data-n="' + i + '" aria-pressed="' +
         (table === i ? "true" : "false") + '"><b>' + i + "</b><small>ترابيزة</small></button>";
     }
@@ -164,7 +184,6 @@
       b.addEventListener("click", function () {
         setTable(parseInt(b.getAttribute("data-n"), 10));
         closePicker();
-        if (pendingAnchor) { var a = pendingAnchor; pendingAnchor = null; a.setAttribute("data-tbl-ok", "1"); a.click(); }
       });
     });
   }
@@ -172,10 +191,19 @@
     if (picker && picker.parentNode) picker.parentNode.removeChild(picker);
     picker = null;
   }
+
   function setTable(n) {
+    if (table !== n) {
+      // ترابيزة جديدة = طلب قديم مالوش لازمة على الجهاز
+      ssDel(K_ORDER);
+      removeTracker();
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    }
     table = n;
-    writeStore(K_TABLE, { n: n, at: Date.now() });
+    tableAsked = true;
+    ssSet(K_TABLE, n);
     renderBar();
+    renderPill();
     try {
       var u = new URL(location.href);
       u.searchParams.set("t", String(n));
@@ -183,16 +211,12 @@
     } catch (e) {}
   }
 
-  /* ---------- طلب الترابيزة ---------- */
+  /* ---------- شيت طلب الترابيزة ---------- */
   var sheet = null;
   var notes = "";
 
   function orderText(cart, n, note) {
-    var lines = [CFG.banner];
-    if (n) lines.push("🪑 ترابيزة " + n + " — الطلب جاي من QR الترابيزة");
-    lines.push("");
-    lines.push("أهلًا الطبلية 👋");
-    lines.push("عايز أطلب:");
+    var lines = ["أهلًا " + CFG.brand + " 👋", "عايز أطلب:"];
     cart.forEach(function (it) {
       lines.push((it.qty || 1) + " × " + it.name + (it.unit != null ? " — " + money(it.unit * (it.qty || 1)) : ""));
     });
@@ -292,12 +316,11 @@
       total: cartTotal(cart), note: note, text: text
     };
     sendOrderEvent(payload);
-    writeStore(K_ORDER, { id: id, table: table, status: "new", at: Date.now() });
+    ssSet(K_ORDER, { id: id, table: table, status: "new", at: Date.now() });
     setCart([]);
     showTracker(id, table, "new");
     startPolling();
 
-    // شاشة نجاح جوه الشيت
     var card = $(".tbl-sheet__card", sheet);
     card.innerHTML =
       '<div class="tbl-done"><div class="tbl-done__ic">' +
@@ -321,6 +344,11 @@
     rejected: "المطبخ رفض الطلب — كلّمنا على واتساب"
   };
   var tracker = null;
+  function removeTracker() {
+    if (tracker && tracker.parentNode) tracker.parentNode.removeChild(tracker);
+    tracker = null;
+    document.body.classList.remove("has-tbl-track");
+  }
   function showTracker(id, tbl, status) {
     if (!tracker) {
       tracker = el("div", "tbl-track");
@@ -333,23 +361,19 @@
       '<div class="tbl-track__txt"><b>طلبك ' + id + (tbl ? " · ترابيزة " + tbl : "") + "</b>" +
       "<span>" + (STATUS_TXT[status] || STATUS_TXT.new) + "</span></div>" +
       '<button type="button" class="tbl-track__x" aria-label="إغلاق">✕</button>';
-    $(".tbl-track__x", tracker).addEventListener("click", function () {
-      tracker.parentNode.removeChild(tracker);
-      tracker = null;
-      document.body.classList.remove("has-tbl-track");
-    });
+    $(".tbl-track__x", tracker).addEventListener("click", function () { removeTracker(); ssDel(K_ORDER); });
   }
   function startPolling() {
     if (pollTimer) return;
     pollTimer = setInterval(function () {
-      var saved = readStore(K_ORDER);
+      var saved = ssGet(K_ORDER);
       if (!saved || !saved.id) { clearInterval(pollTimer); pollTimer = null; return; }
       fetchEvents().then(function (evs) {
         var latest = null;
         evs.forEach(function (e) { if (e.type === "status" && e.id === saved.id) latest = e.status; });
         if (latest && latest !== saved.status) {
           saved.status = latest;
-          writeStore(K_ORDER, saved);
+          ssSet(K_ORDER, saved);
           showTracker(saved.id, saved.table, latest);
         }
       });
@@ -357,60 +381,59 @@
   }
 
   /* ---------- لينكات واتساب المباشرة ---------- */
-  function captureDirect(anchor) {
+  function tagDirect(anchor) {
     var href = anchor.getAttribute("href") || "";
-    if (href.indexOf("wa.me") === -1) return true;
-    if (!table) return true; // من غير ترابيزة: سيبه زي ما هو
-    if (anchor.getAttribute("data-tbl-ok")) return true;
-    var u; try { u = new URL(href); } catch (e) { return true; }
+    if (href.indexOf("wa.me") === -1 || !table) return;
+    if (anchor.getAttribute("data-tbl-ok")) return;
+    var u; try { u = new URL(href); } catch (e) { return; }
     var text = u.searchParams.get("text") || "";
-    if (!text || text.indexOf("🪑 ترابيزة") !== -1) return true;
+    if (!text || text.indexOf("ترابيزة") !== -1) return;
     var lines = text.split("\n");
-    var marker = "🪑 ترابيزة " + table + " — الطلب جاي من QR الترابيزة";
-    if (lines.length && /نسخة تجريبية/.test(lines[0])) lines.splice(1, 0, marker);
-    else lines.unshift(marker, "");
+    lines.unshift("🪑 ترابيزة " + table + " — الطلب جاي من QR الترابيزة", "");
     u.searchParams.set("text", lines.join("\n"));
     anchor.setAttribute("href", u.toString());
-    return true;
   }
 
   /* ---------- التشغيل ---------- */
   function boot() {
-    var fromUrl = tableFromUrl();
-    if (fromUrl) { table = fromUrl; writeStore(K_TABLE, { n: fromUrl, at: Date.now() }); }
-    else { var s = readStore(K_TABLE); if (s && isValidTable(s.n)) table = s.n; }
+    var raw = rawTableParam();
+    var fromUrl = parseTable(raw);
+    if (fromUrl) {
+      table = fromUrl;
+      tableAsked = true;
+      ssSet(K_TABLE, fromUrl);
+    } else if (raw !== null) {
+      // فيه ?t بس مش سليم → اسأل، ومتستخدمش أي محفوظ
+      tableAsked = true;
+      ssDel(K_TABLE);
+    } else {
+      // مفيش ?t خالص: مفيش شريط، بس ممكن يكون العميل اختار من نفس التاب
+      var s = ssGet(K_TABLE);
+      if (typeof s === "number" && s >= 1 && s <= CFG.tables) { table = s; tableAsked = true; }
+    }
 
     renderBar();
+    renderPill();
 
-    var last = readStore(K_ORDER);
-    if (last && last.id && Date.now() - last.at < 6 * 3600 * 1000) {
+    var last = ssGet(K_ORDER);
+    if (last && last.id && (!table || last.table === table) && Date.now() - last.at < 6 * 3600 * 1000) {
       showTracker(last.id, last.table, last.status || "new");
       startPolling();
     }
 
-    // زرار السلة: لو في ترابيزة، افتح شيت الترابيزة بدل شيت التوصيل
     document.addEventListener("click", function (e) {
       var cartBtn = e.target.closest ? e.target.closest(".tb-nav__cart") : null;
-      if (cartBtn && table) {
-        e.preventDefault();
-        e.stopPropagation();
-        openSheet();
+      if (cartBtn) {
+        if (table) {
+          e.preventDefault(); e.stopPropagation(); openSheet(); return;
+        }
+        // مش على ترابيزة: لو العميل قال «طلب في المحل» نطلب الرقم، وإلا نسيب شيت التوصيل
+        if (tableAsked) { e.preventDefault(); e.stopPropagation(); openPicker(); return; }
         return;
       }
       var a = e.target.closest ? e.target.closest('a[href*="wa.me"]') : null;
-      if (a) captureDirect(a);
+      if (a) tagDirect(a);
     }, true);
-
-    // شبكة أمان: لو شيت التوصيل فتح بأي طريقة تانية وطلبنا داخل المحل
-    var dlg = document.querySelector("dialog.tb-sheet");
-    if (dlg) {
-      new MutationObserver(function () {
-        if (dlg.open && table && !sheet) {
-          dlg.close();
-          openSheet();
-        }
-      }).observe(dlg, { attributes: true, attributeFilter: ["open"] });
-    }
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

@@ -1,14 +1,19 @@
-/* أكواد QR للترابيزات — الطبلية */
+/* أكواد QR للترابيزات — لقمة */
 (function () {
   "use strict";
-
+  var T = window.TBL || { tables: 12 };
   var grid = document.getElementById("grid");
-  var countEl = document.getElementById("count");
   var baseEl = document.getElementById("base");
+  var countEl = document.getElementById("count");
+
+  function baseUrl() {
+    // نفس المسار اللي الصفحة شغالة عليه (اللي فيه طبقة الترابيزات فعلاً)
+    return new URL("../", location.href).href;
+  }
 
   function render() {
-    var n = Math.max(1, Math.min(40, parseInt(countEl.value || "12", 10) || 12));
-    var base = baseEl.value;
+    var n = T.tables;
+    var base = baseUrl();
     var out = "";
     for (var i = 1; i <= n; i++) {
       var url = base + "?t=" + i;
@@ -25,11 +30,10 @@
         "</div>";
     }
     grid.innerHTML = out;
+    countEl.textContent = n + " ترابيزة";
+    baseEl.textContent = base.replace(/^https?:\/\//, "");
   }
 
-  countEl.addEventListener("change", render);
-  baseEl.addEventListener("change", render);
   document.getElementById("print").addEventListener("click", function () { window.print(); });
-
   render();
 })();
