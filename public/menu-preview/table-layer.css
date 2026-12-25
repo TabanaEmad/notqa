@@ -1,0 +1,293 @@
+/* طبقة الترابيزات — تُحمّل فوق منيو الطبلية */
+:root {
+  --tbl-ink: #17110e;
+  --tbl-ink2: #5f5148;
+  --tbl-brick: #7a2a1d;
+  --tbl-brick-d: #611f15;
+  --tbl-gold: #e9b44c;
+  --tbl-gold-soft: #f7e3b6;
+  --tbl-cream: #fbf5ea;
+  --tbl-cream2: #f4ead8;
+  --tbl-line: #e7ddcb;
+  --tbl-green: #2f6b4f;
+  --tbl-white: #fffdf8;
+}
+
+/* ===== شريط الترابيزة أعلى الصفحة ===== */
+.tbl-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, #7a2a1d, #611f15);
+  color: #fffdf8;
+  font-family: Cairo, "SF Arabic", "Geeza Pro", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif;
+  direction: rtl;
+  border-bottom: 2px solid var(--tbl-gold);
+  position: relative;
+  z-index: 60;
+}
+.tbl-bar[data-state="unknown"] {
+  background: linear-gradient(180deg, #2c221b, #17110e);
+}
+.tbl-bar__icon {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 12px;
+  background: rgba(233, 180, 76, 0.18);
+  border: 1px solid rgba(233, 180, 76, 0.45);
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+}
+.tbl-bar__txt {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.tbl-bar__txt strong {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.tbl-bar__txt span {
+  font-size: 12px;
+  color: rgba(255, 253, 248, 0.78);
+  line-height: 1.35;
+}
+.tbl-bar__btn {
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 253, 248, 0.45);
+  background: rgba(255, 253, 248, 0.12);
+  color: #fffdf8;
+  border-radius: 999px;
+  min-height: 40px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tbl-bar__btn:active {
+  transform: scale(0.97);
+}
+
+/* ===== اختيار الترابيزة ===== */
+.tbl-picker {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: end center;
+  background: rgba(23, 17, 14, 0.55);
+  padding: 0;
+  font-family: Cairo, "SF Arabic", "Geeza Pro", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif;
+  direction: rtl;
+}
+.tbl-picker__card {
+  width: 100%;
+  max-width: 520px;
+  background: var(--tbl-cream);
+  border-radius: 20px 20px 0 0;
+  padding: 18px 16px 22px;
+  box-shadow: 0 -12px 40px rgba(23, 17, 14, 0.35);
+  animation: tbl-up 0.22s ease-out;
+  max-height: 88vh;
+  overflow: auto;
+}
+@keyframes tbl-up {
+  from { transform: translateY(16px); opacity: 0.6; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.tbl-picker__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.tbl-picker__head h2 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--tbl-ink);
+}
+.tbl-picker__x {
+  border: 0;
+  background: transparent;
+  font-size: 20px;
+  color: var(--tbl-ink2);
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+}
+.tbl-picker__hint {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--tbl-ink2);
+  line-height: 1.5;
+}
+.tbl-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.tbl-picker__t {
+  border: 1px solid var(--tbl-line);
+  background: var(--tbl-white);
+  border-radius: 14px;
+  min-height: 62px;
+  display: grid;
+  place-items: center;
+  gap: 0;
+  cursor: pointer;
+  font: inherit;
+  color: var(--tbl-ink);
+  padding: 6px 4px;
+}
+.tbl-picker__t b {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+}
+.tbl-picker__t small {
+  font-size: 10px;
+  color: var(--tbl-ink2);
+}
+.tbl-picker__t[aria-pressed="true"] {
+  border-color: var(--tbl-brick);
+  background: var(--tbl-gold-soft);
+  box-shadow: inset 0 0 0 2px var(--tbl-brick);
+}
+
+/* ===== كارت متابعة الطلب ===== */
+.tbl-track {
+  position: fixed;
+  inset-inline: 8px;
+  bottom: 8px;
+  z-index: 150;
+  background: var(--tbl-ink);
+  color: #fffdf8;
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 10px 30px rgba(23, 17, 14, 0.4);
+  font-family: Cairo, "SF Arabic", "Geeza Pro", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif;
+  direction: rtl;
+  border: 1px solid rgba(233, 180, 76, 0.35);
+  animation: tbl-up 0.25s ease-out;
+}
+.tbl-track__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tbl-gold);
+  flex: 0 0 10px;
+  box-shadow: 0 0 0 0 rgba(233, 180, 76, 0.6);
+  animation: tbl-pulse 1.8s infinite;
+}
+@keyframes tbl-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(233, 180, 76, 0.6); }
+  70% { box-shadow: 0 0 0 10px rgba(233, 180, 76, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(233, 180, 76, 0); }
+}
+.tbl-track[data-status="confirmed"] .tbl-track__dot { background: #4f9c74; }
+.tbl-track[data-status="cooking"] .tbl-track__dot { background: #e9b44c; }
+.tbl-track[data-status="done"] .tbl-track__dot { background: #4f9c74; animation: none; }
+.tbl-track[data-status="rejected"] .tbl-track__dot { background: #d2553f; animation: none; }
+.tbl-track__txt {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.tbl-track__txt b {
+  font-size: 13px;
+  font-weight: 700;
+}
+.tbl-track__txt span {
+  font-size: 12px;
+  color: rgba(255, 253, 248, 0.75);
+}
+.tbl-track__x {
+  border: 0;
+  background: transparent;
+  color: rgba(255, 253, 248, 0.6);
+  font-size: 18px;
+  cursor: pointer;
+  min-width: 40px;
+  min-height: 40px;
+}
+
+/* مساحة أسفل الصفحة عشان الكارت ميتغطّاش */
+body.has-tbl-track {
+  padding-bottom: 78px;
+}
+
+@media print {
+  .tbl-bar, .tbl-track, .tbl-picker { display: none !important; }
+}
+
+/* ===== شيت طلب الترابيزة ===== */
+.tbl-sheet {
+  position: fixed; inset: 0; z-index: 190;
+  display: grid; place-items: end center;
+  background: rgba(23, 17, 14, 0.55);
+  font-family: Cairo, "SF Arabic", "Geeza Pro", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif;
+  direction: rtl;
+}
+.tbl-sheet__card {
+  width: 100%; max-width: 520px; background: var(--tbl-cream);
+  border-radius: 20px 20px 0 0; padding: 16px 16px 20px;
+  box-shadow: 0 -12px 40px rgba(23, 17, 14, 0.35);
+  max-height: 92vh; overflow: auto; animation: tbl-up 0.22s ease-out;
+}
+.tbl-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tbl-sheet__head h2 { margin: 0; font-size: 18px; color: var(--tbl-ink); }
+.tbl-sheet__x { border: 0; background: transparent; font-size: 20px; color: var(--tbl-ink2); cursor: pointer; min-width: 44px; min-height: 44px; }
+.tbl-sheet__note {
+  margin: 6px 0 12px; font-size: 12px; line-height: 1.6; color: #5b4a2c;
+  background: var(--tbl-gold-soft); border: 1px solid #efd9a4; border-radius: 10px; padding: 8px 10px;
+}
+.tbl-sheet__items { display: grid; gap: 2px; margin-bottom: 10px; }
+.tbl-li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--tbl-line); }
+.tbl-li__n { flex: 1; display: grid; gap: 1px; min-width: 0; }
+.tbl-li__n strong { font-size: 14px; font-weight: 700; color: var(--tbl-ink); }
+.tbl-li__n span { font-size: 12px; color: var(--tbl-ink2); }
+.tbl-qty { display: flex; align-items: center; gap: 2px; border: 1px solid var(--tbl-line); border-radius: 999px; background: var(--tbl-white); }
+.tbl-qty button { border: 0; background: transparent; width: 40px; height: 40px; font-size: 19px; color: var(--tbl-brick); cursor: pointer; }
+.tbl-qty span { min-width: 22px; text-align: center; font-size: 14px; font-weight: 700; }
+.tbl-field { display: grid; gap: 4px; margin: 10px 0 4px; }
+.tbl-field span { font-size: 12px; color: var(--tbl-ink2); }
+.tbl-field input {
+  border: 1px solid var(--tbl-line); background: var(--tbl-white); border-radius: 12px;
+  min-height: 46px; padding: 0 12px; font: inherit; font-size: 14px; color: var(--tbl-ink); width: 100%;
+}
+.tbl-sum { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 0 6px; font-size: 13px; color: var(--tbl-ink2); }
+.tbl-sum strong { font-size: 20px; color: var(--tbl-ink); }
+.tbl-sheet__foot { display: grid; gap: 8px; margin-top: 6px; }
+.tbl-btn {
+  border: 1px solid var(--tbl-line); background: var(--tbl-white); color: var(--tbl-ink);
+  border-radius: 14px; min-height: 50px; padding: 0 18px; font: inherit; font-size: 14px;
+  font-weight: 700; cursor: pointer; text-align: center; text-decoration: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.tbl-btn--go { background: var(--tbl-brick); border-color: var(--tbl-brick); color: #fffdf8; }
+.tbl-btn--wa { background: #1f8a5b; border-color: #1f8a5b; color: #fff; }
+.tbl-btn--ghost { background: transparent; color: var(--tbl-ink2); }
+.tbl-btn:active { transform: scale(0.99); }
+.tbl-sheet__fine { margin: 10px 0 0; font-size: 11px; color: var(--tbl-ink2); text-align: center; line-height: 1.6; }
+.tbl-sheet__empty { text-align: center; color: var(--tbl-ink2); font-size: 14px; line-height: 1.8; padding: 26px 10px 10px; }
+.tbl-sheet__empty span { display: block; font-size: 34px; margin-bottom: 8px; }
+
+/* شاشة نجاح الطلب */
+.tbl-done { text-align: center; padding: 10px 4px 4px; }
+.tbl-done__ic { font-size: 42px; line-height: 1; }
+.tbl-done h2 { margin: 10px 0 4px; font-size: 20px; color: var(--tbl-ink); }
+.tbl-done__id { margin: 0; font-size: 13px; color: var(--tbl-ink2); }
+.tbl-done__id b { color: var(--tbl-brick); font-size: 15px; }
+.tbl-done__note { margin: 8px 0 16px; font-size: 13px; color: var(--tbl-ink2); line-height: 1.7; }
+.tbl-done .tbl-btn { margin-top: 8px; }

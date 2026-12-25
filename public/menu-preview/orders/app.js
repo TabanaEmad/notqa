@@ -1,0 +1,236 @@
+/* لوحة طلبات الترابيزات — الطبلية */
+(function () {
+  "use strict";
+
+  var CFG = {
+    bus: "https://ntfy.hostux.net/tablia-dev-local",
+    pollMs: 6000
+  };
+
+  var orders = [];
+  var knownIds = null;
+  var filter = "all";
+  var lastFetchOk = null;
+  var audioCtx = null;
+
+  var LABEL = { new: "جديد", confirmed: "متأكد", cooking: "بيتنفّذ", done: "تم", rejected: "مرفوض" };
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function h(tag, cls, html) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (html != null) n.innerHTML = html;
+    return n;
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function timeStr(ts) {
+    try { return new Date(ts).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; }
+  }
+  function ago(ts) {
+    var s = Math.floor((Date.now() - ts) / 1000);
+    if (s < 60) return "دلوقتي";
+    if (s < 3600) return "من " + Math.floor(s / 60) + " دقيقة";
+    if (s < 86400) return "من " + Math.floor(s / 3600) + " ساعة";
+    return "من " + Math.floor(s / 86400) + " يوم";
+  }
+
+  /* ---------- قناة الطلبات ---------- */
+  function fetchEvents() {
+    return fetch(CFG.bus + "/json?poll=1&since=12h", { cache: "no-store" })
+      .then(function (r) { lastFetchOk = r.ok; return r.ok ? r.text() : ""; })
+      .then(function (txt) {
+        var out = [];
+        (txt || "").split("\n").forEach(function (line) {
+          if (!line.trim()) return;
+          var ev;
+          try { ev = JSON.parse(line); } catch (e) { return; }
+          if (ev.event !== "message" || !ev.message) return;
+          var d;
+          try { d = JSON.parse(ev.message); } catch (e) { return; }
+          d._t = ev.time * 1000;
+          out.push(d);
+        });
+        return out;
+      })
+      .catch(function () { lastFetchOk = false; return []; });
+  }
+  function publish(payload) {
+    return fetch(CFG.bus, { method: "POST", body: JSON.stringify(payload), mode: "cors" })
+      .then(function (r) { return r.ok; })
+      .catch(function () { return false; });
+  }
+  function setStatus(id, status) {
+    var payload = { v: 1, type: "status", id: id, status: status, ts: Date.now() };
+    return publish(payload).then(function (ok) {
+      if (ok) return true;
+      return new Promise(function (r) { setTimeout(r, 700); }).then(function () { return publish(payload); });
+    });
+  }
+
+  /* ---------- صوت ---------- */
+  function beep() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      var t = audioCtx.currentTime;
+      [880, 1180].forEach(function (f, i) {
+        var o = audioCtx.createOscillator();
+        var g = audioCtx.createGain();
+        o.type = "sine";
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t + i * 0.16);
+        g.gain.exponentialRampToValueAtTime(0.22, t + i * 0.16 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.16 + 0.15);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t + i * 0.16); o.stop(t + i * 0.16 + 0.18);
+      });
+    } catch (e) {}
+  }
+  function alertNew(n) {
+    try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) {}
+    beep();
+    var t = h("div", "toast", "🪑 طلب جديد" + (n > 1 ? " × " + n : "") + " — تحت في اللوحة");
+    document.body.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 5000);
+  }
+
+  /* ---------- الرسم ---------- */
+  function cardHtml(o) {
+    var tno = o.table
+      ? '<div class="tno"><b>' + o.table + "</b><small>ترابيزة</small></div>"
+      : '<div class="tno" data-none="1">بدون<br>ترابيزة</div>';
+    var items = (o.items || [])
+      .map(function (it) {
+        return '<div class="item"><i>' + (it.qty || 1) + "×</i><span>" + esc(it.name) + "</span>" +
+          (it.price != null ? "<em>" + it.price + " ج.م</em>" : "") + "</div>";
+      })
+      .join("");
+    if (!items) items = '<div class="item"><span>' + esc((o.text || "").split("\n").slice(2, 4).join(" ")) + "</span></div>";
+
+    var total = o.total != null ? '<div class="total">الإجمالي: <b>' + o.total + " ج.م</b></div>" : "";
+    var note = o.note ? '<div class="total">ملاحظات: ' + esc(o.note) + "</div>" : "";
+
+    var acts = "";
+    if (o.status === "new") {
+      acts = '<button class="btn btn--go" data-act="confirmed" data-id="' + o.id + '">تأكيد الطلب</button>' +
+             '<button class="btn btn--no" data-act="rejected" data-id="' + o.id + '">رفض</button>';
+    } else if (o.status === "confirmed") {
+      acts = '<button class="btn btn--main" data-act="cooking" data-id="' + o.id + '">بدأ التحضير</button>' +
+             '<button class="btn btn--no" data-act="rejected" data-id="' + o.id + '">رفض</button>';
+    } else if (o.status === "cooking") {
+      acts = '<button class="btn btn--go" data-act="done" data-id="' + o.id + '">تم التسليم</button>';
+    } else {
+      acts = '<button class="btn" data-act="new" data-id="' + o.id + '">رجّعه كطلب جديد</button>';
+    }
+
+    return (
+      '<article class="card" data-status="' + o.status + '">' +
+      '<div class="card__top">' + tno +
+      '<div class="card__meta"><b>' + o.id + "</b><span>" + timeStr(o.ts) + " · " + ago(o.ts) + "</span></div>" +
+      '<span class="pill" data-s="' + o.status + '">' + (LABEL[o.status] || o.status) + "</span></div>" +
+      '<div class="items">' + items + "</div>" + total + note +
+      "<details><summary>الرسالة زي ما وصلت</summary><pre>" + esc(o.text) + "</pre></details>" +
+      '<div class="acts">' + acts + "</div>" +
+      "</article>"
+    );
+  }
+
+  function render() {
+    var list = $("#list");
+    var all = orders.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+
+    var counts = { all: all.length, new: 0, confirmed: 0, cooking: 0, done: 0, rejected: 0 };
+    all.forEach(function (o) { counts[o.status] = (counts[o.status] || 0) + 1; });
+    document.querySelectorAll(".tab").forEach(function (t) {
+      var f = t.getAttribute("data-f");
+      var b = t.querySelector("b");
+      if (b) b.textContent = counts[f] || 0;
+    });
+
+    var shown = filter === "all" ? all : all.filter(function (o) { return o.status === filter; });
+    if (!shown.length) {
+      list.innerHTML = '<div class="empty"><span>🪑</span>' +
+        (all.length ? "مفيش طلبات في الحالة دي." :
+          "مفيش طلبات لسه.<br>أول ما حد يسكان QR الترابيزة ويطلب، الطلب هيظهر هنا لوحده.") + "</div>";
+    } else {
+      list.innerHTML = shown.map(cardHtml).join("");
+    }
+    $("#count").textContent = all.length + " طلب";
+    $("#live").setAttribute("data-off", lastFetchOk === false ? "1" : "0");
+    $("#liveTxt").textContent = lastFetchOk === false ? "الاتصال واقف" : "متصل";
+  }
+
+  /* ---------- الأحداث ---------- */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-act]");
+    if (!b) return;
+    var id = b.getAttribute("data-id");
+    var st = b.getAttribute("data-act");
+    orders.forEach(function (o) { if (o.id === id) o.status = st; });
+    render();
+    setStatus(id, st).then(function (ok) { if (!ok) tick(); });
+  });
+
+  document.querySelectorAll(".tab").forEach(function (t) {
+    t.addEventListener("click", function () {
+      filter = t.getAttribute("data-f");
+      document.querySelectorAll(".tab").forEach(function (x) {
+        x.setAttribute("aria-pressed", x === t ? "true" : "false");
+      });
+      render();
+    });
+  });
+
+  $("#refresh").addEventListener("click", tick);
+
+  document.addEventListener("click", function once() {
+    try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+    document.removeEventListener("click", once);
+  });
+
+  /* ---------- حلقة التحديث ---------- */
+  function fold(evs) {
+    var byId = {};
+    evs.sort(function (a, b) { return (a._t || 0) - (b._t || 0); });
+    evs.forEach(function (e) {
+      if (e.type === "order" && e.id) {
+        if (!byId[e.id]) {
+          byId[e.id] = {
+            id: e.id, table: e.table, ts: e.ts || e._t, items: e.items || [],
+            total: e.total, note: e.note || "", text: e.text || "", status: e.status || "new"
+          };
+        }
+      } else if (e.type === "status" && e.id && byId[e.id]) {
+        byId[e.id].status = e.status;
+        byId[e.id].statusAt = e.ts || e._t;
+      }
+    });
+    return Object.keys(byId).map(function (k) { return byId[k]; });
+  }
+
+  function tick() {
+    return fetchEvents().then(function (evs) {
+      var list = fold(evs);
+      var fresh = [];
+      if (knownIds === null) {
+        knownIds = {};
+        list.forEach(function (o) { knownIds[o.id] = true; });
+      } else {
+        list.forEach(function (o) {
+          if (!knownIds[o.id]) { knownIds[o.id] = true; fresh.push(o); }
+        });
+      }
+      orders = list;
+      if (fresh.length) alertNew(fresh.length);
+      render();
+    });
+  }
+
+  render();
+  tick();
+  setInterval(tick, CFG.pollMs);
+  setInterval(render, 30000);
+})();
