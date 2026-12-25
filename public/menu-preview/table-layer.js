@@ -61,15 +61,26 @@
     return n;
   }
 
-  /* ---------- السلة (نفس مفتاح الموقع) ---------- */
+  /* ---------- السلة (نفس مفتاح الموقع) + احتياطي في الذاكرة ---------- */
+  var memCart = null;
+  var storageBroken = false;
+  function storageWorks() {
+    try {
+      localStorage.setItem("__tbl_probe", "1");
+      localStorage.removeItem("__tbl_probe");
+      return true;
+    } catch (e) { return false; }
+  }
   function getCart() {
+    if (memCart) return memCart.slice();
     try {
       var c = JSON.parse(localStorage.getItem(CFG.cartKey) || "null");
       return Array.isArray(c) ? c : [];
     } catch (e) { return []; }
   }
   function setCart(c) {
-    try { localStorage.setItem(CFG.cartKey, JSON.stringify(c)); } catch (e) {}
+    if (storageBroken) { memCart = c.slice(); }
+    try { localStorage.setItem(CFG.cartKey, JSON.stringify(c)); } catch (e) { memCart = c.slice(); storageBroken = true; }
     var qty = c.reduce(function (s, it) { return s + (it.qty || 0); }, 0);
     var badge = $(".tb-nav__cart");
     if (badge) badge.textContent = "طلبك (" + qty + ")";
@@ -112,6 +123,17 @@
       return new Promise(function (res) { setTimeout(res, 600); }).then(function () { return publish(payload); });
     });
   }
+  // تأكيد إن الطلب وصل فعلًا للوحة (مش بس إن الإرسال اتبعت)
+  function confirmOrder(id, tries) {
+    tries = tries || 0;
+    return fetchEvents().then(function (evs) {
+      var found = evs.some(function (e) { return e.type === "order" && e.id === id; });
+      if (found) return true;
+      if (tries >= 2) return false;
+      return new Promise(function (r) { setTimeout(r, 900); }).then(function () { return confirmOrder(id, tries + 1); });
+    });
+  }
+
   function newOrderId() {
     return "TB-" + Date.now().toString(36).slice(-5).toUpperCase() + Math.random().toString(36).slice(2, 4).toUpperCase();
   }
@@ -143,7 +165,14 @@
         "<span>" + (rawTableParam() ? "الكود مش مقروء — اختار رقم ترابيزتك" : "عشان طلبك يوصل للمطبخ على الترابيزة الصح") + "</span></div>" +
         '<button type="button" class="tbl-bar__btn">اختار</button>';
     }
-    $(".tbl-bar__btn", bar).addEventListener("click", openPicker);
+    bar.style.cursor = "pointer";
+    bar.setAttribute("role", "button");
+    bar.setAttribute("tabindex", "0");
+    if (!bar.getAttribute("data-bound")) {
+      bar.setAttribute("data-bound", "1");
+      bar.addEventListener("click", function () { openPicker(); });
+      bar.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") openPicker(); });
+    }
   }
 
   /* ---------- زرار «طلب في المحل» ---------- */
@@ -176,9 +205,12 @@
       '<div class="tbl-picker__head"><h2>إنت قاعد على ترابيزة رقم كام؟</h2>' +
       '<button type="button" class="tbl-picker__x" aria-label="إغلاق">✕</button></div>' +
       '<p class="tbl-picker__hint">اختار الرقم المكتوب على الترابيزة، وهنربط طلبك بيها تلقائي.</p>' +
-      '<div class="tbl-picker__grid">' + nums + "</div></div>";
+      '<div class="tbl-picker__grid">' + nums + "</div>" +
+      '<button type="button" class="tbl-picker__clear" data-clear="1">أنا مش على ترابيزة — رجّعني للمنيو</button>' +
+      "</div>";
     document.body.appendChild(picker);
     $(".tbl-picker__x", picker).addEventListener("click", closePicker);
+    $("[data-clear]", picker).addEventListener("click", function () { clearTable(); closePicker(); });
     picker.addEventListener("click", function (e) { if (e.target === picker) closePicker(); });
     Array.prototype.forEach.call(picker.querySelectorAll(".tbl-picker__t"), function (b) {
       b.addEventListener("click", function () {
@@ -190,6 +222,23 @@
   function closePicker() {
     if (picker && picker.parentNode) picker.parentNode.removeChild(picker);
     picker = null;
+  }
+
+  function clearTable() {
+    table = null;
+    tableAsked = false;
+    ssDel(K_TABLE);
+    ssDel(K_ORDER);
+    removeTracker();
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    renderBar();
+    renderPill();
+    try {
+      var u = new URL(location.href);
+      u.searchParams.delete("t");
+      u.searchParams.delete("table");
+      history.replaceState(null, "", u.toString());
+    } catch (e) {}
   }
 
   function setTable(n) {
@@ -315,24 +364,54 @@
       items: cart.map(function (it) { return { qty: it.qty || 1, name: it.name, price: (it.unit || 0) * (it.qty || 1) }; }),
       total: cartTotal(cart), note: note, text: text
     };
-    sendOrderEvent(payload);
-    ssSet(K_ORDER, { id: id, table: table, status: "new", at: Date.now() });
-    setCart([]);
-    showTracker(id, table, "new");
-    startPolling();
+    var card0 = $(".tbl-sheet__card", sheet);
+    if (card0) card0.innerHTML =
+      '<div class="tbl-done"><div class="tbl-wait"><span class="tbl-spin"></span></div>' +
+      "<h2>بنبعت طلبك للمطبخ…</h2>" +
+      '<p class="tbl-done__note">ثانية واحدة.</p></div>';
 
+    sendOrderEvent(payload).then(function () { return confirmOrder(id); }).then(function (ok) {
+      if (!ok) { showSendError(text, payload); return; }
+      ssSet(K_ORDER, { id: id, table: table, status: "new", at: Date.now() });
+      setCart([]);
+      showTracker(id, table, "new");
+      startPolling();
+      showSent(id, table, text);
+    });
+
+    function showSent(oid, tbl, msgText) {
     var card = $(".tbl-sheet__card", sheet);
+    if (!card) return;
     card.innerHTML =
       '<div class="tbl-done"><div class="tbl-done__ic">' +
       '<svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#2f6b4f"/><path d="M7 12.4l3.2 3.2L17 9" fill="none" stroke="#fffdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
       "</div>" +
       "<h2>طلبك وصل المطبخ</h2>" +
-      '<p class="tbl-done__id">رقم الطلب <b>' + id + "</b>" + (table ? " · ترابيزة " + table : "") + "</p>" +
+      '<p class="tbl-done__id">رقم الطلب <b>' + oid + "</b>" + (tbl ? " · ترابيزة " + tbl : "") + "</p>" +
       '<p class="tbl-done__note">هنأكده ونبدأ نحضّره على طول. تقدر تتابع الحالة من الشريط اللي تحت.</p>' +
       '<button type="button" class="tbl-btn tbl-btn--go" data-close="1">تمام</button>' +
       '<a class="tbl-btn tbl-btn--wa" target="_blank" rel="noopener" href="https://wa.me/' + CFG.phone +
-      "?text=" + encodeURIComponent(text) + '">ابعته كمان على واتساب</a></div>';
+      "?text=" + encodeURIComponent(msgText) + '">ابعته كمان على واتساب</a></div>';
     bindSheet();
+    }
+
+    function showSendError(msgText, payload) {
+      var card = $(".tbl-sheet__card", sheet);
+      if (!card) return;
+      card.innerHTML =
+        '<div class="tbl-done"><div class="tbl-done__ic">' +
+        '<svg viewBox="0 0 24 24" width="46" height="46" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#b3402c"/><path d="M12 6.5v7.5M12 17.4v.2" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>' +
+        "</div>" +
+        "<h2>الطلب ما وصلش للمطبخ</h2>" +
+        '<p class="tbl-done__note">النت فصل أو حصلت مشكلة في الإرسال. سلة طلبك لسه موجودة — جرّب تاني، أو ابعته على واتساب.</p>' +
+        '<button type="button" class="tbl-btn tbl-btn--go" data-retry="1">جرّب تاني</button>' +
+        '<a class="tbl-btn tbl-btn--wa" target="_blank" rel="noopener" href="https://wa.me/' + CFG.phone +
+        "?text=" + encodeURIComponent(msgText) + '">ابعته على واتساب</a>' +
+        '<button type="button" class="tbl-btn tbl-btn--ghost" data-close="1">رجّعني للمنيو</button></div>';
+      var r = $("[data-retry]", card);
+      if (r) r.addEventListener("click", function () { sendOrder(); });
+      bindSheet();
+    }
   }
 
   /* ---------- متابعة الحالة ---------- */

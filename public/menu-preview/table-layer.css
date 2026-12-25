@@ -306,3 +306,20 @@ body.has-tbl-track {
 }
 .tbl-pill:active { transform: scale(0.97); }
 @media print { .tbl-pill { display: none !important; } }
+
+/* خيار «أنا مش على ترابيزة» */
+.tbl-picker__clear {
+  width: 100%; margin-top: 12px; min-height: 48px; border-radius: 14px;
+  border: 1px dashed #d9cbb2; background: transparent; color: var(--tbl-ink2);
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.tbl-picker__clear:active { transform: scale(0.99); }
+
+/* حالة الإرسال */
+.tbl-wait { display: grid; place-items: center; padding: 6px 0 2px; }
+.tbl-spin {
+  width: 42px; height: 42px; border-radius: 50%;
+  border: 4px solid var(--tbl-gold-soft); border-top-color: var(--tbl-brick);
+  animation: tbl-spin 0.9s linear infinite; display: block;
+}
+@keyframes tbl-spin { to { transform: rotate(360deg); } }
