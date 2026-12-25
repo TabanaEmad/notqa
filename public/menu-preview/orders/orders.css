@@ -163,3 +163,6 @@ details pre {
 .bill__o em { font-style: normal; margin-inline-start: auto; color: var(--ink2); }
 .tno[data-kind="bill"] { background: var(--ink); }
 .card[data-closed="1"] { opacity: 0.75; }
+
+.pill[data-s="edited"] { background: #fdf1d6; color: #8a5a05; border-color: #f0d79a; font-size: 10px; }
+.card__top { flex-wrap: wrap; }

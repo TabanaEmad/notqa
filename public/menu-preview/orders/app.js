@@ -106,6 +106,15 @@
             slot: e.slot || null, etaAt: e.etaAt || null, status: e.status || "new"
           };
         }
+      } else if (e.type === "order.edit" && e.id && byId[e.id]) {
+        var tgt = byId[e.id];
+        tgt.items = e.items || tgt.items;
+        tgt.total = e.total != null ? e.total : tgt.total;
+        tgt.note = e.note || "";
+        tgt.text = e.text || tgt.text;
+        tgt.edited = true;
+        tgt.editedAt = e.ts || e._t;
+        tgt.rev = e.rev || (tgt.rev || 1) + 1;
       } else if (e.type === "bill.close" && e.billId) {
         closedBills[e.billId] = e.ts || e._t;
       } else if (e.type === "status" && e.id && byId[e.id]) {
@@ -192,7 +201,9 @@
       '<article class="card" data-status="' + o.status + '">' +
       '<div class="card__top">' + kindBadge(o) +
       '<div class="card__meta"><b>' + o.id + "</b><span>" + timeStr(o.ts) + " · " + ago(o.ts) + "</span></div>" +
-      '<span class="pill" data-s="' + o.status + '">' + (LABEL[o.status] || o.status) + "</span></div>" +
+      '<span class="pill" data-s="' + o.status + '">' + (LABEL[o.status] || o.status) + "</span>" +
+      (o.edited ? '<span class="pill" data-s="edited" title="اتعدّل">✏️ معدّل ' + timeStr(o.editedAt || o.ts) + "</span>" : "") +
+      "</div>" +
       who +
       '<div class="items">' + items + "</div>" + total + note +
       "<details><summary>الرسالة زي ما وصلت</summary><pre>" + esc(o.text) + "</pre></details>" +

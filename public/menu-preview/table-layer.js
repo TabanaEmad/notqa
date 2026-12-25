@@ -683,6 +683,155 @@
   }
 
   /* ---------- شاشة المتابعة (?order=) ---------- */
+  /* ---------- تعديل الأوردر قبل تأكيد المطبخ ---------- */
+  function editKey(id) { return "tbl.preview.edit." + id; }
+  function readEdits(id) {
+    try { var v = JSON.parse(localStorage.getItem(editKey(id)) || "null"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+  function writeEdits(id, arr) {
+    try { localStorage.setItem(editKey(id), JSON.stringify(arr.slice(-10))); } catch (e) {}
+  }
+  function hasUndo(id) { return readEdits(id).length > 0; }
+
+  var editSheet = null;
+  function openEdit(order) {
+    var draft = {
+      id: order.id,
+      items: (order.items || []).map(function (it) { return { qty: it.qty || 1, name: it.name, price: it.price || 0 }; }),
+      note: order.note || ""
+    };
+    if (editSheet) { if (editSheet.parentNode) editSheet.parentNode.removeChild(editSheet); editSheet = null; }
+    editSheet = el("div", "tbl-sheet");
+    editSheet.innerHTML = '<div class="tbl-sheet__card"></div>';
+    document.body.appendChild(editSheet);
+    editSheet.addEventListener("click", function (e) { if (e.target === editSheet) closeEdit(); });
+
+    function draftTotal() { return draft.items.reduce(function (a, it) { return a + (it.price || 0); }, 0); }
+
+    function draw() {
+      var card = $(".tbl-sheet__card", editSheet);
+      var rows = draft.items.map(function (it, i) {
+        var unit = it.qty ? (it.price || 0) / it.qty : it.price || 0;
+        return '<div class="tbl-li"><div class="tbl-li__n"><strong>' + esc(it.name) + "</strong>" +
+          "<span>" + money(unit) + " ج.م × " + it.qty + " = " + money(it.price) + " ج.م</span></div>" +
+          '<div class="tbl-qty"><button type="button" data-q="' + i + '" data-d="-1">−</button>' +
+          "<span>" + it.qty + "</span>" +
+          '<button type="button" data-q="' + i + '" data-d="1">+</button>' +
+          '<button type="button" class="tbl-del" data-del="' + i + '" aria-label="شيل">✕</button></div></div>';
+      }).join("");
+      card.innerHTML =
+        '<div class="tbl-sheet__head"><h2>تعديل الطلب ' + esc(order.id) + "</h2>" +
+        '<button type="button" class="tbl-sheet__x" aria-label="إغلاق">✕</button></div>' +
+        '<p class="tbl-sheet__note">التعديل مسموح طول ما المطبخ لسه ما أكّدش.</p>' +
+        '<div class="tbl-sheet__items">' + (rows || '<p class="tbl-sheet__empty">مفيش أصناف.</p>') + "</div>" +
+        '<button type="button" class="tbl-btn tbl-btn--ghost" data-add="1">+ زوّد صنف من المنيو</button>' +
+        '<label class="tbl-field"><span>ملاحظات</span><input id="tbl-edit-note" placeholder="مثلًا: من غير شطة" value="' + esc(draft.note) + '"></label>' +
+        '<div class="tbl-sum"><span>إجمالي الطلب</span><strong>' + money(draftTotal()) + " ج.م</strong></div>" +
+        '<div class="tbl-sheet__foot">' +
+        '<button type="button" class="tbl-btn tbl-btn--go" data-save="1">حفظ التعديل</button>' +
+        '<button type="button" class="tbl-btn tbl-btn--ghost" data-close="1">إلغاء</button></div>';
+
+      $(".tbl-sheet__x", card).addEventListener("click", closeEdit);
+      $$("[data-close]", card).forEach(function (b) { b.addEventListener("click", closeEdit); });
+      $$(".tbl-qty button[data-q]", card).forEach(function (b) {
+        b.addEventListener("click", function () {
+          var i = parseInt(b.getAttribute("data-q"), 10), d = parseInt(b.getAttribute("data-d"), 10);
+          var it = draft.items[i];
+          if (!it) return;
+          var unit = it.qty ? it.price / it.qty : it.price;
+          var q = Math.max(0, it.qty + d);
+          if (q === 0) draft.items.splice(i, 1);
+          else { it.qty = q; it.price = Math.round(unit * q * 100) / 100; }
+          draw();
+        });
+      });
+      $$("[data-del]", card).forEach(function (b) {
+        b.addEventListener("click", function () {
+          draft.items.splice(parseInt(b.getAttribute("data-del"), 10), 1);
+          draw();
+        });
+      });
+      $("[data-add]", card).addEventListener("click", function () { openAddPicker(draft, draw); });
+      $("[data-save]", card).addEventListener("click", function () {
+        var n = $("#tbl-edit-note", card);
+        draft.note = n ? n.value.trim() : "";
+        if (!draft.items.length) { if (n) n.style.borderColor = "#b3402c"; return; }
+        saveEdit(order, draft);
+      });
+    }
+    draw();
+  }
+  function closeEdit() {
+    if (editSheet && editSheet.parentNode) editSheet.parentNode.removeChild(editSheet);
+    editSheet = null;
+  }
+
+  function openAddPicker(draft, redraw) {
+    var items = $$(".tb-card").map(function (c) {
+      var nameEl = $(".tb-card__name", c) || $(".tb-card__title", c);
+      var priceEl = $(".tb-price", c);
+      var name = nameEl ? nameEl.textContent.trim() : "";
+      var price = priceEl ? parseFloat(String(priceEl.textContent).replace(/[^\d.]/g, "")) : 0;
+      return name ? { name: name, price: price || 0 } : null;
+    }).filter(Boolean);
+    var card = $(".tbl-sheet__card", editSheet);
+    card.innerHTML =
+      '<div class="tbl-sheet__head"><h2>زوّد صنف</h2><button type="button" class="tbl-sheet__x">✕</button></div>' +
+      '<div class="tbl-sheet__items">' + items.map(function (it, i) {
+        return '<div class="tbl-li"><div class="tbl-li__n"><strong>' + esc(it.name) + "</strong><span>" + money(it.price) + " ج.م</span></div>" +
+          '<button type="button" class="tbl-btn tbl-btn--ghost tbl-addbtn" data-addi="' + i + '">أضف</button></div>';
+      }).join("") + "</div>" +
+      '<div class="tbl-sheet__foot"><button type="button" class="tbl-btn tbl-btn--ghost" data-back="1">رجوع</button></div>';
+    $(".tbl-sheet__x", card).addEventListener("click", function () { redraw(); });
+    $("[data-back]", card).addEventListener("click", function () { redraw(); });
+    $$("[data-addi]", card).forEach(function (b) {
+      b.addEventListener("click", function () {
+        var it = items[parseInt(b.getAttribute("data-addi"), 10)];
+        var found = null;
+        draft.items.forEach(function (x) { if (x.name === it.name) found = x; });
+        if (found) { found.qty += 1; found.price = Math.round((found.price + it.price) * 100) / 100; }
+        else draft.items.push({ qty: 1, name: it.name, price: it.price });
+        redraw();
+      });
+    });
+  }
+
+  function saveEdit(order, draft) {
+    var prev = { items: (order.items || []).map(function (i) { return { qty: i.qty, name: i.name, price: i.price }; }), note: order.note || "", total: order.total };
+    var stack = readEdits(order.id);
+    stack.push(prev);
+    writeEdits(order.id, stack);
+
+    var total = draft.items.reduce(function (a, it) { return a + (it.price || 0); }, 0);
+    var lines = ["أهلًا " + CFG.brand + " 👋", "تعديل على الطلب " + order.id + ":"];
+    draft.items.forEach(function (it) { lines.push((it.qty || 1) + " × " + it.name + " — " + money(it.price)); });
+    lines.push("الإجمالي: " + money(total) + " ج.م");
+    if (draft.note) lines.push("ملاحظات: " + draft.note);
+
+    publish({
+      v: 1, type: "order.edit", id: order.id, billId: order.billId || null,
+      ts: Date.now(), items: draft.items, total: total, note: draft.note,
+      rev: (order.rev || 1) + 1, text: lines.join("\n")
+    }).then(function (ok) {
+      if (!ok) { window.alert("التعديل ما وصلش للمطبخ. جرّب تاني."); return; }
+      closeEdit();
+      if (window.__tblRefresh) window.__tblRefresh();
+    });
+  }
+
+  function undoEdit(order) {
+    var stack = readEdits(order.id);
+    if (!stack.length) return;
+    var prev = stack.pop();
+    writeEdits(order.id, stack);
+    var total = prev.items.reduce(function (a, it) { return a + (it.price || 0); }, 0);
+    publish({
+      v: 1, type: "order.edit", id: order.id, billId: order.billId || null,
+      ts: Date.now(), items: prev.items, total: total, note: prev.note || "",
+      rev: (order.rev || 1) + 1, text: "تعديل على الطلب " + order.id
+    }).then(function () { if (window.__tblRefresh) setTimeout(window.__tblRefresh, 600); });
+  }
+
   function invoiceText(billOrders, total, closed) {
     var lines = ["فاتورة " + CFG.brand, ""];
     billOrders.forEach(function (o) {
@@ -719,10 +868,15 @@
       var h = readHistory().filter(function (b) { return b.id !== currentBillId; });
       if (!h.length) return '<p class="tbl-hist__empty">مفيش طلبات قديمة على الجهاز ده.</p>';
       return h.map(function (b) {
-        var items = b.orders.reduce(function (acc, o) { return acc.concat(o.items || []); }, []);
-        var lines = items.map(function (it) {
-          return '<div class="tbl-hist__li">' + (it.qty || 1) + "× " + esc(it.name) +
-            '<em>' + money2(it.price) + " ج.م</em></div>";
+        var lines = b.orders.map(function (o) {
+          var its = (o.items || []).map(function (it) {
+            return '<div class="tbl-hist__li">' + (it.qty || 1) + "× " + esc(it.name) +
+              '<em>' + money2(it.price) + " ج.م</em></div>";
+          }).join("");
+          var st = o.status || "new";
+          return '<div class="tbl-hist__order"><div class="tbl-hist__ohead">' +
+            "<b>" + o.orderId + "</b><span>" + (STATUS_TXT[st] || STATUS_TXT.new) + "</span>" +
+            '<em>' + money2(o.total) + " ج.م</em></div>" + its + "</div>";
         }).join("");
         return '<details class="tbl-hist__bill"><summary>' +
           '<span>' + dateStr(b.ts) + "</span><b>" + money2(b.total) + " ج.م</b></summary>" +
@@ -736,12 +890,22 @@
       var closed = !!bill && !!closedBills[bill.id];
       var ordersHtml = billOrders.map(function (x) {
         var its = (x.items || []).map(function (it) {
+          var unit = it.qty ? (it.price || 0) / it.qty : (it.price || 0);
           return '<div class="tbl-hist__li">' + (it.qty || 1) + "× " + esc(it.name) +
-            '<em>' + money2(it.price) + " ج.م</em></div>";
+            '<em>' + money2(unit) + " × " + (it.qty || 1) + " = " + money2(it.price) + " ج.م</em></div>";
         }).join("");
+        var editable = (x.status || "new") === "new";
+        var acts = editable
+          ? '<div class="tbl-edit__acts">' +
+            '<button type="button" class="tbl-btn tbl-btn--ghost" data-edit="' + x.id + '">عدّل الطلب</button>' +
+            (hasUndo(x.id) ? '<button type="button" class="tbl-btn tbl-btn--ghost" data-undo="' + x.id + '">رجّع التعديل الأخير</button>' : "") +
+            "</div>"
+          : '<p class="tbl-lock">المطبخ أكّد طلبك — مينفعش تعدّل، كلّم الكاشير.</p>';
         return '<div class="tbl-bill__order" data-status="' + (x.status || "new") + '">' +
-          '<div class="tbl-bill__ohead"><b>' + x.id + "</b><span>" + (STATUS_TXT[x.status] || STATUS_TXT.new) + "</span></div>" +
-          its + "</div>";
+          '<div class="tbl-bill__ohead"><b>' + x.id + (x.edited ? " ✏️" : "") + "</b><span>" + (STATUS_TXT[x.status] || STATUS_TXT.new) + "</span></div>" +
+          its +
+          '<div class="tbl-bill__osum">إجمالي الطلب: <b>' + money2(x.total) + " ج.م</b></div>" +
+          acts + "</div>";
       }).join("");
 
       wrap.innerHTML =
@@ -767,6 +931,7 @@
     }
 
     var closedBills = {};
+    var currentBillOrders = null;
     function poll() {
       fetchEvents().then(function (evs) {
         var mine = null, statuses = {};
@@ -790,15 +955,40 @@
           return e;
         }).sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
         if (!billOrders.length) billOrders = [mine];
+        var edits = {};
+        evs.forEach(function (e) { if (e.type === "order.edit" && e.id) edits[e.id] = e; });
+        billOrders.forEach(function (x) {
+          var ed = edits[x.id];
+          if (!ed) return;
+          x.items = ed.items || x.items;
+          x.total = ed.total != null ? ed.total : x.total;
+          x.note = ed.note || "";
+          x.edited = true;
+        });
+        currentBillOrders = billOrders;
         render(mine, billOrders);
       });
     }
     document.addEventListener("click", function (e) {
       if (e.target.closest && e.target.closest("[data-print]")) { window.print(); return; }
+      var eb = e.target.closest ? e.target.closest("[data-edit]") : null;
+      if (eb && currentBillOrders) {
+        var oid2 = eb.getAttribute("data-edit");
+        var found2 = null;
+        currentBillOrders.forEach(function (x) { if (x.id === oid2) found2 = x; });
+        if (found2) { openEdit(found2); return; }
+      }
+      var ub = e.target.closest ? e.target.closest("[data-undo]") : null;
+      if (ub && currentBillOrders) {
+        var oid3 = ub.getAttribute("data-undo");
+        currentBillOrders.forEach(function (x) { if (x.id === oid3) undoEdit(x); });
+        return;
+      }
       if (e.target.closest && e.target.closest("[data-newbill]")) {
         try { sessionStorage.removeItem(K_BILL); } catch (err) {}
       }
     }, true);
+    window.__tblRefresh = poll;
     poll();
     setInterval(poll, CFG.pollMs);
   }
