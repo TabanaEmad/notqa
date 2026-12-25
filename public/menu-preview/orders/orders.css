@@ -145,3 +145,11 @@ details pre {
 @media (min-width: 720px) {
   .list { grid-template-columns: 1fr 1fr; }
 }
+
+.tno[data-kind="delivery"] { background: #2f6b4f; }
+.tno[data-kind="pickup"] { background: #7a2a1d; }
+.tno[data-kind="pickup"] b, .tno[data-kind="delivery"] b { font-size: 20px; }
+.cust { padding: 10px 14px 8px; font-size: 12.5px; color: var(--ink2); border-bottom: 1px dashed var(--line); }
+.cust a { color: var(--brick); text-decoration: none; font-weight: 700; direction: ltr; display: inline-block; }
+.cust__addr { font-size: 12px; margin-top: 2px; }
+.pill[data-s="ready"] { background: #e4f0e9; color: #275a41; border-color: #bcd9c9; }

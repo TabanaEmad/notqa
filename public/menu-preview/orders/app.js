@@ -1,4 +1,4 @@
-/* لوحة طلبات الترابيزات — الطبلية */
+/* لوحة طلبات لقمة — ترابيزة / توصيل / استلام فرع */
 (function () {
   "use strict";
 
@@ -14,9 +14,10 @@
   var lastFetchOk = null;
   var audioCtx = null;
 
-  var LABEL = { new: "جديد", confirmed: "متأكد", cooking: "بيتنفّذ", done: "تم", rejected: "مرفوض" };
+  var LABEL = { new: "جديد", cooking: "بيتجهّز", ready: "جاهز", done: "تم", rejected: "مرفوض" };
 
   function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function h(tag, cls, html) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -42,7 +43,7 @@
     return "من " + (dd === 1 ? "يوم" : dd === 2 ? "يومين" : dd + " يوم");
   }
 
-  /* ---------- قناة الطلبات ---------- */
+  /* ---------- القناة ---------- */
   function fetchEvents() {
     return fetch(CFG.bus + "/json?poll=1&since=12h", { cache: "no-store" })
       .then(function (r) { lastFetchOk = r.ok; return r.ok ? r.text() : ""; })
@@ -50,11 +51,9 @@
         var out = [];
         (txt || "").split("\n").forEach(function (line) {
           if (!line.trim()) return;
-          var ev;
-          try { ev = JSON.parse(line); } catch (e) { return; }
+          var ev; try { ev = JSON.parse(line); } catch (e) { return; }
           if (ev.event !== "message" || !ev.message) return;
-          var d;
-          try { d = JSON.parse(ev.message); } catch (e) { return; }
+          var d; try { d = JSON.parse(ev.message); } catch (e) { return; }
           d._t = ev.time * 1000;
           out.push(d);
         });
@@ -75,16 +74,35 @@
     });
   }
 
+  function fold(evs) {
+    var byId = {};
+    evs.sort(function (a, b) { return (a._t || 0) - (b._t || 0); });
+    evs.forEach(function (e) {
+      if (e.type === "order" && e.id) {
+        if (!byId[e.id]) {
+          byId[e.id] = {
+            id: e.id, mode: e.mode || (e.table ? "table" : "delivery"), table: e.table,
+            customer: e.customer || null, ts: e.ts || e._t, items: e.items || [],
+            total: e.total, note: e.note || "", text: e.text || "",
+            slot: e.slot || null, etaAt: e.etaAt || null, status: e.status || "new"
+          };
+        }
+      } else if (e.type === "status" && e.id && byId[e.id]) {
+        byId[e.id].status = e.status;
+        byId[e.id].statusAt = e.ts || e._t;
+      }
+    });
+    return Object.keys(byId).map(function (k) { return byId[k]; });
+  }
+
   /* ---------- صوت ---------- */
   function beep() {
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       var t = audioCtx.currentTime;
       [880, 1180].forEach(function (f, i) {
-        var o = audioCtx.createOscillator();
-        var g = audioCtx.createGain();
-        o.type = "sine";
-        o.frequency.value = f;
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "sine"; o.frequency.value = f;
         g.gain.setValueAtTime(0.0001, t + i * 0.16);
         g.gain.exponentialRampToValueAtTime(0.22, t + i * 0.16 + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.16 + 0.15);
@@ -96,45 +114,62 @@
   function alertNew(n) {
     try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) {}
     beep();
-    var t = h("div", "toast", "🪑 طلب جديد" + (n > 1 ? " × " + n : "") + " — تحت في اللوحة");
+    var t = h("div", "toast", "🔔 طلب جديد" + (n > 1 ? " × " + n : "") + " — تحت في اللوحة");
     document.body.appendChild(t);
     setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 5000);
   }
 
   /* ---------- الرسم ---------- */
-  function cardHtml(o) {
-    var tno = o.table
+  function kindBadge(o) {
+    if (o.mode === "pickup") {
+      return '<div class="tno" data-kind="pickup"><b>🛍️</b><small>استلام ' +
+        (o.etaAt ? timeStr(o.etaAt) : "فرع") + "</small></div>";
+    }
+    if (o.mode === "delivery") {
+      return '<div class="tno" data-kind="delivery"><b>🛵</b><small>توصيل</small></div>';
+    }
+    return o.table
       ? '<div class="tno"><b>' + o.table + "</b><small>ترابيزة</small></div>"
       : '<div class="tno" data-none="1">بدون<br>ترابيزة</div>';
-    var items = (o.items || [])
-      .map(function (it) {
-        return '<div class="item"><i>' + (it.qty || 1) + "×</i><span>" + esc(it.name) + "</span>" +
-          (it.price != null ? "<em>" + it.price + " ج.م</em>" : "") + "</div>";
-      })
-      .join("");
-    if (!items) items = '<div class="item"><span>' + esc((o.text || "").split("\n").slice(2, 4).join(" ")) + "</span></div>";
+  }
+
+  function cardHtml(o) {
+    var items = (o.items || []).map(function (it) {
+      return '<div class="item"><i>' + (it.qty || 1) + "×</i><span>" + esc(it.name) + "</span>" +
+        (it.price != null ? "<em>" + it.price + " ج.م</em>" : "") + "</div>";
+    }).join("");
+    if (!items) items = '<div class="item"><span>' + esc((o.text || "").split("\n").slice(1, 3).join(" ")) + "</span></div>";
+
+    var who = "";
+    if (o.customer && (o.customer.name || o.customer.phone)) {
+      who = '<div class="cust">👤 ' + esc(o.customer.name || "بدون اسم") +
+        (o.customer.phone ? ' · <a href="tel:' + esc(o.customer.phone) + '">' + esc(o.customer.phone) + "</a>" : "") +
+        (o.customer.address ? '<div class="cust__addr">📍 ' + esc(o.customer.address) + "</div>" : "") + "</div>";
+    }
 
     var total = o.total != null ? '<div class="total">الإجمالي: <b>' + o.total + " ج.م</b></div>" : "";
     var note = o.note ? '<div class="total">ملاحظات: ' + esc(o.note) + "</div>" : "";
 
     var acts = "";
     if (o.status === "new") {
-      acts = '<button class="btn btn--go" data-act="confirmed" data-id="' + o.id + '">تأكيد الطلب</button>' +
-             '<button class="btn btn--no" data-act="rejected" data-id="' + o.id + '">رفض</button>';
-    } else if (o.status === "confirmed") {
-      acts = '<button class="btn btn--main" data-act="cooking" data-id="' + o.id + '">بدأ التحضير</button>' +
+      acts = '<button class="btn btn--main" data-act="cooking" data-id="' + o.id + '">ابدأ التحضير</button>' +
              '<button class="btn btn--no" data-act="rejected" data-id="' + o.id + '">رفض</button>';
     } else if (o.status === "cooking") {
-      acts = '<button class="btn btn--go" data-act="done" data-id="' + o.id + '">تم التسليم</button>';
+      acts = '<button class="btn btn--go" data-act="ready" data-id="' + o.id + '">جاهز</button>' +
+             '<button class="btn btn--no" data-act="rejected" data-id="' + o.id + '">رفض</button>';
+    } else if (o.status === "ready") {
+      acts = '<button class="btn btn--go" data-act="done" data-id="' + o.id + '">' +
+        (o.mode === "delivery" ? "خرج للتوصيل / تم" : "تم التسليم") + "</button>";
     } else {
       acts = '<button class="btn" data-act="new" data-id="' + o.id + '">رجّعه كطلب جديد</button>';
     }
 
     return (
       '<article class="card" data-status="' + o.status + '">' +
-      '<div class="card__top">' + tno +
+      '<div class="card__top">' + kindBadge(o) +
       '<div class="card__meta"><b>' + o.id + "</b><span>" + timeStr(o.ts) + " · " + ago(o.ts) + "</span></div>" +
       '<span class="pill" data-s="' + o.status + '">' + (LABEL[o.status] || o.status) + "</span></div>" +
+      who +
       '<div class="items">' + items + "</div>" + total + note +
       "<details><summary>الرسالة زي ما وصلت</summary><pre>" + esc(o.text) + "</pre></details>" +
       '<div class="acts">' + acts + "</div>" +
@@ -146,19 +181,18 @@
     var list = $("#list");
     var all = orders.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
 
-    var counts = { all: all.length, new: 0, confirmed: 0, cooking: 0, done: 0, rejected: 0 };
+    var counts = { all: all.length, new: 0, cooking: 0, ready: 0, done: 0, rejected: 0 };
     all.forEach(function (o) { counts[o.status] = (counts[o.status] || 0) + 1; });
-    document.querySelectorAll(".tab").forEach(function (t) {
-      var f = t.getAttribute("data-f");
+    $$(".tab").forEach(function (t) {
       var b = t.querySelector("b");
-      if (b) b.textContent = counts[f] || 0;
+      if (b) b.textContent = counts[t.getAttribute("data-f")] || 0;
     });
 
     var shown = filter === "all" ? all : all.filter(function (o) { return o.status === filter; });
     if (!shown.length) {
-      list.innerHTML = '<div class="empty"><span>🪑</span>' +
+      list.innerHTML = '<div class="empty"><span>🍽️</span>' +
         (all.length ? "مفيش طلبات في الحالة دي." :
-          "مفيش طلبات لسه.<br>أول ما حد يسكان QR الترابيزة ويطلب، الطلب هيظهر هنا لوحده.") + "</div>";
+          "مفيش طلبات لسه.<br>أول ما حد يطلب (من ترابيزة أو توصيل أو استلام) هيظهر هنا لوحده.") + "</div>";
     } else {
       list.innerHTML = shown.map(cardHtml).join("");
     }
@@ -171,19 +205,16 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]");
     if (!b) return;
-    var id = b.getAttribute("data-id");
-    var st = b.getAttribute("data-act");
+    var id = b.getAttribute("data-id"), st = b.getAttribute("data-act");
     orders.forEach(function (o) { if (o.id === id) o.status = st; });
     render();
     setStatus(id, st).then(function (ok) { if (!ok) tick(); });
   });
 
-  document.querySelectorAll(".tab").forEach(function (t) {
+  $$(".tab").forEach(function (t) {
     t.addEventListener("click", function () {
       filter = t.getAttribute("data-f");
-      document.querySelectorAll(".tab").forEach(function (x) {
-        x.setAttribute("aria-pressed", x === t ? "true" : "false");
-      });
+      $$(".tab").forEach(function (x) { x.setAttribute("aria-pressed", x === t ? "true" : "false"); });
       render();
     });
   });
@@ -195,26 +226,6 @@
     document.removeEventListener("click", once);
   });
 
-  /* ---------- حلقة التحديث ---------- */
-  function fold(evs) {
-    var byId = {};
-    evs.sort(function (a, b) { return (a._t || 0) - (b._t || 0); });
-    evs.forEach(function (e) {
-      if (e.type === "order" && e.id) {
-        if (!byId[e.id]) {
-          byId[e.id] = {
-            id: e.id, table: e.table, ts: e.ts || e._t, items: e.items || [],
-            total: e.total, note: e.note || "", text: e.text || "", status: e.status || "new"
-          };
-        }
-      } else if (e.type === "status" && e.id && byId[e.id]) {
-        byId[e.id].status = e.status;
-        byId[e.id].statusAt = e.ts || e._t;
-      }
-    });
-    return Object.keys(byId).map(function (k) { return byId[k]; });
-  }
-
   function tick() {
     return fetchEvents().then(function (evs) {
       var list = fold(evs);
@@ -223,9 +234,7 @@
         knownIds = {};
         list.forEach(function (o) { knownIds[o.id] = true; });
       } else {
-        list.forEach(function (o) {
-          if (!knownIds[o.id]) { knownIds[o.id] = true; fresh.push(o); }
-        });
+        list.forEach(function (o) { if (!knownIds[o.id]) { knownIds[o.id] = true; fresh.push(o); } });
       }
       orders = list;
       if (fresh.length) alertNew(fresh.length);
