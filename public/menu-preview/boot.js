@@ -1,7 +1,7 @@
 /* يحمّل بيانات المنيو (data.json) الأول، وبعدين يشغّل التطبيق.
    كده كل الأسعار والأصناف بتتغير من غير ما نلمس الكود. */
 (function () {
-  var CART_KEY = 'almenu.cart.v1';
+  var CART_KEY = 'almenu.preview.cart';
   var p = location.pathname;
   p = p.replace(/index\.html?$/i, '');
   p = p.replace(/\/(info|qr)\/$/i, '/');

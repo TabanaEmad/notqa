@@ -18,8 +18,8 @@
     pollMs: 10000
   };
 
-  var K_TABLE = "tbl.table.v2";
-  var K_ORDER = "tbl.order.v2";
+  var K_TABLE = "tbl.preview.table";
+  var K_ORDER = "tbl.preview.order";
 
   var table = null;
   var tableAsked = false;   // العميل طلب «طلب في المحل» بنفسه

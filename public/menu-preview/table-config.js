@@ -3,6 +3,6 @@ window.TBL = {
   tables: 12,                                  // عدد ترابيزات المحل
   phone: "201093960624",                       // واتساب المحل (للرسالة البديلة بس)
   bus: "https://ntfy.hostux.net/tablia-tbl-4k7q2m9x",  // قناة الطلبات (المعاينة)
-  cartKey: "almenu.cart.v1",                   // مفتاح سلة منيو لقمة
+  cartKey: "almenu.preview.cart",                   // مفتاح سلة منيو لقمة
   brand: "لقمة"
 };
