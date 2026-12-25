@@ -87,8 +87,10 @@
     });
   }
 
+  var closedBills = {};
   function fold(evs) {
     var byId = {};
+    closedBills = {};
     evs.sort(function (a, b) { return (a._t || 0) - (b._t || 0); });
     var resetTs = 0;
     evs.forEach(function (e) { if (e.type === "reset" && (e.ts || e._t) > resetTs) resetTs = e.ts || e._t; });
@@ -97,12 +99,15 @@
         if (resetTs && (e.ts || e._t) < resetTs) return;
         if (!byId[e.id]) {
           byId[e.id] = {
-            id: e.id, mode: e.mode || (e.table ? "table" : "delivery"), table: e.table,
+            id: e.id, billId: e.billId || null,
+            mode: e.mode || (e.table ? "table" : "delivery"), table: e.table,
             customer: e.customer || null, ts: e.ts || e._t, items: e.items || [],
             total: e.total, note: e.note || "", text: e.text || "",
             slot: e.slot || null, etaAt: e.etaAt || null, status: e.status || "new"
           };
         }
+      } else if (e.type === "bill.close" && e.billId) {
+        closedBills[e.billId] = e.ts || e._t;
       } else if (e.type === "status" && e.id && byId[e.id]) {
         byId[e.id].status = e.status;
         byId[e.id].statusAt = e.ts || e._t;
@@ -196,6 +201,41 @@
     );
   }
 
+  function billGroups() {
+    var groups = {};
+    orders.forEach(function (o) {
+      var k = o.billId || ("single-" + o.id);
+      if (!groups[k]) groups[k] = { id: k, orders: [], ts: o.ts, closed: !!closedBills[k] };
+      groups[k].orders.push(o);
+      groups[k].ts = Math.min(groups[k].ts || o.ts, o.ts);
+    });
+    return Object.keys(groups).map(function (k) { return groups[k]; })
+      .sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+  }
+
+  function billHtml(b) {
+    var total = b.orders.reduce(function (a, o) { return a + (o.total || 0); }, 0);
+    var first = b.orders[0] || {};
+    var who = first.mode === "pickup" ? "استلام من الفرع"
+      : first.mode === "delivery" ? "توصيل"
+      : first.table ? "ترابيزة " + first.table : "في المحل";
+    var cust = first.customer && (first.customer.name || first.customer.phone)
+      ? " · " + esc(first.customer.name || "") + (first.customer.phone ? " · " + esc(first.customer.phone) : "")
+      : "";
+    var lines = b.orders.map(function (o) {
+      return '<div class="bill__o"><span class="pill" data-s="' + o.status + '">' + (LABEL[o.status] || o.status) + "</span>" +
+        "<b>" + o.id + "</b><em>" + (o.total || 0) + " ج.م</em></div>";
+    }).join("");
+    return '<article class="card bill" data-closed="' + (b.closed ? "1" : "0") + '">' +
+      '<div class="card__top"><div class="tno" data-kind="bill"><b>🧾</b><small>فاتورة</small></div>' +
+      '<div class="card__meta"><b>' + b.id + "</b><span>" + who + cust + " · " + timeStr(b.ts) + "</span></div>" +
+      (b.closed ? '<span class="pill" data-s="done">مقفولة</span>' : '<span class="pill" data-s="new">مفتوحة</span>') + "</div>" +
+      '<div class="bill__orders">' + lines + "</div>" +
+      '<div class="total">إجمالي الفاتورة: <b>' + total + " ج.م</b></div>" +
+      '<div class="acts">' + (b.closed ? "" : '<button class="btn btn--go" data-close-bill="' + b.id + '">تصفية الفاتورة</button>') + "</div>" +
+      "</article>";
+  }
+
   function render() {
     var list = $("#list");
     var all = orders.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
@@ -207,6 +247,15 @@
       if (b) b.textContent = counts[t.getAttribute("data-f")] || 0;
     });
 
+    if (filter === "bills") {
+      var bills = billGroups();
+      list.innerHTML = bills.length ? bills.map(billHtml).join("")
+        : '<div class="empty"><span>🧾</span>مفيش فواتير لسه.</div>';
+      $("#count").textContent = all.length + " طلب";
+      $("#live").setAttribute("data-off", lastFetchOk === false ? "1" : "0");
+      $("#liveTxt").textContent = lastFetchOk === false ? "الاتصال واقف" : "متصل";
+      return;
+    }
     var shown = filter === "all" ? all : all.filter(function (o) { return o.status === filter; });
     if (!shown.length) {
       list.innerHTML = '<div class="empty"><span>🍽️</span>' +
@@ -222,6 +271,20 @@
 
   /* ---------- الأحداث ---------- */
   document.addEventListener("click", function (e) {
+    var cb = e.target.closest ? e.target.closest("[data-close-bill]") : null;
+    if (cb) {
+      var bid = cb.getAttribute("data-close-bill");
+      if (!window.confirm("تصفية الفاتورة " + bid + "؟ هتتقفل وتتثبت بإجماليها.")) return;
+      var mine = orders.filter(function (o) { return (o.billId || ("single-" + o.id)) === bid; });
+      publish({ v: 1, type: "bill.close", billId: bid, ts: Date.now() }).then(function () {
+        var seq = Promise.resolve();
+        mine.forEach(function (o) {
+          seq = seq.then(function () { return setStatus(o.id, "done"); });
+        });
+        return seq;
+      }).then(function () { tick(); });
+      return;
+    }
     var b = e.target.closest("[data-act]");
     if (!b) return;
     var id = b.getAttribute("data-id"), st = b.getAttribute("data-act");

@@ -393,3 +393,42 @@ body.has-tbl-track {
 
 /* P1: شيل «اطلب على واتساب» من كروت الأصناف (واتساب يفضل في الفوتر/الهيرو بس) */
 .tb-card a[href*="wa.me"], .tb-featured a[href*="wa.me"], .tb-card__actions a[href*="wa.me"] { display: none !important; }
+
+/* ===== الفاتورة والسجل ===== */
+.tbl-bill { background: var(--tbl-cream2); border: 1px solid var(--tbl-line); border-radius: 14px; padding: 12px; margin: 14px 0; }
+.tbl-bill__head { display: flex; align-items: baseline; justify-content: space-between; font-size: 13px; color: var(--tbl-ink2); }
+.tbl-bill__head b { font-size: 20px; color: var(--tbl-ink); }
+.tbl-bill__order { border-top: 1px dashed var(--tbl-line); margin-top: 10px; padding-top: 8px; }
+.tbl-bill__ohead { display: flex; justify-content: space-between; font-size: 12px; color: var(--tbl-ink2); }
+.tbl-bill__ohead b { color: var(--tbl-brick); }
+.tbl-hist__title { font-size: 15px; margin: 18px 0 8px; color: var(--tbl-ink); }
+.tbl-hist { display: grid; gap: 8px; }
+.tbl-hist__empty { font-size: 12.5px; color: var(--tbl-ink2); margin: 4px 0; }
+.tbl-hist__bill { background: var(--tbl-white); border: 1px solid var(--tbl-line); border-radius: 12px; padding: 10px 12px; }
+.tbl-hist__bill summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 13px; list-style: none; }
+.tbl-hist__bill summary::-webkit-details-marker { display: none; }
+.tbl-hist__bill summary b { color: var(--tbl-ink); }
+.tbl-hist__meta { font-size: 11.5px; color: var(--tbl-ink2); margin: 4px 0 6px; }
+.tbl-hist__li { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 3px 0; color: var(--tbl-ink); }
+.tbl-hist__li em { font-style: normal; color: var(--tbl-ink2); }
+
+.tbl-inv__acts { display: grid; gap: 8px; margin: 12px 0 4px; }
+.tbl-inv__acts .tbl-btn { width: 100%; }
+
+@media print {
+  .tbl-bar, .tbl-track, .tbl-pill, .tbl-hist__title, .tbl-hist, .tbl-inv__acts { display: none !important; }
+  .tbl-trackpage { position: static; padding: 0; background: #fff; }
+  .tbl-trackpage__card { border: 0; box-shadow: none; max-width: none; }
+  .tbl-bill { background: #fff; }
+}
+
+@media print {
+  body.tbl-on-trackpage #root { display: none !important; }
+  body.tbl-on-trackpage { background: #fff; }
+}
+
+.tbl-inv__brand { font-size: 11.5px; color: var(--tbl-ink2); text-align: center; margin-top: 10px; letter-spacing: 0; }
+@media print {
+  .tbl-trackpage .tbl-btn { display: none !important; }
+  .tbl-inv__brand { font-size: 12px; color: #17110e; }
+}

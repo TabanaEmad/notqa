@@ -156,3 +156,10 @@ details pre {
 
 .foot .danger { border-color: #e0c4bd; color: #b3402c; }
 .tab[data-f="out"] { }
+
+.bill__orders { padding: 8px 14px 0; display: grid; gap: 6px; }
+.bill__o { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.bill__o b { color: var(--ink); }
+.bill__o em { font-style: normal; margin-inline-start: auto; color: var(--ink2); }
+.tno[data-kind="bill"] { background: var(--ink); }
+.card[data-closed="1"] { opacity: 0.75; }
