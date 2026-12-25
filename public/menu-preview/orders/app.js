@@ -224,7 +224,7 @@
       .sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
   }
 
-  function billHtml(b) {
+  function billHtml(b, idx, sameKeyCount) {
     var total = b.orders.reduce(function (a, o) { return a + (o.total || 0); }, 0);
     var first = b.orders[0] || {};
     var who = first.mode === "pickup" ? "استلام من الفرع"
@@ -233,14 +233,17 @@
     var cust = first.customer && (first.customer.name || first.customer.phone)
       ? " · " + esc(first.customer.name || "") + (first.customer.phone ? " · " + esc(first.customer.phone) : "")
       : "";
+    var addr = first.customer && first.customer.address
+      ? '<div class="cust__addr">📍 ' + esc(first.customer.address) + "</div>" : "";
     var lines = b.orders.map(function (o) {
       return '<div class="bill__o"><span class="pill" data-s="' + o.status + '">' + (LABEL[o.status] || o.status) + "</span>" +
         "<b>" + o.id + "</b><em>" + (o.total || 0) + " ج.م</em></div>";
     }).join("");
     return '<article class="card bill" data-closed="' + (b.closed ? "1" : "0") + '">' +
       '<div class="card__top"><div class="tno" data-kind="bill"><b>🧾</b><small>فاتورة</small></div>' +
-      '<div class="card__meta"><b>' + b.id + "</b><span>" + who + cust + " · " + timeStr(b.ts) + "</span></div>" +
-      (b.closed ? '<span class="pill" data-s="done">مقفولة</span>' : '<span class="pill" data-s="new">مفتوحة</span>') + "</div>" +
+      '<div class="card__meta"><b>' + b.id + "</b><span>" + who + cust + " · " + timeStr(b.ts) + "</span>" + addr + "</div>" +
+      (b.closed ? '<span class="pill" data-s="done">مقفولة</span>' : '<span class="pill" data-s="new">مفتوحة</span>') +
+      (sameKeyCount > 1 ? '<span class="pill" data-s="edited">' + (idx + 1) + " من " + sameKeyCount + "</span>" : "") + "</div>" +
       '<div class="bill__orders">' + lines + "</div>" +
       '<div class="total">إجمالي الفاتورة: <b>' + total + " ج.م</b></div>" +
       '<div class="acts">' + (b.closed ? "" : '<button class="btn btn--go" data-close-bill="' + b.id + '">تصفية الفاتورة</button>') + "</div>" +
@@ -260,7 +263,17 @@
 
     if (filter === "bills") {
       var bills = billGroups();
-      list.innerHTML = bills.length ? bills.map(billHtml).join("")
+      var keys = {};
+      bills.forEach(function (b) {
+        var f = b.orders[0] || {};
+        var k = f.table ? "t" + f.table : (f.customer && f.customer.phone ? "p" + f.customer.phone : b.id);
+        keys[k] = (keys[k] || 0) + 1;
+      });
+      list.innerHTML = bills.length ? bills.map(function (b) {
+        var f = b.orders[0] || {};
+        var k = f.table ? "t" + f.table : (f.customer && f.customer.phone ? "p" + f.customer.phone : b.id);
+        return billHtml(b, 0, keys[k]);
+      }).join("")
         : '<div class="empty"><span>🧾</span>مفيش فواتير لسه.</div>';
       $("#count").textContent = all.length + " طلب";
       $("#live").setAttribute("data-off", lastFetchOk === false ? "1" : "0");
@@ -285,7 +298,18 @@
     var cb = e.target.closest ? e.target.closest("[data-close-bill]") : null;
     if (cb) {
       var bid = cb.getAttribute("data-close-bill");
-      if (!window.confirm("تصفية الفاتورة " + bid + "؟ هتتقفل وتتثبت بإجماليها.")) return;
+      var target = orders.filter(function (o) { return (o.billId || ("single-" + o.id)) === bid; })[0] || {};
+      var siblings = billGroups().filter(function (b) {
+        if (b.closed || b.id === bid) return false;
+        var f = b.orders[0] || {};
+        if (target.table && f.table) return f.table === target.table;
+        if (target.customer && f.customer && target.customer.phone) return f.customer.phone === target.customer.phone;
+        return false;
+      });
+      var msg = "تصفية الفاتورة " + bid + "؟ هتتقفل وتتثبت بإجماليها.";
+      if (siblings.length) msg = "في " + siblings.length + " فاتورة تانية مفتوحة على نفس " +
+        (target.table ? "الترابيزة" : "العميل") + ". متأكد إنك عايز تقفل الفاتورة دي بس؟";
+      if (!window.confirm(msg)) return;
       var mine = orders.filter(function (o) { return (o.billId || ("single-" + o.id)) === bid; });
       publish({ v: 1, type: "bill.close", billId: bid, ts: Date.now() }).then(function () {
         var seq = Promise.resolve();

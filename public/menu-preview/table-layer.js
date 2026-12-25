@@ -215,6 +215,10 @@
   /* ---------- الوضع ---------- */
   function setMode(m, keepCart) {
     var oldKey = ctxKey();
+    var oldMode = mode;
+    if (m && oldMode && m !== oldMode) {
+      try { sessionStorage.removeItem(K_BILL); } catch (e) {}   // مسار جديد = فاتورة جديدة
+    }
     mode = m;
     try { if (m) sessionStorage.setItem(K_MODE, m); else sessionStorage.removeItem(K_MODE); } catch (e) {}
     if (m !== "table") { table = null; ssDel(K_TABLE); }
@@ -832,6 +836,25 @@
     }).then(function () { if (window.__tblRefresh) setTimeout(window.__tblRefresh, 600); });
   }
 
+  function itemsSum(billOrders) {
+    return billOrders.reduce(function (a, o) {
+      return a + (o.items || []).reduce(function (x, it) { return x + (it.price || 0); }, 0);
+    }, 0);
+  }
+  function deliveryFee(billOrders, total) {
+    var first = billOrders[0] || {};
+    if (first.mode !== "delivery") return 0;
+    var fee = Math.round((total - itemsSum(billOrders)) * 100) / 100;
+    return fee > 0 ? fee : 0;
+  }
+
+  function pluralOrders(n) {
+    if (n === 1) return "طلب واحد";
+    if (n === 2) return "طلبتين";
+    if (n >= 3 && n <= 10) return n + " طلبات";
+    return n + " طلب";
+  }
+
   function invoiceText(billOrders, total, closed) {
     var lines = ["فاتورة " + CFG.brand, ""];
     billOrders.forEach(function (o) {
@@ -839,6 +862,8 @@
         lines.push((it.qty || 1) + " × " + it.name + " — " + (it.price || 0) + " ج.م");
       });
     });
+    var fee = deliveryFee(billOrders, total);
+    if (fee) lines.push("", "التوصيل: " + fee + " ج.م");
     lines.push("", "الإجمالي: " + total + " ج.م");
     lines.push(closed ? "الفاتورة مقفولة" : "الفاتورة مفتوحة");
     return lines.join("\n");
@@ -880,7 +905,7 @@
         }).join("");
         return '<details class="tbl-hist__bill"><summary>' +
           '<span>' + dateStr(b.ts) + "</span><b>" + money2(b.total) + " ج.م</b></summary>" +
-          '<div class="tbl-hist__meta">' + kindLabel(b) + " · " + b.orders.length + " طلب · " + b.id + "</div>" +
+          '<div class="tbl-hist__meta">' + kindLabel(b) + " · " + pluralOrders(b.orders.length) + " · " + b.id + "</div>" +
           lines + "</details>";
       }).join("");
     }
@@ -913,8 +938,15 @@
         '<div class="tbl-trackpage__top"><h1>' + (o ? "طلبك " + esc(o.id) : "طلباتك") + "</h1>" +
         "<p>" + (o ? statusLine(o) + (o.mode === "pickup" && o.etaAt ? " · الاستلام حوالي " + hhmm(o.etaAt) : "") : "") + "</p></div>" +
         '<div class="tbl-inv__brand">' + CFG.brand + " · " + dateStr(o ? o.ts : Date.now()) + "</div>" +
+        '<p class="tbl-inv__kind">' + kindLabel(o || {}) +
+        (o && o.mode === "delivery" && o.customer && o.customer.address ? " · " + esc(o.customer.address) : "") +
+        (o && o.mode === "pickup" && o.etaAt ? " · الاستلام حوالي " + hhmm(o.etaAt) : "") + "</p>" +
         '<div class="tbl-bill">' +
         '<div class="tbl-bill__head"><span>' + (closed ? "فاتورتك اتقفلت" : "فاتورتك الحالية") + "</span><b>" + money2(total) + " ج.م</b></div>" +
+        (deliveryFee(billOrders, total)
+          ? '<div class="tbl-bill__fee"><span>الأصناف</span><span>' + money2(itemsSum(billOrders)) + " ج.م</span></div>" +
+            '<div class="tbl-bill__fee"><span>التوصيل</span><span>' + money2(deliveryFee(billOrders, total)) + " ج.م</span></div>"
+          : "") +
         (ordersHtml || '<p class="tbl-hist__empty">مفيش أوردرات في الفاتورة دي.</p>') +
         "</div>" +
         (closed
@@ -985,6 +1017,15 @@
         return;
       }
       if (e.target.closest && e.target.closest("[data-newbill]")) {
+        var cur = null;
+        try { cur = sessionStorage.getItem(K_BILL); } catch (err) {}
+        var viewing = bill ? bill.id : null;
+        if (cur && viewing && cur !== viewing) {
+          if (!window.confirm("عندك فاتورة مفتوحة تانية. تقفلها وتبدأ واحدة جديدة؟")) {
+            e.preventDefault();
+            return;
+          }
+        }
         try { sessionStorage.removeItem(K_BILL); } catch (err) {}
       }
     }, true);
@@ -1160,7 +1201,15 @@
         return;
       }
       var a = e.target.closest ? e.target.closest('a[href*="wa.me"]') : null;
-      if (a && table) tagDirect(a);
+      if (a) {
+        var inSheet = a.closest("dialog.tb-sheet");
+        if (inSheet) {                       // زرار الإرسال في شيت التوصيل
+          e.preventDefault(); e.stopPropagation();
+          captureDelivery(a);
+          return;
+        }
+        if (table) tagDirect(a);
+      }
     }, true);
   }
 
