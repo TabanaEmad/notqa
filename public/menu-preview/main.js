@@ -49,7 +49,7 @@ Error generating stack: `+c.message+`
     ]}),
     (0,e.jsxs)("div",{className:"tb-sheet__actions",children:[
       (0,e.jsx)("button",{type:"button",className:"tb-btn tb-btn--primary",disabled:!ok,onClick:function(){l($,lb,ex,I);i()},children:"أضف للطلب"}),
-      (0,e.jsx)("a",{className:"tb-btn tb-btn--ghost",href:gt(Ws($,lb,ex,I)),target:"_blank",rel:"noopener noreferrer",children:"اطلب على واتساب"})
+      (0,e.jsx)("a",{className:"tb-btn tb-btn--ghost",href:gt(Ws($,lb,ex,I)),target:"_blank",rel:"noopener noreferrer",children:"اطلب"})
     ]})
   ]});
 }

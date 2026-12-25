@@ -32,6 +32,7 @@
     new: "المطبخ استلم الطلب",
     cooking: "بيتجهّز دلوقتي",
     ready: "جاهز",
+    out: "خارج للتوصيل",
     done: "تم التسليم",
     rejected: "المطبخ رفض الطلب — كلّمنا على واتساب"
   };
@@ -62,6 +63,21 @@
 
   /* ---------- السلة (مع احتياطي في الذاكرة) ---------- */
   var memCart = null, storageBroken = false;
+  function ctxKey() {
+    if (mode === "table" && table) return "tbl.preview.cart.table" + table;
+    if (mode === "pickup") return "tbl.preview.cart.pickup";
+    if (mode === "delivery") return "tbl.preview.cart.delivery";
+    return "tbl.preview.cart.generic";
+  }
+  // نقل السلة بين مسار ومسار: القديمة تتحفظ، والجديدة تتحمّل
+  function swapCart(fromKey, toKey) {
+    try {
+      var cur = localStorage.getItem(CFG.cartKey) || "[]";
+      localStorage.setItem(fromKey, cur);
+      var next = localStorage.getItem(toKey);
+      localStorage.setItem(CFG.cartKey, next || "[]");
+    } catch (e) {}
+  }
   function getCart() {
     if (memCart) return memCart.slice();
     try {
@@ -124,12 +140,37 @@
   function newOrderId() {
     return "TB-" + Date.now().toString(36).slice(-5).toUpperCase() + Math.random().toString(36).slice(2, 4).toUpperCase();
   }
+  // معرّف ثابت لنفس السلة: لو اتبعت مرتين (دوسة مزدوجة أو رجوع) اللوحة تعتبره نفس الأوردر
+  var inFlight = false;
+  function cartSignature(cart, kind, extra) {
+    var sig = cart.map(function (it) { return (it.key || it.name) + "x" + (it.qty || 1); }).join("|");
+    return kind + "#" + (extra || "") + "#" + sig + "#" + cartTotal(cart);
+  }
+  function stableOrderId(sig) {
+    var saved = ssGet("tbl.preview.pending");
+    if (saved && saved.sig === sig && saved.id) return saved.id;
+    var id = newOrderId();
+    ssSet("tbl.preview.pending", { sig: sig, id: id });
+    return id;
+  }
+  function clearPending() { ssDel("tbl.preview.pending"); }
 
   /* ---------- الوضع ---------- */
-  function setMode(m) {
+  function setMode(m, keepCart) {
+    var oldKey = ctxKey();
     mode = m;
     try { if (m) sessionStorage.setItem(K_MODE, m); else sessionStorage.removeItem(K_MODE); } catch (e) {}
     if (m !== "table") { table = null; ssDel(K_TABLE); }
+    var newKey = ctxKey();
+    if (!keepCart && newKey !== oldKey) {
+      var has = false;
+      try {
+        has = (JSON.parse(localStorage.getItem(CFG.cartKey) || "[]") || []).length > 0 ||
+              (JSON.parse(localStorage.getItem(newKey) || "[]") || []).length > 0;
+      } catch (e) {}
+      swapCart(oldKey, newKey);
+      if (has) { location.reload(); return; }
+    }
     renderBar();
     renderPill();
   }
@@ -283,12 +324,30 @@
     renderPill();
   }
   function setTable(n) {
+    var oldKey = ctxKey();
     if (table !== n) { ssDel(K_ORDER); removeTracker(); if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
     table = n;
     tableAsked = true;
     mode = "table";
     try { sessionStorage.setItem(K_MODE, "table"); } catch (e) {}
     ssSet(K_TABLE, n);
+    var newKey = ctxKey();
+    if (newKey !== oldKey) {
+      var has = false;
+      try {
+        has = (JSON.parse(localStorage.getItem(CFG.cartKey) || "[]") || []).length > 0 ||
+              (JSON.parse(localStorage.getItem(newKey) || "[]") || []).length > 0;
+      } catch (e) {}
+      swapCart(oldKey, newKey);
+      if (has) {
+        try {
+          var u0 = new URL(location.href);
+          u0.searchParams.set("t", String(n));
+          location.replace(u0.toString());
+        } catch (e) {}
+        return;
+      }
+    }
     renderBar();
     renderPill();
     try {
@@ -301,6 +360,7 @@
   /* ---------- شيت الطلب (ترابيزة / استلام) ---------- */
   var sheet = null;
   var notes = "";
+  var pickupName = "", pickupPhone = "";
 
   function orderText(kind, cart, n, note, extra) {
     var lines = ["أهلًا " + CFG.brand + " 👋"];
@@ -355,6 +415,10 @@
       '<p class="tbl-sheet__note">' + note + "</p>" +
       '<div class="tbl-sheet__items">' + items + "</div>" +
       slots +
+      (mode === "pickup"
+        ? '<label class="tbl-field"><span>الاسم</span><input id="tbl-name" placeholder="اسمك" value="' + esc(pickupName) + '"></label>' +
+          '<label class="tbl-field"><span>رقم الموبايل (اختياري)</span><input id="tbl-phone" dir="ltr" inputmode="tel" placeholder="01xxxxxxxxx" value="' + esc(pickupPhone) + '"></label>'
+        : "") +
       '<label class="tbl-field"><span>ملاحظات (اختياري)</span>' +
       '<input id="tbl-notes" placeholder="مثلًا: من غير شطة" value="' + esc(notes) + '"></label>' +
       '<div class="tbl-sum"><span>الإجمالي</span><strong>' + money(cartTotal(cart)) + " ج.م</strong></div>" +
@@ -418,14 +482,16 @@
     if (!cart.length) return;
     var inp = $("#tbl-notes", sheet);
     var note = inp ? inp.value.trim() : "";
+    if (inFlight) return;
     var kind = mode === "pickup" ? "pickup" : "table";
     var slot = kind === "pickup" ? slotPicked() : null;
-    var id = newOrderId();
+    var id = stableOrderId(cartSignature(cart, kind, (table || "") + "/" + (slot || "")));
     var payload = {
       v: 1, type: "order", mode: kind, id: id, table: kind === "table" ? table : null,
       ts: Date.now(), status: "new",
       items: cart.map(function (it) { return { qty: it.qty || 1, name: it.name, price: (it.unit || 0) * (it.qty || 1) }; }),
       total: cartTotal(cart), note: note, slot: slot,
+      customer: kind === "pickup" ? { name: pickupName, phone: pickupPhone } : null,
       etaAt: slot ? Date.now() + slot * 60000 : null,
       text: orderText(kind, cart, table, note, { slot: slot })
     };
@@ -434,18 +500,24 @@
 
   /* ---------- إرسال + متابعة ---------- */
   function submitOrder(payload) {
+    if (inFlight) return;
+    inFlight = true;
     var card = sheet ? $(".tbl-sheet__card", sheet) : null;
     if (card) card.innerHTML =
       '<div class="tbl-done"><div class="tbl-wait"><span class="tbl-spin"></span></div>' +
       "<h2>بنبعت طلبك للمطبخ…</h2><p class=\"tbl-done__note\">ثانية واحدة.</p></div>";
 
     sendOrderEvent(payload).then(function () { return confirmOrder(payload.id); }).then(function (ok) {
+      inFlight = false;
       if (!ok) { showSendError(payload); return; }
-      ssSet(K_ORDER, { id: payload.id, table: payload.table, mode: payload.mode, status: "new", at: Date.now(), etaAt: payload.etaAt });
+      clearPending();
       setCart([]);
+      ssSet(K_ORDER, { id: payload.id, table: payload.table, mode: payload.mode, status: "new", at: Date.now(), etaAt: payload.etaAt });
       showTracker(payload);
       startPolling();
       showSent(payload);
+      // رجوع لصفحة متابعة نضيفة: بيصفّر سلة التطبيق من الذاكرة كمان
+      setTimeout(function () { location.replace(trackingUrl(payload.id)); }, 900);
     });
   }
 
@@ -503,7 +575,8 @@
   function statusLine(o) {
     var st = o.status || "new";
     if (st === "rejected") return STATUS_TXT.rejected;
-    if (st === "ready" && o.mode === "delivery") return "خارج للتوصيل";
+    if (st === "out") return "طلبك خارج للتوصيل";
+    if (st === "ready" && o.mode === "delivery") return "جاهز — بيتحضّر للتوصيل";
     if (st === "ready" && o.mode === "pickup") return "جاهز — تقدر تستلمه من " + BRANCH;
     if (st === "done") return o.mode === "pickup" ? "اترفع من الفرع — بالهنا والشفا" : "تم التسليم — بالهنا والشفا";
     return STATUS_TXT[st] || STATUS_TXT.new;
@@ -544,7 +617,7 @@
           var merged = ord || { id: saved.id, table: saved.table, mode: saved.mode, etaAt: saved.etaAt };
           merged.status = latest || saved.status;
           showTracker(merged);
-          if (latest === "done") { setTimeout(function () { removeTracker(); ssDel(K_ORDER); }, 120000); }
+          if (latest === "done") { setTimeout(function () { removeTracker(); ssDel(K_ORDER); }, 18000); }
         }
       });
     }, CFG.pollMs);
@@ -558,17 +631,19 @@
       '<h1>طلبك ' + esc(id) + "</h1>" +
       '<p id="tbl-tp-line">بنشوف حالة طلبك…</p></div>' +
       '<ol class="tbl-steps">' +
-      ["new", "cooking", "ready", "done"].map(function (k, i) {
+      ["new", "cooking", "ready", "out", "done"].map(function (k, i) {
         return '<li data-step="' + k + '"><span>' + (i + 1) + "</span><b>" + STATUS_TXT[k] + "</b></li>";
       }).join("") +
       "</ol>" +
       '<p class="tbl-trackpage__fine">الصفحة بتتحدث لوحدها. سيبها مفتوحة أو ارجع لها في أي وقت.</p>' +
+      '<a class="tbl-btn tbl-btn--go" href="./">أضف طلب تاني</a>' +
       '<a class="tbl-btn tbl-btn--ghost" href="./">ارجع للمنيو</a></div>';
     document.body.appendChild(wrap);
 
     function paint(o) {
       var st = o.status || "new";
-      var order = ["new", "cooking", "ready", "done"];
+      var order = ["new", "cooking", "ready", "out", "done"];
+      if (o.mode !== "delivery") order = ["new", "cooking", "ready", "done"];
       var idx = order.indexOf(st);
       $$(".tbl-steps li", wrap).forEach(function (li, i) {
         li.setAttribute("data-on", idx >= 0 && i <= idx ? "1" : "0");
@@ -625,13 +700,14 @@
   }
 
   function captureDelivery(btn) {
+    if (inFlight) return false;
     var v = sheetValues();
     if (!v) return false;
     var cart = getCart();
     if (!cart.length) return false;
     var kind = v.pickup ? "pickup" : "delivery";
     var slot = kind === "pickup" ? SLOTS[1] : null;
-    var id = newOrderId();
+    var id = stableOrderId(cartSignature(cart, kind, (v.phone || "") + "/" + (slot || "")));
     var payload = {
       v: 1, type: "order", mode: kind, id: id, table: null, ts: Date.now(), status: "new",
       customer: { name: v.name, phone: v.phone, address: v.address },
@@ -646,15 +722,58 @@
     if (card) card.innerHTML =
       '<div class="tbl-done"><div class="tbl-wait"><span class="tbl-spin"></span></div>' +
       "<h2>بنبعت طلبك للمطبخ…</h2><p class=\"tbl-done__note\">ثانية واحدة.</p></div>";
+    inFlight = true;
     sendOrderEvent(payload).then(function () { return confirmOrder(id); }).then(function (ok) {
+      inFlight = false;
       if (!ok) { showSendError(payload); return; }
-      ssSet(K_ORDER, { id: id, mode: kind, status: "new", at: Date.now(), etaAt: payload.etaAt });
+      clearPending();
       setCart([]);
+      ssSet(K_ORDER, { id: id, mode: kind, status: "new", at: Date.now(), etaAt: payload.etaAt });
       showTracker(payload);
       startPolling();
       showSent(payload);
+      setTimeout(function () { location.replace(trackingUrl(id)); }, 900);
     });
     return true;
+  }
+
+  /* ---------- تعديل شيت التوصيل (شيل واتساب + استلام الفرع) ---------- */
+  function relabelSheet() {
+    var dlg = $("dialog.tb-sheet");
+    if (!dlg || !dlg.open) return;
+    $$("button", dlg).forEach(function (b) {
+      var t = b.textContent || "";
+      if (/واتساب/.test(t) && /ابعت/.test(t)) b.textContent = "ابعت الطلب للمطبخ";
+    });
+    $$("p", dlg).forEach(function (p) {
+      var t = p.textContent || "";
+      if (/واتساب/.test(t) && /الكاشير/.test(t)) p.textContent = "الطلب بيوصل للمطبخ، والكاشير بيأكده.";
+    });
+  }
+
+  var sheetWatchTimer = null;
+  function watchSheet() {
+    var dlg = $("dialog.tb-sheet");
+    if (!dlg) {
+      if (!sheetWatchTimer) sheetWatchTimer = setInterval(watchSheet, 800);
+      return;
+    }
+    if (sheetWatchTimer) { clearInterval(sheetWatchTimer); sheetWatchTimer = null; }
+    if (dlg.getAttribute("data-watched")) return;
+    dlg.setAttribute("data-watched", "1");
+    new MutationObserver(function () { if (dlg.open) relabelSheet(); })
+      .observe(dlg, { attributes: true, attributeFilter: ["open"], childList: true, subtree: true });
+    // شرائح «استلام من الفرع» جوه الشيت القديم
+    dlg.addEventListener("click", function (e) {
+      var chip = e.target.closest ? e.target.closest(".tb-choice__row button") : null;
+      if (!chip) return;
+      if (!/استلام/.test(chip.textContent || "")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      try { dlg.close(); } catch (err) {}
+      setMode("pickup", true);
+      openSheet();
+    }, true);
   }
 
   /* ---------- التشغيل ---------- */
@@ -673,17 +792,26 @@
     mode = getMode();
     if (raw !== null) {
       var n = /^\d{1,2}$/.test(String(raw).trim()) ? parseInt(raw, 10) : null;
-      if (n && n >= 1 && n <= CFG.tables) { table = n; tableAsked = true; mode = "table"; ssSet(K_TABLE, n); }
+      if (n && n >= 1 && n <= CFG.tables) {
+        table = n; tableAsked = true; mode = "table";
+        ssSet(K_TABLE, n);
+        try { sessionStorage.setItem(K_MODE, "table"); } catch (e) {}
+      }
       else { tableAsked = true; mode = null; ssDel(K_TABLE); }
     } else if (mode === "table") {
       var s = ssGet(K_TABLE);
       if (typeof s === "number" && s >= 1 && s <= CFG.tables) { table = s; tableAsked = true; }
     }
 
+    // رجوع بالباك من غير ?t ومن غير مسار = حالة نضيفة
+    if (raw === null && !mode) { ssDel(K_TABLE); table = null; tableAsked = false; }
+
     renderBar();
     renderPill();
+    watchSheet();
 
     var last = ssGet(K_ORDER);
+    if (last && last.status === "done") { ssDel(K_ORDER); }
     if (last && last.id && Date.now() - last.at < 6 * 3600 * 1000 && last.status !== "done") {
       showTracker(last);
       startPolling();
@@ -701,7 +829,7 @@
       if (cartBtn) {
         if (table || mode === "pickup") { e.preventDefault(); e.stopPropagation(); openSheet(); return; }
         if (mode === "delivery") return; // شيت التوصيل بتاع الموقع
-        return;
+        e.preventDefault(); e.stopPropagation(); openChooser(); return;
       }
       // زرار «ابعت الطلب على واتساب» جوه شيت التوصيل
       var sendBtn = e.target.closest ? e.target.closest("dialog.tb-sheet .tb-sheet__actions button") : null;

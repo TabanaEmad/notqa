@@ -14,7 +14,7 @@
   var lastFetchOk = null;
   var audioCtx = null;
 
-  var LABEL = { new: "جديد", cooking: "بيتجهّز", ready: "جاهز", done: "تم", rejected: "مرفوض" };
+  var LABEL = { new: "جديد", cooking: "بيتجهّز", ready: "جاهز", out: "خرج للتوصيل", done: "تم", rejected: "مرفوض" };
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -77,8 +77,11 @@
   function fold(evs) {
     var byId = {};
     evs.sort(function (a, b) { return (a._t || 0) - (b._t || 0); });
+    var resetTs = 0;
+    evs.forEach(function (e) { if (e.type === "reset" && (e.ts || e._t) > resetTs) resetTs = e.ts || e._t; });
     evs.forEach(function (e) {
       if (e.type === "order" && e.id) {
+        if (resetTs && (e.ts || e._t) < resetTs) return;
         if (!byId[e.id]) {
           byId[e.id] = {
             id: e.id, mode: e.mode || (e.table ? "table" : "delivery"), table: e.table,
@@ -158,8 +161,11 @@
       acts = '<button class="btn btn--go" data-act="ready" data-id="' + o.id + '">جاهز</button>' +
              '<button class="btn btn--no" data-act="rejected" data-id="' + o.id + '">رفض</button>';
     } else if (o.status === "ready") {
-      acts = '<button class="btn btn--go" data-act="done" data-id="' + o.id + '">' +
-        (o.mode === "delivery" ? "خرج للتوصيل / تم" : "تم التسليم") + "</button>";
+      acts = o.mode === "delivery"
+        ? '<button class="btn btn--main" data-act="out" data-id="' + o.id + '">خرج للتوصيل</button>'
+        : '<button class="btn btn--go" data-act="done" data-id="' + o.id + '">تم التسليم</button>';
+    } else if (o.status === "out") {
+      acts = '<button class="btn btn--go" data-act="done" data-id="' + o.id + '">تم التسليم</button>';
     } else {
       acts = '<button class="btn" data-act="new" data-id="' + o.id + '">رجّعه كطلب جديد</button>';
     }
@@ -181,7 +187,7 @@
     var list = $("#list");
     var all = orders.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
 
-    var counts = { all: all.length, new: 0, cooking: 0, ready: 0, done: 0, rejected: 0 };
+    var counts = { all: all.length, new: 0, cooking: 0, ready: 0, out: 0, done: 0, rejected: 0 };
     all.forEach(function (o) { counts[o.status] = (counts[o.status] || 0) + 1; });
     $$(".tab").forEach(function (t) {
       var b = t.querySelector("b");
@@ -220,6 +226,17 @@
   });
 
   $("#refresh").addEventListener("click", tick);
+
+  var clearBtn = $("#clearAll");
+  if (clearBtn) clearBtn.addEventListener("click", function () {
+    if (!window.confirm("متأكد إنك عايز تمسح كل الطلبات من اللوحة؟ الخطوة دي بتخفي كل الطلبات القديمة.")) return;
+    publish({ v: 1, type: "reset", ts: Date.now() }).then(function () {
+      orders = [];
+      knownIds = {};
+      render();
+      tick();
+    });
+  });
 
   document.addEventListener("click", function once() {
     try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}

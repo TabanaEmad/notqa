@@ -390,3 +390,6 @@ body.has-tbl-track {
 .tbl-steps li[data-now="1"] span { background: var(--tbl-gold); color: var(--tbl-ink); box-shadow: 0 0 0 4px rgba(233,180,76,0.25); }
 .tbl-trackpage__fine { font-size: 12px; color: var(--tbl-ink2); margin: 12px 0 16px; }
 .tbl-trackpage .tbl-btn { width: 100%; }
+
+/* P1: شيل «اطلب على واتساب» من كروت الأصناف (واتساب يفضل في الفوتر/الهيرو بس) */
+.tb-card a[href*="wa.me"], .tb-featured a[href*="wa.me"], .tb-card__actions a[href*="wa.me"] { display: none !important; }
