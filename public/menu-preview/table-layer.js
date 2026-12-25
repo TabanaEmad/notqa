@@ -11,6 +11,7 @@
     tables: T.tables || 12,
     phone: T.phone || "201093960624",
     bus: T.bus || "https://ntfy.hostux.net/tablia-tbl-4k7q2m9x",
+    busTest: T.busTest || "https://ntfy.hostux.net/tablia-test-only-7k2",
     cartKey: T.cartKey || "almenu.preview.cart",
     brand: T.brand || "لقمة",
     pollMs: 8000
@@ -23,6 +24,7 @@
   var SLOTS = [20, 40, 60];              // دقايق الاستلام من الفرع
   var BRANCH = "الفرع الرئيسي";
 
+  CFG.bus = pickBus(CFG.bus, CFG.busTest);
   var table = null;
   var mode = null;        // 'table' | 'delivery' | 'pickup'
   var tableAsked = false;
@@ -36,6 +38,17 @@
     done: "تم التسليم",
     rejected: "المطبخ رفض الطلب — كلّمنا على واتساب"
   };
+
+
+  // ?env=test يودّي القناة لقناة الاختبار (عشان لوحة المطعم تفضل نضيفة)
+  function pickBus(def, test) {
+    try {
+      var q = new URLSearchParams(location.search).get("env");
+      if (q) sessionStorage.setItem("tbl.preview.env", q);
+      var env = sessionStorage.getItem("tbl.preview.env");
+      return env === "test" && test ? test : def;
+    } catch (e) { return def; }
+  }
 
   /* ---------- أدوات ---------- */
   function $(s, r) { return (r || document).querySelector(s); }

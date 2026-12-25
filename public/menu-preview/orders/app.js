@@ -5,9 +5,22 @@
   var T = window.TBL || {};
   var CFG = {
     bus: T.bus || "https://ntfy.hostux.net/tablia-tbl-4k7q2m9x",
+    busTest: T.busTest || "https://ntfy.hostux.net/tablia-test-only-7k2",
     pollMs: 6000
   };
 
+
+  // ?env=test يودّي القناة لقناة الاختبار (عشان لوحة المطعم تفضل نضيفة)
+  function pickBus(def, test) {
+    try {
+      var q = new URLSearchParams(location.search).get("env");
+      if (q) sessionStorage.setItem("tbl.preview.env", q);
+      var env = sessionStorage.getItem("tbl.preview.env");
+      return env === "test" && test ? test : def;
+    } catch (e) { return def; }
+  }
+
+  CFG.bus = pickBus(CFG.bus, CFG.busTest);
   var orders = [];
   var knownIds = null;
   var filter = "all";
