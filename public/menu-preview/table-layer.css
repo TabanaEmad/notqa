@@ -290,4 +290,4 @@ body.has-tbl-track {
 .tbl-done__id { margin: 0; font-size: 13px; color: var(--tbl-ink2); }
 .tbl-done__id b { color: var(--tbl-brick); font-size: 15px; }
 .tbl-done__note { margin: 8px 0 16px; font-size: 13px; color: var(--tbl-ink2); line-height: 1.7; }
-.tbl-done .tbl-btn { margin-top: 8px; }
+.tbl-done .tbl-btn { margin-top: 8px; width: 100%; }
