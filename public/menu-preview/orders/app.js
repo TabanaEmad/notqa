@@ -3,7 +3,7 @@
   "use strict";
 
   var CFG = {
-    bus: "https://ntfy.hostux.net/tablia-dev-local",
+    bus: "https://ntfy.hostux.net/tablia-tbl-4k7q2m9x",
     pollMs: 6000
   };
 
@@ -28,14 +28,17 @@
     });
   }
   function timeStr(ts) {
-    try { return new Date(ts).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; }
+    try { return new Date(ts).toLocaleTimeString("ar-EG-u-nu-latn", { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; }
   }
   function ago(ts) {
     var s = Math.floor((Date.now() - ts) / 1000);
     if (s < 60) return "دلوقتي";
-    if (s < 3600) return "من " + Math.floor(s / 60) + " دقيقة";
-    if (s < 86400) return "من " + Math.floor(s / 3600) + " ساعة";
-    return "من " + Math.floor(s / 86400) + " يوم";
+    var m = Math.floor(s / 60);
+    if (m < 60) return "من " + (m === 1 ? "دقيقة" : m === 2 ? "دقيقتين" : m + " دقيقة");
+    var hh = Math.floor(s / 3600);
+    if (hh < 24) return "من " + (hh === 1 ? "ساعة" : hh === 2 ? "ساعتين" : hh + " ساعة");
+    var dd = Math.floor(s / 86400);
+    return "من " + (dd === 1 ? "يوم" : dd === 2 ? "يومين" : dd + " يوم");
   }
 
   /* ---------- قناة الطلبات ---------- */

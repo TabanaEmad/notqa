@@ -10,7 +10,7 @@
 
   var CFG = {
     // قناة الطلبات (المنيو بيبعت عليها، ولوحة المطبخ بتقرا منها وتكتب حالات)
-    bus: "https://ntfy.hostux.net/tablia-dev-local",
+    bus: "https://ntfy.hostux.net/tablia-tbl-4k7q2m9x",
     tables: 12,
     maxTables: 20,
     phone: "201010564810",
