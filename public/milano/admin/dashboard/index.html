@@ -1,0 +1,396 @@
+<!DOCTYPE html><html lang="it" dir="ltr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Dashboard — Milano Eventi Admin</title>
+<link rel="icon" href="/notqa/milano/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/notqa/milano/css/admin.css">
+</head>
+<body><div style="position:sticky;top:0;z-index:9999;background:#8a1f1f;color:#fff;padding:10px 16px;font:600 14px/1.4 system-ui;text-align:center">Anteprima statica del pannello — i pulsanti, i salvataggi e gli invii NON funzionano. Dati dimostrativi su database separato.</div>
+<div class="layout">
+  <aside class="side">
+    <div class="logo">
+      <span class="mark">A</span>
+      <span><strong>Milano Eventi</strong><em>Pannello</em></span>
+    </div>
+    <nav>
+      <a href="/notqa/milano/admin/oggi/" class="">Oggi</a>
+      <a href="/notqa/milano/admin/dashboard/" class="active">Dashboard</a>
+      <div class="grp">Clienti</div>
+      <a href="/notqa/milano/admin/clienti/" class="">Clienti e richieste</a>
+      <a href="/admin/follow-up" class="">Follow-up post evento</a>
+      <a href="/notqa/milano/admin/disponibilita/" class="">Disponibilità</a>
+      <a href="/admin/follow-up-automatici" class="">Follow-up automatici</a>
+      <a href="/notqa/milano/admin/avvisi/" class="">Avvisi al titolare</a>
+      <div class="grp">Sito</div>
+      <a href="/notqa/milano/admin/contenuti/" class="">Contenuti</a>
+      <a href="/notqa/milano/admin/pacchetti/" class="">Pacchetti</a>
+      <a href="/admin/galleria" class="">Galleria</a>
+      <a href="/notqa/milano/admin/matrimoni/" class="">Matrimoni</a>
+      <a href="/admin/faq" class="">FAQ</a>
+      <a href="/notqa/milano/admin/recensioni/" class="">Recensioni</a>
+      <div class="grp">Sistema</div>
+      <a href="/notqa/milano/admin/" class="">Email</a>
+      <a href="/notqa/milano/admin/impostazioni/" class="">Impostazioni</a>
+    </nav>
+    <div class="side-foot">
+      <a href="/" target="_blank" rel="noopener">↗ Vedi il sito</a>
+      <span class="pill-status"><span class="dot off"></span>SMTP non configurato</span>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <h1>Dashboard</h1>
+      <div class="spacer"></div>
+      <div class="who"><strong>Titolare</strong>admin@preview.local</div>
+      <form method="post" action="#" onsubmit="alert('Anteprima statica: salvataggio disattivato.'); return false;" class="inline-form">
+        <input type="hidden" name="_csrf" value="fdb9251b6470a400858e1485dd400eaa">
+        <button class="btn btn-sm" type="submit">Esci</button>
+      </form>
+    </div>
+    <div class="content">
+      
+      
+      
+      
+        <div class="alert alert-warn"><strong>Invio email disattivato.</strong> Nessun server SMTP configurato: le email non partono e restano registrate come “bloccate”. Configura SMTP in <a href="/notqa/milano/admin/">Email</a>.</div>
+      
+
+<div class="grid c4" style="margin-bottom:20px">
+  <div class="kpi gold">
+    <div class="lbl">Visitatori oggi</div>
+    <div class="val">12</div>
+    <div class="sub">12 pagine viste · mese: 25 visitatori</div>
+  </div>
+  <div class="kpi">
+    <div class="lbl">Nuove richieste oggi</div>
+    <div class="val">0</div>
+    <div class="sub">mese: 0 · totale: 10</div>
+  </div>
+  <div class="kpi">
+    <div class="lbl">Tasso di conversione</div>
+    <div class="val">30%</div>
+    <div class="sub">3 prenotazioni confermate su 10 richieste</div>
+  </div>
+  <div class="kpi">
+    <div class="lbl">Eventi realizzati</div>
+    <div class="val">3</div>
+    <div class="sub">dal sistema · base storica 240</div>
+  </div>
+</div>
+
+<div class="grid c3" style="margin-bottom:20px">
+  <div class="kpi">
+    <div class="lbl">Da incassare</div>
+    <div class="val">€ 0</div>
+    <div class="sub">0 pratiche con residuo · <a href="/notqa/milano/admin/clienti/">apri clienti</a></div>
+  </div>
+  <div class="kpi">
+    <div class="lbl">Incassato (registrato)</div>
+    <div class="val">€ 0</div>
+    <div class="sub">acconti, saldi ed extra meno i rimborsi</div>
+  </div>
+</div>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Ultimi 14 giorni</h2><div class="spacer"></div><span class="small muted">visitatori unici / richieste</span></div>
+      
+      <div class="chart">
+        
+          <div class="col" title="2026-12-20 — 16 visitatori, 0 richieste">
+            <b style="height:41%"></b>
+            <i style="height:0%"></i>
+          </div>
+        
+          <div class="col" title="2026-12-21 — 10 visitatori, 0 richieste">
+            <b style="height:26%"></b>
+            <i style="height:0%"></i>
+          </div>
+        
+          <div class="col" title="2026-12-22 — 23 visitatori, 0 richieste">
+            <b style="height:59%"></b>
+            <i style="height:0%"></i>
+          </div>
+        
+          <div class="col" title="2026-12-23 — 22 visitatori, 0 richieste">
+            <b style="height:57%"></b>
+            <i style="height:0%"></i>
+          </div>
+        
+          <div class="col" title="2026-12-24 — 27 visitatori, 1 richieste">
+            <b style="height:70%"></b>
+            <i style="height:3%"></i>
+          </div>
+        
+          <div class="col" title="2026-12-25 — 23 visitatori, 0 richieste">
+            <b style="height:59%"></b>
+            <i style="height:0%"></i>
+          </div>
+        
+          <div class="col" title="2026-12-26 — 22 visitatori, 0 richieste">
+            <b style="height:57%"></b>
+            <i style="height:0%"></i>
+          </div>
+        
+          <div class="col" title="2026-12-27 — 31 visitatori, 0 richieste">
+            <b style="height:80%"></b>
+            <i style="height:0%"></i>
+          </div>
+        
+          <div class="col" title="2026-12-28 — 26 visitatori, 0 richieste">
+            <b style="height:67%"></b>
+            <i style="height:0%"></i>
+          </div>
+        
+          <div class="col" title="2026-12-29 — 25 visitatori, 1 richieste">
+            <b style="height:65%"></b>
+            <i style="height:3%"></i>
+          </div>
+        
+          <div class="col" title="2026-12-30 — 24 visitatori, 0 richieste">
+            <b style="height:62%"></b>
+            <i style="height:0%"></i>
+          </div>
+        
+          <div class="col" title="2026-12-31 — 21 visitatori, 0 richieste">
+            <b style="height:54%"></b>
+            <i style="height:0%"></i>
+          </div>
+        
+          <div class="col" title="2027-01-01 — 13 visitatori, 0 richieste">
+            <b style="height:34%"></b>
+            <i style="height:0%"></i>
+          </div>
+        
+          <div class="col" title="2027-01-02 — 12 visitatori, 0 richieste">
+            <b style="height:31%"></b>
+            <i style="height:0%"></i>
+          </div>
+        
+      </div>
+      <div class="chart-x">
+        <span>20</span><span></span><span>22</span><span></span><span>24</span><span></span><span>26</span><span></span><span>28</span><span></span><span>30</span><span></span><span>01</span><span></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Prossimi eventi</h2><div class="spacer"></div><a class="btn btn-sm" href="/notqa/milano/admin/clienti/">Tutti i clienti</a></div>
+      
+      <table>
+        <thead><tr><th>Data</th><th>Cliente</th><th>Evento</th><th>Ospiti</th><th>Stato</th></tr></thead>
+        <tbody>
+        
+          <tr>
+            <td><strong>14/03/2027</strong></td>
+            <td><a href="/notqa/milano/admin/clienti/">Azienda Nord Srl</a><br><span class="small muted">+39 02 8899 1200</span></td>
+            <td>Evento aziendale<br><span class="small muted">Superstudio Più, Milano</span></td>
+            <td>300</td>
+            <td><span class="tag richiesta">Richiesta</span></td>
+          </tr>
+        
+          <tr>
+            <td><strong>11/04/2027</strong></td>
+            <td><a href="/notqa/milano/admin/clienti/">Federico Bassi</a><br><span class="small muted">+39 349 220 5544</span></td>
+            <td>Festa di laurea<br><span class="small muted">Cascina Martesana</span></td>
+            <td>70</td>
+            <td><span class="tag richiesta">Richiesta</span></td>
+          </tr>
+        
+          <tr>
+            <td><strong>30/05/2027</strong></td>
+            <td><a href="/notqa/milano/admin/clienti/">Elena Marchetti</a><br><span class="small muted">+39 320 774 9911</span></td>
+            <td>Anniversario<br><span class="small muted"></span></td>
+            <td>60</td>
+            <td><span class="tag richiesta">Richiesta</span></td>
+          </tr>
+        
+          <tr>
+            <td><strong>06/06/2027</strong></td>
+            <td><a href="/notqa/milano/admin/clienti/">Amira Haddad</a><br><span class="small muted">+39 351 887 6620</span></td>
+            <td>Matrimonio<br><span class="small muted">Villa Gualtieri, Milano</span></td>
+            <td>200</td>
+            <td><span class="tag richiesta">Richiesta</span></td>
+          </tr>
+        
+          <tr>
+            <td><strong>04/07/2027</strong></td>
+            <td><a href="/notqa/milano/admin/clienti/">Marco Rinaldi</a><br><span class="small muted">+39 333 902 7710</span></td>
+            <td>Compleanno<br><span class="small muted">Loft Navigli, Milano</span></td>
+            <td>90</td>
+            <td><span class="tag richiesta">Richiesta</span></td>
+          </tr>
+        
+          <tr>
+            <td><strong>22/08/2027</strong></td>
+            <td><a href="/notqa/milano/admin/clienti/">Chiara e Davide</a><br><span class="small muted">+39 347 660 1188</span></td>
+            <td>Matrimonio<br><span class="small muted">Tenuta Cavalieri, Pavia</span></td>
+            <td>220</td>
+            <td><span class="tag confermato">Confermato</span></td>
+          </tr>
+        
+        </tbody>
+      </table>
+      
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Attività recente</h2></div>
+      <ul class="list-plain">
+        
+          <li>
+            <span class="tag ">Richiesta</span>
+            <span>Lorenzo Greco</span>
+            <span class="spacer" style="margin-inline-start:auto"></span>
+            <span class="small muted">29/12/2026 16:24</span>
+          </li>
+        
+          <li>
+            <span class="tag ">Richiesta</span>
+            <span>Amira Haddad</span>
+            <span class="spacer" style="margin-inline-start:auto"></span>
+            <span class="small muted">24/12/2026 16:24</span>
+          </li>
+        
+          <li>
+            <span class="tag ">Richiesta</span>
+            <span>Federico Bassi</span>
+            <span class="spacer" style="margin-inline-start:auto"></span>
+            <span class="small muted">15/12/2026 16:24</span>
+          </li>
+        
+          <li>
+            <span class="tag ">Richiesta</span>
+            <span>Elena Marchetti</span>
+            <span class="spacer" style="margin-inline-start:auto"></span>
+            <span class="small muted">12/12/2026 16:24</span>
+          </li>
+        
+          <li>
+            <span class="tag ">Richiesta</span>
+            <span>Azienda Nord Srl</span>
+            <span class="spacer" style="margin-inline-start:auto"></span>
+            <span class="small muted">07/12/2026 16:24</span>
+          </li>
+        
+          <li>
+            <span class="tag ">Richiesta</span>
+            <span>Chiara e Davide</span>
+            <span class="spacer" style="margin-inline-start:auto"></span>
+            <span class="small muted">03/12/2026 16:24</span>
+          </li>
+        
+          <li>
+            <span class="tag ">Richiesta</span>
+            <span>Marco Rinaldi</span>
+            <span class="spacer" style="margin-inline-start:auto"></span>
+            <span class="small muted">25/11/2026 16:24</span>
+          </li>
+        
+          <li>
+            <span class="tag ">Richiesta</span>
+            <span>Sara Colombo</span>
+            <span class="spacer" style="margin-inline-start:auto"></span>
+            <span class="small muted">18/11/2026 16:24</span>
+          </li>
+        
+          <li>
+            <span class="tag ">Richiesta</span>
+            <span>Paola e Andrea</span>
+            <span class="spacer" style="margin-inline-start:auto"></span>
+            <span class="small muted">03/11/2026 16:24</span>
+          </li>
+        
+          <li>
+            <span class="tag ">Richiesta</span>
+            <span>Studio Rossi</span>
+            <span class="spacer" style="margin-inline-start:auto"></span>
+            <span class="small muted">24/10/2026 16:24</span>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+
+  <div class="stack">
+    
+    <div class="card">
+      <div class="card-head"><h2>Da fare</h2></div>
+      <ul class="list-plain">
+        <li><a href="/notqa/milano/admin/recensioni/">Recensioni da approvare</a><span style="margin-inline-start:auto" class="tag pending">0</span></li>
+        <li><a href="/admin/clienti?status=nuovo">Richieste nuove</a><span style="margin-inline-start:auto" class="tag nuovo">3</span></li>
+        <li><a href="/admin/follow-up">Follow-up post evento</a></li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Stato lead</h2></div>
+      
+      
+        <div style="margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;font-size:.84rem"><span>Nuovo</span><strong>3</strong></div>
+          <div class="bar"><i style="width:30%"></i></div>
+        </div>
+      
+        <div style="margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;font-size:.84rem"><span>Contattato</span><strong>2</strong></div>
+          <div class="bar"><i style="width:20%"></i></div>
+        </div>
+      
+        <div style="margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;font-size:.84rem"><span>Preventivo inviato</span><strong>1</strong></div>
+          <div class="bar"><i style="width:10%"></i></div>
+        </div>
+      
+        <div style="margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;font-size:.84rem"><span>Confermato</span><strong>3</strong></div>
+          <div class="bar"><i style="width:30%"></i></div>
+        </div>
+      
+        <div style="margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;font-size:.84rem"><span>Perso</span><strong>1</strong></div>
+          <div class="bar"><i style="width:10%"></i></div>
+        </div>
+      
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Ultime richieste</h2></div>
+      <ul class="list-plain">
+        
+          <li><a href="/notqa/milano/admin/clienti/">Lorenzo Greco</a><span class="small muted" style="margin-inline-start:auto">29/12/2026 16:24</span></li>
+        
+          <li><a href="/notqa/milano/admin/clienti/">Amira Haddad</a><span class="small muted" style="margin-inline-start:auto">24/12/2026 16:24</span></li>
+        
+          <li><a href="/notqa/milano/admin/clienti/">Federico Bassi</a><span class="small muted" style="margin-inline-start:auto">15/12/2026 16:24</span></li>
+        
+          <li><a href="/notqa/milano/admin/clienti/">Elena Marchetti</a><span class="small muted" style="margin-inline-start:auto">12/12/2026 16:24</span></li>
+        
+          <li><a href="/notqa/milano/admin/clienti/">Azienda Nord Srl</a><span class="small muted" style="margin-inline-start:auto">07/12/2026 16:24</span></li>
+        
+          <li><a href="/notqa/milano/admin/clienti/">Chiara e Davide</a><span class="small muted" style="margin-inline-start:auto">03/12/2026 16:24</span></li>
+        
+          <li><a href="/notqa/milano/admin/clienti/">Marco Rinaldi</a><span class="small muted" style="margin-inline-start:auto">25/11/2026 16:24</span></li>
+        
+          <li><a href="/notqa/milano/admin/clienti/">Sara Colombo</a><span class="small muted" style="margin-inline-start:auto">18/11/2026 16:24</span></li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    </div>
+  </div>
+</div>
+<nav class="tabbar">
+  <a href="/notqa/milano/admin/oggi/" class=""><span class="ico">☀</span>Oggi</a>
+  <a href="/notqa/milano/admin/clienti/" class=""><span class="ico">☰</span>Clienti</a>
+  <a href="/notqa/milano/admin/disponibilita/" class=""><span class="ico">▦</span>Date</a>
+  <a href="/notqa/milano/admin/avvisi/" class=""><span class="ico">◔</span>Avvisi</a>
+  <a href="/notqa/milano/admin/dashboard/" class="active"><span class="ico">⌂</span>Dashboard</a>
+</nav>
+<script src="/notqa/milano/js/admin-dates.js" defer=""></script>
+
+
+
+</body></html>

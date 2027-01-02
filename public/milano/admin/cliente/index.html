@@ -1,0 +1,196 @@
+<!DOCTYPE html><html lang="it" dir="ltr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Scheda cliente — Milano Eventi Admin</title>
+<link rel="icon" href="/notqa/milano/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/notqa/milano/css/admin.css">
+</head>
+<body><div style="position:sticky;top:0;z-index:9999;background:#8a1f1f;color:#fff;padding:10px 16px;font:600 14px/1.4 system-ui;text-align:center">Anteprima statica del pannello — i pulsanti, i salvataggi e gli invii NON funzionano. Dati dimostrativi su database separato.</div>
+<div class="layout">
+  <aside class="side">
+    <div class="logo">
+      <span class="mark">A</span>
+      <span><strong>Milano Eventi</strong><em>Pannello</em></span>
+    </div>
+    <nav>
+      <a href="/notqa/milano/admin/oggi/" class="">Oggi</a>
+      <a href="/notqa/milano/admin/dashboard/" class="">Dashboard</a>
+      <div class="grp">Clienti</div>
+      <a href="/notqa/milano/admin/clienti/" class="active">Clienti e richieste</a>
+      <a href="/admin/follow-up" class="">Follow-up post evento</a>
+      <a href="/notqa/milano/admin/disponibilita/" class="">Disponibilità</a>
+      <a href="/admin/follow-up-automatici" class="">Follow-up automatici</a>
+      <a href="/notqa/milano/admin/avvisi/" class="">Avvisi al titolare</a>
+      <div class="grp">Sito</div>
+      <a href="/notqa/milano/admin/contenuti/" class="">Contenuti</a>
+      <a href="/notqa/milano/admin/pacchetti/" class="">Pacchetti</a>
+      <a href="/admin/galleria" class="">Galleria</a>
+      <a href="/notqa/milano/admin/matrimoni/" class="">Matrimoni</a>
+      <a href="/admin/faq" class="">FAQ</a>
+      <a href="/notqa/milano/admin/recensioni/" class="">Recensioni</a>
+      <div class="grp">Sistema</div>
+      <a href="/notqa/milano/admin/" class="">Email</a>
+      <a href="/notqa/milano/admin/impostazioni/" class="">Impostazioni</a>
+    </nav>
+    <div class="side-foot">
+      <a href="/" target="_blank" rel="noopener">↗ Vedi il sito</a>
+      <span class="pill-status"><span class="dot off"></span>SMTP non configurato</span>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <h1>Scheda cliente</h1>
+      <div class="spacer"></div>
+      <div class="who"><strong>Titolare</strong>admin@preview.local</div>
+      <form method="post" action="#" onsubmit="alert('Anteprima statica: salvataggio disattivato.'); return false;" class="inline-form">
+        <input type="hidden" name="_csrf" value="fdb9251b6470a400858e1485dd400eaa">
+        <button class="btn btn-sm" type="submit">Esci</button>
+      </form>
+    </div>
+    <div class="content">
+      
+      
+      
+      
+        <div class="alert alert-warn"><strong>Invio email disattivato.</strong> Nessun server SMTP configurato: le email non partono e restano registrate come “bloccate”. Configura SMTP in <a href="/notqa/milano/admin/">Email</a>.</div>
+      
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head">
+        <h2 dir="auto">Lorenzo Greco <span class="mono small muted">AUR-2027-0010</span></h2>
+        <div class="spacer"></div>
+        <span class="tag nuovo">Nuovo</span>
+      </div>
+      <form method="post" action="#" onsubmit="alert('Anteprima statica: salvataggio disattivato.'); return false;" data-date-prep="1">
+        <input type="hidden" name="_csrf" value="fdb9251b6470a400858e1485dd400eaa">
+        <div class="frow c3">
+          <div><label class="fl" for="status">Stato</label>
+            <select id="status" name="status">
+              <option value="nuovo" selected="">Nuovo</option><option value="contattato">Contattato</option><option value="preventivo inviato">Preventivo inviato</option><option value="confermato">Confermato</option><option value="perso">Perso</option>
+            </select>
+            <div class="field-help">“Confermato” invia l’email di conferma (se SMTP attivo) e blocca la data.</div>
+          </div>
+          <div><label class="fl" for="next_followup">Prossimo follow-up</label><input id="next_followup" name="next_followup" type="text" value="" data-date-it="1" inputmode="numeric" placeholder="gg/mm/aaaa" autocomplete="off"></div>
+          <div><label class="fl" for="package_id">Pacchetto</label>
+            <select id="package_id" name="package_id">
+              <option value="">—</option>
+              <option value="1">Serata</option><option value="2" selected="">Grande sala</option><option value="3">Regia completa</option><option value="4">Su misura</option>
+            </select>
+          </div>
+        </div>
+        <div class="frow c4">
+          <div><label class="fl" for="event_date">Data evento</label><input id="event_date" name="event_date" type="text" value="2027-10-24" data-date-it="1" inputmode="numeric" placeholder="gg/mm/aaaa" autocomplete="off"></div>
+          <div><label class="fl" for="event_type">Tipo evento</label><input id="event_type" name="event_type" type="text" value="Compleanno"></div>
+          <div><label class="fl" for="guests">Ospiti</label><input id="guests" name="guests" type="number" min="1" value="110"></div>
+          <div><label class="fl" for="venue">Location</label><input id="venue" name="venue" type="text" dir="auto" value="Alcatraz, Milano"></div>
+        </div>
+        <div class="frow">
+          <div><label class="fl" for="notes">Note interne</label><textarea id="notes" name="notes" rows="5" placeholder="Visibile solo allo staff" dir="auto">Chiede disponibilità per DJ set + vocalist.</textarea></div>
+        </div>
+        <div class="frow c2">
+          <div><label class="fl" for="quote_amount">Importo preventivo (€, IVA inclusa)</label><input id="quote_amount" name="quote_amount" type="number" min="0" value=""></div>
+          <div><label class="fl" for="deposit_link">Link pagamento acconto (Stripe Payment Link)</label><input id="deposit_link" name="deposit_link" type="text" placeholder="https://buy.stripe.com/…" value=""></div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-primary" type="submit">Salva scheda</button>
+          <a class="btn btn-gold" href="/preventivo/AUR-2027-0010?t=" target="_blank" rel="noopener">Apri preventivo cliente</a>
+          <a class="btn" href="mailto:lorenzo.greco@example.com">Scrivi email</a>
+          <a class="btn" href="tel:+393381120044">Chiama</a>
+          <a class="btn" href="https://wa.me/393381120044" target="_blank" rel="noopener">WhatsApp</a>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Voci del preventivo</h2><div class="spacer"></div><span class="small muted">Totale: <strong>€ 0</strong></span></div>
+      <p class="small muted">Nessuna voce: il preventivo usa l’importo del pacchetto.</p>
+      <form method="post" action="#" onsubmit="alert('Anteprima statica: salvataggio disattivato.'); return false;" class="filters" style="margin-top:12px">
+        <input type="hidden" name="_csrf" value="fdb9251b6470a400858e1485dd400eaa">
+        <div class="f q"><label class="fl">Descrizione IT</label><input name="description_it" type="text" placeholder="Es. Pacchetto Grande sala — DJ e regia luci"></div>
+        <div class="f"><label class="fl">Descrizione AR</label><input name="description_ar" type="text" dir="rtl"></div>
+        <div class="f" style="max-width:80px"><label class="fl">Q.tà</label><input name="qty" type="number" step="0.5" value="1"></div>
+        <div class="f" style="max-width:110px"><label class="fl">Prezzo €</label><input name="unit_price" type="number" step="0.01" value="0"></div>
+        <div class="f"><button class="btn btn-primary" type="submit">Aggiungi voce</button></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Pagamenti</h2><div class="spacer"></div>
+        <span class="small muted">Totale € 0 · incassato € 0 · <strong>da incassare € 0</strong></span>
+      </div>
+      <p class="small muted" style="padding:0 16px">Nessun importo: aggiungi le voci del preventivo (o un importo preventivo) per calcolare il residuo.</p>
+      
+      <form method="post" action="#" onsubmit="alert('Anteprima statica: salvataggio disattivato.'); return false;" class="filters" style="padding:0 16px 16px;margin-top:10px" data-date-prep="1">
+        <input type="hidden" name="_csrf" value="fdb9251b6470a400858e1485dd400eaa">
+        <div class="f" style="max-width:140px;min-width:120px"><label class="fl">Importo €</label><input name="amount" type="number" step="0.01" min="0.01" required=""></div>
+        <div class="f" style="max-width:150px"><label class="fl">Tipo</label>
+          <select name="kind"><option value="acconto">Acconto</option><option value="saldo">Saldo</option><option value="extra">Extra</option><option value="rimborso">Rimborso</option></select></div>
+        <div class="f" style="max-width:150px"><label class="fl">Metodo</label>
+          <select name="method"><option value="stripe">Stripe</option><option value="bonifico">Bonifico</option><option value="contanti">Contanti</option><option value="altro">Altro</option></select></div>
+        <div class="f" style="max-width:160px"><label class="fl">Data</label><input name="paid_at" type="text" data-date-it="1" inputmode="numeric" placeholder="gg/mm/aaaa" autocomplete="off"></div>
+        <div class="f q"><label class="fl">Nota</label><input name="note" placeholder="Es. bonifico del 12/05, rif. 123"></div>
+        <div class="f"><button class="btn btn-primary" type="submit">Registra</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Email al cliente</h2><div class="spacer"></div><a class="btn btn-sm" href="/notqa/milano/admin/">Template</a></div>
+      <div class="alert alert-warn">SMTP non configurato: i pulsanti qui sotto registrano l’email come “bloccata” senza inviare nulla.</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <form method="post" action="#" onsubmit="alert('Anteprima statica: salvataggio disattivato.'); return false;" class="inline-form">
+          <input type="hidden" name="_csrf" value="fdb9251b6470a400858e1485dd400eaa"><input type="hidden" name="template_key" value="conferma_prenotazione">
+          <button class="btn" type="submit">Invia conferma prenotazione</button>
+        </form>
+        <form method="post" action="#" onsubmit="alert('Anteprima statica: salvataggio disattivato.'); return false;" class="inline-form">
+          <input type="hidden" name="_csrf" value="fdb9251b6470a400858e1485dd400eaa"><input type="hidden" name="template_key" value="follow_up_evento">
+          <button class="btn" type="submit">Invia richiesta recensione</button>
+        </form>
+        <a class="btn" href="/admin/email/anteprima/conferma_prenotazione?lang=it" target="_blank" rel="noopener">Anteprima conferma</a>
+      </div>
+      
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Dati richiesta</h2></div>
+      <ul class="list-plain">
+        <li><span class="muted">Email</span><span style="margin-inline-start:auto">lorenzo.greco@example.com</span></li>
+        <li><span class="muted">Telefono</span><span style="margin-inline-start:auto">+39 338 112 0044</span></li>
+        <li><span class="muted">Lingua</span><span style="margin-inline-start:auto">Italiano</span></li>
+        <li><span class="muted">Origine</span><span style="margin-inline-start:auto">demo</span></li>
+        
+        
+        
+        <li><span class="muted">Ricevuta</span><span style="margin-inline-start:auto">29/12/2026 16:24</span></li>
+        <li><span class="muted">Aggiornata</span><span style="margin-inline-start:auto">29/12/2026 16:24</span></li>
+        <li><span class="muted">Prenotazione</span><span style="margin-inline-start:auto">Richiesta</span></li>
+      </ul>
+      
+        <div class="section-title">Messaggio del cliente</div>
+        <p class="small" style="white-space:pre-wrap" dir="auto">Richiesta dal form del sito. Chiede disponibilità per DJ set + vocalist.</p>
+      
+      
+      <a class="btn btn-block" href="/notqa/milano/admin/clienti/" style="margin-top:10px">← Torna all’elenco</a>
+    </div>
+  </div>
+</div>
+    </div>
+  </div>
+</div>
+<nav class="tabbar">
+  <a href="/notqa/milano/admin/oggi/" class=""><span class="ico">☀</span>Oggi</a>
+  <a href="/notqa/milano/admin/clienti/" class="active"><span class="ico">☰</span>Clienti</a>
+  <a href="/notqa/milano/admin/disponibilita/" class=""><span class="ico">▦</span>Date</a>
+  <a href="/notqa/milano/admin/avvisi/" class=""><span class="ico">◔</span>Avvisi</a>
+  <a href="/notqa/milano/admin/dashboard/" class=""><span class="ico">⌂</span>Dashboard</a>
+</nav>
+<script src="/notqa/milano/js/admin-dates.js" defer=""></script>
+
+
+
+</body></html>

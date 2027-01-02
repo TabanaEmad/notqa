@@ -1,0 +1,1049 @@
+<!DOCTYPE html><html lang="it" dir="ltr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Contenuti — Milano Eventi Admin</title>
+<link rel="icon" href="/notqa/milano/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/notqa/milano/css/admin.css">
+</head>
+<body><div style="position:sticky;top:0;z-index:9999;background:#8a1f1f;color:#fff;padding:10px 16px;font:600 14px/1.4 system-ui;text-align:center">Anteprima statica del pannello — i pulsanti, i salvataggi e gli invii NON funzionano. Dati dimostrativi su database separato.</div>
+<div class="layout">
+  <aside class="side">
+    <div class="logo">
+      <span class="mark">A</span>
+      <span><strong>Milano Eventi</strong><em>Pannello</em></span>
+    </div>
+    <nav>
+      <a href="/notqa/milano/admin/oggi/" class="">Oggi</a>
+      <a href="/notqa/milano/admin/dashboard/" class="">Dashboard</a>
+      <div class="grp">Clienti</div>
+      <a href="/notqa/milano/admin/clienti/" class="">Clienti e richieste</a>
+      <a href="/admin/follow-up" class="">Follow-up post evento</a>
+      <a href="/notqa/milano/admin/disponibilita/" class="">Disponibilità</a>
+      <a href="/admin/follow-up-automatici" class="">Follow-up automatici</a>
+      <a href="/notqa/milano/admin/avvisi/" class="">Avvisi al titolare</a>
+      <div class="grp">Sito</div>
+      <a href="/notqa/milano/admin/contenuti/" class="active">Contenuti</a>
+      <a href="/notqa/milano/admin/pacchetti/" class="">Pacchetti</a>
+      <a href="/admin/galleria" class="">Galleria</a>
+      <a href="/notqa/milano/admin/matrimoni/" class="">Matrimoni</a>
+      <a href="/admin/faq" class="">FAQ</a>
+      <a href="/notqa/milano/admin/recensioni/" class="">Recensioni</a>
+      <div class="grp">Sistema</div>
+      <a href="/notqa/milano/admin/" class="">Email</a>
+      <a href="/notqa/milano/admin/impostazioni/" class="">Impostazioni</a>
+    </nav>
+    <div class="side-foot">
+      <a href="/" target="_blank" rel="noopener">↗ Vedi il sito</a>
+      <span class="pill-status"><span class="dot off"></span>SMTP non configurato</span>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <h1>Contenuti</h1>
+      <div class="spacer"></div>
+      <div class="who"><strong>Titolare</strong>admin@preview.local</div>
+      <form method="post" action="#" onsubmit="alert('Anteprima statica: salvataggio disattivato.'); return false;" class="inline-form">
+        <input type="hidden" name="_csrf" value="fdb9251b6470a400858e1485dd400eaa">
+        <button class="btn btn-sm" type="submit">Esci</button>
+      </form>
+    </div>
+    <div class="content">
+      
+      
+      
+      
+        <div class="alert alert-warn"><strong>Invio email disattivato.</strong> Nessun server SMTP configurato: le email non partono e restano registrate come “bloccate”. Configura SMTP in <a href="/notqa/milano/admin/">Email</a>.</div>
+      
+
+<form method="post" action="#" onsubmit="alert('Anteprima statica: salvataggio disattivato.'); return false;">
+  <input type="hidden" name="_csrf" value="fdb9251b6470a400858e1485dd400eaa">
+  <div class="card">
+    <div class="card-head"><h2>Testi del sito</h2><div class="spacer"></div><span class="small muted">Italiano e arabo affiancati. Svuotando l’arabo, il sito usa l’italiano.</span></div>
+    
+      <div class="section-title">Hero</div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_hero">Kicker / soprattitolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_hero" name="it_hero" type="text" value="Eventi e spettacoli a Milano">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_hero">سطر فوق العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_hero" name="ar_hero" type="text" dir="rtl" value="حفلات وعروض في ميلانو">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_hero_title">Titolo principale <span class="lang-badge">IT</span></label>
+            
+              <input id="it_hero_title" name="it_hero_title" type="text" value="La tua serata, diretta come uno spettacolo">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_hero_title">العنوان الرئيسي <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_hero_title" name="ar_hero_title" type="text" dir="rtl" value="ليلتك، مُخرَجة زي عرض مسرحي">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_hero_subtitle">Sottotitolo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_hero_subtitle" name="it_hero_subtitle" rows="3">DJ, disegno luci, sale e palco: un unico team che segue la serata dall'idea all'ultimo applauso.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_hero_subtitle">العنوان الفرعي <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_hero_subtitle" name="ar_hero_subtitle" rows="3" dir="rtl">دي جي، تصميم إضاءة، قاعات ومسارح: فريق واحد متابع الليلة من الفكرة لآخر تصفيقة.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_hero_cta">Pulsante principale <span class="lang-badge">IT</span></label>
+            
+              <input id="it_hero_cta" name="it_hero_cta" type="text" value="Richiedi un preventivo">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_hero_cta">الزر الرئيسي <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_hero_cta" name="ar_hero_cta" type="text" dir="rtl" value="اطلب عرض سعر">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_hero_cta2">Pulsante secondario <span class="lang-badge">IT</span></label>
+            
+              <input id="it_hero_cta2" name="it_hero_cta2" type="text" value="Guarda i pacchetti">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_hero_cta2">الزر الثاني <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_hero_cta2" name="ar_hero_cta2" type="text" dir="rtl" value="شوف الباقات">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_thanks_sla">Tempo di risposta <span class="lang-badge">IT</span></label>
+            
+              <input id="it_thanks_sla" name="it_thanks_sla" type="text" value="Ti rispondiamo entro 15 minuti negli orari di lavoro (Lun–Sab 9:00–19:00).">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_thanks_sla">وقت الرد <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_thanks_sla" name="ar_thanks_sla" type="text" dir="rtl" value="بنرد في خلال ١٥ دقيقة في مواعيد العمل (السبت–الخميس ٩:٠٠–١٩:٠٠).">
+            
+          </div>
+        </div>
+      
+    
+      <div class="section-title">Servizi</div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_services_kicker">Soprattitolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_services_kicker" name="it_services_kicker" type="text" value="Cosa facciamo">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_services_kicker">سطر فوق العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_services_kicker" name="ar_services_kicker" type="text" dir="rtl" value="إحنا بنعمل إيه">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_services_title">Titolo sezione <span class="lang-badge">IT</span></label>
+            
+              <input id="it_services_title" name="it_services_title" type="text" value="Quattro mestieri, una sola regia">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_services_title">عنوان القسم <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_services_title" name="ar_services_title" type="text" dir="rtl" value="أربع تخصصات، إدارة واحدة">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_services_subtitle">Sottotitolo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_services_subtitle" name="it_services_subtitle" rows="3">Ogni serata nasce da un progetto: audio, luci, spazio e tempi coordinati da un unico responsabile.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_services_subtitle">العنوان الفرعي <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_services_subtitle" name="ar_services_subtitle" rows="3" dir="rtl">كل ليلة بتبدأ من خطة: صوت وإضاءة ومكان وتوقيتات بإدارة مسؤول واحد.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_svc1_title">Servizio 1 — titolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_svc1_title" name="it_svc1_title" type="text" value="DJ e musica dal vivo">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_svc1_title">الخدمة ١ — العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_svc1_title" name="ar_svc1_title" type="text" dir="rtl" value="دي جي ومزيكا لايف">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_svc1_text">Servizio 1 — testo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_svc1_text" name="it_svc1_text" rows="3">Selezione musicale costruita sull'età e sul tipo di pubblico, con vocalist e sax quando serve.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_svc1_text">الخدمة ١ — النص <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_svc1_text" name="ar_svc1_text" rows="3" dir="rtl">اختيار مزيكا على حسب سن الجمهور ونوع الحفلة، مع مغني وساكسوفون لما تحتاج.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_svc2_title">Servizio 2 — titolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_svc2_title" name="it_svc2_title" type="text" value="Illuminazione e scenografia">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_svc2_title">الخدمة ٢ — العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_svc2_title" name="ar_svc2_title" type="text" dir="rtl" value="إضاءة وديكور">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_svc2_text">Servizio 2 — testo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_svc2_text" name="it_svc2_text" rows="3">Disegno luci su misura: architetturale per la cena, dinamico per il taglio della torta e il ballo.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_svc2_text">الخدمة ٢ — النص <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_svc2_text" name="ar_svc2_text" rows="3" dir="rtl">تصميم إضاءة مخصص: هادية وقت العشا، وديناميكية وقت التورتة والرقص.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_svc3_title">Servizio 3 — titolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_svc3_title" name="it_svc3_title" type="text" value="Sale e location">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_svc3_title">الخدمة ٣ — العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_svc3_title" name="ar_svc3_title" type="text" dir="rtl" value="قاعات وأماكن">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_svc3_text">Servizio 3 — testo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_svc3_text" name="it_svc3_text" rows="3">Selezione di sale in Milano e provincia in base a capienza, stile e budget, con sopralluogo.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_svc3_text">الخدمة ٣ — النص <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_svc3_text" name="ar_svc3_text" rows="3" dir="rtl">اختيار قاعات في ميلانو والمناطق حسب السعة والستايل والميزانية، مع معاينة.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_svc4_title">Servizio 4 — titolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_svc4_title" name="it_svc4_title" type="text" value="Palco e produzione">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_svc4_title">الخدمة ٤ — العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_svc4_title" name="ar_svc4_title" type="text" dir="rtl" value="مسارح وإنتاج">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_svc4_text">Servizio 4 — testo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_svc4_text" name="it_svc4_text" rows="3">Palco, ledwall, audio professionale e regia tecnica per matrimoni, compleanni e serate aziendali.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_svc4_text">الخدمة ٤ — النص <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_svc4_text" name="ar_svc4_text" rows="3" dir="rtl">مسارح، شاشات LED، صوت احترافي وإدارة تقنية للأفراح وأعياد الميلاد وحفلات الشركات.</textarea>
+            
+          </div>
+        </div>
+      
+    
+      <div class="section-title">Pacchetti</div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_packages_kicker">Soprattitolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_packages_kicker" name="it_packages_kicker" type="text" value="Pacchetti">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_packages_kicker">سطر فوق العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_packages_kicker" name="ar_packages_kicker" type="text" dir="rtl" value="الباقات">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_packages_title">Titolo sezione <span class="lang-badge">IT</span></label>
+            
+              <input id="it_packages_title" name="it_packages_title" type="text" value="Prezzi chiari, poi si personalizza">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_packages_title">عنوان القسم <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_packages_title" name="ar_packages_title" type="text" dir="rtl" value="أسعار واضحة، وبعدها بنخصص">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_packages_subtitle">Sottotitolo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_packages_subtitle" name="it_packages_subtitle" rows="3">Le cifre sono di partenza: il preventivo finale dipende da location, ospiti e orari.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_packages_subtitle">العنوان الفرعي <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_packages_subtitle" name="ar_packages_subtitle" rows="3" dir="rtl">الأرقام دي بداية: العرض النهائي بيتحدد حسب المكان وعدد الضيوف والمواعيد.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_packages_note">Nota sotto i pacchetti <span class="lang-badge">IT</span></label>
+            
+              <input id="it_packages_note" name="it_packages_note" type="text" value="Tutti i prezzi sono IVA inclusa (22%). Sopralluogo gratuito entro 30 km da Milano.">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_packages_note">ملاحظة تحت الباقات <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_packages_note" name="ar_packages_note" type="text" dir="rtl" value="كل الأسعار شاملة ضريبة القيمة المضافة (٢٢٪). المعاينة مجانية في نطاق ٣٠ كم من ميلانو.">
+            
+          </div>
+        </div>
+      
+    
+      <div class="section-title">Gallery</div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_gallery_kicker">Soprattitolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_gallery_kicker" name="it_gallery_kicker" type="text" value="Gallery">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_gallery_kicker">سطر فوق العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_gallery_kicker" name="ar_gallery_kicker" type="text" dir="rtl" value="معرض الصور">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_gallery_title">Titolo sezione <span class="lang-badge">IT</span></label>
+            
+              <input id="it_gallery_title" name="it_gallery_title" type="text" value="Serate vere, luci vere">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_gallery_title">عنوان القسم <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_gallery_title" name="ar_gallery_title" type="text" dir="rtl" value="ليالي حقيقية وإضاءة حقيقية">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_gallery_subtitle">Sottotitolo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_gallery_subtitle" name="it_gallery_subtitle" rows="3">Allestimenti, palco, luci e momenti veri delle serate che curiamo.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_gallery_subtitle">العنوان الفرعي <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_gallery_subtitle" name="ar_gallery_subtitle" rows="3" dir="rtl">التجهيزات والمسرح والإضاءة ولحظات حقيقية من السهرات اللي بننظمها.</textarea>
+            
+          </div>
+        </div>
+      
+    
+      <div class="section-title">Processo</div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_process_kicker">Soprattitolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_process_kicker" name="it_process_kicker" type="text" value="Come lavoriamo">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_process_kicker">سطر فوق العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_process_kicker" name="ar_process_kicker" type="text" dir="rtl" value="بنشتغل إزاي">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_process_title">Titolo sezione <span class="lang-badge">IT</span></label>
+            
+              <input id="it_process_title" name="it_process_title" type="text" value="Dalla prima chiamata all'ultimo applauso">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_process_title">عنوان القسم <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_process_title" name="ar_process_title" type="text" dir="rtl" value="من أول مكالمة لآخر تصفيقة">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_step1_title">Step 1 — titolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_step1_title" name="it_step1_title" type="text" value="1. Brief">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_step1_title">الخطوة ١ — العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_step1_title" name="ar_step1_title" type="text" dir="rtl" value="١. نسمعك">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_step1_text">Step 1 — testo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_step1_text" name="it_step1_text" rows="3">Ci racconti data, ospiti e stile. Ti diciamo subito cosa è possibile e cosa no.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_step1_text">الخطوة ١ — النص <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_step1_text" name="ar_step1_text" rows="3" dir="rtl">بتحكيلنا التاريخ وعدد الضيوف والستايل. وإحنا بنقولك على طول إيه الممكن وإيه لأ.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_step2_title">Step 2 — titolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_step2_title" name="it_step2_title" type="text" value="2. Progetto e preventivo">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_step2_title">الخطوة ٢ — العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_step2_title" name="ar_step2_title" type="text" dir="rtl" value="٢. الخطة وعرض السعر">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_step2_text">Step 2 — testo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_step2_text" name="it_step2_text" rows="3">Entro 48 ore ricevi un preventivo scritto con distinta di ogni voce, senza sorprese.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_step2_text">الخطوة ٢ — النص <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_step2_text" name="ar_step2_text" rows="3" dir="rtl">في ٤٨ ساعة بتستلم عرض سعر مكتوب بكل بند، من غير مفاجآت.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_step3_title">Step 3 — titolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_step3_title" name="it_step3_title" type="text" value="3. Produzione e prova">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_step3_title">الخطوة ٣ — العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_step3_title" name="ar_step3_title" type="text" dir="rtl" value="٣. التنفيذ والتجربة">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_step3_text">Step 3 — testo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_step3_text" name="it_step3_text" rows="3">Montaggio, prova audio e luci nella sala, cronoprogramma condiviso con la location.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_step3_text">الخطوة ٣ — النص <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_step3_text" name="ar_step3_text" rows="3" dir="rtl">تركيب، تجربة صوت وإضاءة في القاعة، وجدول زمني متفق عليه مع المكان.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_step4_title">Step 4 — titolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_step4_title" name="it_step4_title" type="text" value="4. La serata">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_step4_title">الخطوة ٤ — العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_step4_title" name="ar_step4_title" type="text" dir="rtl" value="٤. الليلة نفسها">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_step4_text">Step 4 — testo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_step4_text" name="it_step4_text" rows="3">Un responsabile in sala segue tempi e imprevisti. Tu ti godi gli ospiti.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_step4_text">الخطوة ٤ — النص <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_step4_text" name="ar_step4_text" rows="3" dir="rtl">مسؤول في القاعة بيتابع التوقيتات والطوارئ. وإنت تستمتع بضيوفك.</textarea>
+            
+          </div>
+        </div>
+      
+    
+      <div class="section-title">Recensioni</div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_reviews_kicker">Soprattitolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_reviews_kicker" name="it_reviews_kicker" type="text" value="Recensioni">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_reviews_kicker">سطر فوق العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_reviews_kicker" name="ar_reviews_kicker" type="text" dir="rtl" value="التقييمات">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_reviews_title">Titolo sezione <span class="lang-badge">IT</span></label>
+            
+              <input id="it_reviews_title" name="it_reviews_title" type="text" value="Cosa dicono i clienti">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_reviews_title">عنوان القسم <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_reviews_title" name="ar_reviews_title" type="text" dir="rtl" value="العملاء بيقولوا إيه">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_reviews_subtitle">Sottotitolo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_reviews_subtitle" name="it_reviews_subtitle" rows="3">Recensioni dei clienti, comprese quelle lasciate su Google.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_reviews_subtitle">العنوان الفرعي <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_reviews_subtitle" name="ar_reviews_subtitle" rows="3" dir="rtl">تقييمات العملاء، بما فيها اللي اتكتبت على جوجل.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_reviews_empty">Testo se non ci sono recensioni <span class="lang-badge">IT</span></label>
+            
+              <input id="it_reviews_empty" name="it_reviews_empty" type="text" value="Le prime recensioni arriveranno dopo le prossime serate.">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_reviews_empty">النص لو مفيش تقييمات <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_reviews_empty" name="ar_reviews_empty" type="text" dir="rtl" value="أول التقييمات هتوصل بعد الليالي الجاية.">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_review_cta">Invito a lasciare recensione <span class="lang-badge">IT</span></label>
+            
+              <input id="it_review_cta" name="it_review_cta" type="text" value="Hai lavorato con noi? Lascia una recensione">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_review_cta">دعوة لكتابة تقييم <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_review_cta" name="ar_review_cta" type="text" dir="rtl" value="اشتغلت معانا؟ اكتب تقييم">
+            
+          </div>
+        </div>
+      
+    
+      <div class="section-title">FAQ</div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_faq_kicker">Soprattitolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_faq_kicker" name="it_faq_kicker" type="text" value="Domande frequenti">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_faq_kicker">سطر فوق العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_faq_kicker" name="ar_faq_kicker" type="text" dir="rtl" value="أسئلة شائعة">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_faq_title">Titolo sezione <span class="lang-badge">IT</span></label>
+            
+              <input id="it_faq_title" name="it_faq_title" type="text" value="Le risposte che servono prima di decidere">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_faq_title">عنوان القسم <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_faq_title" name="ar_faq_title" type="text" dir="rtl" value="إجابات قبل ما تقرر">
+            
+          </div>
+        </div>
+      
+    
+      <div class="section-title">Form</div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_form_kicker">Soprattitolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_form_kicker" name="it_form_kicker" type="text" value="Preventivo">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_form_kicker">سطر فوق العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_form_kicker" name="ar_form_kicker" type="text" dir="rtl" value="عرض سعر">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_form_title">Titolo sezione <span class="lang-badge">IT</span></label>
+            
+              <input id="it_form_title" name="it_form_title" type="text" value="Raccontaci la serata">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_form_title">عنوان القسم <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_form_title" name="ar_form_title" type="text" dir="rtl" value="احكيلنا عن الليلة">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_form_subtitle">Sottotitolo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_form_subtitle" name="it_form_subtitle" rows="3">Rispondiamo entro un giorno lavorativo. Email e telefono sono obbligatori: senza non possiamo ricontattarti.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_form_subtitle">العنوان الفرعي <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_form_subtitle" name="ar_form_subtitle" rows="3" dir="rtl">بنرد في خلال يوم عمل. الإيميل والموبايل إجباريين: من غيرهم مش هنقدر نتواصل معاك.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_form_privacy">Nota privacy <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_form_privacy" name="it_form_privacy" rows="3">Usiamo i tuoi dati solo per rispondere alla richiesta. Non li cediamo a terzi.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_form_privacy">ملاحظة الخصوصية <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_form_privacy" name="ar_form_privacy" rows="3" dir="rtl">بنستخدم بياناتك للرد على طلبك بس. مش بنشاركها مع حد.</textarea>
+            
+          </div>
+        </div>
+      
+    
+      <div class="section-title">Contatti</div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_contact_title">Titolo <span class="lang-badge">IT</span></label>
+            
+              <input id="it_contact_title" name="it_contact_title" type="text" value="Parliamo della tua data">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_contact_title">العنوان <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_contact_title" name="ar_contact_title" type="text" dir="rtl" value="خلينا نتكلم عن تاريخك">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_contact_text">Testo <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_contact_text" name="it_contact_text" rows="3">Scrivici su WhatsApp o chiamaci: se siamo in sala, rispondiamo appena possibile.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_contact_text">النص <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_contact_text" name="ar_contact_text" rows="3" dir="rtl">كلّمنا على واتساب أو اتصل بينا: لو إحنا في قاعة، بنرد أول ما نقدر.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_whatsapp_cta">Testo pulsante WhatsApp <span class="lang-badge">IT</span></label>
+            
+              <input id="it_whatsapp_cta" name="it_whatsapp_cta" type="text" value="Scrivici su WhatsApp">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_whatsapp_cta">نص زر واتساب <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_whatsapp_cta" name="ar_whatsapp_cta" type="text" dir="rtl" value="كلّمنا على واتساب">
+            
+          </div>
+        </div>
+      
+    
+      <div class="section-title">Footer</div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_footer_about">Testo del footer <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_footer_about" name="it_footer_about" rows="3">Produzione di eventi a Milano: DJ, luci, palco e coordinamento della serata.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_footer_about">نص الفوتر <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_footer_about" name="ar_footer_about" rows="3" dir="rtl">إنتاج حفلات في ميلانو: دي جي، إضاءة، مسرح وتنسيق الليلة.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_footer_note">Nota legale <span class="lang-badge">IT</span></label>
+            
+              <input id="it_footer_note" name="it_footer_note" type="text" value="P.IVA e dati societari da completare.">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_footer_note">ملاحظة قانونية <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_footer_note" name="ar_footer_note" type="text" dir="rtl" value="الرقم الضريبي وبيانات الشركة محتاجة استكمال.">
+            
+          </div>
+        </div>
+      
+    
+      <div class="section-title">Statistiche</div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_stats_title">Titolo blocco numeri <span class="lang-badge">IT</span></label>
+            
+              <input id="it_stats_title" name="it_stats_title" type="text" value="Numeri aggiornati dal nostro sistema">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_stats_title">عنوان بلوك الأرقام <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_stats_title" name="ar_stats_title" type="text" dir="rtl" value="أرقام متحدّثة من نظامنا">
+            
+          </div>
+        </div>
+      
+    
+      <div class="section-title">Legale</div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_legal_privacy_title">Titolo privacy <span class="lang-badge">IT</span></label>
+            
+              <input id="it_legal_privacy_title" name="it_legal_privacy_title" type="text" value="Informativa privacy">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_legal_privacy_title">عنوان الخصوصية <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_legal_privacy_title" name="ar_legal_privacy_title" type="text" dir="rtl" value="سياسة الخصوصية">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_legal_privacy_body">Testo privacy <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_legal_privacy_body" name="it_legal_privacy_body" rows="3">Titolare del trattamento: {{brand}} — {{address}} — P.IVA {{piva}} — PEC {{pec}}.
+
+Dati raccolti dal modulo di richiesta: nome, email, telefono, data e tipo di evento, numero di ospiti, location, pacchetto, messaggio. Servono solo a rispondere alla richiesta e a gestire l'evento.
+
+Base giuridica: esecuzione di un contratto o misure precontrattuali (art. 6.1.b GDPR) e, per le comunicazioni promozionali, consenso (art. 6.1.a).
+
+Conservazione: 24 mesi per le richieste non convertite, 10 anni per i documenti contabili.
+
+Destinatari: fornitori tecnici (hosting, servizio email) nominati responsabili. Nessuna cessione a terzi per finalità commerciali.
+
+Diritti: accesso, rettifica, cancellazione, limitazione, opposizione, portabilità. Scrivere a {{email}} o alla PEC {{pec}}.
+
+Reclamo: Garante per la protezione dei dati personali (www.garanteprivacy.it).
+
+Cookie: un cookie tecnico di sessione per contare i visitatori in forma anonima e un cookie per ricordare la lingua. Nessun cookie di profilazione, nessun tracciante pubblicitario.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_legal_privacy_body">نص الخصوصية <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_legal_privacy_body" name="ar_legal_privacy_body" rows="3" dir="rtl">المسؤول عن البيانات: {{brand}} — {{address}} — الرقم الضريبي {{piva}} — البريد المعتمد {{pec}}.
+
+البيانات اللي بنجمعها من الفورم: الاسم، الإيميل، الموبايل، تاريخ ونوع الحفلة، عدد الضيوف، المكان، الباقة، والرسالة. بنستخدمها للرد على طلبك وإدارة الحفلة بس.
+
+الأساس القانوني: تنفيذ عقد أو إجراءات قبل التعاقد (م.٦/١/ب من GDPR)، وللرسائل التسويقية موافقتك (م.٦/١/أ).
+
+مدة الحفظ: ٢٤ شهر للطلبات اللي ما اتحولتش لحجز، و١٠ سنين للمستندات المحاسبية.
+
+الجهات: مزودو الخدمة التقنيون (استضافة، خدمة إيميل) كمعالجين. مفيش بيع أو مشاركة لأي طرف لأغراض تجارية.
+
+حقوقك: الاطلاع، التصحيح، الحذف، تقييد المعالجة، الاعتراض، ونقل البيانات. راسلنا على {{email}} أو {{pec}}.
+
+الشكاوى: هيئة حماية البيانات الإيطالية (www.garanteprivacy.it).
+
+الكوكيز: كوكي تقني للجلسة لعدّ الزوار بشكل مجهول، وكوكي لتذكّر اللغة. مفيش كوكيز تتبّع أو إعلانات.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_legal_terms_title">Titolo termini <span class="lang-badge">IT</span></label>
+            
+              <input id="it_legal_terms_title" name="it_legal_terms_title" type="text" value="Condizioni e politica di cancellazione">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_legal_terms_title">عنوان الشروط <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_legal_terms_title" name="ar_legal_terms_title" type="text" dir="rtl" value="الشروط وسياسة الإلغاء">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_legal_terms_body">Testo termini <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_legal_terms_body" name="it_legal_terms_body" rows="3">1. Preventivi e conferma. Il preventivo è valido 7 giorni. La data si blocca con l'acconto del {{acconto}}% dell'importo totale: è una dote anticipata sul prezzo (acconto) e non una caparra confirmatoria ai sensi dell'art. 1385 c.c.
+
+2. Prezzi. Tutti gli importi sono IVA inclusa (22%). Eventuali extra richiesti dopo la conferma vengono preventivati e accettati per iscritto.
+
+3. Cancellazione da parte del cliente.
+— Oltre 60 giorni prima dell'evento: rimborso dell'acconto, trattenute solo le spese documentate già sostenute.
+— Da 60 a 30 giorni: trattenuto il 50% dell'acconto.
+— Meno di 30 giorni: acconto intero trattenuto.
+— Spostamento data: gratuito una volta, comunicato almeno 15 giorni prima, in base alla disponibilità.
+
+4. Cancellazione da parte nostra. Se siamo noi a non poter garantire il servizio, restituiamo l'intero acconto entro 7 giorni e, quando possibile, proponiamo un fornitore sostitutivo o una data alternativa. La restituzione è dovuta anche se la cancellazione dipende da cause non imputabili al cliente.
+
+5. Obblighi del cliente: accesso alla location, corrente elettrica, tempi di montaggio concordati, rispetto dei limiti di rumore della struttura.
+
+6. Responsabilità: copertura assicurativa RC per l'attività; per gli oggetti personali lasciati in sala non rispondiamo.
+
+7. Foro competente: Milano. Legge applicabile: italiana.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_legal_terms_body">نص الشروط <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_legal_terms_body" name="ar_legal_terms_body" rows="3" dir="rtl">١. عروض الأسعار والتأكيد: العرض صالح ٧ أيام. التاريخ بيتحجز بعد دفع العربون {{acconto}}٪ من الإجمالي، والعربون ده دفعة مقدمة على السعر (acconto) ومش caparra confirmatoria حسب المادة ١٣٨٥ من القانون المدني الإيطالي.
+
+٢. الأسعار: كل المبالغ شاملة ضريبة القيمة المضافة (٢٢٪). أي إضافات بعد التأكيد بتتعمل بعرض سعر مكتوب وموافقة مكتوبة.
+
+٣. الإلغاء من طرف العميل:
+— أكتر من ٦٠ يوم قبل الحفلة: العربون يترجع، مع خصم المصاريف الموثقة اللي اتصرفت فعلاً.
+— من ٦٠ لـ٣٠ يوم: بيتخصم ٥٠٪ من العربون.
+— أقل من ٣٠ يوم: العربون كامل غير قابل للرد.
+— تغيير التاريخ: مجاني مرة واحدة، بشرط الإبلاغ قبل ١٥ يوم على الأقل وحسب التوفر.
+
+٤. الإلغاء من طرفنا: لو إحنا مش قادرين ننفذ الخدمة، بنرجّع العربون كامل في خلال ٧ أيام، وبنقترح مورد بديل أو تاريخ تاني لو ممكن. الرد واجب حتى لو الإلغاء بسبب خارج عن إرادة العميل.
+
+٥. التزامات العميل: السماح بالدخول للقاعة، توفير الكهرباء، الالتزام بمواعيد التركيب، واحترام حدود الصوت في المكان.
+
+٦. المسؤولية: تغطية تأمين مسؤولية مدنية للنشاط. مش مسؤولين عن المتعلقات الشخصية المتروكة في القاعة.
+
+٧. القانون الواجب: الإيطالي. المحكمة المختصة: ميلانو.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_cookie_banner">Testo banner cookie <span class="lang-badge">IT</span></label>
+            
+              <textarea id="it_cookie_banner" name="it_cookie_banner" rows="3">Usiamo solo cookie tecnici: uno per contare i visitatori in forma anonima, uno per ricordare la lingua. Nessuna profilazione.</textarea>
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_cookie_banner">نص بانر الكوكيز <span class="lang-badge">AR</span></label>
+            
+              <textarea id="ar_cookie_banner" name="ar_cookie_banner" rows="3" dir="rtl">بنستخدم كوكيز تقنية بس: واحدة لعدّ الزوار بشكل مجهول، وواحدة لتذكّر اللغة. مفيش تتبّع أو إعلانات.</textarea>
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_cookie_accept">Pulsante accetta cookie <span class="lang-badge">IT</span></label>
+            
+              <input id="it_cookie_accept" name="it_cookie_accept" type="text" value="Ho capito">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_cookie_accept">زر قبول الكوكيز <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_cookie_accept" name="ar_cookie_accept" type="text" dir="rtl" value="تمام">
+            
+          </div>
+        </div>
+      
+        <div class="frow c2">
+          <div>
+            <label class="fl" for="it_cookie_more">Link informativa cookie <span class="lang-badge">IT</span></label>
+            
+              <input id="it_cookie_more" name="it_cookie_more" type="text" value="Informativa">
+            
+          </div>
+          <div>
+            <label class="fl" for="ar_cookie_more">لينك سياسة الكوكيز <span class="lang-badge">AR</span></label>
+            
+              <input id="ar_cookie_more" name="ar_cookie_more" type="text" dir="rtl" value="التفاصيل">
+            
+          </div>
+        </div>
+      
+    
+    <button class="btn btn-primary" type="submit">Salva tutti i testi</button>
+  </div>
+</form>
+    </div>
+  </div>
+</div>
+<nav class="tabbar">
+  <a href="/notqa/milano/admin/oggi/" class=""><span class="ico">☀</span>Oggi</a>
+  <a href="/notqa/milano/admin/clienti/" class=""><span class="ico">☰</span>Clienti</a>
+  <a href="/notqa/milano/admin/disponibilita/" class=""><span class="ico">▦</span>Date</a>
+  <a href="/notqa/milano/admin/avvisi/" class=""><span class="ico">◔</span>Avvisi</a>
+  <a href="/notqa/milano/admin/dashboard/" class=""><span class="ico">⌂</span>Dashboard</a>
+</nav>
+<script src="/notqa/milano/js/admin-dates.js" defer=""></script>
+
+
+
+</body></html>

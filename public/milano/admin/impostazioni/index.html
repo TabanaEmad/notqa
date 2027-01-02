@@ -1,0 +1,181 @@
+<!DOCTYPE html><html lang="it" dir="ltr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Impostazioni — Milano Eventi Admin</title>
+<link rel="icon" href="/notqa/milano/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/notqa/milano/css/admin.css">
+</head>
+<body><div style="position:sticky;top:0;z-index:9999;background:#8a1f1f;color:#fff;padding:10px 16px;font:600 14px/1.4 system-ui;text-align:center">Anteprima statica del pannello — i pulsanti, i salvataggi e gli invii NON funzionano. Dati dimostrativi su database separato.</div>
+<div class="layout">
+  <aside class="side">
+    <div class="logo">
+      <span class="mark">A</span>
+      <span><strong>Milano Eventi</strong><em>Pannello</em></span>
+    </div>
+    <nav>
+      <a href="/notqa/milano/admin/oggi/" class="">Oggi</a>
+      <a href="/notqa/milano/admin/dashboard/" class="">Dashboard</a>
+      <div class="grp">Clienti</div>
+      <a href="/notqa/milano/admin/clienti/" class="">Clienti e richieste</a>
+      <a href="/admin/follow-up" class="">Follow-up post evento</a>
+      <a href="/notqa/milano/admin/disponibilita/" class="">Disponibilità</a>
+      <a href="/admin/follow-up-automatici" class="">Follow-up automatici</a>
+      <a href="/notqa/milano/admin/avvisi/" class="">Avvisi al titolare</a>
+      <div class="grp">Sito</div>
+      <a href="/notqa/milano/admin/contenuti/" class="">Contenuti</a>
+      <a href="/notqa/milano/admin/pacchetti/" class="">Pacchetti</a>
+      <a href="/admin/galleria" class="">Galleria</a>
+      <a href="/notqa/milano/admin/matrimoni/" class="">Matrimoni</a>
+      <a href="/admin/faq" class="">FAQ</a>
+      <a href="/notqa/milano/admin/recensioni/" class="">Recensioni</a>
+      <div class="grp">Sistema</div>
+      <a href="/notqa/milano/admin/" class="">Email</a>
+      <a href="/notqa/milano/admin/impostazioni/" class="active">Impostazioni</a>
+    </nav>
+    <div class="side-foot">
+      <a href="/" target="_blank" rel="noopener">↗ Vedi il sito</a>
+      <span class="pill-status"><span class="dot off"></span>SMTP non configurato</span>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <h1>Impostazioni</h1>
+      <div class="spacer"></div>
+      <div class="who"><strong>Titolare</strong>admin@preview.local</div>
+      <form method="post" action="#" onsubmit="alert('Anteprima statica: salvataggio disattivato.'); return false;" class="inline-form">
+        <input type="hidden" name="_csrf" value="fdb9251b6470a400858e1485dd400eaa">
+        <button class="btn btn-sm" type="submit">Esci</button>
+      </form>
+    </div>
+    <div class="content">
+      
+      
+      
+      
+        <div class="alert alert-warn"><strong>Invio email disattivato.</strong> Nessun server SMTP configurato: le email non partono e restano registrate come “bloccate”. Configura SMTP in <a href="/notqa/milano/admin/">Email</a>.</div>
+      
+
+<form method="post" action="#" onsubmit="alert('Anteprima statica: salvataggio disattivato.'); return false;">
+  <input type="hidden" name="_csrf" value="fdb9251b6470a400858e1485dd400eaa">
+  <div class="split">
+    <div class="stack">
+      <div class="card">
+        <div class="card-head"><h2>Dati azienda</h2><div class="spacer"></div><span class="small muted">Compaiono nel sito, nel footer e nelle email.</span></div>
+        <div class="frow c2">
+          <div><label class="fl" for="brand_name">Nome attività</label><input id="brand_name" name="brand_name" value="Milano Eventi"></div>
+          <div><label class="fl" for="piva">P.IVA</label><input id="piva" name="piva" value="00000000000"></div>
+        </div>
+        <div class="frow c2">
+          <div><label class="fl" for="brand_tagline_it">Sottotitolo IT</label><input id="brand_tagline_it" name="brand_tagline_it" value="Regia, luci e musica per serate che si ricordano"></div>
+          <div><label class="fl" for="brand_tagline_ar">Sottotitolo AR</label><input id="brand_tagline_ar" name="brand_tagline_ar" dir="rtl" value="إضاءة ومزيكا وتنظيم لحفلات تفضل في الذاكرة"></div>
+        </div>
+        <div class="frow c2">
+          <div><label class="fl" for="phone">Telefono</label><input id="phone" name="phone" value="+39 02 0000 0000"></div>
+          <div><label class="fl" for="whatsapp">WhatsApp (solo cifre, prefisso internazionale)</label><input id="whatsapp" name="whatsapp" value="390200000000"></div>
+        </div>
+        <div class="frow c2">
+          <div><label class="fl" for="email">Email pubblica</label><input id="email" name="email" type="email" value="info@example.com"></div>
+          <div><label class="fl" for="hours">Orari</label><input id="hours" name="hours" value="Lun–Sab 9:00–19:00"></div>
+        </div>
+        <div class="frow"><div><label class="fl" for="address">Indirizzo</label><input id="address" name="address" value="Via Esempio 00, 20121 Milano (MI)"></div></div>
+        <div class="frow c2">
+          <div><label class="fl" for="instagram">Instagram</label><input id="instagram" name="instagram" value="https://instagram.com/"></div>
+          <div><label class="fl" for="facebook">Facebook</label><input id="facebook" name="facebook" value="https://facebook.com/"></div>
+        </div>
+        <div class="frow c3">
+          <div><label class="fl" for="rea">REA</label><input id="rea" name="rea" value="MI-0000000"></div>
+          <div><label class="fl" for="pec">PEC</label><input id="pec" name="pec" type="email" value="aurora@pec.example.it"></div>
+          <div><label class="fl" for="deposit_percent">Acconto %</label><input id="deposit_percent" name="deposit_percent" type="number" min="0" max="100" value="30"></div>
+        </div>
+        <div class="frow c2">
+          <div><label class="fl" for="stripe_payment_link">Link pagamento predefinito (Stripe)</label><input id="stripe_payment_link" name="stripe_payment_link" value="" placeholder="https://buy.stripe.com/…"></div>
+          <div><label class="fl" for="quote_validity_days">Validità preventivo (giorni)</label><input id="quote_validity_days" name="quote_validity_days" type="number" min="1" max="90" value="7"></div>
+        </div>
+        <div class="frow c2">
+          <div><label class="fl" for="iva_note_it">Nota IVA (IT)</label><input id="iva_note_it" name="iva_note_it" value="Tutti i prezzi sono IVA inclusa (22%)."></div>
+          <div><label class="fl" for="iva_note_ar">Nota IVA (AR)</label><input id="iva_note_ar" name="iva_note_ar" dir="rtl" value="كل الأسعار شاملة ضريبة القيمة المضافة (٢٢٪)."></div>
+        </div>
+        <div class="frow c2">
+          <div><label class="fl" for="invoice_note_it">Nota fattura elettronica (IT)</label><input id="invoice_note_it" name="invoice_note_it" value="Emissione fattura elettronica su richiesta."></div>
+          <div><label class="fl" for="invoice_note_ar">Nota fattura elettronica (AR)</label><input id="invoice_note_ar" name="invoice_note_ar" dir="rtl" value="إصدار فاتورة إلكترونية عند الطلب."></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Zone e limiti</h2></div>
+        <div class="frow"><div><label class="fl" for="zones">Zone servite</label><input id="zones" name="zones" value="Milano e provincia, Monza e Brianza, Como, Varese, Bergamo, Pavia"></div></div>
+        <div class="frow c2">
+          <div><label class="fl" for="max_km">Raggio massimo (km)</label><input id="max_km" name="max_km" type="number" value="80"></div>
+          <div><label class="fl" for="founded_year">Anno di fondazione</label><input id="founded_year" name="founded_year" value="2009"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Numeri mostrati sul sito</h2><div class="spacer"></div><span class="small muted">Ai valori base si sommano i dati reali del sistema.</span></div>
+        <div class="frow c3">
+          <div><label class="fl" for="stats_events_base">Eventi storici (base)</label><input id="stats_events_base" name="stats_events_base" type="number" value="240"></div>
+          <div><label class="fl" for="stats_guests_base">Ospiti storici (base)</label><input id="stats_guests_base" name="stats_guests_base" type="number" value="18000"></div>
+          <div><label class="fl" for="stats_reviews_base">Recensioni storiche (base)</label><input id="stats_reviews_base" name="stats_reviews_base" type="number" value="0"></div>
+        </div>
+        <div class="frow c2">
+          <div><label class="fl" for="default_lang">Lingua predefinita del sito</label>
+            <select id="default_lang" name="default_lang">
+              <option value="it" selected="">Italiano</option>
+              <option value="ar">Arabo</option>
+            </select>
+          </div>
+          <div><label class="fl" for="public_url">URL pubblico (per i link nelle email)</label><input id="public_url" name="public_url" value="http://localhost:3000" placeholder="https://www.esempio.it"></div>
+        </div>
+        <div class="frow c2">
+          <div><label class="fl" for="mail_footer_it">Firma email IT</label><input id="mail_footer_it" name="mail_footer_it" value="Aurora Eventi — Milano"></div>
+          <div><label class="fl" for="mail_footer_ar">Firma email AR</label><input id="mail_footer_ar" name="mail_footer_ar" dir="rtl" value="أورورا إيفنتي — ميلانو"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card">
+        <div class="card-head"><h2>Avvisi al titolare</h2></div>
+        <div class="frow"><div><label class="fl" for="owner_email">Email che riceve le nuove richieste</label><input id="owner_email" name="owner_email" type="email" value="" placeholder="info@example.com"><div class="field-help">Se vuota, si usa l’email pubblica.</div></div></div>
+        <div class="frow c2">
+          <div><label class="fl" for="telegram_bot_token">Telegram bot token (facoltativo)</label><input id="telegram_bot_token" name="telegram_bot_token" value="" autocomplete="off"></div>
+          <div><label class="fl" for="telegram_chat_id">Telegram chat ID</label><input id="telegram_chat_id" name="telegram_chat_id" value=""></div>
+        </div>
+        <p class="field-help">Senza SMTP o Telegram gli avvisi restano in coda e sono visibili in «Avvisi al titolare».</p>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Accesso</h2></div>
+        <p class="small muted">Utente: <strong>admin@preview.local</strong></p>
+        <div class="frow"><div><label class="fl" for="new_password">Nuova password (min 8 caratteri)</label><input id="new_password" name="new_password" type="password" autocomplete="new-password"></div></div>
+        <p class="field-help">Lascia vuoto per non cambiarla.</p>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Promemoria</h2></div>
+        <ul class="list-plain small">
+          <li>P.IVA e ragione sociale vanno inseriti prima della pubblicazione.</li>
+          <li>I prezzi dei pacchetti sono di esempio: vanno confermati dal titolare.</li>
+          <li>Le immagini della galleria sono su licenza Pexels, da sostituire con il servizio fotografico reale.</li>
+        </ul>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit">Salva impostazioni</button>
+    </div>
+  </div>
+</form>
+    </div>
+  </div>
+</div>
+<nav class="tabbar">
+  <a href="/notqa/milano/admin/oggi/" class=""><span class="ico">☀</span>Oggi</a>
+  <a href="/notqa/milano/admin/clienti/" class=""><span class="ico">☰</span>Clienti</a>
+  <a href="/notqa/milano/admin/disponibilita/" class=""><span class="ico">▦</span>Date</a>
+  <a href="/notqa/milano/admin/avvisi/" class=""><span class="ico">◔</span>Avvisi</a>
+  <a href="/notqa/milano/admin/dashboard/" class=""><span class="ico">⌂</span>Dashboard</a>
+</nav>
+<script src="/notqa/milano/js/admin-dates.js" defer=""></script>
+
+
+
+</body></html>
