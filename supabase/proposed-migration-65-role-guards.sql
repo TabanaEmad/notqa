@@ -29,6 +29,10 @@
 --
 -- سؤال لعماد: التلاتة دول مالك بس، صح؟ لو الكاشير المفروض يعمل تقسيط في المحل
 -- بتاعه، سطر واحد بيتشال من الملف ده.
+--
+-- ومعاهم قسم تاني مهم: جداول التقسيط نفسها (plans/parts/payments) سياساتها
+-- `is_shop_member`، يعني الكتابة اليدوية من الكونسول بتعدّي من غير أي دالة.
+-- تحصين الدوال لوحده مش كفاية.
 
 create or replace function public.shop_month_report(p_shop uuid, p_month text default null)
 returns table (
@@ -227,3 +231,63 @@ begin
     end if;
 end
 $check$;
+
+-- ---------------------------------------------------------------------------
+-- ٢) نفس الحكاية على الجداول: التقسيط بيتكتب من الجداول على طول.
+--
+-- الدوال وحدها مش كفاية: `installment_plans` و`installment_parts` و
+-- `installment_payments` سياساتها كلها `is_shop_member` (من ملف الـRLS
+-- 2026-12-27)، يعني كاشير يقدر يعمل POST/PATCH/DELETE على الجدول من غير ما
+-- ينادي أي دالة. تحصين الدالة وحدها باب مغلق وجنبه شباك مفتوح.
+--
+-- التحصين: الكتابة والقراءة لصاحب المحل بس، زي تاب «المال» في التطبيق.
+-- `pay_installment` (تحصيل) و`create_installment` بتشتغل برضه لأنها
+-- security definer وبتتخطى الـRLS — يعني تحصيل القسط للكاشير يفضل شغال لو
+-- عماد قرر يسمح له، والتحصين ده بيمنع الكتابة اليدوية من الكونسول بس.
+-- ---------------------------------------------------------------------------
+drop policy if exists installment_plans_write on public.installment_plans;
+drop policy if exists installment_plans_update on public.installment_plans;
+drop policy if exists installment_plans_delete on public.installment_plans;
+drop policy if exists installment_plans_read on public.installment_plans;
+create policy installment_plans_owner on public.installment_plans
+    as permissive for ALL to authenticated
+    using (public.is_shop_owner(shop_id)) with check (public.is_shop_owner(shop_id));
+
+drop policy if exists installment_parts_write on public.installment_parts;
+drop policy if exists installment_parts_update on public.installment_parts;
+drop policy if exists installment_parts_delete on public.installment_parts;
+drop policy if exists installment_parts_read on public.installment_parts;
+create policy installment_parts_owner on public.installment_parts
+    as permissive for ALL to authenticated
+    using (public.is_shop_owner(shop_id)) with check (public.is_shop_owner(shop_id));
+
+drop policy if exists installment_payments_write on public.installment_payments;
+drop policy if exists installment_payments_update on public.installment_payments;
+drop policy if exists installment_payments_delete on public.installment_payments;
+drop policy if exists installment_payments_read on public.installment_payments;
+create policy installment_payments_owner on public.installment_payments
+    as permissive for ALL to authenticated
+    using (public.is_shop_owner(shop_id)) with check (public.is_shop_owner(shop_id));
+
+-- فحص بعد التنفيذ: مفيش سياسة على التلات جداول بتسأل العضوية لوحدها.
+do $check2$
+declare
+    v_bad text := '';
+    r record;
+begin
+    for r in
+        select tablename, policyname, qual, with_check
+        from pg_policies
+        where schemaname = 'public'
+          and tablename in ('installment_plans', 'installment_parts', 'installment_payments')
+    loop
+        if coalesce(r.qual, '') like '%is_shop_member%' or coalesce(r.with_check, '') like '%is_shop_member%'
+           or coalesce(r.qual, '') like '%is_member%' or coalesce(r.with_check, '') like '%is_member%' then
+            v_bad := v_bad || ' ' || r.tablename || '.' || r.policyname;
+        end if;
+    end loop;
+    if v_bad <> '' then
+        raise exception 'لسه فيه سياسة عضوية:%', v_bad;
+    end if;
+end
+$check2$;
