@@ -373,6 +373,10 @@ export async function changeServerPassword(
         }
         return { ok: false, error: explain(status, body) };
     }
+    // التوكن اللي في إيد الحساب لسه شايل العلم القديم، والحماية بتقرا التوكن
+    // مش الجدول — فمن غير توكن جديد كل طلب حسّاس هيفضل مرفوض لحد ما التوكن
+    // يتجدد لوحده. التجديد هنا بيخلي الحساب يعدي في نفس اللحظة.
+    await refreshSession(session);
     return { ok: true };
 }
 
