@@ -1,1 +1,59 @@
-Ly8gTGUgZGF0ZSBuZWwgcGFubmVsbG8gc2kgc2NyaXZvbm8gYWxsJ2l0YWxpYW5hIChnZy9tbS9hYWFhKSBhbmNoZSBzZSBpbCBicm93c2VyCi8vIMOoIGluIGluZ2xlc2U6IGlsIGNhbXBvIHJlc3RhIHVuIHRlc3RvIGUgYWwgbW9tZW50byBkZWxsJ2ludmlvIHRvcm5hIGluIGZvcm1hdG8gSVNPLgooZnVuY3Rpb24gKCkgewogIHZhciBTRUwgPSAnaW5wdXRbdHlwZT0iZGF0ZSJdJzsKICBmdW5jdGlvbiB0b0l0KGlzbykgeyBpZiAoIWlzbykgcmV0dXJuICcnOyB2YXIgcCA9IGlzby5zcGxpdCgnLScpOyByZXR1cm4gcC5sZW5ndGggPT09IDMgPyBwWzJdICsgJy8nICsgcFsxXSArICcvJyArIHBbMF0gOiBpc287IH0KICBmdW5jdGlvbiB0b0lzbyhpdCkgewogICAgdmFyIG0gPSBTdHJpbmcoaXQgfHwgJycpLnRyaW0oKS5tYXRjaCgvXihcZHsxLDJ9KVtcLy5cLV0oXGR7MSwyfSlbXC8uXC1dKFxkezR9KSQvKTsKICAgIGlmICghbSkgcmV0dXJuIG51bGw7CiAgICB2YXIgZCA9IHBhcnNlSW50KG1bMV0sIDEwKSwgbW8gPSBwYXJzZUludChtWzJdLCAxMCksIHkgPSBtWzNdOwogICAgaWYgKGQgPCAxIHx8IGQgPiAzMSB8fCBtbyA8IDEgfHwgbW8gPiAxMikgcmV0dXJuIG51bGw7CiAgICByZXR1cm4geSArICctJyArIFN0cmluZyhtbykucGFkU3RhcnQoMiwgJzAnKSArICctJyArIFN0cmluZyhkKS5wYWRTdGFydCgyLCAnMCcpOwogIH0KICBmdW5jdGlvbiBjb252ZXJ0KGlucCkgewogICAgaWYgKGlucC5kYXRhc2V0LmRhdGVJdCA9PT0gJzEnKSByZXR1cm47CiAgICBpbnAuZGF0YXNldC5kYXRlSXQgPSAnMSc7CiAgICB2YXIgaXNvID0gaW5wLnZhbHVlOwogICAgaW5wLnR5cGUgPSAndGV4dCc7CiAgICBpbnAuc2V0QXR0cmlidXRlKCdpbnB1dG1vZGUnLCAnbnVtZXJpYycpOwogICAgaW5wLnNldEF0dHJpYnV0ZSgncGxhY2Vob2xkZXInLCAnZ2cvbW0vYWFhYScpOwogICAgaW5wLnNldEF0dHJpYnV0ZSgnYXV0b2NvbXBsZXRlJywgJ29mZicpOwogICAgaW5wLnZhbHVlID0gdG9JdChpc28pOwogICAgaW5wLmFkZEV2ZW50TGlzdGVuZXIoJ2JsdXInLCBmdW5jdGlvbiAoKSB7CiAgICAgIHZhciB2ID0gaW5wLnZhbHVlLnRyaW0oKTsKICAgICAgaWYgKCF2KSByZXR1cm47CiAgICAgIHZhciBiYWNrID0gdG9Jc28odik7CiAgICAgIGlmIChiYWNrKSBpbnAudmFsdWUgPSB0b0l0KGJhY2spOwogICAgfSk7CiAgfQogIGZ1bmN0aW9uIHByZXBGb3JtKGZvcm0pIHsKICAgIGlmIChmb3JtLmRhdGFzZXQuZGF0ZVByZXAgPT09ICcxJykgcmV0dXJuOwogICAgZm9ybS5kYXRhc2V0LmRhdGVQcmVwID0gJzEnOwogICAgZm9ybS5hZGRFdmVudExpc3RlbmVyKCdzdWJtaXQnLCBmdW5jdGlvbiAoZSkgewogICAgICB2YXIgZmllbGRzID0gZm9ybS5xdWVyeVNlbGVjdG9yQWxsKCdbZGF0YS1kYXRlLWl0PSIxIl0nKTsKICAgICAgdmFyIGJhZCA9IG51bGw7CiAgICAgIGZvciAodmFyIGkgPSAwOyBpIDwgZmllbGRzLmxlbmd0aDsgaSsrKSB7CiAgICAgICAgdmFyIGYgPSBmaWVsZHNbaV07CiAgICAgICAgdmFyIHJhdyA9IGYudmFsdWUudHJpbSgpOwogICAgICAgIGlmICghcmF3KSB7IGYudmFsdWUgPSAnJzsgY29udGludWU7IH0KICAgICAgICB2YXIgaXNvID0gdG9Jc28ocmF3KTsKICAgICAgICBpZiAoIWlzbykgeyBiYWQgPSBmOyBicmVhazsgfQogICAgICAgIGYudmFsdWUgPSBpc287CiAgICAgIH0KICAgICAgaWYgKGJhZCkgewogICAgICAgIGUucHJldmVudERlZmF1bHQoKTsKICAgICAgICBiYWQuZm9jdXMoKTsKICAgICAgICBiYWQuc3R5bGUuYm9yZGVyQ29sb3IgPSAnI2IyM2IzYic7CiAgICAgICAgYWxlcnQoJ0RhdGEgbm9uIHZhbGlkYTogdXNhIGlsIGZvcm1hdG8gZ2cvbW0vYWFhYSAoZXMuIDEyLzA5LzIwMjcpLicpOwogICAgICB9CiAgICB9KTsKICB9CiAgZnVuY3Rpb24gaW5pdCgpIHsKICAgIGRvY3VtZW50LnF1ZXJ5U2VsZWN0b3JBbGwoU0VMKS5mb3JFYWNoKGNvbnZlcnQpOwogICAgZG9jdW1lbnQucXVlcnlTZWxlY3RvckFsbCgnW2RhdGEtZGF0ZS1pdD0iMSJdJykuZm9yRWFjaChmdW5jdGlvbiAoZikgewogICAgICB2YXIgZm9ybSA9IGYuZm9ybTsKICAgICAgaWYgKGZvcm0pIHByZXBGb3JtKGZvcm0pOwogICAgfSk7CiAgfQogIGlmIChkb2N1bWVudC5yZWFkeVN0YXRlID09PSAnbG9hZGluZycpIGRvY3VtZW50LmFkZEV2ZW50TGlzdGVuZXIoJ0RPTUNvbnRlbnRMb2FkZWQnLCBpbml0KTsgZWxzZSBpbml0KCk7Cn0pKCk7Cg==
+// Le date nel pannello si scrivono all'italiana (gg/mm/aaaa) anche se il browser
+// è in inglese: il campo resta un testo e al momento dell'invio torna in formato ISO.
+(function () {
+  var SEL = 'input[type="date"]';
+  function toIt(iso) { if (!iso) return ''; var p = iso.split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso; }
+  function toIso(it) {
+    var m = String(it || '').trim().match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+    if (!m) return null;
+    var d = parseInt(m[1], 10), mo = parseInt(m[2], 10), y = m[3];
+    if (d < 1 || d > 31 || mo < 1 || mo > 12) return null;
+    return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  }
+  function convert(inp) {
+    if (inp.dataset.dateIt === '1') return;
+    inp.dataset.dateIt = '1';
+    var iso = inp.value;
+    inp.type = 'text';
+    inp.setAttribute('inputmode', 'numeric');
+    inp.setAttribute('placeholder', 'gg/mm/aaaa');
+    inp.setAttribute('autocomplete', 'off');
+    inp.value = toIt(iso);
+    inp.addEventListener('blur', function () {
+      var v = inp.value.trim();
+      if (!v) return;
+      var back = toIso(v);
+      if (back) inp.value = toIt(back);
+    });
+  }
+  function prepForm(form) {
+    if (form.dataset.datePrep === '1') return;
+    form.dataset.datePrep = '1';
+    form.addEventListener('submit', function (e) {
+      var fields = form.querySelectorAll('[data-date-it="1"]');
+      var bad = null;
+      for (var i = 0; i < fields.length; i++) {
+        var f = fields[i];
+        var raw = f.value.trim();
+        if (!raw) { f.value = ''; continue; }
+        var iso = toIso(raw);
+        if (!iso) { bad = f; break; }
+        f.value = iso;
+      }
+      if (bad) {
+        e.preventDefault();
+        bad.focus();
+        bad.style.borderColor = '#b23b3b';
+        alert('Data non valida: usa il formato gg/mm/aaaa (es. 12/09/2027).');
+      }
+    });
+  }
+  function init() {
+    document.querySelectorAll(SEL).forEach(convert);
+    document.querySelectorAll('[data-date-it="1"]').forEach(function (f) {
+      var form = f.form;
+      if (form) prepForm(form);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
