@@ -298,7 +298,9 @@ export async function createMemberAccount(email: string, password: string): Prom
 
     const created = await call('/auth/v1/signup', {
         method: 'POST',
-        body: JSON.stringify({ email: clean, password, data: {}, email_redirect_to: AUTH_REDIRECT }),
+        // العلم ده هو اللي بيوقّف صاحب الحساب الجديد على شاشة تغيير الباسورد:
+        // كلمة السر دي حد تاني اختارها له، فمش بتفضل شغالة.
+        body: JSON.stringify({ email: clean, password, data: { must_change_password: true }, email_redirect_to: AUTH_REDIRECT }),
     });
     const madeUser = (created.body as { user?: { id?: string }; id?: string } | null);
     const madeId = madeUser?.user?.id || madeUser?.id;
@@ -323,12 +325,34 @@ export async function createMemberAccount(email: string, password: string): Prom
 
 // A person changing their own password, with their own session. Changing somebody
 // else's needs the admin API, which this app never has.
+// هل الحساب ده لسه بكلمة سر حد تاني؟ العلم في ميتاداتا حساب السيرفر نفسه،
+// فبيتحقق منه أي جهاز بيدخل بيه، ومش محتاج عمود جديد في القاعدة.
+export async function mustChangeServerPassword(session: ServerSession): Promise<boolean> {
+    try {
+        // سؤال واحد صغير: لو الشبكة علّقت، الشاشة ما تقفش على «بيفتح…» للأبد.
+        // السؤال اللي ماوصلش مش «أيوه»: بنكمّل عادي، والسيرفر هو اللي بيرفض
+        // العمليات الحسّاسة لو العلم لسه مرفوع.
+        const { status, body } = await call('/auth/v1/user', {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${session.accessToken}` },
+            signal: AbortSignal.timeout(6000),
+        });
+        if (status >= 400) return false;
+        const meta = (body as { user_metadata?: { must_change_password?: boolean } } | null)?.user_metadata;
+        return meta?.must_change_password === true;
+    } catch {
+        return false;
+    }
+}
+
 export async function changeServerPassword(session: ServerSession, newPassword: string): Promise<{ ok: true } | { ok: false; error: string }> {
     if (newPassword.length < 8) return { ok: false, error: say('member.err.password', 'الباسورد ٨ حروف على الأقل.') };
     const { status, body } = await call('/auth/v1/user', {
         method: 'PUT',
         headers: { Authorization: `Bearer ${session.accessToken}` },
-        body: JSON.stringify({ password: newPassword }),
+        // نفس النداء بيغيّر الباسورد وبيرفع العلم: بعد كده الحساب بقى بكلمة سر
+        // صاحبه، ومفيش شاشة إجبار تاني.
+        body: JSON.stringify({ password: newPassword, data: { must_change_password: false } }),
     });
     if (status >= 400) {
         const message = bodyMessage(body);

@@ -14,6 +14,7 @@ import type { Account, Branch, Role, Session, ShopData } from './lib/model';
 import { DevConsole } from './DevConsole';
 import { Skeleton, Splash, ToastHost } from './motion';
 import { ChangePassword } from './ChangePassword';
+import { ServerChangePassword } from './ServerChangePassword';
 import { OPS_KEY, emptyFront, emptyOps, fitCash, seedOps } from './lib/ops';
 import type { CashBook, Front, Ops, Partners, People, Stock } from './lib/ops';
 import { recordForCode } from './lib/record';
@@ -25,7 +26,7 @@ import { LangProvider, useLang } from './lib/lang';
 import { ScreenBoundary } from './ErrorBoundary';
 import { SESSION_EVENT, liveSession, loadProfile } from './lib/supabase';
 import { autoOpenedShop, linkedShop, linkShop, markAutoOpened, markSignedOut, signedOutShop } from './lib/sync';
-import { useServerSeat } from './serverRole';
+import { refreshServerSeat, useServerSeat } from './serverRole';
 import type { Result } from './ui';
 
 type Saved = { ready?: boolean; message?: string };
@@ -206,6 +207,8 @@ export function App() {
     const [stock, setStock, stockSaved] = useLocalState<Stock | null>(OPS_KEY.stock(shopId), null);
     const [front, setFront, frontSaved] = useLocalState<Front | null>(OPS_KEY.front(shopId), null);
 
+    // مين داخل على السيرفر (دور + هل الحساب لسه بكلمة سر حد تاني).
+    const seat = useServerSeat();
     const [test, setTest] = useState<SelfTest | null>(null);
     const [seedingAccounts, setSeedingAccounts] = useState(false);
     const [slowStore, setSlowStore] = useState(false);
@@ -667,6 +670,15 @@ export function App() {
             {previewNotice ? <PreviewNotice /> : null}
 
             {!shellReady ? (
+                <LoadingPanel />
+            ) : seat.session && seat.mustChange === true ? (
+                // حساب سيرفر جديد بكلمة سر اختارها حد تاني: الشاشة دي قبل أي حاجة،
+                // حتى قبل شاشة الدخول — مفيش شاشة تانية بتتفتح لحد ما الباسورد يتغيّر.
+                <ServerChangePassword email={seat.session.user.email || ''} onDone={() => refreshServerSeat()} />
+            ) : seat.session && seat.mustChange === null ? (
+                // الجلسة موجودة والسؤال لسه في الطريق: منعرضش شاشة دخول قبل ما
+                // نعرف إذا كان الحساب لسه بكلمة سر حد تاني. لو السيرفر ما جاوبش
+                // (الشبكة قطعت) العلم بيرجع false وبنكمّل عادي.
                 <LoadingPanel />
             ) : !me ? (
                 <Login

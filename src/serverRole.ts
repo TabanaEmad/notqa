@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { SESSION_EVENT, liveSession, storedSession } from './lib/supabase';
+import { SESSION_EVENT, liveSession, mustChangeServerPassword, storedSession } from './lib/supabase';
 import type { ServerSession } from './lib/supabase';
 import type { MemberRole } from './lib/membersApi';
 import { forgetShopProfile, pickShopId, shopProfile } from './serverShop';
@@ -27,6 +27,9 @@ export type ServerSeat = {
     // request, so the screen keeps the device's role until the server speaks.
     answered: boolean;
     ready: boolean;
+    // الحساب لسه بكلمة سر حد تاني: التطبيق بيوقف على شاشة تغيير الباسورد
+    // قبل أي شاشة تانية. null يعني لسه مش معروف (أو مفيش جلسة).
+    mustChange: boolean | null;
 };
 
 const EMPTY = (session: ServerSession | null): ServerSeat => ({
@@ -36,6 +39,7 @@ const EMPTY = (session: ServerSession | null): ServerSeat => ({
     email: session ? session.user.email || '' : '',
     answered: false,
     ready: false,
+    mustChange: null,
 });
 
 let current: ServerSeat = EMPTY(typeof window === 'undefined' ? null : storedSession());
@@ -60,7 +64,10 @@ const MIN_GAP_MS = 4000;
 async function readSeat() {
     const mine = ++run;
     const live = await liveSession();
-    const rows = live ? await shopProfile(live) : null;
+    const [rows, mustChange] = await Promise.all([
+        live ? shopProfile(live) : Promise.resolve(null),
+        live ? mustChangeServerPassword(live) : Promise.resolve(null),
+    ]);
     if (mine !== run) return;
     const shop = live ? pickShopId(rows) : null;
     // الصف بتاع العضوية اللي داخلة فعلاً، مش أول صف في القايمة: الجدول ممكن
@@ -79,6 +86,7 @@ async function readSeat() {
         // قطعت مش رد: صاحب المحل أوفلاين مايتنزلش لكاشير بسبب طلب ضاع.
         answered: Boolean(live && rows),
         ready: true,
+        mustChange,
     });
 }
 
@@ -121,6 +129,12 @@ const subscribe = (listener: () => void) => {
     };
 };
 const getSnapshot = () => current;
+
+// بعد ما الباسورد يتغيّر، العلم بيرتفع على السيرفر: قراءة جديدة بتشيل بوابة
+// الإجبار وبتكمّل عادي.
+export function refreshServerSeat(): void {
+    void refresh(true);
+}
 
 export function useServerSeat(): ServerSeat {
     return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
