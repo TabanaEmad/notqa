@@ -604,7 +604,19 @@ export function App() {
     }
 
     // المسار المخفي: بيتفتح قبل أي حاجة تانية، ومن غير أي لينك في الموقع.
+    // وحساب إدارة عليه علم كلمة السر ما بيفتحش منه حاجة: ده أخطر حساب في
+    // النظام، والباب اللي بيتقفل على الشاشات العادية لازم يقفل عليه كمان.
     if (platformRoute) {
+        if (seat.session && seat.mustChange === true) {
+            return (
+                <LangProvider shopId="local">
+                    <ServerChangePassword email={seat.session.user.email || ''} onDone={() => refreshServerSeat()} />
+                </LangProvider>
+            );
+        }
+        if (seat.session && seat.mustChange === null) {
+            return <Loading />;
+        }
         return (
             <Suspense fallback={<Loading />}>
                 <Platform />
