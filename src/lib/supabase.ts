@@ -298,9 +298,9 @@ export async function createMemberAccount(email: string, password: string): Prom
 
     const created = await call('/auth/v1/signup', {
         method: 'POST',
-        // العلم ده هو اللي بيوقّف صاحب الحساب الجديد على شاشة تغيير الباسورد:
-        // كلمة السر دي حد تاني اختارها له، فمش بتفضل شغالة.
-        body: JSON.stringify({ email: clean, password, data: { must_change_password: true }, email_redirect_to: AUTH_REDIRECT }),
+        // العلم مابيتحطش من هنا: التريجر على السيرفر بيحطه في app_metadata،
+        // والمكان ده العميل بيقدر يكتبه — يعني العميل كان يقدر يمسحه.
+        body: JSON.stringify({ email: clean, password, email_redirect_to: AUTH_REDIRECT }),
     });
     const madeUser = (created.body as { user?: { id?: string }; id?: string } | null);
     const madeId = madeUser?.user?.id || madeUser?.id;
@@ -338,25 +338,37 @@ export async function mustChangeServerPassword(session: ServerSession): Promise<
             signal: AbortSignal.timeout(6000),
         });
         if (status >= 400) return false;
-        const meta = (body as { user_metadata?: { must_change_password?: boolean } } | null)?.user_metadata;
-        return meta?.must_change_password === true;
+        // app_metadata الأول: ده اللي العميل ما يقدرش يكتبه. user_metadata
+        // سايبينها كاحتياطي لحساب قديم اتعمل قبل التريجر.
+        const user = body as { app_metadata?: { must_change_password?: boolean }; user_metadata?: { must_change_password?: boolean } } | null;
+        if (user?.app_metadata?.must_change_password === true) return true;
+        return user?.user_metadata?.must_change_password === true;
     } catch {
         return false;
     }
 }
 
-export async function changeServerPassword(session: ServerSession, newPassword: string): Promise<{ ok: true } | { ok: false; error: string }> {
+// كلمة السر بتتغيّر على السيرفر مش من المتصفح: الدالة بتتحقق من كلمة السر
+// الحالية، وبتكتب الجديدة، وبترفع علم app_metadata — كله في معاملة واحدة.
+// يعني مفيش لحظة يكون الحساب بكلمة سر حد تاني والعلم مرفوع.
+export async function changeServerPassword(
+    session: ServerSession,
+    currentPassword: string,
+    newPassword: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
     if (newPassword.length < 8) return { ok: false, error: say('member.err.password', 'الباسورد ٨ حروف على الأقل.') };
-    const { status, body } = await call('/auth/v1/user', {
-        method: 'PUT',
+    if (!currentPassword) return { ok: false, error: say('passwd.err.current_empty', 'اكتب كلمة السر الحالية الأول.') };
+    const { status, body } = await call('/rest/v1/rpc/change_my_password', {
+        method: 'POST',
         headers: { Authorization: `Bearer ${session.accessToken}` },
-        // نفس النداء بيغيّر الباسورد وبيرفع العلم: بعد كده الحساب بقى بكلمة سر
-        // صاحبه، ومفيش شاشة إجبار تاني.
-        body: JSON.stringify({ password: newPassword, data: { must_change_password: false } }),
+        body: JSON.stringify({ p_current: currentPassword, p_new: newPassword }),
     });
     if (status >= 400) {
         const message = bodyMessage(body);
-        if (/same password|different from the old/i.test(message)) {
+        if (/الحالية غلط|current password/i.test(message)) {
+            return { ok: false, error: say('passwd.err.current_wrong', 'كلمة السر الحالية مش صح.') };
+        }
+        if (/تختلف|different from the old|same password/i.test(message)) {
             return { ok: false, error: say('member.err.same_password', 'الباسورد الجديد لازم يختلف عن القديم.') };
         }
         return { ok: false, error: explain(status, body) };

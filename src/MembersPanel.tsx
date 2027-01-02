@@ -35,6 +35,7 @@ export function MembersPanel() {
     // على السيرفر مفتاحه هو الباسورد ده — توليد واحد جديد بيحرق الإيميل.
     const [attempt, setAttempt] = useState<{ email: string; password: string; displayName: string; phone: string; role: MemberRole } | null>(null);
     const [newPassword, setNewPassword] = useState('');
+    const [currentPassword, setCurrentPassword] = useState('');
     const [round, setRound] = useState(0);
 
     useEffect(() => {
@@ -108,18 +109,23 @@ export function MembersPanel() {
 
     async function changeOwn() {
         if (!session || busy) return;
+        if (!currentPassword) {
+            setResult({ ok: false, text: w('member.err.current', 'اكتب كلمة السر الحالية الأول.') });
+            return;
+        }
         if (newPassword.length < 8) {
             setResult({ ok: false, text: w('member.err.password', 'الباسورد لازم ٨ حروف على الأقل.') });
             return;
         }
         setBusy(true);
-        const answer = await changeServerPassword(session, newPassword);
+        const answer = await changeServerPassword(session, currentPassword, newPassword);
         setBusy(false);
         if (!answer.ok) {
             setResult({ ok: false, text: (answer as { ok: false; error: string }).error });
             return;
         }
         setNewPassword('');
+        setCurrentPassword('');
         setResult({ ok: true, text: w('member.password.done', 'الباسورد اتغير.') });
     }
 
@@ -234,6 +240,7 @@ export function MembersPanel() {
 
             <div className="nq-quick">
                 <p className="nq-label">{w('member.password.title', 'غيّر باسوردك')}</p>
+                <Field label={w('member.password.current', 'كلمة السر الحالية')} value={currentPassword} onChange={setCurrentPassword} type="password" placeholder="••••••••" autoComplete="current-password" />
                 <Field label={w('member.password.new', 'الباسورد الجديد')} value={newPassword} onChange={setNewPassword} type="password" placeholder="••••••••" />
                 <div className="nq-act">
                     <Btn kind="ghost" small onClick={() => void changeOwn()} disabled={busy}>{w('member.password.action', 'غيّر الباسورد')}</Btn>

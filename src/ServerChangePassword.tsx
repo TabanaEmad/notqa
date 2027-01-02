@@ -11,6 +11,9 @@ import { useLang } from './lib/lang';
 // بكلمة السر الجديدة على أي جهاز يدخل منه بعد كده.
 export function ServerChangePassword({ email, onDone }: { email: string; onDone: () => void }) {
     const { t } = useLang();
+    // كلمة السر اللي الحساب شغال بيها دلوقتي — هي اللي حد تاني اختارها له.
+    // السيرفر بيتحقق منها، فالشاشة بتطلبها من الأول بدل ما تفاجئه برسالة خطأ.
+    const [current, setCurrent] = useState('');
     const [password, setPassword] = useState('');
     const [repeat, setRepeat] = useState('');
     const [busy, setBusy] = useState(false);
@@ -18,6 +21,10 @@ export function ServerChangePassword({ email, onDone }: { email: string; onDone:
 
     async function save() {
         if (busy) return;
+        if (!current) {
+            setResult({ ok: false, text: t('passwd.err.current_empty', 'اكتب كلمة السر الحالية الأول.') });
+            return;
+        }
         if (password.length < 8) {
             setResult({ ok: false, text: t('passwd.err.short', 'كلمة السر ٨ حروف على الأقل.') });
             return;
@@ -33,7 +40,7 @@ export function ServerChangePassword({ email, onDone }: { email: string; onDone:
             setResult({ ok: false, text: t('passwd.err.no_session', 'الجلسة خلصت. سجّل دخول تاني.') });
             return;
         }
-        const answer = await changeServerPassword(session, password);
+        const answer = await changeServerPassword(session, current, password);
         setBusy(false);
         if ('error' in answer) {
             setResult({ ok: false, text: answer.error });
@@ -49,6 +56,14 @@ export function ServerChangePassword({ email, onDone }: { email: string; onDone:
             sub={t('passwd.server.sub', 'الحساب ده اتعمل بكلمة سر اختارها حد تاني. قبل أي شاشة تانية، اختار واحدة تعرفها إنت بس.')}
         >
             <p className="nq-fine">{email}</p>
+            <Field
+                label={t('passwd.field.current', 'كلمة السر الحالية')}
+                value={current}
+                onChange={setCurrent}
+                type="password"
+                placeholder="••••••••"
+                autoComplete="current-password"
+            />
             <Field label={t('passwd.field.new', 'كلمة السر الجديدة')} value={password} onChange={setPassword} type="password" placeholder="••••••••" />
             <Field label={t('passwd.field.repeat', 'اكتبها تاني')} value={repeat} onChange={setRepeat} type="password" placeholder="••••••••" />
             <div className="nq-act nq-act-row">
